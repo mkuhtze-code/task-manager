@@ -1814,21 +1814,29 @@ export default function TripDayView() {
       const nextDateStr = nextDate.toISOString().slice(0, 10);
       const dayStart = zonedWallTimeToIso(dateStr, '00:00:00', travelTimeZone);
       const dayEnd = zonedWallTimeToIso(nextDateStr, '00:00:00', travelTimeZone);
-      const { data, error: meetingsError } = await supabase
-        .from('meetings')
-        .select('id, text, start_time, planned_date, duration_mins, trip_id')
-        .eq('user_id', uid)
-        .in('status', ['scheduled', 'tentative'])
-        .or(`trip_id.eq.${tripId},and(start_time.gte.${dayStart},start_time.lt.${dayEnd}),and(planned_date.eq.${dateStr})`)
-        .order('start_time', { ascending: true });
+      const [meetingResult, eventResult] = await Promise.all([
+        supabase
+          .from('meetings')
+          .select('id, text, start_time, planned_date, duration_mins, trip_id')
+          .eq('user_id', uid)
+          .in('status', ['scheduled', 'tentative'])
+          .or(`trip_id.eq.${tripId},and(start_time.gte.${dayStart},start_time.lt.${dayEnd}),and(planned_date.eq.${dateStr})`)
+          .order('start_time', { ascending: true }),
+        supabase
+          .from('calendar_events')
+          .select('id, title, start_at, end_at, all_day, trip_id, status')
+          .eq('user_id', uid)
+          .in('status', ['confirmed', 'tentative'])
+          .or(`trip_id.eq.${tripId},and(start_at.lt.${dayEnd},end_at.gt.${dayStart})`),
+      ]);
       if (cancelled) return;
-      if (meetingsError) {
+      if (meetingResult.error) {
         setDayMeetings([]);
         setDayMeetingsError(true);
         setDayMeetingsLoading(false);
         return;
       }
-      const rows = (data || [])
+      const meetingRows = (meetingResult.data || [])
         .filter((m: { start_time: string | null; planned_date?: string | null }) => {
           const start = m.start_time ? new Date(m.start_time) : null;
           const day = start && Number.isFinite(start.getTime()) ? dateInTimeZone(start, travelTimeZone) : null;
@@ -1842,7 +1850,25 @@ export default function TripDayView() {
           durationMins: m.duration_mins ?? 45,
         })
       );
-      setDayMeetings(rows);
+      const eventRows = (eventResult.data || [])
+        .filter((event: { start_at: string; end_at: string; all_day?: boolean; trip_id?: string | null }) => {
+          const start = new Date(event.start_at);
+          if (!Number.isFinite(start.getTime())) return false;
+          const startDate = dateInTimeZone(start, travelTimeZone);
+          if (event.trip_id === tripId && event.all_day) {
+            const end = new Date(new Date(event.end_at).getTime() - 1);
+            const endDate = dateInTimeZone(end, travelTimeZone);
+            return dateStr >= startDate && dateStr <= endDate;
+          }
+          return startDate === dateStr;
+        })
+        .map((event: { id: string; title: string; start_at: string; end_at: string; all_day?: boolean }) => ({
+          id: event.id,
+          text: event.title,
+          startAt: event.all_day ? `${dateStr}T00:00:00` : event.start_at,
+          durationMins: event.all_day ? 0 : Math.max(1, Math.round((Date.parse(event.end_at) - Date.parse(event.start_at)) / 60000)),
+        }));
+      setDayMeetings([...meetingRows, ...eventRows]);
       setDayMeetingsLoading(false);
     })();
     return () => {
@@ -2067,7 +2093,7 @@ export default function TripDayView() {
           conflictCount={Object.values(fixedTimeConflicts).filter(Boolean).length}
           meetingCount={dayMeetingCount}
           meetingDataState={dayMeetingsLoading ? 'loading' : dayMeetingsError ? 'error' : 'ready'}
-          stopCount={activities.length}
+          stopCount={activities.length + dayMeetings.length}
           knownDriveMins={meetingTravelAssessment.assessment.totalKnownDriveMins}
           unknownLegCount={meetingTravelAssessment.assessment.unknownLegCount}
           tightCount={meetingTravelAssessment.assessment.tightIds.length}
@@ -2116,7 +2142,7 @@ export default function TripDayView() {
 
         <div className="ins-detail-section__header">
           <h2 className="ins-detail-section__title">Day sequence</h2>
-          <span className="ins-detail-section__meta">{activities.length} {activities.length === 1 ? 'stop' : 'stops'}</span>
+          <span className="ins-detail-section__meta">{activities.length + dayMeetings.length} {activities.length + dayMeetings.length === 1 ? 'stop' : 'stops'}</span>
         </div>
 
         {dayMeetingsLoading && <div className="travel-sequence-loading" role="status">Checking linked meetings…</div>}

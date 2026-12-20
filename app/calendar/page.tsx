@@ -51,6 +51,7 @@ import {
 } from '@/lib/calendar/grid';
 import { DayTimeline, MonthGrid, WeekGrid } from '@/components/calendar/CalendarViews';
 import CalendarDetail from '@/components/calendar/CalendarDetail';
+import { useEventTravel } from '@/lib/today/useEventTravel';
 import QuickActions from '@/components/QuickActions';
 import TeamActionSheet, { teamActionLabel, type TeamActionKind } from '@/components/teams/TeamActionSheet';
 import { useTeamsNav } from '@/components/teams/TeamNavProvider';
@@ -312,13 +313,13 @@ export default function CalendarPage() {
       // Outlook mirrors stay out beside the provider event that owns them.
       supabase
         .from('calendar_events')
-        .select('id, title, start_at, end_at, all_day, location, description, status')
+        .select('id, title, start_at, end_at, all_day, location, description, status, trip_id')
         .eq('user_id', userId)
         .lt('start_at', rangeEnd)
         .gt('end_at', rangeStart),
       supabase
         .from('meetings')
-        .select('id, text, start_time, duration_mins, source, location_text, notes, status, updated_at')
+        .select('id, text, start_time, duration_mins, source, location_text, notes, status, updated_at, trip_id')
         .eq('user_id', userId)
         .gte('start_time', rangeStart)
         .lt('start_time', rangeEnd),
@@ -524,6 +525,16 @@ export default function CalendarPage() {
 
   const selectedItem =
     rows.flatMap((row) => row.items).find((item) => item.key === selectedKey) ?? null;
+  const selectedNeedsTravel = Boolean(selectedItem && selectedItem.kind === 'block' && (selectedItem.layer === 'meetings' || selectedItem.layer === 'external'));
+  const { data: detailTravelData } = useEventTravel({
+    date: selectedNeedsTravel && selectedItem?.layer === 'external' ? dateKey(selectedItem.startAt) : null,
+    meetingId: selectedNeedsTravel && selectedItem?.layer === 'meetings' ? selectedItem.recordId : null,
+    enabled: selectedNeedsTravel,
+  });
+  const selectedTravel = selectedItem && selectedItem.kind === 'block'
+    ? detailTravelData?.events.find((event) =>
+        event.id === `${selectedItem.layer === 'external' ? 'calendar' : 'meeting'}:${selectedItem.recordId}`) ?? null
+    : null;
   // A month borrows days from its neighbours to fill whole weeks. The period
   // read names this month, so the borrowed days do not inflate its total.
   const rangeRows = view === 'month' ? rows.filter((row) => row.day.inMonth) : rows;
@@ -615,6 +626,31 @@ export default function CalendarPage() {
     else if (direction === 'right') setAnchorKey(dateKey(addDays(anchor, -1)));
     else if (direction === 'up') setAnchorKey(dateKey(addDays(anchor, 7)));
     else setAnchorKey(dateKey(addDays(anchor, -7)));
+  }
+
+  async function linkEventTrip(tripId: string | null): Promise<boolean> {
+    if (!selectedItem || !session?.user?.id) return false;
+    if (selectedItem.layer === 'external') {
+      const result = await authedPatch(`/api/calendar/events/${selectedItem.recordId}`, { tripId });
+      if (!result?.verified || !result?.event) return false;
+      setEvents((current) => current.map((event) =>
+        event.id === selectedItem.recordId ? { ...event, trip_id: tripId } : event));
+      return true;
+    }
+    if (selectedItem.layer === 'meetings') {
+      const record = meetings.find((meeting) => meeting.id === selectedItem.recordId);
+      if (!record?.updated_at) return false;
+      const result = await authedPatch(`/api/meetings/${selectedItem.recordId}`, {
+        expectedUpdatedAt: record.updated_at,
+        tripId,
+      });
+      if (!result?.verified || !result?.meeting) return false;
+      const saved = result.meeting as CalendarLensMeeting;
+      setMeetings((current) => current.map((meeting) =>
+        meeting.id === selectedItem.recordId ? { ...meeting, ...saved } : meeting));
+      return true;
+    }
+    return false;
   }
 
   async function addTask(overrides?: CaptureCommitOverrides): Promise<string | null> {
@@ -1255,7 +1291,14 @@ export default function CalendarPage() {
       ) : null}
 
       {selectedItem ? (
-        <CalendarDetail item={selectedItem} onClose={closeDetail} />
+        <CalendarDetail
+          item={selectedItem}
+          userId={session?.user?.id}
+          eventTravel={selectedTravel}
+          sameDayStopCount={detailTravelData?.events.length ?? 0}
+          onLinkTrip={linkEventTrip}
+          onClose={closeDetail}
+        />
       ) : null}
 
       {quickItem && typeof document !== 'undefined' ? (

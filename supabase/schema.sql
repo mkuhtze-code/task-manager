@@ -1262,6 +1262,7 @@ create table if not exists calendar_events (
     check (status in ('confirmed', 'tentative', 'cancelled')),
   source_url text,
   last_modified text,
+  trip_id uuid references trips(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (connection_id, provider, provider_event_id)

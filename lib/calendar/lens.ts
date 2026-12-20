@@ -26,6 +26,7 @@ export type CalendarLensEvent = {
   location: string | null;
   description?: string | null;
   status?: string | null;
+  trip_id?: string | null;
 };
 
 export type CalendarLensMeeting = {
@@ -37,6 +38,7 @@ export type CalendarLensMeeting = {
   location_text?: string | null;
   notes?: string | null;
   status?: string | null;
+  trip_id?: string | null;
   /** Version stamp the revision endpoint checks before it saves. */
   updated_at?: string | null;
 };
@@ -83,6 +85,8 @@ export type CalendarLensItem = {
   readOnly: boolean;
   href: string | null;
   location: string | null;
+  /** Linked Trip id when the owner added this event to a trip. */
+  tripId?: string | null;
   status: 'confirmed' | 'tentative';
   /** Provider description or meeting notes, when there is one. */
   description: string | null;
@@ -163,6 +167,7 @@ function toLensItem(
     readOnly: commitment.readOnly,
     href: commitment.href,
     location: commitment.location,
+    tripId: commitment.tripId ?? null,
     status: commitment.status,
     description: commitment.description,
     minutes: overlapMinutes(commitment.start, commitment.end, windowStart, windowEnd),

@@ -184,6 +184,17 @@ export default function TravelHome() {
             }
           }
         }
+        // Linked events show as stops in the trip and count on Travel.
+        const [{ data: linkedMeetings }, { data: linkedEvents }] = await Promise.all([
+          supabase.from('meetings').select('trip_id').not('trip_id', 'is', null).in('status', ['scheduled', 'tentative']),
+          supabase.from('calendar_events').select('trip_id').not('trip_id', 'is', null).in('status', ['confirmed', 'tentative']),
+        ]);
+        const tripIds = new Set(list.map((trip) => trip.id));
+        for (const row of [...(linkedMeetings ?? []), ...(linkedEvents ?? [])] as Array<{ trip_id?: string | null }>) {
+          if (row.trip_id && tripIds.has(row.trip_id)) {
+            counts[row.trip_id] = (counts[row.trip_id] ?? 0) + 1;
+          }
+        }
       } catch (e) {
         console.warn('[Travel] stop counts unavailable', e);
       }

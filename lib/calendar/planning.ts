@@ -172,6 +172,8 @@ export type DayCommitment = CommitmentInterval & {
   readOnly: boolean;
   href: string | null;
   location: string | null;
+  /** Optional link to a Trip when the owner added this event as a stop. */
+  tripId?: string | null;
   status: 'confirmed' | 'tentative';
   durationMins: number;
   /** Provider description or meeting notes, when there is one. */
@@ -218,6 +220,7 @@ export function buildTaggedDayCommitments(params: {
     location?: string | null;
     description?: string | null;
     status?: string | null;
+    trip_id?: string | null;
   }>;
   meetings?: Array<{
     id?: string;
@@ -228,6 +231,7 @@ export function buildTaggedDayCommitments(params: {
     location_text?: string | null;
     notes?: string | null;
     status?: string | null;
+    trip_id?: string | null;
   }>;
   /** Needed only for bare `HH:MM` meeting times. */
   dayStart?: Date;
@@ -266,6 +270,7 @@ export function buildTaggedDayCommitments(params: {
       readOnly: true,
       href: null,
       location: e.location ?? null,
+      tripId: e.trip_id ?? null,
       status: e.status === 'tentative' ? 'tentative' : 'confirmed',
       durationMins: Math.round((end.getTime() - start.getTime()) / 60000),
       description: e.description ?? null,
@@ -301,6 +306,7 @@ export function buildTaggedDayCommitments(params: {
       readOnly: false,
       href: `/meetings/${recordId}`,
       location: m.location_text ?? null,
+      tripId: m.trip_id ?? null,
       status: 'confirmed',
       durationMins: m.duration_mins,
       description: m.notes ?? null,

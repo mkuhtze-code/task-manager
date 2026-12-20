@@ -6,6 +6,7 @@ import { TodayPeriodBoard } from '@/components/today/TodayPeriodBoard';
 import type { TodayFigureMarksProps } from '@/components/today/TodayFigureMarks';
 import { readDroppedEmail, type DroppedEmail } from '@/lib/capture/parseDroppedEmail';
 import type { DayObjectCommitment } from '@/lib/today/dayObject';
+import type { EventTravelSummary } from '@/lib/mobility/eventTravel';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
 import type { Task } from '@/lib/taskTypes';
 import type { NextOrderActionResult, NextWorkProjection } from '@/lib/nextTaskRules';
@@ -40,6 +41,7 @@ type TodayDayObjectProps = {
   };
   focusTaskId?: string | null;
   commitments?: DayObjectCommitment[];
+  eventTravel?: Record<string, EventTravelSummary>;
   liveDayPlan?: LiveDayPlan;
   nextWork?: NextWorkProjection | null;
   onNotThisOne?: (taskId: string) => Promise<NextOrderActionResult>;
@@ -74,6 +76,7 @@ export function TodayDayObject({
   onCarry,
   onDismissMetadata,
   focusTaskId = null,
+  eventTravel,
 }: TodayDayObjectProps) {
   const [emailDragActive, setEmailDragActive] = useState(false);
   const dragDepth = useRef(0);
@@ -146,6 +149,7 @@ export function TodayDayObject({
           isDesktop={isDesktop}
           rowProps={rowProps}
           commitments={commitments}
+          eventTravel={eventTravel}
           liveDayPlan={liveDayPlan}
           nextWork={nextWork}
           onNotThisOne={onNotThisOne}
