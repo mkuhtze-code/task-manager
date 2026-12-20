@@ -34,4 +34,16 @@ describe('workspace transition day transfer preview', () => {
     expect(() => previewWorkspaceDayTransfer(source, source, { targetId: 'task-a', startMinute: 540, durationMins: 30 })).toThrow();
     expect(() => previewWorkspaceDayTransfer(source, destination, { targetId: 'missing', startMinute: 540, durationMins: 30 })).toThrow();
   });
+
+  it('previews moving a non-fixed task using the destination time when the source open work supplies it', () => {
+    const result = previewWorkspaceDayTransfer(source, destination, {
+      targetId: 'task-untimed', startMinute: 600, durationMins: 20,
+    }, {
+      id: 'task-untimed', kind: 'task', title: 'Visit Henderson', startMinute: 600, durationMins: 20,
+      jobContext: { id: 'job-h', name: 'Henderson', location: null }, place: null,
+    });
+    expect(result.days[1].sequence.map((item) => item.id)).toContain('task-untimed');
+    expect(result.authority).toBe('preview_only');
+    expect(result.persistedRecordsChanged).toBe(false);
+  });
 });

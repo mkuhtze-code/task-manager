@@ -72,7 +72,7 @@ type DayTravelContext = {
   disruptions?: DayDisruptionSignal[];
 };
 
-type SequenceItem = {
+export type SequenceItem = {
   id: string;
   kind: 'task' | 'meeting' | 'calendar' | 'travel_stop';
   title: string;

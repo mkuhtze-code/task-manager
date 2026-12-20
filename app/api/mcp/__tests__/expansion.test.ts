@@ -23,14 +23,21 @@ const m = vi.hoisted(() => ({
   deleteAgentTask: vi.fn(),
   undoAgentTaskDelete: vi.fn(),
   workspaceTimeZone: vi.fn(),
+  setTaskDependency: vi.fn(),
+  recordConstraint: vi.fn(),
+  createWait: vi.fn(),
+  resolveWait: vi.fn(),
+  stage: vi.fn(),
+  commit: vi.fn(),
+  dbFrom: vi.fn(),
 }));
 
 vi.mock('@/lib/claudeAuth', () => ({ authenticateClaudeRequest: (...a: unknown[]) => m.auth(...a) }));
-vi.mock('@/lib/supabaseAdmin', () => ({ supabaseAdmin: { from: vi.fn() } }));
+vi.mock('@/lib/supabaseAdmin', () => ({ supabaseAdmin: { from: (...a: unknown[]) => m.dbFrom(...a) } }));
 vi.mock('@/app/api/claude/v1/day/route', () => ({ GET: (...a: unknown[]) => m.readDay(...a) }));
 vi.mock('@/app/api/claude/v1/tasks/[taskId]/revise/route', () => ({ POST: (...a: unknown[]) => m.reviseTask(...a) }));
-vi.mock('@/app/api/claude/v1/proposals/route', () => ({ POST: vi.fn() }));
-vi.mock('@/app/api/claude/v1/proposals/[proposalId]/commit/route', () => ({ POST: vi.fn() }));
+vi.mock('@/app/api/claude/v1/proposals/route', () => ({ POST: (...a: unknown[]) => m.stage(...a) }));
+vi.mock('@/app/api/claude/v1/proposals/[proposalId]/commit/route', () => ({ POST: (...a: unknown[]) => m.commit(...a) }));
 vi.mock('@/app/api/jobs/route', () => ({ POST: vi.fn() }));
 vi.mock('@/app/api/meetings/route', () => ({ POST: vi.fn() }));
 vi.mock('@/app/api/meetings/actions/[actionId]/promote/route', () => ({ POST: vi.fn() }));
@@ -62,6 +69,10 @@ vi.mock('@/lib/operations/mcpExpansion', () => ({
   deleteAgentTask: (...a: unknown[]) => m.deleteAgentTask(...a),
   undoAgentTaskDelete: (...a: unknown[]) => m.undoAgentTaskDelete(...a),
   workspaceTimeZone: (...a: unknown[]) => m.workspaceTimeZone(...a),
+  setTaskDependency: (...a: unknown[]) => m.setTaskDependency(...a),
+  recordConstraint: (...a: unknown[]) => m.recordConstraint(...a),
+  createWait: (...a: unknown[]) => m.createWait(...a),
+  resolveWait: (...a: unknown[]) => m.resolveWait(...a),
 }));
 
 import { POST } from '@/app/api/mcp/route';
@@ -104,6 +115,10 @@ describe('MCP expansion tools', () => {
     m.deleteAgentTask.mockResolvedValue({ deleted: true, deletionId: ID, taskId: ID, auditRecorded: true, undoAvailable: true });
     m.undoAgentTaskDelete.mockResolvedValue({ restored: true, deletionId: ID, taskId: ID, task: { id: ID } });
     m.workspaceTimeZone.mockResolvedValue({ timeZone: 'Pacific/Auckland', source: 'workspace' });
+    m.setTaskDependency.mockResolvedValue({ task: { id: ID, depends_on_task_id: null }, verified: true });
+    m.recordConstraint.mockResolvedValue({ task: { id: REQ, time_role: 'conditional' }, verified: true });
+    m.createWait.mockResolvedValue({ wait: { id: REQ }, verified: true });
+    m.resolveWait.mockResolvedValue({ wait: { id: ID, resolved_at: NOW }, resolved: true, verified: true });
     m.readDay.mockResolvedValue(new Response(JSON.stringify({
       day: '2026-12-18', timeZone: 'Pacific/Auckland', capacity: { freeMins: 120 },
       commitments: [{ id: 'm1', type: 'meeting', title: 'Call Sam', startAt: '2026-12-17T21:00:00.000Z' }],
@@ -285,5 +300,113 @@ describe('MCP expansion tools', () => {
     const body = await response.json();
     expect(body.error.code).toBe(-32602);
     expect(m.deleteAgentTask).not.toHaveBeenCalled();
+  });
+
+  it('D2: stages create_tasks only and returns a visible per-field diff without committing', async () => {
+    m.auth.mockResolvedValue({ ok: true, userId: 'user-1', tokenId: 'token-1', scopes: FULL_SCOPES, authMethod: 'integration_token' });
+    m.dbFrom.mockImplementation(() => {
+      const q: any = {
+        select: vi.fn(() => q), eq: vi.fn(() => q), in: vi.fn(() => q),
+        then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: [{
+          id: '11111111-1111-4111-8111-111111111111', text: 'Confirm ready', surface_date: '2026-12-21', due_date: null,
+          intended_time: null, time_role: 'act', trigger_condition: null, job_id: 'job-old', location_text: null,
+          estimate_mins: 10, status: 'pending',
+        }], error: null }).then(resolve),
+      };
+      return q;
+    });
+    m.stage.mockResolvedValue(new Response(JSON.stringify({
+      proposalId: 'batch-stage-only', status: 'needs_review', committed: false,
+      proposals: [{
+        proposalId: 'p1', title: 'Speak to the builder', sourceText: 'Speak to the builder', jobId: 'job-new',
+        surfaceDate: '2026-12-22', dueDate: null, intendedTime: null, timeRole: 'act', estimateMins: 45,
+        possibleMatch: { taskId: ID, text: 'Confirm ready', similarity: 0.85, jobId: 'job-old', reason: 'similar_text_different_job' },
+      }],
+    }), { status: 201, headers: { 'content-type': 'application/json' } }));
+    const body = await call('dokkit_create_tasks', { rawText: 'Speak to the builder', requestId: REQ, stageOnly: true });
+    expect(body.result.isError).not.toBe(true);
+    expect(m.stage).toHaveBeenCalledOnce();
+    expect(m.commit).not.toHaveBeenCalled();
+    const staged = body.result.structuredContent;
+    expect(staged.committed).toBe(false);
+    expect(staged.stageOnly).toBe(true);
+    expect(staged.message).toContain('Nothing has been written');
+    const diff = staged.preview[0].diff;
+    expect(diff.find((row: any) => row.field === 'jobId')).toMatchObject({ existing: 'job-old', proposed: 'job-new', changed: true });
+    expect(diff.find((row: any) => row.field === 'surfaceDate')).toMatchObject({ existing: '2026-12-21', proposed: '2026-12-22', changed: true });
+  });
+
+  it('D6: writes a task dependency with ownership, version token and confirmation', async () => {
+    const dep = '33333333-3333-4333-8333-333333333333';
+    const ok = await call('dokkit_set_task_dependency', { taskId: ID, dependsOnTaskId: dep, triggerCondition: 'When builder confirms', expectedUpdatedAt: NOW, confirmed: true });
+    expect(ok.result.isError).not.toBe(true);
+    expect(m.setTaskDependency).toHaveBeenCalledWith('user-1', { taskId: ID, dependsOnTaskId: dep, triggerCondition: 'When builder confirms', expectedUpdatedAt: NOW });
+    const refused = await call('dokkit_set_task_dependency', { taskId: ID, dependsOnTaskId: dep, expectedUpdatedAt: NOW });
+    expect(refused.result.isError).toBe(true);
+    expect(m.setTaskDependency).toHaveBeenCalledTimes(1);
+  });
+
+  it('D6: persists a prohibition as an honest conditional task', async () => {
+    const ok = await call('dokkit_record_constraint', { requestId: REQ, text: "Don't book roofing", confirmed: true });
+    expect(ok.result.isError).not.toBe(true);
+    expect(m.recordConstraint).toHaveBeenCalledWith('user-1', { requestId: REQ, text: "Don't book roofing", triggerCondition: undefined, surfaceDate: undefined, jobId: undefined });
+    expect(ok.result.structuredContent.task.time_role).toBe('conditional');
+    const refused = await call('dokkit_record_constraint', { requestId: REQ, text: "Don't book roofing" });
+    expect(refused.result.isError).toBe(true);
+    expect(m.recordConstraint).toHaveBeenCalledTimes(1);
+  });
+
+  it('D13: creates and resolves a recorded wait with confirmation and version token', async () => {
+    const created = await call('dokkit_create_wait', { requestId: REQ, title: 'Supplier price', kind: 'quote', waitingOn: 'Supplier', confirmed: true });
+    expect(created.result.isError).not.toBe(true);
+    expect(m.createWait).toHaveBeenCalledWith('user-1', expect.objectContaining({ requestId: REQ, title: 'Supplier price', kind: 'quote', waitingOn: 'Supplier' }));
+    const badKind = await call('dokkit_create_wait', { requestId: REQ, title: 'Supplier price', kind: 'nope', waitingOn: 'Supplier', confirmed: true });
+    expect(badKind.result.isError).toBe(true);
+    const resolved = await call('dokkit_resolve_wait', { waitId: ID, expectedUpdatedAt: NOW, outcome: 'accepted', note: 'Quote received', confirmed: true });
+    expect(resolved.result.isError).not.toBe(true);
+    expect(m.resolveWait).toHaveBeenCalledWith('user-1', { waitId: ID, expectedUpdatedAt: NOW, outcome: 'accepted', note: 'Quote received' });
+    const noConfirm = await call('dokkit_resolve_wait', { waitId: ID, expectedUpdatedAt: NOW });
+    expect(noConfirm.result.isError).toBe(true);
+    expect(m.resolveWait).toHaveBeenCalledTimes(1);
+  });
+
+  it('D12: marks omitted open work in the compact day read and includes constraints', async () => {
+    const openWork = Array.from({ length: 9 }, (_, index) => ({ id: `t${index + 1}`, title: `Task ${index + 1}`, status: 'open', remainingEstimateMins: 10 }));
+    m.readDay.mockResolvedValueOnce(new Response(JSON.stringify({
+      day: '2026-12-18', timeZone: 'Pacific/Auckland', openWork,
+      constraints: [{ id: 'c1', title: "Don't book roofing", triggerCondition: "Don't book roofing", timeRole: 'conditional' }],
+    }), { status: 200, headers: { 'content-type': 'application/json' } }));
+    const body = await call('dokkit_read_day_compact', { date: '2026-12-18' });
+    const content = body.result.structuredContent;
+    expect(content.openWork).toHaveLength(8);
+    expect(content.openWorkTotal).toBe(9);
+    expect(content.openWorkOmitted).toBe(1);
+    expect(content.warnings.join(' ')).toContain('1 more item omitted');
+    expect(content.constraints[0].triggerCondition).toBe("Don't book roofing");
+  });
+
+  it('D8: accepts targetId alias and HH:MM startMinute in preview_day_change', async () => {
+    m.readDay.mockResolvedValueOnce(new Response(JSON.stringify({
+      day: '2026-12-06', timeZone: 'Pacific/Auckland', jobs: [], travel: null, commitments: [],
+      openWork: [{ id: ID, title: 'Prepare quote', status: 'open', intendedTime: '09:00', timeRole: 'act', surfaceDate: '2026-12-06', isCarriedForward: false, placementState: 'timed', remainingEstimateMins: 30, durationKnown: true }],
+    }), { status: 200, headers: { 'content-type': 'application/json' } }));
+    const body = await call('dokkit_preview_day_change', { date: '2026-12-06', timeZone: 'Pacific/Auckland', change: { operation: 'update', taskId: ID, startMinute: '09:30' } });
+    expect(body.result.isError).not.toBe(true);
+    expect(body.result.structuredContent.proposedChange).toMatchObject({ targetId: ID, startMinute: 570 });
+  });
+
+  it('D14: list_tasks reports the workspace default zone when no setting is stored', async () => {
+    m.workspaceTimeZone.mockResolvedValueOnce({ timeZone: 'Pacific/Auckland', source: 'workspace_default' });
+    m.dbFrom.mockImplementation(() => {
+      const q: any = {
+        select: vi.fn(() => q), eq: vi.fn(() => q), order: vi.fn(() => q), limit: vi.fn(() => q),
+        then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve),
+      };
+      return q;
+    });
+    const body = await call('dokkit_list_tasks', {});
+    expect(body.result.isError).not.toBe(true);
+    expect(body.result.structuredContent.timeZone).toBe('Pacific/Auckland');
+    expect(body.result.structuredContent.timeZoneSource).toBe('workspace_default');
   });
 });

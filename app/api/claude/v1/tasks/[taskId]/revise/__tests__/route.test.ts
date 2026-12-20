@@ -91,6 +91,40 @@ describe('Claude task revision endpoint', () => {
     expect(commit).not.toHaveBeenCalled();
   });
 
+  it('moves a due date that would fall before a later surface date', async () => {
+    const { existing } = setup(updatedAt, null, { surface_date: '2026-12-03', due_date: '2026-12-04' });
+    const response = await POST(request({
+      confirmed: true, requestId, expectedUpdatedAt: updatedAt,
+      changes: { surfaceDate: '2026-12-10' },
+    }), { params: Promise.resolve({ taskId }) });
+    expect(response.status).toBe(200);
+    const inserted = existing.insert.mock.calls[0][0];
+    expect(inserted.proposals[0]).toMatchObject({ surfaceDate: '2026-12-10', dueDate: '2026-12-10' });
+    expect(inserted.proposals[0].dueDate >= inserted.proposals[0].surfaceDate).toBe(true);
+  });
+
+  it('rejects an explicit due date before the new surface date', async () => {
+    const { insert } = setup(updatedAt, null, { surface_date: '2026-12-03', due_date: '2026-12-04' });
+    const response = await POST(request({
+      confirmed: true, requestId, expectedUpdatedAt: updatedAt,
+      changes: { surfaceDate: '2026-12-10', dueDate: '2026-12-05' },
+    }), { params: Promise.resolve({ taskId }) });
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe('dueDate cannot be before surfaceDate.');
+    expect(insert.insert).not.toHaveBeenCalled();
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it('leaves a later due date unchanged when the surface date moves', async () => {
+    const { existing } = setup(updatedAt, null, { surface_date: '2026-12-03', due_date: '2026-12-20' });
+    const response = await POST(request({
+      confirmed: true, requestId, expectedUpdatedAt: updatedAt,
+      changes: { surfaceDate: '2026-12-10' },
+    }), { params: Promise.resolve({ taskId }) });
+    expect(response.status).toBe(200);
+    expect(existing.insert.mock.calls[0][0].proposals[0]).toMatchObject({ surfaceDate: '2026-12-10', dueDate: '2026-12-20' });
+  });
+
   it('returns an existing committed request without creating a second proposal', async () => {
     const { insert } = setup(updatedAt, { id: 'batch-existing', raw_text: JSON.stringify({ taskId, expectedUpdatedAt: updatedAt, changes: { estimateMins: 60 } }), status: 'committed' });
     const response = await POST(request({ confirmed: true, requestId, expectedUpdatedAt: updatedAt, changes: { estimateMins: 60 } }), { params: Promise.resolve({ taskId }) });

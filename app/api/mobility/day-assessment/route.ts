@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { verifyUser } from '@/lib/verifyUser';
+import { authenticateClaudeRequest } from '@/lib/claudeAuth';
 import { checkRateLimit } from '@/lib/ratelimit';
 import { assessDailyMobilityDay } from '@/lib/mobility/dailyAssessment';
 import { buildGoogleRouteMatrixPayload, normalizeGoogleRouteMatrix, type MobilityCoordinate } from '@/lib/mobility/routeMatrix';
@@ -109,7 +110,10 @@ function mins(value: unknown): number | null {
 }
 
 export async function GET(request: NextRequest) {
-  const auth = await verifyUser(request);
+  // The MCP tool calls this route with a Dokkit OAuth bearer token. Accept that
+  // verified machine credential first; browser sessions still use verifyUser.
+  const machineAuth = await authenticateClaudeRequest(request, 'today:read');
+  const auth = machineAuth.ok ? { ok: true as const, userId: machineAuth.userId } : await verifyUser(request);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const { allowed } = await checkRateLimit(`user:${auth.userId}:mobility-day-assessment`);
   if (!allowed) return NextResponse.json({ error: 'Too many mobility assessments. Try again shortly.' }, { status: 429 });

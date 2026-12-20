@@ -1,5 +1,5 @@
 import { assessCommitmentTransitions, type CommitmentTransition } from '@/lib/transitions/commitmentTransitions';
-import type { WorkspaceDayTransitionAssessment } from '@/lib/transitions/workspaceDayTransitions';
+import type { SequenceItem, WorkspaceDayTransitionAssessment } from '@/lib/transitions/workspaceDayTransitions';
 
 function counts(items: CommitmentTransition[]) {
   return items.reduce((result, item) => {
@@ -13,10 +13,12 @@ export function previewWorkspaceDayTransfer(
   source: WorkspaceDayTransitionAssessment,
   destination: WorkspaceDayTransitionAssessment,
   change: { targetId: string; startMinute: number; durationMins: number | null; title?: string; place?: string | null },
+  fallbackMoved?: SequenceItem | null,
 ) {
   if (source.day === destination.day) throw new Error('A day transfer requires two different workspace-local dates.');
   if (!change.targetId.trim() || !Number.isInteger(change.startMinute) || change.startMinute < 0 || change.startMinute > 1439) throw new Error('A valid targetId and destination startMinute are required.');
-  const moved = source.sequence.find((item) => item.id === change.targetId);
+  const moved = source.sequence.find((item) => item.id === change.targetId)
+    ?? (fallbackMoved && fallbackMoved.id === change.targetId ? fallbackMoved : null);
   if (!moved) throw new Error('The commitment is not present in the source day.');
   const sourceSequence = source.sequence.filter((item) => item.id !== change.targetId);
   const destinationSequence = [...destination.sequence, {

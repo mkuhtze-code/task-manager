@@ -86,7 +86,9 @@ export function addDaysToDate(value: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-export async function workspaceTimeZone(userId: string, requested?: unknown, db: DbClient = supabaseAdmin): Promise<{ timeZone: string; source: 'request' | 'workspace' | 'UTC_fallback' }> {
+export const DEFAULT_WORKSPACE_TIME_ZONE = 'Pacific/Auckland';
+
+export async function workspaceTimeZone(userId: string, requested?: unknown, db: DbClient = supabaseAdmin): Promise<{ timeZone: string; source: 'request' | 'workspace' | 'workspace_default' }> {
   if (requested !== undefined) return { timeZone: assertTimeZone(requested), source: 'request' };
   const { data, error } = await db.from('user_settings').select('timezone').eq('user_id', userId).maybeSingle();
   if (error) throw error;
@@ -94,9 +96,12 @@ export async function workspaceTimeZone(userId: string, requested?: unknown, db:
     try {
       assertTimeZone(data.timezone);
       return { timeZone: data.timezone, source: 'workspace' };
-    } catch { /* fall through to UTC */ }
+    } catch { /* fall through to the workspace default */ }
   }
-  return { timeZone: 'UTC', source: 'UTC_fallback' };
+  // Dokkit is a New Zealand workspace. When the stored setting is missing or
+  // invalid, use the New Zealand time zone and say so, rather than silently
+  // reading dates in UTC.
+  return { timeZone: DEFAULT_WORKSPACE_TIME_ZONE, source: 'workspace_default' };
 }
 
 function rpcReject(error: { code?: string; message?: string } | null): never {
@@ -546,6 +551,211 @@ export async function readWeek(
   };
 }
 
+export async function setTaskDependency(
+  userId: string,
+  input: { taskId: string; dependsOnTaskId: string | null; expectedUpdatedAt: string; triggerCondition?: string | null },
+  db: DbClient = supabaseAdmin,
+) {
+  if (!validUuid(input.taskId)) reject('A valid taskId is required.');
+  if (input.dependsOnTaskId !== null && !validUuid(input.dependsOnTaskId)) reject('dependsOnTaskId must be a valid task id or null.');
+  if (input.dependsOnTaskId === input.taskId) reject('A task cannot depend on itself.');
+  if (!validTimestamp(input.expectedUpdatedAt)) reject('expectedUpdatedAt must be the Task updated_at value.');
+  if (input.triggerCondition !== undefined && input.triggerCondition !== null &&
+      (typeof input.triggerCondition !== 'string' || input.triggerCondition.length > 500)) reject('triggerCondition must be at most 500 characters or null.');
+  const task = await readOwnedTask(db, userId, input.taskId);
+  if (input.dependsOnTaskId) {
+    await readOwnedTask(db, userId, input.dependsOnTaskId);
+    // Refuse a dependency cycle: walk from the proposed dependency upwards.
+    let cursor: string | null = input.dependsOnTaskId;
+    for (let depth = 0; cursor && depth < 100; depth += 1) {
+      if (cursor === input.taskId) reject('That dependency would create a cycle.');
+      const lookup: { data: { depends_on_task_id?: string | null } | null; error: unknown } = await db.from('tasks')
+        .select('depends_on_task_id').eq('id', cursor).eq('user_id', userId).maybeSingle();
+      if (lookup.error) throw lookup.error;
+      const nextId = lookup.data?.depends_on_task_id;
+      cursor = typeof nextId === 'string' ? nextId : null;
+    }
+  }
+  const now = new Date().toISOString();
+  const patch: Record<string, unknown> = {
+    depends_on_task_id: input.dependsOnTaskId,
+    updated_at: now,
+    ...(input.triggerCondition !== undefined ? { trigger_condition: input.triggerCondition } : {}),
+  };
+  const { data: saved, error } = await db.from('tasks')
+    .update(patch)
+    .eq('id', input.taskId).eq('user_id', userId).eq('updated_at', input.expectedUpdatedAt)
+    .select('*').maybeSingle();
+  if (error) throw error;
+  if (!saved) reject('This Task changed since it was read. Refresh it before changing its dependency.');
+  return { task: saved, previousTask: task, verified: true };
+}
+
+export async function recordConstraint(
+  userId: string,
+  input: { requestId: string; text: string; triggerCondition?: string | null; surfaceDate?: string | null; jobId?: string | null },
+  db: DbClient = supabaseAdmin,
+) {
+  if (!validUuid(input.requestId)) reject('A valid requestId is required.');
+  const text = typeof input.text === 'string' ? input.text.trim() : '';
+  if (!text || text.length > 500) reject('Constraint text must contain 1–500 characters.');
+  const trigger = typeof input.triggerCondition === 'string' && input.triggerCondition.trim()
+    ? input.triggerCondition.trim().slice(0, 500)
+    : text;
+  if (input.surfaceDate !== undefined && input.surfaceDate !== null && !validDateValue(input.surfaceDate)) reject('surfaceDate must be YYYY-MM-DD or null.');
+  if (input.jobId !== undefined && input.jobId !== null && !validUuid(input.jobId)) reject('jobId must be a valid Job id or null.');
+  const { data: existing, error: existingError } = await db.from('tasks')
+    .select('*').eq('id', input.requestId).eq('user_id', userId).maybeSingle();
+  if (existingError) throw existingError;
+  if (existing) {
+    if (existing.user_id !== userId) reject('This requestId is already in use.');
+    return { task: existing, alreadyApplied: true, verified: true };
+  }
+  if (input.jobId) {
+    const { data: job, error: jobError } = await db.from('jobs').select('id').eq('id', input.jobId).eq('user_id', userId).maybeSingle();
+    if (jobError) throw jobError;
+    if (!job) reject('Job not found in this workspace.');
+  }
+  const { data: saved, error } = await db.from('tasks').insert({
+    id: input.requestId,
+    user_id: userId,
+    text,
+    info: text,
+    status: 'pending',
+    source: 'came_up',
+    estimate_mins: 0,
+    logged_mins: 0,
+    due_today: false,
+    order_index: 0,
+    surface_date: input.surfaceDate ?? null,
+    due_date: null,
+    intended_time: null,
+    location_text: null,
+    lat: null,
+    lng: null,
+    drive_mins_to_next: 0,
+    route_polyline: null,
+    job_id: input.jobId ?? null,
+    priority: 0,
+    original_input: text,
+    time_role: 'conditional',
+    trigger_condition: trigger,
+    depends_on_task_id: null,
+    created_via: 'claude',
+  }).select('*').single();
+  if (error) {
+    if (error.code === '23505') {
+      const { data: retry } = await db.from('tasks').select('*').eq('id', input.requestId).eq('user_id', userId).maybeSingle();
+      if (retry) return { task: retry, alreadyApplied: true, verified: true };
+    }
+    throw error;
+  }
+  return { task: saved, alreadyApplied: false, verified: true };
+}
+
+export async function createWait(
+  userId: string,
+  input: {
+    requestId: string;
+    title: string;
+    kind: 'quote' | 'email' | 'team_task' | 'meeting_ask' | 'other';
+    waitingOn: string;
+    sinceDate?: string | null;
+    followUpOn?: string | null;
+    followUpDefault?: 'task' | 'email' | 'message' | null;
+    note?: string | null;
+    sourceType?: 'job' | 'task' | 'meeting' | 'offer' | 'assignment' | 'other' | null;
+    sourceId?: string | null;
+    followUpTaskId?: string | null;
+  },
+  db: DbClient = supabaseAdmin,
+) {
+  if (!validUuid(input.requestId)) reject('A valid requestId is required.');
+  const title = typeof input.title === 'string' ? input.title.trim() : '';
+  const waitingOn = typeof input.waitingOn === 'string' ? input.waitingOn.trim() : '';
+  if (!title || title.length > 200) reject('Wait title must contain 1–200 characters.');
+  if (!['quote', 'email', 'team_task', 'meeting_ask', 'other'].includes(input.kind)) reject('Unsupported wait kind.');
+  if (!waitingOn || waitingOn.length > 200) reject('waitingOn must contain 1–200 characters.');
+  for (const [label, value] of [['sinceDate', input.sinceDate], ['followUpOn', input.followUpOn]] as const) {
+    if (value !== undefined && value !== null && !validDateValue(value)) reject(label + ' must be YYYY-MM-DD or null.');
+  }
+  if (input.followUpDefault !== undefined && input.followUpDefault !== null && !['task', 'email', 'message'].includes(input.followUpDefault)) reject('Unsupported followUpDefault.');
+  if (input.sourceType !== undefined && input.sourceType !== null && !['job', 'task', 'meeting', 'offer', 'assignment', 'other'].includes(input.sourceType)) reject('Unsupported sourceType.');
+  if (input.note !== undefined && input.note !== null && (typeof input.note !== 'string' || input.note.length > 1000)) reject('note must be at most 1000 characters.');
+  if (input.followUpTaskId) await readOwnedTask(db, userId, input.followUpTaskId);
+  if (input.sourceType && input.sourceType !== 'other' && input.sourceId) {
+    const table = input.sourceType === 'job' ? 'jobs' : input.sourceType === 'task' ? 'tasks' : input.sourceType === 'meeting' ? 'meetings' : null;
+    if (table) {
+      if (!validUuid(input.sourceId)) reject('sourceId must be a valid id for the source type.');
+      const { data: source, error: sourceError } = await db.from(table).select('id').eq('id', input.sourceId).eq('user_id', userId).maybeSingle();
+      if (sourceError) throw sourceError;
+      if (!source) reject('Source record not found in this workspace.');
+    }
+  }
+  const { data: existing, error: existingError } = await db.from('waiting_items')
+    .select('*').eq('id', input.requestId).eq('user_id', userId).maybeSingle();
+  if (existingError) throw existingError;
+  if (existing) return { wait: existing, alreadyApplied: true, verified: true };
+  const now = new Date().toISOString();
+  const { data: saved, error } = await db.from('waiting_items').insert({
+    id: input.requestId,
+    user_id: userId,
+    title,
+    kind: input.kind,
+    waiting_on: waitingOn,
+    since_date: input.sinceDate ?? null,
+    follow_up_on: input.followUpOn ?? null,
+    follow_up_default: input.followUpDefault ?? null,
+    note: input.note ?? null,
+    source_type: input.sourceType ?? null,
+    source_id: input.sourceId ?? null,
+    follow_up_task_id: input.followUpTaskId ?? null,
+    created_at: now,
+    updated_at: now,
+  }).select('*').single();
+  if (error) {
+    if (error.code === '23505') {
+      const { data: retry } = await db.from('waiting_items').select('*').eq('id', input.requestId).eq('user_id', userId).maybeSingle();
+      if (retry) return { wait: retry, alreadyApplied: true, verified: true };
+    }
+    throw error;
+  }
+  return { wait: saved, alreadyApplied: false, verified: true };
+}
+
+export async function resolveWait(
+  userId: string,
+  input: { waitId: string; expectedUpdatedAt: string; outcome?: 'accepted' | 'declined' | null; note?: string | null },
+  db: DbClient = supabaseAdmin,
+) {
+  if (!validUuid(input.waitId)) reject('A valid waitId is required.');
+  if (!validTimestamp(input.expectedUpdatedAt)) reject('expectedUpdatedAt must be the wait updated_at value.');
+  if (input.outcome !== undefined && input.outcome !== null && !['accepted', 'declined'].includes(input.outcome)) reject('outcome must be accepted, declined or null.');
+  if (input.note !== undefined && input.note !== null && (typeof input.note !== 'string' || input.note.length > 1000)) reject('note must be at most 1000 characters.');
+  const { data: current, error: readError } = await db.from('waiting_items').select('*')
+    .eq('id', input.waitId).eq('user_id', userId).maybeSingle();
+  if (readError) throw readError;
+  if (!current) reject('Wait not found in this workspace.');
+  if (current.closed_at || current.resolved_at) return { wait: current, resolved: true, alreadyApplied: true, verified: true };
+  const now = new Date().toISOString();
+  const patch: Record<string, unknown> = {
+    resolved_at: now,
+    closed_at: now,
+    closed_reason: 'owner_closed',
+    closed_evidence: { reason: 'owner_closed', at: now, ...(input.note ? { note: input.note } : {}) },
+    updated_at: now,
+    ...(input.outcome ? { outcome: input.outcome, outcome_at: now } : {}),
+  };
+  const { data: saved, error } = await db.from('waiting_items')
+    .update(patch)
+    .eq('id', input.waitId).eq('user_id', userId).eq('updated_at', input.expectedUpdatedAt)
+    .is('resolved_at', null).is('closed_at', null)
+    .select('*').maybeSingle();
+  if (error) throw error;
+  if (!saved) reject('This wait changed since it was read. Refresh it and try again.');
+  return { wait: saved, resolved: true, alreadyApplied: false, verified: true };
+}
+
 export async function listTrips(userId: string, input: { limit?: number } = {}, db: DbClient = supabaseAdmin) {
   const limit = input.limit ?? 50;
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) reject('limit must be an integer from 1 to 100.');
@@ -737,6 +947,22 @@ export async function suggestTaskReschedule(
   const todayWall = wallDateForInstant(now, zoneInfo.timeZone);
 
   const commitments: BusyInterval[] = [];
+  // Fixed-time Tasks are part of the day plan too. Keep the focus task out so
+  // a reschedule never clashes with itself, and skip conditional constraints.
+  for (const item of workspace.records.tasks as any[]) {
+    if (item.id === input.taskId || item.status === 'done') continue;
+    if (item.time_role === 'conditional' || item.time_role === 'deadline') continue;
+    if (!item.intended_time || !item.surface_date) continue;
+    const day = String(item.surface_date).slice(0, 10);
+    const clock = String(item.intended_time).slice(0, 5);
+    if (!/^\d{2}:\d{2}$/.test(clock)) continue;
+    const start = wallDateFromParts(day, clock);
+    const level = typeof item.estimate_mins === 'number' && Number.isFinite(item.estimate_mins) ? item.estimate_mins : 0;
+    const used = typeof item.logged_mins === 'number' && Number.isFinite(item.logged_mins) ? item.logged_mins : 0;
+    const mins = Math.max(0, level - used);
+    const end = new Date(start.getTime() + Math.max(mins, 1) * 60000);
+    commitments.push({ start, end, title: item.text?.trim() || 'Task', kind: 'block' });
+  }
   for (const meeting of workspace.records.meetings as any[]) {
     if (['cancelled', 'completed', 'no_show'].includes(meeting.status ?? 'scheduled')) continue;
     if (!meeting.start_time || !(Number(meeting.duration_mins) > 0)) continue;

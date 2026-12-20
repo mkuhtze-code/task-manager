@@ -517,27 +517,70 @@ function taskSimilarity(left: string, right: string): number {
   return overlap / Math.max(leftTokens.size, rightTokens.size);
 }
 
-function resolveExistingTask(
+type ExistingTaskMatch = {
+  taskId: string | null;
+  possibleMatch: CaptureProposalItem['possibleMatch'];
+};
+
+function jobsCompatible(jobId: string | null, taskJobId: string | null | undefined): boolean {
+  const existingJobId = taskJobId ?? null;
+  // Same job is certain. Both absent is allowed only on a very strong text match.
+  // One job present and one absent, or two different jobs, is never certain.
+  return jobId === existingJobId;
+}
+
+function matchForProposal(
   proposal: CaptureProposalItem,
   jobId: string | null,
   context: CaptureGraphContext,
-): string | null {
-  if (proposal.existingTaskId) return proposal.existingTaskId;
-
+): ExistingTaskMatch {
   const localSource = proposal.sourceText?.trim() || proposal.summary;
   const evidenceText = proposalLocalSource(localSource, proposal.summary);
-  const candidates = context.tasks
-    .filter((task) => !['done', 'completed', 'closed'].includes(task.status))
+  const openTasks = context.tasks.filter((task) => !['done', 'completed', 'closed'].includes(task.status));
+  const texts = [proposal.summary, localSource, evidenceText];
+
+  const describe = (task: CaptureGraphTask, similarity: number, reason: NonNullable<CaptureProposalItem['possibleMatch']>['reason']) => ({
+    taskId: task.id,
+    text: task.text,
+    similarity: Math.round(similarity * 100) / 100,
+    jobId: task.jobId ?? null,
+    reason,
+  });
+
+  // A prefilled ID is a hint, not evidence. Keep it only when the same open
+  // task is still a strong text match with a compatible Job.
+  if (proposal.existingTaskId) {
+    const prefilled = openTasks.find((task) => task.id === proposal.existingTaskId);
+    if (prefilled) {
+      const similarity = Math.max(...texts.map((text) => taskSimilarity(text, prefilled.text)));
+      const sameText = similarity >= 0.8;
+      if (sameText && jobsCompatible(jobId, prefilled.jobId)) {
+        return { taskId: prefilled.id, possibleMatch: null };
+      }
+      return {
+        taskId: null,
+        possibleMatch: describe(
+          prefilled,
+          similarity,
+          sameText ? 'similar_text_different_job' : 'prefilled_mismatch',
+        ),
+      };
+    }
+    // Missing, closed or foreign target: fall through to normal conservative matching.
+  }
+
+  const candidates = openTasks
     .map((task) => {
-      const texts = [proposal.summary, localSource, evidenceText];
       const similarity = Math.max(...texts.map((text) => taskSimilarity(text, task.text)));
-      const sameJob = !!jobId && !!task.jobId && jobId === task.jobId;
+      const sameJob = jobsCompatible(jobId, task.jobId);
+      const exactText = normalize(proposal.summary) === normalize(task.text) ||
+        normalize(localSource) === normalize(task.text);
       // When the act and the task are on the same Job, an act that names the
       // same object in fewer words ("Albany materials order") is the same work
       // as the fuller existing task ("Finish the materials order for the
       // Albany job"). Require at least two shared meaningful words.
       let contained = false;
-      if (sameJob) {
+      if (sameJob && !!jobId) {
         contained = texts.some((text) => {
           const actTokens = taskTokens(text);
           const existingTokens = taskTokens(task.text);
@@ -546,21 +589,46 @@ function resolveExistingTask(
           return overlap >= 2 && (overlap === actTokens.size || overlap === existingTokens.size);
         });
       }
+      const exactDifferentJob = exactText && !sameJob;
       return {
         task,
         similarity,
         contained,
+        sameJob,
+        exactText,
+        exactDifferentJob,
         score: contained ? 0.9 : similarity + (sameJob && similarity >= 0.8 ? 0.1 : 0),
       };
-    })
-    .filter((candidate) => candidate.similarity >= 0.8 || candidate.contained)
-    .sort((left, right) => right.score - left.score);
+    });
 
-  if (!candidates.length) return null;
-  if (candidates.length > 1 && candidates[0].score - candidates[1].score < 0.08) {
-    return null;
+  const mergeable = candidates
+    .filter((candidate) => candidate.sameJob && (candidate.similarity >= 0.8 || candidate.contained))
+    .sort((left, right) => right.score - left.score);
+  if (mergeable.length > 0) {
+    if (mergeable.length > 1 && mergeable[0].score - mergeable[1].score < 0.08) {
+      return { taskId: null, possibleMatch: null };
+    }
+    return { taskId: mergeable[0].task.id, possibleMatch: null };
   }
-  return candidates[0].task.id;
+
+  // No certain match. Keep the create and show the closest possible match
+  // instead of modifying an unrelated existing record.
+  const near = candidates
+    .filter((candidate) => candidate.exactDifferentJob || candidate.contained || candidate.similarity >= 0.45)
+    .sort((left, right) => right.similarity - left.similarity || right.score - left.score);
+  if (!near.length) return { taskId: null, possibleMatch: null };
+  const best = near[0];
+  const bestSame = near.filter((candidate) => Math.abs(candidate.similarity - best.similarity) < 0.001);
+  if (bestSame.length > 1) return { taskId: null, possibleMatch: null };
+  const differentJob = !best.sameJob;
+  return {
+    taskId: null,
+    possibleMatch: describe(
+      best.task,
+      best.similarity,
+      differentJob ? 'similar_text_different_job' : 'similar_text',
+    ),
+  };
 }
 
 /**
@@ -582,7 +650,8 @@ export function resolveCaptureProposals(
         : null;
     const jobId = jobMatch.id ?? focusedJobId;
     const locationText = resolvePlace(proposal, input.context, input.rawText);
-    const existingTaskId = resolveExistingTask(proposal, jobId, input.context);
+    const existingMatch = matchForProposal(proposal, jobId, input.context);
+    const existingTaskId = existingMatch.taskId;
     const resolved: CaptureProposalItem = { ...proposal };
 
     // Replace stale or utterance-wide IDs unless the proposal-local resolver
@@ -602,11 +671,21 @@ export function resolveCaptureProposals(
       }
     }
     if (!proposal.locationText && locationText) resolved.locationText = locationText;
-    if (!proposal.existingTaskId && existingTaskId) resolved.existingTaskId = existingTaskId;
+    if (existingTaskId) {
+      resolved.existingTaskId = existingTaskId;
+    } else if (proposal.existingTaskId) {
+      // A prefilled target that did not pass the conservative check is a new task.
+      resolved.existingTaskId = null;
+    }
+    if (existingMatch.possibleMatch) {
+      resolved.possibleMatch = existingMatch.possibleMatch;
+    } else if (proposal.possibleMatch) {
+      resolved.possibleMatch = proposal.possibleMatch;
+    }
 
     // C4 never invents link semantics. An unresolved update is a create; a
     // pre-existing link operation remains a link for C3's explicit skip path.
-    resolved.operation = (proposal.existingTaskId || existingTaskId)
+    resolved.operation = existingTaskId
       ? 'update'
       : proposal.operation === 'link' ? 'link' : 'create';
 
@@ -620,6 +699,7 @@ export function resolveCaptureProposals(
       jobId: resolved.jobId ?? null,
       locationText: resolved.locationText ?? null,
       existingTaskId: resolved.existingTaskId ?? null,
+      possibleMatchTaskId: resolved.possibleMatch?.taskId ?? null,
       surfaceDate: resolved.surfaceDate ?? null,
       dueDate: resolved.dueDate ?? null,
       estimateMins: resolved.estimateMins ?? null,
@@ -629,6 +709,7 @@ export function resolveCaptureProposals(
       (resolved.jobId ?? null) !== (proposal.jobId ?? null) ||
       (resolved.locationText ?? null) !== (proposal.locationText ?? null) ||
       (resolved.existingTaskId ?? null) !== (proposal.existingTaskId ?? null) ||
+      (resolved.possibleMatch?.taskId ?? null) !== (proposal.possibleMatch?.taskId ?? null) ||
       (resolved.surfaceDate ?? null) !== (proposal.surfaceDate ?? null) ||
       (resolved.dueDate ?? null) !== (proposal.dueDate ?? null) ||
       (resolved.estimateMins ?? null) !== (proposal.estimateMins ?? null) ||

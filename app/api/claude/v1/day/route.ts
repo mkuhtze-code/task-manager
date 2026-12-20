@@ -512,6 +512,7 @@ export async function GET(request: NextRequest) {
       deadlineTime,
       period,
       timeRole: task.time_role ?? null,
+      triggerCondition: task.trigger_condition ?? null,
       surfaceDate,
       isCarriedForward,
       isOverdue: Boolean(task.due_date && task.due_date.slice(0, 10) < day),
@@ -525,6 +526,18 @@ export async function GET(request: NextRequest) {
       place: task.location_text ?? null,
     };
   });
+
+  const constraints = openWork
+    .filter((task) => task.timeRole === 'conditional' || (typeof task.triggerCondition === 'string' && task.triggerCondition.trim().length > 0))
+    .map((task) => ({
+      id: task.id,
+      title: task.title,
+      triggerCondition: task.triggerCondition,
+      timeRole: task.timeRole,
+      status: task.status,
+      surfaceDate: task.surfaceDate,
+      job: task.job,
+    }));
 
   const jobsSummary = jobs.map((job) => {
     const jobTasks = plannerSourceTasks.filter((task) => task.job_id === job.id);
@@ -685,6 +698,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     whatNext,
     waitingOn,
+    constraints,
     schemaVersion: 1,
     authority: 'read_only',
     day,

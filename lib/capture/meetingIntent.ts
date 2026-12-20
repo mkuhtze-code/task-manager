@@ -103,6 +103,7 @@ export function detectCaptureMeetingFields(
   const siteVisit = rest.match(/^(?:site\s+visit)\b([\s\S]*)$/i);
   const catchUp = rest.match(/^catch\s+up\s+with\s+([\s\S]+)$/i);
   const meetWith = rest.match(/^meet(?:ing)?\s+with\s+([\s\S]+)$/i);
+  const genericMeeting = rest.match(/^meeting\b([\s\S]*)$/i);
   const callLike = rest.match(/^(call|ring|phone)\s+([\s\S]+)$/i);
   const seePerson = rest.match(/^see\s+([\s\S]+)$/i);
   const appointment = rest.match(/^(?:(.+?)\s+)?appointment\b([\s\S]*)$/i) ?? rest.match(/\bappointment\b([\s\S]*)$/i);
@@ -130,6 +131,12 @@ export function detectCaptureMeetingFields(
     const role = meetingRest.match(/^(?:the\s+)?(client|customer)\b/i)?.[1] ?? null;
     person = personAfter(meetWith[1], true) ?? role;
     title = role ? `${titleCase(role)} meeting` : 'Meet with' + (person ? ` ${person}` : '');
+  } else if (genericMeeting) {
+    kind = 'meeting';
+    const tail = genericMeeting[1] ?? '';
+    const withPerson = tail.match(/\bwith\s+([\s\S]+)$/i);
+    person = withPerson ? personAfter(withPerson[1], true) : null;
+    title = person ? `Meeting with ${person}` : 'Meeting';
   } else if (callLike) {
     kind = 'call';
     person = personAfter(callLike[2]);
@@ -184,6 +191,16 @@ export function detectCaptureMeetingFields(
   const parsed = parseThought(original, today);
   let date = options?.date ?? parsed.date ?? null;
   let time = options?.time ?? parsed.time?.label ?? null;
+  if (!time) {
+    // A bare generic meeting ("Meeting at 10:30") may not be picked up by the
+    // general thought parser; read the explicit clock next to "at".
+    const clockMatch = original.match(/\bat\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i)
+      ?? original.match(/\b(\d{1,2}):(\d{2})\s*(am|pm)?\b/i);
+    if (clockMatch) {
+      time = parseClockText(`${clockMatch[1]}${clockMatch[2] ? ':' + clockMatch[2] : ''}${clockMatch[3] ?? ''}`)?.label
+        ?? `${clockMatch[1].padStart(2, '0')}:${clockMatch[2] ?? '00'}`;
+    }
+  }
   if (time && !options?.time) {
     time = parseClockText(time)?.label ?? time;
   }
@@ -200,9 +217,10 @@ export function applyCaptureMeetingProposals(
   proposals: CaptureProposalItem[],
   rawText: string,
   todayIso?: string,
+  includeUncovered = true,
 ): CaptureProposalItem[] {
   if (!proposals.length) return proposals;
-  return proposals.map((proposal) => {
+  const mapped = proposals.map((proposal) => {
     if (proposal.operation !== 'create' || proposal.blocked || proposal.subtaskParentTaskId) return proposal;
     const source = proposal.sourceText || (proposals.length === 1 ? rawText : proposal.summary);
     const options = {
@@ -241,4 +259,44 @@ export function applyCaptureMeetingProposals(
       },
     };
   });
+
+  if (!includeUncovered) return mapped;
+
+  // A clear meeting sentence that the speech projection dropped completely
+  // is still kept as a meeting proposal rather than silently lost.
+  const normalize = (value: string) => value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const covered = mapped.map((proposal) => normalize(proposal.sourceText ?? proposal.summary)).filter(Boolean);
+  const rawSentences = rawText.split(/(?<=[.!?…])\s+|\r?\n+/).map((value) => value.trim()).filter(Boolean);
+  const extras: CaptureProposalItem[] = [];
+  rawSentences.forEach((sentence, index) => {
+    const key = normalize(sentence);
+    if (!key || covered.some((text) => text === key || text.includes(key) || key.includes(text))) return;
+    // Only scan sentences that explicitly name a meeting-like commitment, so
+    // ordinary call actions are never duplicated by learned-word rewrites.
+    if (!/\b(?:meeting|appointment|inspection|viewing|site\s+visit|catch\s+up|booking|event)\b/i.test(sentence)) return;
+    const found = detectCaptureMeetingFields(sentence, { todayIso });
+    if (!found) return;
+    extras.push({
+      proposalId: `capture-meeting-${index}-${sentence.toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}`,
+      operation: 'create',
+      summary: found.title,
+      sourceText: sentence,
+      surfaceDate: null,
+      dueDate: found.date,
+      intendedTime: found.time,
+      timeRole: found.meetingKind === 'call' ? 'act' : 'event',
+      meetingKind: found.meetingKind,
+      meetingPerson: found.meetingPerson,
+      meetingAbout: found.meetingAbout,
+      locationText: found.location ?? null,
+      estimateMins: meetingDurationMins(sentence),
+      blocked: false,
+      blockReason: null,
+      selected: true,
+      status: 'pending',
+      reason: 'meeting_intent',
+      legacyFields: { kind: 'meeting', meetingKind: found.meetingKind, actionConfidence: 'high' },
+    });
+  });
+  return [...mapped, ...extras];
 }

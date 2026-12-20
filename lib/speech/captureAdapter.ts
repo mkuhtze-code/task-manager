@@ -161,7 +161,7 @@ function proposalsFrom(
       const resolvedConditionRaw = conditionRaw && resolvedPerson?.resolvedTo
         ? conditionRaw.replace(new RegExp('\\b' + resolvedPerson.pronoun + '\\b', 'i'), resolvedPerson.resolvedTo)
         : conditionRaw;
-      const summary = ad.proposedSummary ?? act?.rawSpan?.slice(0, 100) ?? '';
+      const summary = ad.proposedSummary ?? act?.rawSpan?.slice(0, 500) ?? '';
       const objectText = act?.objectText;
       // The proposal summary is already the user-facing composed label. Keep
       // objectText only when it adds information instead of repeating that label.

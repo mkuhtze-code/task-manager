@@ -92,14 +92,25 @@ describe('what-next day scenario table', () => {
       expectHasSuggestion: true,
     },
     {
-      name: 'late evening stays quiet',
+      name: 'late evening stays quiet without saying nothing is planned',
       input: {
         tasks: [task({ due_date: MON })],
         commitments: [],
         now: dateAt(MON, 21),
       },
       expectNext: null,
-      expectMessage: /Nothing else planned for today\./,
+      expectMessage: /Work time is over for today\./,
+      expectHasSuggestion: false,
+    },
+    {
+      name: 'non-workday keeps open work visible in the wording',
+      input: {
+        tasks: [task({ surface_date: '2026-12-20', due_date: '2026-12-20' })],
+        commitments: [],
+        now: dateAt('2026-12-20', 10),
+      },
+      expectNext: null,
+      expectMessage: /Today is not a work day\./,
       expectHasSuggestion: false,
     },
     {
@@ -147,6 +158,23 @@ describe('reschedule target uses the shared NZ date parser', () => {
     const target = parseRescheduleTarget(phrase, WED);
     expect(target.kind).toBe(kind);
     expect(target.date).toBe(date);
+  });
+
+  it('reads a named part of the day into a preferred window', () => {
+    const morning = parseRescheduleTarget('push to tomorrow morning', WED);
+    expect(morning.date).toBe('2026-12-17');
+    expect(morning.preferredWindow).toMatchObject({ label: 'morning', startMins: 6 * 60, endMins: 12 * 60 });
+    const afternoon = parseRescheduleTarget('move to tomorrow afternoon', WED);
+    expect(afternoon.preferredWindow).toMatchObject({ label: 'afternoon', startMins: 12 * 60, endMins: 17 * 60 });
+  });
+
+  it('reads an explicit clock time', () => {
+    const target = parseRescheduleTarget('move to tomorrow at 9am', WED);
+    expect(target.date).toBe('2026-12-17');
+    expect(target.preferredTime).toBe('09:00');
+    expect(target.preferredWindow).toMatchObject({ label: 'exact', startMins: 9 * 60, endMins: 9 * 60 });
+    const afternoonClock = parseRescheduleTarget('push to tomorrow at 2:30pm', WED);
+    expect(afternoonClock.preferredTime).toBe('14:30');
   });
 });
 
@@ -272,6 +300,58 @@ describe('reschedule scenario table', () => {
     expect(result.understood).toBe(false);
     expect(result.proposedDate).toBeNull();
     expect(result.message).toBe('No date picked. Say the day to move it.');
+  });
+
+  it('push to tomorrow morning uses the morning window and avoids earlier bookings', () => {
+    const result = suggestReschedule({
+      task: { id: 't1', text: 'Quote Henderson', estimate_mins: 30 },
+      phrase: 'push to tomorrow morning',
+      now: dateAt(MON, 9),
+      workStartMins: 8 * 60,
+      workEndMins: 16 * 60,
+      commitments: [{ start: dateAt(TUE, 8), end: dateAt(TUE, 9), title: 'Early call' }],
+    });
+    expect(result.ok).toBe(true);
+    expect(result.proposedDate).toBe(TUE);
+    expect(result.proposedTime).toBe('09:00');
+    expect(result.clash).toBe(false);
+  });
+
+  it('push to tomorrow afternoon skips a midday booking instead of ignoring the day plan', () => {
+    const result = suggestReschedule({
+      task: { id: 't1', text: 'Quote Henderson', estimate_mins: 45 },
+      phrase: 'push to tomorrow afternoon',
+      now: dateAt(MON, 9),
+      workStartMins: 8 * 60,
+      workEndMins: 16 * 60,
+      commitments: [{ start: dateAt(TUE, 12), end: dateAt(TUE, 15), title: 'Site meeting' }],
+    });
+    expect(result.ok).toBe(true);
+    expect(result.proposedDate).toBe(TUE);
+    expect(result.proposedTime).toBe('15:00');
+    expect(result.clash).toBe(false);
+  });
+
+  it('explicit clock time is respected and a clash is named', () => {
+    const free = suggestReschedule({
+      task: { id: 't1', text: 'Quote Henderson', estimate_mins: 30 },
+      phrase: 'move to tomorrow at 9am',
+      now: dateAt(MON, 9),
+    });
+    expect(free.ok).toBe(true);
+    expect(free.proposedDate).toBe(TUE);
+    expect(free.proposedTime).toBe('09:00');
+
+    const clash = suggestReschedule({
+      task: { id: 't1', text: 'Quote Henderson', estimate_mins: 30 },
+      phrase: 'move to tomorrow at 9am',
+      now: dateAt(MON, 9),
+      commitments: [{ start: dateAt(TUE, 9), end: dateAt(TUE, 10), title: 'Supplier call' }],
+    });
+    expect(clash.ok).toBe(false);
+    expect(clash.clash).toBe(true);
+    expect(clash.clashWith).toEqual(['Supplier call']);
+    expect(clash.proposedTime).toBe('09:00');
   });
 
   it('unknown estimate gives a date only, with no invented effort or clock', () => {

@@ -47,6 +47,31 @@ export async function POST(request: Request) {
   if (Object.keys(body).some((key) => !['sourceAt','sourceDate','change'].includes(key)) ||
       !body.change || typeof body.change !== 'object' || Array.isArray(body.change)) return NextResponse.json({ error: 'A source date or instant and fixed commitment change are required.' }, { status: 400 });
   const change = body.change as Record<string, unknown>;
+  // Accept common agent aliases and clock forms for the moved commitment.
+  if (change.targetId === undefined) {
+    const alias = change.taskId ?? change.meetingId ?? change.commitmentId ?? change.id;
+    if (typeof alias === 'string' && alias.trim()) change.targetId = alias.trim();
+    delete change.taskId; delete change.meetingId; delete change.commitmentId; delete change.id;
+  }
+  if (change.startMinute === undefined && typeof change.startTime === 'string') change.startMinute = change.startTime;
+  delete change.startTime;
+  if (typeof change.startMinute === 'string') {
+    const text = change.startMinute.trim().toLowerCase();
+    const clock = text.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/);
+    if (clock) {
+      let hour = Number(clock[1]);
+      const minute = clock[2] === undefined ? 0 : Number(clock[2]);
+      if (clock[3] === 'pm' && hour < 12) hour += 12;
+      if (clock[3] === 'am' && hour === 12) hour = 0;
+      if (hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59 && (clock[3] || clock[2] !== undefined)) {
+        change.startMinute = hour * 60 + minute;
+      } else if (!clock[3] && clock[2] === undefined && /^\d{1,4}$/.test(text)) change.startMinute = Number(text);
+    } else if (/^\d{1,4}$/.test(text)) change.startMinute = Number(text);
+  }
+  if (body.sourceDate === undefined && typeof change.sourceDate === 'string') {
+    body.sourceDate = change.sourceDate;
+    delete change.sourceDate;
+  }
   if (Object.keys(change).some((key) => !['targetId','startAt','targetDate','startMinute','durationMins','title','place'].includes(key)) ||
       typeof change.targetId !== 'string' || !/^[0-9a-f-]{36}$/i.test(change.targetId) ||
       (change.durationMins !== undefined && change.durationMins !== null && (!Number.isInteger(change.durationMins) || Number(change.durationMins) < 0 || Number(change.durationMins) > 1440)) ||
@@ -98,10 +123,28 @@ export async function POST(request: Request) {
     }
     const source = await readAssessment(request, sourceDate, machineAuth.ok);
     if (!source.response.ok || !source.data.assessment) return NextResponse.json({ error: 'The source day assessment could not be read.' }, { status: source.response.status || 503 });
+    const targetId = change.targetId as string;
+    // A non-fixed task (no stored clock time) is not in the transition sequence.
+    // It can still be previewed as a move because the destination time is explicit.
+    const sourceOpenWork = Array.isArray((source.data as Record<string, unknown>).openWork)
+      ? (source.data as { openWork: Array<Record<string, any>> }).openWork
+      : [];
+    const fallbackTask = source.data.assessment.sequence.some((item: { id: string }) => item.id === targetId)
+      ? null
+      : sourceOpenWork.find((task) => task.id === targetId && !['done', 'completed', 'closed'].includes(String(task.status))) ?? null;
+    const fallbackMoved = fallbackTask ? {
+      id: targetId,
+      kind: 'task' as const,
+      title: String(fallbackTask.title ?? fallbackTask.text ?? 'Task'),
+      startMinute: typeof fallbackTask.intendedTime === 'string' ? (() => { const [h, m] = fallbackTask.intendedTime.split(':').map(Number); return h * 60 + m; })() : startMinute,
+      durationMins: typeof fallbackTask.durationKnown === 'boolean' && fallbackTask.durationKnown && typeof fallbackTask.remainingEstimateMins === 'number' ? fallbackTask.remainingEstimateMins : null,
+      jobContext: fallbackTask.job ?? null,
+      place: typeof fallbackTask.place === 'string' ? fallbackTask.place : null,
+    } : null;
     return NextResponse.json(previewWorkspaceDayTransfer(source.data.assessment, destination.data.assessment, {
-      targetId: change.targetId, startMinute, durationMins,
+      targetId, startMinute, durationMins,
       title: change.title as string | undefined, place: change.place as string | null | undefined,
-    }), { headers: { 'Cache-Control': 'private, no-store' } });
+    }, fallbackMoved), { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'The transfer could not be assessed.' }, { status: 400 });
   }
