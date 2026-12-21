@@ -61,6 +61,15 @@ export type DayDialData = {
   travelLabel?: string | null;
   hasRoute?: boolean;
   driveBlocks?: DayDialDriveBlock[];
+  /** Work that is blocked until another task or trigger is done. */
+  waiting?: DayDialWaitingItem[];
+};
+
+export type DayDialWaitingItem = {
+  id: string;
+  title: string;
+  blockedBy: string | null;
+  trigger: string | null;
 };
 
 export type DayDialSegmentKind = 'work' | 'meeting' | 'calendar' | 'travel' | 'drive' | 'free';

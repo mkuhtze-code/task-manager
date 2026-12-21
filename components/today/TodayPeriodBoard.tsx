@@ -49,6 +49,7 @@ type Props = {
   eventTravel?: Record<string, EventTravelSummary>;
   liveDayPlan?: LiveDayPlan;
   nextWork?: NextWorkProjection | null;
+  taskWaits?: Record<string, import('@/lib/intelligence/waitingOn').TaskWaitStatus>;
   onNotThisOne?: (taskId: string) => Promise<NextOrderActionResult>;
   onMoveTaskRank?: (taskId: string, direction: 'earlier' | 'later') => Promise<NextOrderActionResult>;
   onMoveTaskPeriod?: (taskId: string, period: PeriodId) => Promise<boolean>;
@@ -94,7 +95,7 @@ const clockLabel = (value: string, timeLabel?: string) => {
   return fmtClock(`${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`);
 };
 
-export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWorkHours = false, isDesktop, landscape = false, rowProps, commitments = [], eventTravel = {}, liveDayPlan, nextWork, onNotThisOne, onMoveTaskRank, onMoveTaskPeriod, onEditCommitment, onCapture, captureOpen = false, isLoading = false, onCarry, onDismissMetadata, focusTaskId = null }: Props) {
+export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWorkHours = false, isDesktop, landscape = false, rowProps, commitments = [], eventTravel = {}, liveDayPlan, nextWork, taskWaits = {}, onNotThisOne, onMoveTaskRank, onMoveTaskPeriod, onEditCommitment, onCapture, captureOpen = false, isLoading = false, onCarry, onDismissMetadata, focusTaskId = null }: Props) {
   const viewedDate = localDateStr(new Date());
   const belongsOnViewedDay = (row: TodayTaskRowModel) => !row.task.surface_date || row.task.surface_date.slice(0, 10) <= viewedDate;
   const allDayWorkRows = useMemo(() => rowProps.rows.filter((row) => belongsOnViewedDay(row) && isDayAnchorWorkRow(row)), [rowProps.rows, viewedDate]);
@@ -163,6 +164,18 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
     isPushedTaskWaiting(task) ? <span className="today-period-board__new-flag">NEW</span> : null;
   const waitingFlag = (task: Task) =>
     isPushedTaskWaiting(task) ? <span className="today-period-board__waiting-flag">Waiting for accept</span> : null;
+  const waitingForLabel = (task: Task) => {
+    const waitStatus = taskWaits[task.id];
+    if (waitStatus?.open) return `Waiting on ${waitStatus.open.waitingOn}`;
+    if (!isWaitingForTrigger(task)) {
+      return waitStatus?.closed ? `Wait: ${waitStatus.closed.reasonLine}` : null;
+    }
+    const blocker = task.depends_on_task_id
+      ? rowProps.rows.find((candidate) => candidate.task.id === task.depends_on_task_id)?.task.text.trim()
+      : null;
+    if (blocker) return `Waiting for ${blocker}`;
+    return task.trigger_condition?.trim() ? `Waiting for: ${task.trigger_condition.trim()}` : 'Waiting for a trigger';
+  };
   const acceptPushedButton = (task: Task) =>
     isPushedTaskWaiting(task) ? (
       <button
@@ -544,8 +557,8 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                     ) ?? nextWhyItems[0] ?? null;
                     const nextChipWhy = nextWhyItems.filter((item) => item !== nextLeadWhy);
                     const arrival = arrivalLabel(row.task.id, Boolean(row.task.location_text));
-                    const metadata = [taskTimeLabel(row), row.jobLabel, taskDuration(row), row.task.location_text, arrival].filter(Boolean);
-                    const nextMetadata = [row.jobLabel, taskDuration(row), row.task.location_text, arrival].filter(Boolean);
+                    const metadata = [waitingForLabel(row.task), taskTimeLabel(row), row.jobLabel, taskDuration(row), row.task.location_text, arrival].filter(Boolean);
+                    const nextMetadata = [waitingForLabel(row.task), row.jobLabel, taskDuration(row), row.task.location_text, arrival].filter(Boolean);
                     const duplicateOfIds = liveDayPlan?.byId[row.task.id]?.duplicateOfIds ?? [];
                     const duplicateTitles = duplicateOfIds
                       .map((id) => rowProps.rows.find((candidate) => candidate.task.id === id)?.task.text)
@@ -657,7 +670,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                 .filter((value, index, values) => values.findIndex((candidate) => candidate.toLocaleLowerCase() === value.toLocaleLowerCase()) === index)
                 .filter((value) => !row.task.text.toLocaleLowerCase().includes(value.toLocaleLowerCase()));
               const nextAfter = row.nextEvidence?.nextAfterLabel;
-              const meta = [...facets, taskDuration(row), nextAfter ? `Next: ${nextAfter}` : null].filter(Boolean).join(' · ');
+              const meta = [waitingForLabel(row.task), ...facets, taskDuration(row), nextAfter ? `Next: ${nextAfter}` : null].filter(Boolean).join(' · ');
               const label = (row.task.estimate_mins ?? 0) >= 420 ? 'All-day' : 'Long-block';
               return (
               <Fragment key={row.task.id}>
@@ -857,7 +870,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                   onClick={() => openTask(row.task.id)}
                 >
                   <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
-                  <span className="today-period-board__task-copy"><strong>{newFlag(row.task)}{row.nextEvidence?.isNext ? <span className="today-period-board__next-flag">NEXT</span> : null}{row.task.text}</strong><small>{waitingFlag(row.task)}{isPushedTaskWaiting(row.task) ? ' · ' : ''}{[row.jobLabel, taskDuration(row), row.task.location_text, liveDayPlan?.byId[row.task.id]?.reason, row.nextEvidence?.nextAfterLabel ? `Next: ${row.nextEvidence.nextAfterLabel}` : null, row.nextEvidence?.isNext ? [row.nextEvidence.windowLabel, ...row.nextEvidence.why].filter(Boolean).join(' · ') : null].filter(Boolean).join(' · ')}</small></span>
+                  <span className="today-period-board__task-copy"><strong>{newFlag(row.task)}{row.nextEvidence?.isNext ? <span className="today-period-board__next-flag">NEXT</span> : null}{row.task.text}</strong><small>{waitingFlag(row.task)}{isPushedTaskWaiting(row.task) ? ' · ' : ''}{[waitingForLabel(row.task), row.jobLabel, taskDuration(row), row.task.location_text, liveDayPlan?.byId[row.task.id]?.reason, row.nextEvidence?.nextAfterLabel ? `Next: ${row.nextEvidence.nextAfterLabel}` : null, row.nextEvidence?.isNext ? [row.nextEvidence.windowLabel, ...row.nextEvidence.why].filter(Boolean).join(' · ') : null].filter(Boolean).join(' · ')}</small></span>
                   <span className="today-period-board__task-chevron" aria-hidden="true">›</span>
                 </button>
                 {quickRowActions(row.task)}
@@ -990,6 +1003,11 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
               <div><span>JOB</span><strong>{selected?.jobLabel && actions.job_id ? <Link href={`/jobs/${actions.job_id}`}>{selected.jobLabel}</Link> : selected?.jobLabel || 'No job link'}</strong></div>
               <div><span>PLACE</span><strong>{actions.location_text || 'No place set'}</strong></div>
               <div><span>MINUTES</span><strong>{selected ? taskDuration(selected) : 'Unknown'}</strong></div>
+              {taskWaits[actions.id]?.open ? (
+                <div data-testid="today-task-wait"><span>WAITING ON</span><strong>{taskWaits[actions.id].open!.waitingOn} · {taskWaits[actions.id].open!.title}</strong></div>
+              ) : taskWaits[actions.id]?.closed ? (
+                <div data-testid="today-task-wait"><span>WAIT ANSWER</span><strong>{taskWaits[actions.id].closed!.reasonLine}{taskWaits[actions.id].closed!.unblocked ? ` · ${taskWaits[actions.id].closed!.unblocked}` : ''}</strong></div>
+              ) : null}
             </section>
             {actionEvidence ? (
               <p className="today-period-board__next-evidence" data-testid="today-task-next-evidence">
@@ -1052,7 +1070,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                 Possible duplicate of {actionDuplicateTitles.map((text) => `“${text}”`).join(' and ')}. Check both before you start.
               </p>
             ) : null}
-            {actions.trigger_condition && actionsWaiting ? <p className="today-period-board__trigger">Waiting for: {actions.trigger_condition}</p> : null}
+            {actionsWaiting ? <p className="today-period-board__trigger">{waitingForLabel(actions) ?? (actions.trigger_condition ? `Waiting for: ${actions.trigger_condition}` : 'Waiting for a trigger')}{actions.trigger_condition && waitingForLabel(actions)?.startsWith('Waiting for ') && !waitingForLabel(actions)?.includes(actions.trigger_condition) ? ` · ${actions.trigger_condition}` : ''}</p> : null}
             <div className="today-task-sheet__actions">
               <div className="today-task-sheet__primary">
                 {actions.status === 'active' ? <button className="is-primary" type="button" onClick={() => runSheetAction(() => rowProps.onStop(actions.id))}>Stop timer</button> : actions.status !== 'done' ? <button className="is-primary" type="button" onClick={() => runSheetAction(() => rowProps.onComplete(actions.id))}>Mark as done</button> : <div className="today-task-sheet__completed" role="status">Completed</div>}

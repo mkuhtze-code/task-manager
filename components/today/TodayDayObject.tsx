@@ -10,6 +10,7 @@ import type { EventTravelSummary } from '@/lib/mobility/eventTravel';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
 import type { Task } from '@/lib/taskTypes';
 import type { NextOrderActionResult, NextWorkProjection } from '@/lib/nextTaskRules';
+import type { TaskWaitStatus } from '@/lib/intelligence/waitingOn';
 
 
 const isInternalTaskDrag = (types: readonly string[]) => types.includes('application/x-dokkit-task');
@@ -45,6 +46,7 @@ type TodayDayObjectProps = {
   eventTravel?: Record<string, EventTravelSummary>;
   liveDayPlan?: LiveDayPlan;
   nextWork?: NextWorkProjection | null;
+  taskWaits?: Record<string, TaskWaitStatus>;
   onNotThisOne?: (taskId: string) => Promise<NextOrderActionResult>;
   onMoveTaskRank?: (taskId: string, direction: 'earlier' | 'later') => Promise<NextOrderActionResult>;
   onEmailDrop?: (email: DroppedEmail) => void;
@@ -67,6 +69,7 @@ export function TodayDayObject({
   commitments = [],
   liveDayPlan,
   nextWork,
+  taskWaits,
   onNotThisOne,
   onMoveTaskRank,
   onEmailDrop,
@@ -155,6 +158,7 @@ export function TodayDayObject({
           eventTravel={eventTravel}
           liveDayPlan={liveDayPlan}
           nextWork={nextWork}
+          taskWaits={taskWaits}
           onNotThisOne={onNotThisOne}
           onMoveTaskRank={onMoveTaskRank}
           onMoveTaskPeriod={onMoveTaskPeriod}

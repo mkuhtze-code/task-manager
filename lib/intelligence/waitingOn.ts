@@ -501,6 +501,39 @@ export type WaitingClosedItem = {
   line: string;
 };
 
+export type TaskWaitStatus = {
+  open?: { id: string; waitingOn: string; title: string };
+  closed?: { id: string; reasonLine: string; unblocked: string | null };
+};
+
+/**
+ * Project open and closed waits onto the task they block, keyed by task id.
+ * A task with an open wait is blocked; a closed wait carries the answer that
+ * unblocked it.
+ */
+export function taskWaitStatusByTaskId(
+  result: WaitingOnResult | null | undefined,
+): Record<string, TaskWaitStatus> {
+  const byTask: Record<string, TaskWaitStatus> = {};
+  if (!result) return byTask;
+  for (const item of result.items ?? []) {
+    if (item.sourceType !== 'task' || !item.sourceId) continue;
+    byTask[item.sourceId] = {
+      ...byTask[item.sourceId],
+      open: { id: item.id, waitingOn: item.waitingOn, title: item.title },
+    };
+  }
+  for (const item of result.closed ?? []) {
+    if (item.sourceType !== 'task' || !item.sourceId) continue;
+    if (byTask[item.sourceId]?.open) continue;
+    byTask[item.sourceId] = {
+      ...byTask[item.sourceId],
+      closed: { id: item.id, reasonLine: item.reasonLine, unblocked: item.unblocked },
+    };
+  }
+  return byTask;
+}
+
 export type WaitingOnResult = {
   /** The single plain summary line for open waits. */
   line: string;

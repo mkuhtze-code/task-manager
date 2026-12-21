@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
@@ -103,7 +103,7 @@ import type { SurfaceEvent, Surface } from '@/lib/thinking/types';
 import { determineBase, nearestNeighborOrder, weaveGeoOrder, type Coords } from '@/lib/todayRoute';
 import { sortTasks } from '@/lib/taskSort';
 import { authedFetch, authedGet, authedPatch, authedSend, apiUrl } from '@/lib/authedFetch';
-import type { WaitingOnResult } from '@/lib/intelligence/waitingOn';
+import { taskWaitStatusByTaskId, type WaitingOnResult } from '@/lib/intelligence/waitingOn';
 import {
   INITIALIZED_FOR_KEY,
   DEFAULT_WORK_DAYS,
@@ -828,20 +828,21 @@ export function TodayPage() {
 
   // Live waits for Today. The same shared result as the Waiting screen and MCP;
   // a wait closed by real evidence is not shown as waiting here.
-  useEffect(() => {
+  const refreshWaitingOn = useCallback(async () => {
     if (!session?.user?.id) {
       setWaitingOn(null);
       return;
     }
-    let active = true;
-    void authedGet<{ waitingOn?: WaitingOnResult }>('/api/waits').then((result) => {
-      if (!active) return;
+    try {
+      const result = await authedGet<{ waitingOn?: WaitingOnResult }>('/api/waits');
       setWaitingOn(result.ok && result.data.waitingOn ? result.data.waitingOn : null);
-    }).catch(() => {
-      if (active) setWaitingOn(null);
-    });
-    return () => { active = false; };
+    } catch {
+      setWaitingOn(null);
+    }
   }, [session?.user?.id]);
+  useEffect(() => {
+    void refreshWaitingOn();
+  }, [refreshWaitingOn]);
 
 
   // ── Load surface events for Personal Gravity ────────────────────
@@ -3018,12 +3019,20 @@ export function TodayPage() {
   };
 
   const currentBase = geoAware ? determineBase(now, workStart, workEnd, workDays, homeCoords, workCoords) : { coords: null, label: null };
-  const schedulableVisibleTasks = dayVisibleTasks.filter((task) => task.time_role !== 'conditional' && !futureDueIds.has(task.id));
+  const waitBlockedTaskIds = new Set(
+    (waitingOn?.items ?? [])
+      .filter((item) => item.sourceType === 'task' && !!item.sourceId)
+      .map((item) => item.sourceId as string),
+  );
+  const schedulableVisibleTasks = dayVisibleTasks.filter((task) => task.time_role !== 'conditional' && !futureDueIds.has(task.id) && !waitBlockedTaskIds.has(task.id));
   const futureDueVisibleTasks = dayVisibleTasks.filter((task) => futureDueIds.has(task.id)).sort((a, b) =>
     (a.due_date || '').localeCompare(b.due_date || '') || a.order_index - b.order_index
   );
   const conditionalVisibleTasks = dayVisibleTasks
     .filter((task) => task.time_role === 'conditional')
+    .sort((a, b) => a.order_index - b.order_index);
+  const waitBlockedVisibleTasks = dayVisibleTasks
+    .filter((task) => task.status !== 'done' && task.time_role !== 'conditional' && waitBlockedTaskIds.has(task.id) && !futureDueIds.has(task.id))
     .sort((a, b) => a.order_index - b.order_index);
 
   const nextWorkCommitments = [
@@ -3044,7 +3053,7 @@ export function TodayPage() {
     ...eventTravelIntervals,
   ];
   const rankedNextWork = buildNextWorkProjection({
-    tasks: schedulableVisibleTasks.filter((task) => task.status !== 'done'),
+    tasks: schedulableVisibleTasks.filter((task) => task.status !== 'done' && !waitBlockedTaskIds.has(task.id)),
     commitments: nextWorkCommitments,
     rules: nextTaskRules,
     now,
@@ -3063,12 +3072,13 @@ export function TodayPage() {
       ordered = [
         ...(weaveGeoOrder(structuralOrder as any, geoIds) as Task[]),
         ...conditionalVisibleTasks,
+        ...waitBlockedVisibleTasks,
         ...futureDueVisibleTasks,
       ];
     } else if (geoAware) {
       // geo_aware selected but no base configured — falls back to manual
       // order rather than pretending a route exists.
-      ordered = [...sortTasks(schedulableVisibleTasks, 'manual'), ...conditionalVisibleTasks, ...futureDueVisibleTasks];
+      ordered = [...sortTasks(schedulableVisibleTasks, 'manual'), ...conditionalVisibleTasks, ...waitBlockedVisibleTasks, ...futureDueVisibleTasks];
     } else if (sortMode === 'capacity_first') {
       const visibleById = new Map(schedulableVisibleTasks.map((task) => [task.id, task]));
       const rankedTasks = rankedNextWork.orderedIds
@@ -3079,6 +3089,7 @@ export function TodayPage() {
         ...rankedTasks,
         ...schedulableVisibleTasks.filter((task) => !rankedIds.has(task.id)),
         ...conditionalVisibleTasks,
+        ...waitBlockedVisibleTasks,
         ...futureDueVisibleTasks,
       ];
     } else {
@@ -3091,19 +3102,20 @@ export function TodayPage() {
           null
         ),
         ...conditionalVisibleTasks,
+        ...waitBlockedVisibleTasks,
         ...futureDueVisibleTasks,
       ];
     }
   } catch (err) {
     console.error('[TodayPage] order/fit failed', err);
-    ordered = [...sortTasks(schedulableVisibleTasks, 'manual'), ...conditionalVisibleTasks, ...futureDueVisibleTasks];
+    ordered = [...sortTasks(schedulableVisibleTasks, 'manual'), ...conditionalVisibleTasks, ...waitBlockedVisibleTasks, ...futureDueVisibleTasks];
   }
   // Guard: weaveGeoOrder must never leave holes (visit-intent vs lat/lng mismatch).
   ordered = ordered.filter((t): t is Task => t != null && typeof t.id === 'string');
   const orderedIds = ordered.map((t) => t.id);
 
   const openOrderedForNext = ordered.filter(
-    (task) => task.status !== 'done' && !futureDueIds.has(task.id) && task.time_role !== 'conditional'
+    (task) => task.status !== 'done' && !futureDueIds.has(task.id) && task.time_role !== 'conditional' && !waitBlockedTaskIds.has(task.id)
   );
   const nextWork = buildNextWorkProjection({
     tasks: openOrderedForNext,
@@ -3424,14 +3436,12 @@ export function TodayPage() {
   const dialTaskTimes = new Map<string, { startMs: number | null; endMs: number | null }>();
   const dialTimingForTask = (task: Task, minutes: number) => {
     const plan = liveDayPlan.byId[task.id];
-    let startMs = typeof plan?.projectedStartMs === 'number' && Number.isFinite(plan.projectedStartMs)
-      ? plan.projectedStartMs
-      : null;
-    let endMs = typeof plan?.projectedEndMs === 'number' && Number.isFinite(plan.projectedEndMs)
-      ? plan.projectedEndMs
-      : null;
     const priorDay = Boolean(task.surface_date && task.surface_date.slice(0, 10) < todayStr);
-    if (startMs == null && !priorDay && task.intended_time) {
+    // A task the person placed at a clock time is drawn at that time, not at
+    // the planner's projected start. The ring, the day plan and Calendar agree.
+    let startMs: number | null = null;
+    let endMs: number | null = null;
+    if (!priorDay && task.intended_time) {
       const startMins = timeStringToMinutes(task.intended_time);
       if (Number.isFinite(startMins)) {
         const startDate = new Date(
@@ -3440,6 +3450,14 @@ export function TodayPage() {
         );
         startMs = startDate.getTime();
       }
+    }
+    if (startMs == null) {
+      startMs = typeof plan?.projectedStartMs === 'number' && Number.isFinite(plan.projectedStartMs)
+        ? plan.projectedStartMs
+        : null;
+      endMs = typeof plan?.projectedEndMs === 'number' && Number.isFinite(plan.projectedEndMs)
+        ? plan.projectedEndMs
+        : null;
     }
     if (startMs != null && (endMs == null || endMs <= startMs)) {
       endMs = startMs + Math.max(0, minutes) * 60000;
@@ -3464,8 +3482,18 @@ export function TodayPage() {
       };
     })
     .filter((task) => task.minutes > 0);
+  const dialWaiting = dayVisibleTasks
+    .filter((task) => task.status !== 'done' && isWaitingForTrigger(task))
+    .map((task) => ({
+      id: task.id,
+      title: task.text.trim() || 'Untitled task',
+      blockedBy: task.depends_on_task_id
+        ? tasks.find((candidate) => candidate.id === task.depends_on_task_id)?.text.trim() || null
+        : null,
+      trigger: task.trigger_condition?.trim() || null,
+    }));
   const dialRoomCandidates: DayDialTaskItem[] = dayVisibleTasks
-    .filter((task) => task.status !== 'done' && !countedDialTaskIds.has(task.id))
+    .filter((task) => task.status !== 'done' && !isWaitingForTrigger(task) && !waitBlockedTaskIds.has(task.id) && !countedDialTaskIds.has(task.id))
     .map((task) => {
       const minutes = effectiveRemainingForTask(task);
       const plan = liveDayPlan.byId[task.id];
@@ -3570,6 +3598,7 @@ export function TodayPage() {
     })),
     driveBlocks: dialDriveBlocks,
     roomCandidates: dialRoomCandidates,
+    waiting: dialWaiting,
     fixedNote: fixedOverlaps ? 'Overlapping fixed time counts once.' : null,
     travelLabel: dayDepth.travelMins > 0 ? (travelRegimeLabel || 'Travel') : null,
     hasRoute,
@@ -3807,6 +3836,7 @@ export function TodayPage() {
       <TodayLiveShell
         landscape={isPhoneLandscape}
         waitingOn={waitingOn}
+        taskWaits={taskWaitStatusByTaskId(waitingOn)}
         commitments={activeCommitments}
         eventTravel={eventTravelByKey}
         onEditCommitment={(meetingId) => {
@@ -4173,6 +4203,7 @@ export function TodayPage() {
             });
             const id = result?.record?.id ?? result?.id;
             if (!id) throw new Error(result?.error || 'Could not save this wait.');
+            await refreshWaitingOn();
             refreshDayModel();
             return String(id);
           }}

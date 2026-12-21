@@ -659,6 +659,24 @@ export function DayDial({
           <p className="day-dial__offplan" data-testid="day-dial-offplan">{summary.offPlan}</p>
         ) : null}
 
+        {data.waiting && data.waiting.length > 0 ? (
+          <div className="day-dial__waiting" data-testid="day-dial-waiting">
+            <span className="day-dial__waiting-kicker">Waiting</span>
+            <ul>
+              {data.waiting.map((item) => (
+                <li key={item.id}>
+                  <strong>{item.title}</strong>
+                  {item.blockedBy
+                    ? ` — blocked by ${item.blockedBy}`
+                    : item.trigger
+                      ? ` — ${item.trigger}`
+                      : ' — blocked'}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
         {summary.segments.length > 0 ? (
           <div className="day-dial__legend" aria-hidden="true">
             <span><i className="is-work" />Work</span>

@@ -41,6 +41,7 @@ function setMeta(
 }
 
 const flushingUsers = new Set<string>();
+const flushAgainUsers = new Set<string>();
 
 export async function flushSyncQueue(userId: string): Promise<{
   flushed: number;
@@ -49,35 +50,44 @@ export async function flushSyncQueue(userId: string): Promise<{
   if (!isOnline()) {
     return { flushed: 0, failed: 0 };
   }
-  if (flushingUsers.has(userId)) return { flushed: 0, failed: 0 };
+  if (flushingUsers.has(userId)) {
+    // A new operation was queued while this user's flush was in flight.
+    // Ask the active flush to run once more before it finishes.
+    flushAgainUsers.add(userId);
+    return { flushed: 0, failed: 0 };
+  }
   flushingUsers.add(userId);
   let flushed = 0;
   let failed = 0;
   try {
-    const pending = listPendingOps(userId);
-    for (const op of pending) {
-      const handler = handlers.get(op.entity);
-      if (!handler) continue;
-      markOpSyncing(userId, op.id);
-      try {
-        await handler(op);
-        markOpDone(userId, op.id);
-        flushed += 1;
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        markOpFailed(userId, op.id, msg);
-        failed += 1;
-        setMeta(userId, { lastError: msg });
+    do {
+      flushAgainUsers.delete(userId);
+      const pending = listPendingOps(userId);
+      for (const op of pending) {
+        const handler = handlers.get(op.entity);
+        if (!handler) continue;
+        markOpSyncing(userId, op.id);
+        try {
+          await handler(op);
+          markOpDone(userId, op.id);
+          flushed += 1;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          markOpFailed(userId, op.id, msg);
+          failed += 1;
+          setMeta(userId, { lastError: msg });
+        }
       }
-    }
-    if (flushed > 0) {
-      setMeta(userId, {
-        lastFlushAt: new Date().toISOString(),
-        lastError: failed > 0 ? getLastFlushMeta(userId).lastError : null,
-      });
-    }
+      if (flushed > 0) {
+        setMeta(userId, {
+          lastFlushAt: new Date().toISOString(),
+          lastError: failed > 0 ? getLastFlushMeta(userId).lastError : null,
+        });
+      }
+    } while (flushAgainUsers.has(userId) && isOnline());
   } finally {
     flushingUsers.delete(userId);
+    flushAgainUsers.delete(userId);
   }
   if (
     typeof window !== 'undefined' &&

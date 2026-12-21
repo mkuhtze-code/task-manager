@@ -150,6 +150,14 @@ export default defineConfig({
       metadata: { theme: 'light', viewport: '1440' },
       use: { viewport: { width: 1440, height: 900 } },
     },
+    // Intelligence connection: one captured state must look the same on every
+    // surface. Runs on a fixed Auckland clock so local day and time agree.
+    {
+      name: 'intelligence-connection',
+      testMatch: /intelligence-connection\.spec\.ts/,
+      metadata: { theme: 'light', viewport: '1440' },
+      use: { viewport: { width: 1440, height: 900 }, timezoneId: 'Pacific/Auckland' },
+    },
     // Persistence proves states, not pixels: one desktop viewport is enough.
     {
       name: 'persistence',
