@@ -10,6 +10,7 @@
  * write, and it never invents a date, time, job or place.
  */
 import type { CaptureProposalItem } from './proposal';
+import { isCaptureSignatureOnly } from './signature';
 
 export const RAW_DRAFT_REASON = 'raw_draft';
 export const RAW_DRAFT_CONFIDENCE = 0.3;
@@ -93,6 +94,7 @@ export function ensureCaptureKept(input: {
   rawText: string;
   proposals: CaptureProposalItem[];
 }): CaptureProposalItem[] {
+  if (isCaptureSignatureOnly(input.rawText)) return input.proposals;
   if (input.proposals.some((proposal) => !proposal.blocked)) return input.proposals;
   const draft = createRawDraftProposal(input.rawText);
   if (!draft) return input.proposals;

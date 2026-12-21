@@ -39,10 +39,15 @@ export async function GET(request: Request) {
   if (requestedDay !== null && !validDay(requestedDay)) {
     return NextResponse.json({ error: 'date must be YYYY-MM-DD.' }, { status: 400 });
   }
+  const requestedTimeZone = url.searchParams.get('timeZone');
+  if (requestedTimeZone !== null && requestedTimeZone !== '') {
+    try { new Intl.DateTimeFormat('en', { timeZone: requestedTimeZone }); }
+    catch { return NextResponse.json({ error: 'timeZone must be a valid IANA time zone.' }, { status: 400 }); }
+  }
   const { data: settings, error: settingsError } = await supabaseAdmin
     .from('user_settings').select('timezone').eq('user_id', auth.userId).maybeSingle();
   if (settingsError) return NextResponse.json({ error: 'Could not read workspace settings.' }, { status: 503 });
-  const timeZone = settings?.timezone || 'UTC';
+  const timeZone = (requestedTimeZone && requestedTimeZone !== '' ? requestedTimeZone : null) || settings?.timezone || 'Pacific/Auckland';
   try { new Intl.DateTimeFormat('en', { timeZone }); } catch {
     return NextResponse.json({ error: 'Workspace timezone is invalid.' }, { status: 500 });
   }

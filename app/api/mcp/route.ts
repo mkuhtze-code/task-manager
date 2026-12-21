@@ -23,7 +23,7 @@ import { previewWorkspaceDayChange } from '@/lib/transitions/transitionImpactPre
 import { createTravelRecord, listTravelRecords, reviseTravelRecord } from '@/lib/travel/travelRecordOperations';
 import { assessTravelDisruptionRecovery, createTravelDisruption, listTravelDisruptions, updateTravelDisruptionStatus } from '@/lib/travel/travelDisruptionOperations';
 import { TRAVEL_DISRUPTION_STATUSES, type TravelDisruptionStatus } from '@/lib/travel/travelDisruptionLifecycle';
-import { appendTaskNote, cancelMeeting, createWait, deleteAgentTask, listJobs, listTrips, readJob, readMeeting, readTask, readTrip, readWeek, recordConstraint, reopenTask, rescheduleMeeting, resolveWait, searchMeetings, searchTasks, setJobLifecycle, setTaskDependency, setTaskStatus, suggestTaskReschedule, undoAgentTaskDelete, workspaceTimeZone } from '@/lib/operations/mcpExpansion';
+import { appendTaskNote, cancelMeeting, createWait, deleteAgentTask, listJobs, listTrips, pushTaskToTeam, readJob, readMeeting, readTask, readTrip, readWeek, recordConstraint, reopenTask, rescheduleMeeting, resolveWait, searchMeetings, searchTasks, setJobLifecycle, setTaskDependency, setTaskStatus, suggestTaskReschedule, undoAgentTaskDelete, undoLatestTaskAction, workspaceTimeZone } from '@/lib/operations/mcpExpansion';
 import { loadWaitingOn } from '@/lib/intelligence/waitingOnServer';
 import { GET as assessMobilityDay } from '@/app/api/mobility/day-assessment/route';
 
@@ -40,7 +40,7 @@ const tools: McpTool[] = [
   { name: 'dokkit_preview_day_change', requiredScope: 'today:read', description: 'Preview downstream transition impact for a proposed fixed-time Task, Meeting or Calendar create/revision. Deterministic and read-only; no writes, reordering or invented routes. Location changes and broken itinerary adjacency invalidate affected saved route evidence.', inputSchema: { type: 'object', properties: { date: { type: 'string' }, timeZone: { type: 'string', minLength: 1, maxLength: 100 }, change: { type: 'object', properties: { operation: { type: 'string', enum: ['create','update'] }, proposalId: { type: 'string', minLength: 1, maxLength: 100 }, kind: { type: 'string', enum: ['task','meeting','calendar'] }, targetId: { type: 'string', minLength: 1, maxLength: 100 }, taskId: { type: 'string', minLength: 1, maxLength: 100 }, meetingId: { type: 'string', minLength: 1, maxLength: 100 }, commitmentId: { type: 'string', minLength: 1, maxLength: 100 }, id: { type: 'string', minLength: 1, maxLength: 100 }, title: { type: 'string', maxLength: 300 }, startMinute: { anyOf: [{ type: 'integer', minimum: 0, maximum: 1439 }, { type: 'string' }], description: 'Minutes from midnight, or a local clock such as 09:30 or 9am.' }, startTime: { type: 'string' }, durationMins: { type: ['integer','null'], minimum: 0, maximum: 1440 }, place: { type: ['string','null'], maxLength: 500 } }, required: [], additionalProperties: false } }, required: ['date','timeZone','change'], additionalProperties: false } },
   { name: 'dokkit_preview_travel_change', requiredScope: 'travel:read', description: 'Preview a fixed Travel stop create/revision or a cross-day move against both affected Trip-local day sequences, including linked meetings and saved route evidence. Returns date-only Job context without inventing clock times. Read-only; no records are changed and missing route evidence remains unknown.', inputSchema: { type: 'object', properties: { change: { type: 'object', properties: { operation: { type: 'string', enum: ['create','update','move'] }, targetTripDayId: { type: 'string' }, sourceTripDayId: { type: 'string' }, activityId: { type: 'string' }, proposalId: { type: 'string' }, title: { type: 'string' }, fixedTime: { type: ['string','null'], description: 'Trip-local HH:mm wall clock.' }, durationMins: { type: ['integer','null'], minimum: 0, maximum: 1440 }, place: { type: ['string','null'] }, orderIndex: { type: 'integer', minimum: 0, maximum: 10000 }, driveMinsToNext: { type: ['integer','null'], minimum: 0, maximum: 1440 } }, required: ['operation','targetTripDayId'], additionalProperties: false } }, required: ['change'], additionalProperties: false } },
   { name: 'dokkit_preview_job_date_change', requiredScope: 'jobs:read', description: 'Preview moving or unscheduling a date-only Job anchor. Shows source and destination date-only Job context; it never invents a time or treats the Job as a timed appointment. Read-only.', inputSchema: { type: 'object', properties: { change: { type: 'object', properties: { jobId: { type: 'string' }, scheduledDate: { type: ['string','null'], description: 'YYYY-MM-DD or null to unschedule the date-only anchor.' } }, required: ['jobId','scheduledDate'], additionalProperties: false } }, required: ['change'], additionalProperties: false } },
-  { name: 'dokkit_preview_day_transfer', requiredScope: 'today:read', description: 'Preview a fixed Task or Meeting moving between workspace-local dates. Assesses both source and destination days, retains the explicit destination time, and invalidates route evidence at the moved boundaries. Date-only Jobs remain date-only. Read-only.', inputSchema: { type: 'object', properties: { sourceAt: { type: 'string', description: 'Current absolute start instant of the commitment; use with startAt.' }, sourceDate: { type: 'string', description: 'Current workspace-local YYYY-MM-DD; use with targetDate and startMinute.' }, change: { type: 'object', properties: { targetId: { type: 'string' }, taskId: { type: 'string' }, meetingId: { type: 'string' }, commitmentId: { type: 'string' }, id: { type: 'string' }, startAt: { type: 'string' }, sourceDate: { type: 'string' }, targetDate: { type: 'string' }, startMinute: { anyOf: [{ type: 'integer', minimum: 0, maximum: 1439 }, { type: 'string' }], description: 'Destination local time as minutes from midnight, HH:MM or 9am.' }, startTime: { type: 'string' }, durationMins: { type: ['integer','null'], minimum: 0, maximum: 1440 }, title: { type: 'string' }, place: { type: ['string','null'] } }, required: [], additionalProperties: false } }, required: ['change'], additionalProperties: false } },
+  { name: 'dokkit_preview_day_transfer', requiredScope: 'today:read', description: 'Preview a fixed Task or Meeting moving between workspace-local dates. Assesses both source and destination days, retains the explicit destination time, and invalidates route evidence at the moved boundaries. Date-only Jobs remain date-only. Read-only.', inputSchema: { type: 'object', properties: { sourceAt: { type: 'string', description: 'Current absolute start instant of the commitment; use with startAt.' }, sourceDate: { type: 'string', description: 'Current workspace-local YYYY-MM-DD; use with targetDate and startMinute.' }, timeZone: { type: 'string', description: 'Optional IANA time zone for resolving sourceAt/startAt and local days.' }, change: { type: 'object', properties: { targetId: { type: 'string' }, taskId: { type: 'string' }, meetingId: { type: 'string' }, commitmentId: { type: 'string' }, id: { type: 'string' }, startAt: { type: 'string' }, sourceDate: { type: 'string' }, targetDate: { type: 'string' }, startMinute: { anyOf: [{ type: 'integer', minimum: 0, maximum: 1439 }, { type: 'string' }], description: 'Destination local time as minutes from midnight, HH:MM or 9am.' }, startTime: { type: 'string' }, durationMins: { type: ['integer','null'], minimum: 0, maximum: 1440 }, title: { type: 'string' }, place: { type: ['string','null'] } }, required: [], additionalProperties: false } }, required: ['change'], additionalProperties: false } },
   { name: 'dokkit_revise_job', requiredScope: 'jobs:manage', description: 'Revise an existing Job using its expectedUpdatedAt concurrency token. Supports name, client, location, coordinates and scheduled date; returns the verified saved Job. Requires direct user instruction and confirmed:true.', inputSchema: { type: 'object', properties: { jobId: { type: 'string' }, expectedUpdatedAt: { type: 'string' }, changes: { type: 'object', properties: { name: { type: 'string' }, client: { type: ['string','null'] }, locationText: { type: ['string','null'] }, lat: { type: ['number','null'] }, lng: { type: ['number','null'] }, scheduledDate: { type: ['string','null'] } }, additionalProperties: false }, impactReviewed: { type: 'boolean' }, confirmed: { type: 'boolean', const: true } }, required: ['jobId','expectedUpdatedAt','changes','confirmed'], additionalProperties: false } },
   { name: 'dokkit_list_jobs', requiredScope: 'jobs:read', description: 'List the authenticated user’s jobs with client, location, scheduled date and lifecycle status. status defaults to open; use closed or all to include closed jobs.', inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 100 }, status: { type: 'string', enum: ['open','closed','all'] } }, additionalProperties: false } },
   { name: 'dokkit_read_job', requiredScope: 'jobs:read', description: 'Read one Job in this workspace with linked tasks, linked meetings and counts. Read-only.', inputSchema: { type: 'object', properties: { jobId: { type: 'string' } }, required: ['jobId'], additionalProperties: false } },
@@ -64,7 +64,7 @@ const tools: McpTool[] = [
   { name: 'dokkit_revise_inbox_proposal', requiredScope: 'inbox:manage', description: 'Revise one proposal in an unexpired Incoming batch before approval. Requires the batch updated_at token and confirmed:true after a direct user instruction; changes return the batch to needs_review and never create or update tasks.', inputSchema: { type: 'object', properties: { batchId: { type: 'string' }, proposalId: { type: 'string' }, expectedUpdatedAt: { type: 'string' }, changes: { type: 'object', properties: { summary: { type: 'string' }, surfaceDate: { type: ['string','null'] }, dueDate: { type: ['string','null'] }, intendedTime: { type: ['string','null'] }, estimateMins: { type: ['integer','null'], minimum: 0, maximum: 1440 }, jobId: { type: ['string','null'] }, locationText: { type: ['string','null'] }, existingTaskId: { type: ['string','null'] } }, additionalProperties: false }, confirmed: { type: 'boolean', const: true } }, required: ['batchId','proposalId','expectedUpdatedAt','changes','confirmed'], additionalProperties: false } },
   { name: 'dokkit_dismiss_inbox_proposals', requiredScope: 'inbox:manage', description: 'Dismiss selected proposals in an unexpired Incoming batch. Requires confirmed:true after a direct user instruction. Dismissed items are excluded and cannot be committed.', inputSchema: { type: 'object', properties: { batchId: { type: 'string' }, expectedUpdatedAt: { type: 'string' }, proposalIds: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'string' } }, confirmed: { type: 'boolean', const: true } }, required: ['batchId','expectedUpdatedAt','proposalIds','confirmed'], additionalProperties: false } },
   { name: 'dokkit_approve_inbox_proposals', requiredScope: 'inbox:manage', description: 'Approve selected proposals in an unexpired Incoming batch and immediately commit them to the Dokkit task ledger. Use only when the user explicitly instructs you to approve/add these items. This is a real write.', inputSchema: { type: 'object', properties: { batchId: { type: 'string' }, expectedUpdatedAt: { type: 'string' }, proposalIds: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'string' } }, confirmed: { type: 'boolean', const: true } }, required: ['batchId','expectedUpdatedAt','proposalIds','confirmed'], additionalProperties: false } },
-  { name: 'dokkit_revise_meeting', requiredScope: 'meetings:manage', description: 'Revise a Dokkit-owned commitment category, lifecycle, title, duration, start time, Job link, location or notes. Uses expectedUpdatedAt to reject stale writes and returns the verified saved Meeting. Requires direct user instruction and confirmed:true.', inputSchema: { type: 'object', properties: { meetingId: { type: 'string' }, expectedUpdatedAt: { type: 'string' }, changes: { type: 'object', properties: { text: { type: 'string' }, kind: { type: 'string', enum: ['appointment','meeting','call','inspection','event','booking','other'] }, status: { type: 'string', enum: ['scheduled','tentative','completed','cancelled','no_show'] }, durationMins: { type: 'integer' }, startAt: { type: ['string','null'] }, plannedDate: { type: ['string','null'] }, jobId: { type: ['string','null'] }, locationText: { type: ['string','null'] }, lat: { type: ['number','null'] }, lng: { type: ['number','null'] }, notes: { type: ['string','null'] }, summary: { type: ['string','null'] } }, additionalProperties: false }, impactReviewed: { type: 'boolean' }, confirmed: { type: 'boolean', const: true } }, required: ['meetingId','expectedUpdatedAt','changes','confirmed'], additionalProperties: false } },
+  { name: 'dokkit_revise_meeting', requiredScope: 'meetings:manage', description: 'Revise a Dokkit-owned commitment category, lifecycle, title, duration, start time, Job link, location or notes. startAt accepts a workspace-local YYYY-MM-DDTHH:mm wall clock with timeZone, or an ISO timestamp with an offset. Uses expectedUpdatedAt to reject stale writes and returns the verified saved Meeting. Requires direct user instruction and confirmed:true.', inputSchema: { type: 'object', properties: { meetingId: { type: 'string' }, expectedUpdatedAt: { type: 'string' }, changes: { type: 'object', properties: { text: { type: 'string' }, kind: { type: 'string', enum: ['appointment','meeting','call','inspection','event','booking','other'] }, status: { type: 'string', enum: ['scheduled','tentative','completed','cancelled','no_show'] }, durationMins: { type: 'integer' }, startAt: { type: ['string','null'], description: 'Workspace-local YYYY-MM-DDTHH:mm wall clock (with timeZone), or ISO timestamp with offset.' }, plannedDate: { type: ['string','null'] }, jobId: { type: ['string','null'] }, locationText: { type: ['string','null'] }, lat: { type: ['number','null'] }, lng: { type: ['number','null'] }, notes: { type: ['string','null'] }, summary: { type: ['string','null'] } }, additionalProperties: false }, timeZone: { type: 'string' }, impactReviewed: { type: 'boolean' }, confirmed: { type: 'boolean', const: true } }, required: ['meetingId','expectedUpdatedAt','changes','confirmed'], additionalProperties: false } },
   { name: 'dokkit_list_meetings', requiredScope: 'meetings:read', description: 'List meetings and attendees for an inclusive workspace-local date range. Supply an IANA timeZone; each result includes the local start time and whether the title clock conflicts with the stored meeting time.', inputSchema: { type: 'object', properties: { startDate: { type: 'string' }, endDate: { type: 'string' }, timeZone: { type: 'string' } }, required: ['startDate', 'endDate', 'timeZone'], additionalProperties: false } },
   { name: 'dokkit_set_trip_timezone', requiredScope: 'travel:manage', description: 'Set the authoritative IANA timezone for a Trip. This controls the local clock used for trip days and linked commitments; existing appointment instants are not changed. Uses expectedUpdatedAt and requires a direct user instruction plus confirmed:true.', inputSchema: { type: 'object', properties: { tripId: { type: 'string' }, expectedUpdatedAt: { type: 'string' }, timeZone: { type: 'string', minLength: 1, maxLength: 100 }, confirmed: { type: 'boolean', const: true } }, required: ['tripId','expectedUpdatedAt','timeZone','confirmed'], additionalProperties: false } },
   { name: 'dokkit_revise_trip_day', requiredScope: 'travel:manage', description: 'Revise a Trip day date, work window, notes, base location or arrival/departure times. Date must remain within the parent Trip. Uses expectedUpdatedAt and returns the verified saved Trip day. Requires direct user instruction and confirmed:true.', inputSchema: { type: 'object', properties: { tripDayId: { type: 'string' }, expectedUpdatedAt: { type: 'string' }, changes: { type: 'object', properties: { date: { type: 'string' }, dayStart: { type: 'string' }, dayEnd: { type: 'string' }, notes: { type: ['string','null'] }, baseLocationText: { type: ['string','null'] }, baseLat: { type: ['number','null'] }, baseLng: { type: ['number','null'] }, driveFromBaseMins: { type: ['integer','null'] }, arrivalTime: { type: ['string','null'] }, departureTime: { type: ['string','null'] } }, additionalProperties: false }, confirmed: { type: 'boolean', const: true } }, required: ['tripDayId','expectedUpdatedAt','changes','confirmed'], additionalProperties: false } },
@@ -102,6 +102,8 @@ const tools: McpTool[] = [
   { name: 'dokkit_read_trip', requiredScope: 'travel:read', description: 'Read one Trip with days, stops, linked meetings and counts. Read-only; no booking changes.', inputSchema: { type: 'object', properties: { tripId: { type: 'string' } }, required: ['tripId'], additionalProperties: false } },
   { name: 'dokkit_delete_agent_task', requiredScope: 'tasks:delete', description: 'Delete one task created by the agent (created_via claude or agent) in this owner workspace. Requires tasks:manage too, literal confirm:true, expectedUpdatedAt and requestId. Writes an audit row first. Never deletes manual, email, team or active-timer tasks.', inputSchema: { type: 'object', properties: { taskId: { type: 'string' }, requestId: { type: 'string', pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' }, expectedUpdatedAt: { type: 'string' }, reason: { type: 'string', maxLength: 300 }, confirm: { type: 'boolean', const: true }, confirmed: { type: 'boolean', const: true } }, required: ['taskId','requestId','expectedUpdatedAt','confirm','confirmed'], additionalProperties: false } },
   { name: 'dokkit_undo_agent_task_delete', requiredScope: 'tasks:delete', description: 'Undo one audited agent-task deletion. Requires tasks:manage too, confirm:true and requestId. Refuses if the task id exists again or the deletion was already undone.', inputSchema: { type: 'object', properties: { deletionId: { type: 'string' }, requestId: { type: 'string', pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' }, confirm: { type: 'boolean', const: true }, confirmed: { type: 'boolean', const: true } }, required: ['deletionId','requestId','confirm','confirmed'], additionalProperties: false } },
+  { name: 'dokkit_undo_task_action', requiredScope: 'tasks:delete', description: 'General undo for the latest audited agent task deletion on one task. Requires tasks:manage too, literal confirm:true, confirmed:true, requestId and taskId (optional deletionId). Refuses when there is no undoable deletion or the task id exists again.', inputSchema: { type: 'object', properties: { taskId: { type: 'string' }, deletionId: { type: 'string' }, requestId: { type: 'string', pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' }, confirm: { type: 'boolean', const: true }, confirmed: { type: 'boolean', const: true } }, required: ['taskId','requestId','confirm','confirmed'], additionalProperties: false } },
+  { name: 'dokkit_push_task_to_team', requiredScope: 'tasks:manage', description: 'Push one of the owner’s open tasks to an active teammate using Dokkit’s team offer service. Only a team owner or admin can push; a task cannot be sent to oneself, a completed task cannot be sent, and a task already pushed cannot be sent again. Writes the teammate task and offer record. Requires teamId, targetUserId, taskId, requestId and confirmed:true; optional title, notes and suggestedMins.', inputSchema: { type: 'object', properties: { teamId: { type: 'string' }, targetUserId: { type: 'string' }, taskId: { type: 'string' }, requestId: { type: 'string', pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' }, title: { type: 'string', minLength: 1, maxLength: 140 }, notes: { type: ['string','null'], maxLength: 2000 }, suggestedMins: { type: ['integer','null'], minimum: 0, maximum: 1440 }, confirmed: { type: 'boolean', const: true } }, required: ['teamId','targetUserId','taskId','requestId','confirmed'], additionalProperties: false } },
 ];
 
 async function authenticateAnyScope(request: NextRequest) {
@@ -122,7 +124,8 @@ function validUuid(value: unknown): value is string {
 }
 function containsForbidden(value: unknown): boolean {
   if (!value || typeof value !== 'object') return false;
-  return Object.entries(value as Record<string, unknown>).some(([key, child]) => /(token|sql|userid|user_id)/i.test(key) || containsForbidden(child));
+  return Object.entries(value as Record<string, unknown>).some(([key, child]) =>
+    (key !== 'targetUserId' && /(token|sql|userid|user_id)/i.test(key)) || containsForbidden(child));
 }
 function validDate(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -192,8 +195,17 @@ function jsonRpc(id: unknown, result: unknown) {
 function errorRpc(id: unknown, code: number, message: string) {
   return NextResponse.json({ jsonrpc: '2.0', id, error: { code, message } });
 }
-function toolError(id: unknown, message: string) {
-  return jsonRpc(id, { isError: true, content: [{ type: 'text', text: message }] });
+function inferErrorField(message: string): string | null {
+  const match = message.match(/^(?:A valid |An? |The )?([A-Za-z][A-Za-z0-9_]*)\b/);
+  if (!match) return null;
+  const token = match[1];
+  const known = ['jobId','taskId','meetingId','requestId','expectedUpdatedAt','confirmed','confirm','timeZone','date','startDate','endDate','limit','status','kind','query','fromDate','toDate','changes','surfaceDate','dueDate','intendedTime','note','triggerCondition','dependsOnTaskId','waitId','deletionId','title','waitingOn','sinceDate','followUpOn','followUpDefault','sourceType','sourceId','followUpTaskId','outcome','meetingId','plannedDate','durationMins','startTime','startAt','startMinute','duration','place','jobId','rawText','proposals','batchId','proposalId','proposalIds','tripId','tripDayId','activityId','recordId','disruptionId','timeZone','travelDocumentId','originalStartAt','revisedStartAt','originalEndAt','revisedEndAt','observedAt','effectiveAt','options','sourceAt','sourceDate','targetDate','targetId','reason','requestIds'];
+  return known.includes(token) ? token : null;
+}
+function toolError(id: unknown, message: string, field?: string) {
+  const resolvedField = field ?? inferErrorField(message);
+  const payload = { error: message, ...(resolvedField ? { field: resolvedField } : {}) };
+  return jsonRpc(id, { isError: true, content: [{ type: 'text', text: JSON.stringify(payload) }], structuredContent: payload });
 }
 function toolResult(id: unknown, data: unknown) {
   return jsonRpc(id, { isError: false, structuredContent: data, content: [{ type: 'text', text: JSON.stringify(data) }] });
@@ -381,11 +393,11 @@ export async function POST(request: NextRequest) {
         waitingOn: dayData.waitingOn ?? null,
         constraints: dayData.constraints ?? [],
         commitments: (dayData.commitments ?? []).map((item: any) => ({ id: item.id, type: item.type, title: item.title, startAt: item.startAt, endAt: item.endAt, allDay: item.allDay, place: item.place, job: item.job ?? null })),
-        openWork: visibleOpenWork.map((task: any) => ({ id: task.id, title: task.title, status: task.status, remainingEstimateMins: task.remainingEstimateMins, intendedTime: task.intendedTime, surfaceDate: task.surfaceDate, dueDate: task.dueDate, placementState: task.placementState, job: task.job ?? null })),
+        openWork: visibleOpenWork.map((task: any) => ({ id: task.id, title: task.title, status: task.status, remainingEstimateMins: task.remainingEstimateMins, intendedTime: task.intendedTime, surfaceDate: task.surfaceDate, dueDate: task.dueDate, placementState: task.placementState, job: task.job ?? null, dependsOnTaskId: task.dependsOnTaskId ?? task.depends_on_task_id ?? null, blockingTaskTitle: task.blockingTaskTitle ?? null, blocked: Boolean(task.blocked), blockingTask: task.blockingTask ?? null })),
         openWorkTotal: allOpenWork.length,
         openWorkOmitted: omittedOpenWork,
         warnings: [
-          ...((dayData.operationalAssessment?.conflicts ?? []).map((conflict: any) => conflict.summary || conflict.kind || 'Conflict')),
+          ...((dayData.operationalAssessment?.conflicts ?? []).map((conflict: any) => conflict.explanation || conflict.summary || conflict.kind || 'Conflict')),
           ...((dayData.operationalReasoning?.consensus?.warnings ?? []) as string[]),
           ...(omittedOpenWork > 0 ? [`Open work is capped at 8 items; ${omittedOpenWork} more item${omittedOpenWork === 1 ? '' : 's'} omitted. Use dokkit_read_day for the full list.`] : []),
         ],
@@ -399,14 +411,26 @@ export async function POST(request: NextRequest) {
       if (!hasOnlyKeys(args, ['tripId']) || !validUuid(args.tripId)) return toolError(rpc.id, 'A valid tripId is required.');
       return toolResult(rpc.id, await readTrip(auth.userId, { tripId: args.tripId }));
     }
-    if (name === 'dokkit_delete_agent_task' || name === 'dokkit_undo_agent_task_delete') {
+    if (name === 'dokkit_delete_agent_task' || name === 'dokkit_undo_agent_task_delete' || name === 'dokkit_undo_task_action') {
       if (!auth.scopes.includes('tasks:manage')) return toolError(rpc.id, 'Task delete and undo also require tasks:manage.');
       if (name === 'dokkit_delete_agent_task') {
         if (!hasOnlyKeys(args, ['taskId','requestId','expectedUpdatedAt','reason','confirm','confirmed']) || !validUuid(args.taskId) || !validUuid(args.requestId) || typeof args.expectedUpdatedAt !== 'string' || !Number.isFinite(Date.parse(args.expectedUpdatedAt)) || args.confirm !== true || args.confirmed !== true || (args.reason !== undefined && (typeof args.reason !== 'string' || args.reason.length > 300))) return toolError(rpc.id, 'Deleting an agent task requires taskId, requestId, expectedUpdatedAt, confirm:true, confirmed:true and an optional short reason.');
         return toolResult(rpc.id, await deleteAgentTask(auth.userId, { taskId: args.taskId, requestId: args.requestId, expectedUpdatedAt: args.expectedUpdatedAt, reason: args.reason as string | undefined, tokenId: auth.tokenId, authMethod: auth.authMethod }));
       }
+      if (name === 'dokkit_undo_task_action') {
+        if (!hasOnlyKeys(args, ['taskId','deletionId','requestId','confirm','confirmed']) || !validUuid(args.taskId) || (args.deletionId !== undefined && !validUuid(args.deletionId)) || !validUuid(args.requestId) || args.confirm !== true || args.confirmed !== true) return toolError(rpc.id, 'Undo requires taskId, requestId, confirm:true and confirmed:true, plus optional deletionId.');
+        return toolResult(rpc.id, await undoLatestTaskAction(auth.userId, { taskId: args.taskId, requestId: args.requestId, deletionId: args.deletionId as string | undefined }));
+      }
       if (!hasOnlyKeys(args, ['deletionId','requestId','confirm','confirmed']) || !validUuid(args.deletionId) || !validUuid(args.requestId) || args.confirm !== true || args.confirmed !== true) return toolError(rpc.id, 'Undo requires deletionId, requestId, confirm:true and confirmed:true.');
       return toolResult(rpc.id, await undoAgentTaskDelete(auth.userId, { deletionId: args.deletionId, requestId: args.requestId, tokenId: auth.tokenId, authMethod: auth.authMethod }));
+    }
+    if (name === 'dokkit_push_task_to_team') {
+      const allowed = ['teamId','targetUserId','taskId','requestId','title','notes','suggestedMins','confirmed'];
+      if (!hasOnlyKeys(args, allowed) || !validUuid(args.teamId) || !validUuid(args.targetUserId) || !validUuid(args.taskId) || !validUuid(args.requestId) || args.confirmed !== true ||
+          (args.title !== undefined && (typeof args.title !== 'string' || !args.title.trim() || args.title.length > 140)) ||
+          (args.notes !== undefined && args.notes !== null && (typeof args.notes !== 'string' || args.notes.length > 2000)) ||
+          (args.suggestedMins !== undefined && args.suggestedMins !== null && (!Number.isInteger(args.suggestedMins) || args.suggestedMins < 0 || args.suggestedMins > 1440))) return toolError(rpc.id, 'Pushing a task to a teammate requires teamId, targetUserId, taskId, requestId, confirmed:true and valid optional fields.');
+      return toolResult(rpc.id, await pushTaskToTeam(auth.userId, { teamId: args.teamId, targetUserId: args.targetUserId, taskId: args.taskId, title: args.title as string | undefined, notes: args.notes as string | null | undefined, suggestedMins: args.suggestedMins as number | null | undefined }));
     }
     if (name === 'dokkit_list_subtasks') {
       if (!hasOnlyKeys(args, ['taskId']) || typeof args.taskId !== 'string' || !/^[0-9a-f-]{36}$/i.test(args.taskId)) return toolError(rpc.id, 'A valid taskId is required.');
@@ -468,8 +492,19 @@ export async function POST(request: NextRequest) {
     }
     if (['dokkit_revise_job','dokkit_revise_meeting','dokkit_revise_trip_day','dokkit_revise_travel_activity'].includes(name)) {
       const idKey = name === 'dokkit_revise_job' ? 'jobId' : name === 'dokkit_revise_meeting' ? 'meetingId' : name === 'dokkit_revise_trip_day' ? 'tripDayId' : 'activityId';
-      if (!hasOnlyKeys(args, [idKey,'expectedUpdatedAt','changes','confirmed','impactReviewed']) || typeof args[idKey] !== 'string' || !/^[0-9a-f-]{36}$/i.test(args[idKey]) || typeof args.expectedUpdatedAt !== 'string' || !Number.isFinite(Date.parse(args.expectedUpdatedAt)) || !args.changes || typeof args.changes !== 'object' || Array.isArray(args.changes) || args.confirmed !== true) return toolError(rpc.id, 'Entity revision requires its id, expectedUpdatedAt, changes and confirmed:true after a direct user instruction.');
+      const revisionKeys = [idKey,'expectedUpdatedAt','changes','confirmed','impactReviewed', ...(name === 'dokkit_revise_meeting' ? ['timeZone'] : [])];
+      if (!hasOnlyKeys(args, revisionKeys) || typeof args[idKey] !== 'string' || !/^[0-9a-f-]{36}$/i.test(args[idKey]) || typeof args.expectedUpdatedAt !== 'string' || !Number.isFinite(Date.parse(args.expectedUpdatedAt)) || !args.changes || typeof args.changes !== 'object' || Array.isArray(args.changes) || args.confirmed !== true) return toolError(rpc.id, 'Entity revision requires its id, expectedUpdatedAt, changes and confirmed:true after a direct user instruction.');
       const changes = args.changes as Record<string, unknown>;
+      if (name === 'dokkit_revise_meeting' && args.timeZone !== undefined) {
+        try { new Intl.DateTimeFormat('en', { timeZone: String(args.timeZone) }).format(new Date(0)); }
+        catch { return toolError(rpc.id, 'timeZone must be a valid IANA time zone.', 'timeZone'); }
+      }
+      if (name === 'dokkit_revise_meeting' && typeof changes.startAt === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(changes.startAt)) {
+        const zone = await workspaceTimeZone(auth.userId, args.timeZone);
+        const normalized = zonedLocalDateTimeToUtc(changes.startAt.slice(0, 16), zone.timeZone);
+        if (!normalized) return toolError(rpc.id, 'startAt must be a valid workspace-local YYYY-MM-DDTHH:mm wall clock.', 'startAt');
+        changes.startAt = normalized;
+      }
       if (name === 'dokkit_revise_meeting' && typeof changes.startAt === 'string' && args.impactReviewed !== true) return toolError(rpc.id, 'Preview the fixed-time change with dokkit_preview_day_change or dokkit_preview_day_transfer, review it with the user, then retry with impactReviewed:true and confirmed:true.');
       if (name === 'dokkit_revise_job' && changes.scheduledDate !== undefined) {
         const { data: currentJob, error: currentJobError } = await supabaseAdmin.from('jobs').select('scheduled_date').eq('id', args.jobId).eq('user_id', auth.userId).maybeSingle();
@@ -920,9 +955,10 @@ export async function POST(request: NextRequest) {
     const headers = new Headers({ authorization, 'content-type': 'application/json' });
     let response: Response;
     if (name === 'dokkit_preview_day_transfer') {
-      if (!hasOnlyKeys(args, ['sourceAt','sourceDate','change']) || !args.change || typeof args.change !== 'object' || Array.isArray(args.change)) return toolError(rpc.id, 'A sourceAt instant and fixed commitment change are required.');
+      if (!hasOnlyKeys(args, ['sourceAt','sourceDate','change','timeZone']) || !args.change || typeof args.change !== 'object' || Array.isArray(args.change)) return toolError(rpc.id, 'A sourceAt instant and fixed commitment change are required.');
+      if (args.timeZone !== undefined) { try { new Intl.DateTimeFormat('en', { timeZone: String(args.timeZone) }).format(new Date(0)); } catch { return toolError(rpc.id, 'timeZone must be a valid IANA time zone.', 'timeZone'); } }
       const previewResponse = await previewDayTransfer(new NextRequest(new URL('/app/api/transitions/preview-transfer', request.url), {
-        method: 'POST', headers, body: JSON.stringify({ ...(args.sourceAt ? { sourceAt: args.sourceAt } : {}), ...(args.sourceDate ? { sourceDate: args.sourceDate } : {}), change: args.change }),
+        method: 'POST', headers, body: JSON.stringify({ ...(args.sourceAt ? { sourceAt: args.sourceAt } : {}), ...(args.sourceDate ? { sourceDate: args.sourceDate } : {}), ...(args.timeZone ? { timeZone: args.timeZone } : {}), change: args.change }),
       }));
       const previewData = await previewResponse.json().catch(() => ({}));
       if (!previewResponse.ok) return toolError(rpc.id, typeof previewData.error === 'string' ? previewData.error : 'The day transfer could not be assessed.');
@@ -959,11 +995,12 @@ export async function POST(request: NextRequest) {
       if (change.targetId === undefined) {
         const alias = change.taskId ?? change.meetingId ?? change.commitmentId ?? change.id;
         if (typeof alias === 'string' && alias.trim()) change.targetId = alias.trim();
-        delete change.taskId; delete change.meetingId; delete change.commitmentId; delete change.id;
       }
+      delete change.taskId; delete change.meetingId; delete change.commitmentId; delete change.id;
       if (change.operation === undefined && change.targetId !== undefined && change.proposalId === undefined) change.operation = 'update';
       if (change.startMinute === undefined && typeof change.startTime === 'string') change.startMinute = change.startTime;
       delete change.startTime;
+      if (change.operation === 'update' && change.kind !== undefined) delete change.kind;
       if (typeof change.startMinute === 'string') {
         const text = change.startMinute.trim().toLowerCase();
         const clock = text.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/);
@@ -1070,11 +1107,14 @@ export async function POST(request: NextRequest) {
         generatedAt: dayData.generatedAt,
         capacity: dayData.capacity,
         commitments: dayData.commitments ?? [],
-        openWork: (dayData.openWork ?? []).map((task: any) => ({
+                  openWork: (dayData.openWork ?? []).map((task: any) => ({
           id: task.id, title: task.title, status: task.status, remainingEstimateMins: task.remainingEstimateMins,
           durationKnown: task.durationKnown, dueDate: task.dueDate, intendedTime: task.intendedTime,
           timeRole: task.timeRole, surfaceDate: task.surfaceDate, isCarriedForward: task.isCarriedForward,
           isOverdue: task.isOverdue, placementState: task.placementState, job: task.job, place: task.place,
+          dependsOnTaskId: task.dependsOnTaskId ?? task.depends_on_task_id ?? null,
+          blockingTaskTitle: task.blockingTaskTitle ?? null,
+          blocked: Boolean(task.blocked),
         })),
         jobs: dayData.jobs ?? [],
         operationalAssessment: dayData.operationalAssessment ? {
@@ -1162,7 +1202,12 @@ export async function POST(request: NextRequest) {
       return jsonRpc(rpc.id, { isError: !commitResponse.ok, structuredContent: outcome, content: [{ type: 'text', text: JSON.stringify(outcome) }] });
     } else if (name === 'dokkit_create_tasks') {
       const stageOnly = args.stageOnly === true;
-      if (!hasOnlyKeys(args, ['rawText', 'timeZone', 'requestId', 'confirmed', 'stageOnly']) || typeof args.rawText !== 'string' || !args.rawText.trim() || args.rawText.length > 20000 || (args.timeZone !== undefined && typeof args.timeZone !== 'string') || typeof args.requestId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(args.requestId) || (args.stageOnly !== undefined && typeof args.stageOnly !== 'boolean') || (!stageOnly && args.confirmed !== true)) return toolError(rpc.id, stageOnly ? 'A staged preview requires rawText, a stable UUID requestId and optional timeZone. Nothing is written.' : 'Creation requires rawText, a stable UUID requestId, optional timeZone, and confirmed:true after a direct user instruction.');
+      if (!hasOnlyKeys(args, ['rawText', 'timeZone', 'requestId', 'confirmed', 'stageOnly'])) return toolError(rpc.id, 'Unsupported argument for dokkit_create_tasks.', 'arguments');
+      if (typeof args.rawText !== 'string' || !args.rawText.trim() || args.rawText.length > 20000) return toolError(rpc.id, 'rawText must contain 1–20000 characters.', 'rawText');
+      if (args.timeZone !== undefined && typeof args.timeZone !== 'string') return toolError(rpc.id, 'timeZone must be an IANA time zone.', 'timeZone');
+      if (typeof args.requestId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(args.requestId)) return toolError(rpc.id, 'requestId must be a stable UUID.', 'requestId');
+      if (args.stageOnly !== undefined && typeof args.stageOnly !== 'boolean') return toolError(rpc.id, 'stageOnly must be a boolean.', 'stageOnly');
+      if (!stageOnly && args.confirmed !== true) return toolError(rpc.id, 'confirmed:true is required after a direct user instruction.', 'confirmed');
       const stageResponse = await stageProposals(new NextRequest(new URL('/app/api/claude/v1/proposals', request.url), { method: 'POST', headers, body: JSON.stringify({ rawText: args.rawText, timeZone: args.timeZone, requestId: args.requestId }) }));
       const staged = await stageResponse.json();
       if (!stageResponse.ok || typeof staged.proposalId !== 'string') return jsonRpc(rpc.id, { isError: true, structuredContent: staged, content: [{ type: 'text', text: JSON.stringify(staged) }] });
@@ -1185,7 +1230,7 @@ export async function POST(request: NextRequest) {
         const preview = staged.proposals.map((item: any) => {
           const matchId = typeof item.possibleMatch?.taskId === 'string' ? item.possibleMatch.taskId : null;
           const existing = matchId ? existingById.get(matchId) ?? { id: matchId, text: item.possibleMatch?.text, job_id: item.possibleMatch?.jobId ?? null } : null;
-          const proposed: Record<string, unknown> = {
+          const rawProposed: Record<string, unknown> = {
             title: item.title ?? item.summary ?? null,
             surfaceDate: item.surfaceDate ?? null,
             dueDate: item.dueDate ?? null,
@@ -1207,6 +1252,16 @@ export async function POST(request: NextRequest) {
             estimateMins: existing.estimate_mins ?? null,
             triggerCondition: existing.trigger_condition ?? null,
           } : {};
+          // A merge must never empty an existing field. Show the value that
+          // would actually be kept so an unchanged field is not a false change.
+          const preserve = (field: string, value: unknown) => {
+            if (existing && (value === null || value === undefined)) return current[field] ?? null;
+            if (existing && field === 'estimateMins' && Number(value) === 0 && Number(current[field]) > 0) return current[field];
+            return value ?? null;
+          };
+          const proposed: Record<string, unknown> = Object.fromEntries(
+            diffFields.map((field) => [field, preserve(field, rawProposed[field])]),
+          );
           return {
             proposalId: item.proposalId,
             title: proposed.title,

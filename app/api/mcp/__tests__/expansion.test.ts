@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
   reopenTask: vi.fn(),
   readMeeting: vi.fn(),
   rescheduleMeeting: vi.fn(),
+  reviseMeeting: vi.fn(),
   cancelMeeting: vi.fn(),
   searchTasks: vi.fn(),
   searchMeetings: vi.fn(),
@@ -22,6 +23,8 @@ const m = vi.hoisted(() => ({
   readTrip: vi.fn(),
   deleteAgentTask: vi.fn(),
   undoAgentTaskDelete: vi.fn(),
+  undoLatestTaskAction: vi.fn(),
+  pushTaskToTeam: vi.fn(),
   workspaceTimeZone: vi.fn(),
   setTaskDependency: vi.fn(),
   recordConstraint: vi.fn(),
@@ -50,6 +53,10 @@ vi.mock('@/app/api/mobility/day-assessment/route', () => ({ GET: vi.fn() }));
 vi.mock('@/lib/travel/travelDaySequence', () => ({ assessTravelDayWithMeetings: vi.fn() }));
 vi.mock('@/lib/travel/travelRecordOperations', () => ({ createTravelRecord: vi.fn(), listTravelRecords: vi.fn(), reviseTravelRecord: vi.fn() }));
 vi.mock('@/lib/travel/travelDisruptionOperations', () => ({ assessTravelDisruptionRecovery: vi.fn(), createTravelDisruption: vi.fn(), listTravelDisruptions: vi.fn(), updateTravelDisruptionStatus: vi.fn() }));
+vi.mock('@/lib/operations/operationalService', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/operations/operationalService')>();
+  return { ...actual, reviseMeeting: (...a: unknown[]) => m.reviseMeeting(...a) };
+});
 vi.mock('@/lib/operations/mcpExpansion', () => ({
   readJob: (...a: unknown[]) => m.readJob(...a),
   listJobs: (...a: unknown[]) => m.listJobs(...a),
@@ -68,6 +75,8 @@ vi.mock('@/lib/operations/mcpExpansion', () => ({
   readTrip: (...a: unknown[]) => m.readTrip(...a),
   deleteAgentTask: (...a: unknown[]) => m.deleteAgentTask(...a),
   undoAgentTaskDelete: (...a: unknown[]) => m.undoAgentTaskDelete(...a),
+  undoLatestTaskAction: (...a: unknown[]) => m.undoLatestTaskAction(...a),
+  pushTaskToTeam: (...a: unknown[]) => m.pushTaskToTeam(...a),
   workspaceTimeZone: (...a: unknown[]) => m.workspaceTimeZone(...a),
   setTaskDependency: (...a: unknown[]) => m.setTaskDependency(...a),
   recordConstraint: (...a: unknown[]) => m.recordConstraint(...a),
@@ -106,6 +115,7 @@ describe('MCP expansion tools', () => {
     m.reopenTask.mockResolvedValue({ task: { id: ID, status: 'pending' }, verified: true });
     m.readMeeting.mockResolvedValue({ meeting: { id: ID, participants: ['Sam'] } });
     m.rescheduleMeeting.mockResolvedValue({ record: { id: ID }, rescheduled: true, verified: true });
+    m.reviseMeeting.mockResolvedValue({ record: { id: ID }, verified: true });
     m.cancelMeeting.mockResolvedValue({ record: { id: ID, status: 'cancelled' }, cancelled: true, verified: true });
     m.searchTasks.mockResolvedValue({ tasks: [], count: 0 });
     m.searchMeetings.mockResolvedValue({ meetings: [], count: 0 });
@@ -114,6 +124,8 @@ describe('MCP expansion tools', () => {
     m.readTrip.mockResolvedValue({ trip: { id: ID }, days: [], meetings: [] });
     m.deleteAgentTask.mockResolvedValue({ deleted: true, deletionId: ID, taskId: ID, auditRecorded: true, undoAvailable: true });
     m.undoAgentTaskDelete.mockResolvedValue({ restored: true, deletionId: ID, taskId: ID, task: { id: ID } });
+    m.undoLatestTaskAction.mockResolvedValue({ restored: true, deletionId: ID, taskId: ID, task: { id: ID } });
+    m.pushTaskToTeam.mockResolvedValue({ pushed: true, offer: { id: ID, taskId: ID }, verified: true });
     m.workspaceTimeZone.mockResolvedValue({ timeZone: 'Pacific/Auckland', source: 'workspace' });
     m.setTaskDependency.mockResolvedValue({ task: { id: ID, depends_on_task_id: null }, verified: true });
     m.recordConstraint.mockResolvedValue({ task: { id: REQ, time_role: 'conditional' }, verified: true });
@@ -144,6 +156,22 @@ describe('MCP expansion tools', () => {
     const names = body.result.tools.map((tool: { name: string }) => tool.name);
     expect(names).toContain('dokkit_delete_agent_task');
     expect(names).toContain('dokkit_undo_agent_task_delete');
+    expect(names).toContain('dokkit_undo_task_action');
+  });
+
+  it('exposes general undo with delete guards and pushes a task with confirmation', async () => {
+    m.auth.mockResolvedValue({ ok: true, userId: 'user-1', tokenId: 'token-1', scopes: [...FULL_SCOPES, 'tasks:delete'], authMethod: 'integration_token' });
+    const noConfirm = await call('dokkit_push_task_to_team', { teamId: ID, targetUserId: REQ, taskId: ID, requestId: REQ });
+    expect(noConfirm.result.isError).toBe(true);
+    expect(m.pushTaskToTeam).not.toHaveBeenCalled();
+    const pushed = await call('dokkit_push_task_to_team', { teamId: ID, targetUserId: REQ, taskId: ID, requestId: REQ, confirmed: true });
+    expect(pushed.result.isError).toBe(false);
+    expect(m.pushTaskToTeam).toHaveBeenCalledWith('user-1', { teamId: ID, targetUserId: REQ, taskId: ID, title: undefined, notes: undefined, suggestedMins: undefined });
+    const undoNoConfirm = await call('dokkit_undo_task_action', { taskId: ID, requestId: REQ, confirm: true });
+    expect(undoNoConfirm.result.isError).toBe(true);
+    const undone = await call('dokkit_undo_task_action', { taskId: ID, requestId: REQ, confirm: true, confirmed: true });
+    expect(undone.result.isError).toBe(false);
+    expect(m.undoLatestTaskAction).toHaveBeenCalledWith('user-1', { taskId: ID, requestId: REQ, deletionId: undefined });
   });
 
   it('reads one job and closes or reopens it with confirmation', async () => {
@@ -308,8 +336,8 @@ describe('MCP expansion tools', () => {
       const q: any = {
         select: vi.fn(() => q), eq: vi.fn(() => q), in: vi.fn(() => q),
         then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: [{
-          id: '11111111-1111-4111-8111-111111111111', text: 'Confirm ready', surface_date: '2026-12-21', due_date: null,
-          intended_time: null, time_role: 'act', trigger_condition: null, job_id: 'job-old', location_text: null,
+          id: '11111111-1111-4111-8111-111111111111', text: 'Confirm ready', surface_date: '2026-12-21', due_date: '2026-12-24',
+          intended_time: '09:00', time_role: 'act', trigger_condition: null, job_id: 'job-old', location_text: null,
           estimate_mins: 10, status: 'pending',
         }], error: null }).then(resolve),
       };
@@ -334,6 +362,9 @@ describe('MCP expansion tools', () => {
     const diff = staged.preview[0].diff;
     expect(diff.find((row: any) => row.field === 'jobId')).toMatchObject({ existing: 'job-old', proposed: 'job-new', changed: true });
     expect(diff.find((row: any) => row.field === 'surfaceDate')).toMatchObject({ existing: '2026-12-21', proposed: '2026-12-22', changed: true });
+    // A merge never clears a populated field: the preview must show the kept value and no change.
+    expect(diff.find((row: any) => row.field === 'dueDate')).toMatchObject({ existing: '2026-12-24', proposed: '2026-12-24', changed: false });
+    expect(diff.find((row: any) => row.field === 'intendedTime')).toMatchObject({ existing: '09:00', proposed: '09:00', changed: false });
   });
 
   it('D6: writes a task dependency with ownership, version token and confirmation', async () => {
@@ -393,6 +424,38 @@ describe('MCP expansion tools', () => {
     const body = await call('dokkit_preview_day_change', { date: '2026-12-06', timeZone: 'Pacific/Auckland', change: { operation: 'update', taskId: ID, startMinute: '09:30' } });
     expect(body.result.isError).not.toBe(true);
     expect(body.result.structuredContent.proposedChange).toMatchObject({ targetId: ID, startMinute: 570 });
+  });
+
+  it('normalizes a local startAt in revise_meeting with timeZone before saving', async () => {
+    m.auth.mockResolvedValueOnce({ ok: true, userId: 'user-1', tokenId: 'token-1', scopes: [...FULL_SCOPES], authMethod: 'integration_token' });
+    m.workspaceTimeZone.mockResolvedValueOnce({ timeZone: 'Pacific/Auckland', source: 'request' });
+    const body = await call('dokkit_revise_meeting', {
+      meetingId: ID, expectedUpdatedAt: NOW, timeZone: 'Pacific/Auckland', impactReviewed: true, confirmed: true,
+      changes: { startAt: '2026-12-22T09:00' },
+    });
+    expect(body.result.isError).not.toBe(true);
+    expect(m.rescheduleMeeting).not.toHaveBeenCalled();
+    expect(m.reviseMeeting).toHaveBeenCalledWith('user-1', expect.objectContaining({
+      meetingId: ID, changes: expect.objectContaining({ startAt: '2026-12-21T20:00:00.000Z' }),
+    }));
+  });
+
+  it('names the overlapping items in compact day warnings', async () => {
+    m.readDay.mockResolvedValueOnce(new Response(JSON.stringify({
+      day: '2026-12-18', timeZone: 'Pacific/Auckland', openWork: [],
+      operationalAssessment: { conflicts: [{ id: 'overlap:1', kind: 'overlap', explanation: 'Site meeting overlaps Supplier call by 30 minutes.' }] },
+      operationalReasoning: { consensus: { warnings: [] } },
+    }), { status: 200, headers: { 'content-type': 'application/json' } }));
+    const body = await call('dokkit_read_day_compact', { date: '2026-12-18' });
+    expect(body.result.structuredContent.warnings).toContain('Site meeting overlaps Supplier call by 30 minutes.');
+  });
+
+  it('returns a consistent field-named JSON error when requestId is invalid', async () => {
+    const body = await call('dokkit_create_tasks', { rawText: 'Call Ben tomorrow', requestId: 'not-a-uuid', confirmed: true });
+    expect(body.result.isError).toBe(true);
+    const payload = JSON.parse(body.result.content[0].text);
+    expect(payload).toMatchObject({ error: expect.stringContaining('requestId') });
+    expect(payload.field).toBe('requestId');
   });
 
   it('D14: list_tasks reports the workspace default zone when no setting is stored', async () => {

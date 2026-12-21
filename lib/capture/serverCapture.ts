@@ -19,6 +19,8 @@ import { interpretCapture } from './interpret';
 import type { CaptureInterpretation, CaptureProposalItem } from './proposal';
 import { jobCodesFromName, type CaptureGraphContext } from './resolve';
 import { findNzDateTimes } from './nzDateTime';
+import { isCaptureLabelOnly } from './captureSemantics';
+import { stripCaptureSignatureBlocks } from './signature';
 import { hasFreeTextAction } from './freeTextParser';
 import type { CaptureSpeechCorrectionEntry } from './speechDictionary';
 import { applyListAppendAttachment, listAppendCandidates, parseListAppendWording } from './listAppend';
@@ -150,8 +152,21 @@ export function interpretServerCapture(input: {
   todayIso: string;
   context: ServerCaptureContext;
 }): CaptureInterpretation {
+  const signature = stripCaptureSignatureBlocks(input.text);
+  const effectiveText = signature.text;
+  if (!effectiveText) {
+    return {
+      rawText: input.text.trim(),
+      outcome: 'none',
+      proposals: [],
+      message: null,
+      ...(signature.strippedLines.length
+        ? { ignored: signature.strippedLines.map((sourceText) => ({ sourceText, reason: 'Email signature or footer ignored; not a task.' })) }
+        : {}),
+    };
+  }
   const interpretation = interpretCapture({
-    text: input.text,
+    text: effectiveText,
     source: 'text',
     todayIso: input.todayIso,
     userId: input.userId,
@@ -165,18 +180,28 @@ export function interpretServerCapture(input: {
   // Narrative headings and closing filler are context, not tasks. Bare job
   // names are anchors, never tasks. This is a comprehension filter, not a gate.
   const isNoise = (proposal: CaptureProposalItem) => {
+    if (isCaptureLabelOnly(proposal.summary) || isCaptureLabelOnly(proposal.sourceText ?? '')) return true;
     const summary = proposal.summary.trim().toLocaleLowerCase().replace(/[\s\-–—:]+$/g, '');
     const source = (proposal.sourceText ?? '').trim().toLocaleLowerCase().replace(/[\s\-–—:]+$/g, '');
     if (jobNames.has(summary) || jobNames.has(source)) return true;
     return /^(?:final thing\b|just to be clear\b|heading north\b|service sometime\b)|\bare due again soon\b/i.test(source || summary);
   };
   let proposals = interpretation.proposals.filter((proposal) => !isNoise(proposal));
+  // A weakly punctuated dump can join two clear actions into one fragment
+  // ("... council Inspection with confirm the flashing"). Split at explicit
+  // action boundaries before isolated recovery.
+  const ACTION_BOUNDARY_RE = /\s+(?:with|and\s+then|then|and\s+also|also|and)\s+(?=(?:confirm|check|call|ring|phone|email|send|order|buy|purchase|measure|inspect|finish|complete|pay|book|schedule|pick|drop|get|go|head|drive|travel|visit|remind|tell|ask|fix|repair|install|clean|review|update|submit|print|prepare|draft|write|quote|invoice|chase|follow\s+up|file|lodge|arrange|organise|organize)\b)/i;
   // Recover a clearly action-led clause from a long rambling note when the
   // whole-dump pass dropped it. Isolated interpretation keeps dates local.
-  const segments = input.text.split(/(?<=[.!?])\s+|\r?\n+|\s*;\s*/).map((part) => part.trim()).filter((part) => part.length >= 8);
+  const segments = effectiveText.split(/(?<=[.!?])\s+|\r?\n+|\s*;\s*/).flatMap((part) => part.split(ACTION_BOUNDARY_RE)).map((part) => part.trim()).filter((part) => part.length >= 8);
   if (segments.length > 1) {
     const norm = (value: string) => value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-    const covered = proposals.map((proposal) => norm((proposal.sourceText ?? '') + ' ' + proposal.summary));
+    const covered = proposals.map((proposal) => {
+      const source = proposal.sourceText ?? '';
+      // A broad source span that swallowed a second action must not hide that
+      // action from isolated recovery; cover only its own summary in that case.
+      return norm((ACTION_BOUNDARY_RE.test(source) ? proposal.summary : source) + ' ' + proposal.summary);
+    });
     for (const segment of segments) {
       const segmentNorm = norm(segment);
       if (!segmentNorm) continue;
@@ -197,6 +222,37 @@ export function interpretServerCapture(input: {
       }
     }
   }
+  // A dictation with weak punctuation can join two clear actions into one
+  // fragment ("... council Inspection with confirm the flashing"). Split at
+  // an explicit action boundary so each action keeps its own card.
+  proposals = proposals.flatMap((proposal) => {
+    if (proposal.subtaskParentTaskId || proposal.meetingKind) return [proposal];
+    const source = (proposal.sourceText ?? '').trim();
+    if (!source || !ACTION_BOUNDARY_RE.test(source)) return [proposal];
+    const parts = source.split(ACTION_BOUNDARY_RE).map((part) => part.trim()).filter(Boolean);
+    if (parts.length < 2) return [proposal];
+    const expanded: CaptureProposalItem[] = [];
+    for (const part of parts) {
+      const partResult = interpretCapture({
+        text: part,
+        source: 'text',
+        todayIso: input.todayIso,
+        userId: input.userId,
+        lexicon: captureLexicon(graph),
+        acceptedCorrections: input.context.acceptedCorrections,
+        learnedEvidence: input.context.learnedEvidence,
+      });
+      const viable = partResult.proposals.filter((item) => !item.blocked && !isNoise(item));
+      if (!viable.length) continue;
+      expanded.push(...viable.map((item) => ({
+        ...item,
+        sourceText: part,
+        ...(proposal.jobId ? { jobId: proposal.jobId } : {}),
+      })));
+    }
+    return expanded.length > 1 ? expanded : [proposal];
+  });
+
   // Fields belong to the clause that states them. Clear a carried clock or
   // date when this item's own words contain neither. Both cues use the shared
   // NZ date/time parser so MCP and email match typed Capture.
@@ -225,7 +281,7 @@ export function interpretServerCapture(input: {
     .trim()
     .split(/\s+/)
     .filter(Boolean);
-  const textTokens = tokensOf(input.text);
+  const textTokens = tokensOf(effectiveText);
   const containsTokens = (phraseTokens: string[]) => {
     if (phraseTokens.length === 0) return false;
     for (let start = 0; start <= textTokens.length - phraseTokens.length; start += 1) {
@@ -260,14 +316,14 @@ export function interpretServerCapture(input: {
     );
   }
   proposals = applyListAppendAttachment({
-    text: input.text,
+    text: effectiveText,
     proposals,
     candidates: listAppendCandidates(graph.tasks),
   });
-  if (parseListAppendWording(input.text) && !proposals.some((proposal) => proposal.subtaskParentTaskId)) {
+  if (parseListAppendWording(effectiveText) && !proposals.some((proposal) => proposal.subtaskParentTaskId)) {
     proposals = proposals.map((proposal) => ({
       ...proposal,
-      legacyFields: { ...(proposal.legacyFields ?? {}), listAppendUnavailable: parseListAppendWording(input.text)?.target ?? null },
+      legacyFields: { ...(proposal.legacyFields ?? {}), listAppendUnavailable: parseListAppendWording(effectiveText)?.target ?? null },
     }));
   }
   // Recompute explicit ignored sentences after server filtering and recovery.
@@ -282,7 +338,7 @@ export function interpretServerCapture(input: {
     .filter(Boolean);
   const previousReasons = new Map((interpretation.ignored ?? []).map((item) => [normalizeSentence(item.sourceText), item.reason]));
   const ignored: Array<{ sourceText: string; reason: string }> = [];
-  for (const sentence of input.text.split(/(?<=[.!?…])\s+|\r?\n+|\s*;\s*/).map((value) => value.trim()).filter(Boolean)) {
+  for (const sentence of effectiveText.split(/(?<=[.!?…])\s+|\r?\n+|\s*;\s*/).map((value) => value.trim()).filter(Boolean)) {
     const key = normalizeSentence(sentence);
     if (!key) continue;
     const covered = proposalTexts.some((text) => text === key || text.includes(key) || key.includes(text));
@@ -292,8 +348,14 @@ export function interpretServerCapture(input: {
       reason: previousReasons.get(key) ?? 'Not interpreted as a task or commitment; kept as capture evidence.',
     });
   }
+  for (const line of signature.strippedLines) {
+    if (!ignored.some((item) => item.sourceText === line)) {
+      ignored.push({ sourceText: line, reason: 'Email signature or footer ignored; not a task.' });
+    }
+  }
   return {
     ...interpretation,
+    rawText: input.text.trim(),
     proposals,
     ...(ignored.length ? { ignored } : { ignored: [] }),
   };

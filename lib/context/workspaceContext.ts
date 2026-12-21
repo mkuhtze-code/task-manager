@@ -101,7 +101,7 @@ export type WorkspaceContext = {
   day: string;
   today: string;
   timeZone: string;
-  timeZoneSource: 'request' | 'workspace' | 'UTC_fallback';
+  timeZoneSource: 'request' | 'workspace' | 'workspace_default' | 'UTC_fallback';
   nowIso: string;
   capturedAt: string;
   status: 'available' | 'partial';
@@ -273,13 +273,17 @@ async function resolveSettingsAndDate(input: WorkspaceContextRequest, db: DbClie
   const savedZone = typeof settings?.timezone === 'string' && settings.timezone.trim()
     ? settings.timezone.trim()
     : null;
-  let timeZone = requestedZone ?? savedZone ?? 'UTC';
+  // Dokkit is a New Zealand workspace. When no saved timezone exists, use
+  // Pacific/Auckland rather than UTC so local dates and day boundaries match
+  // the owner's actual day.
+  const defaultZone = 'Pacific/Auckland';
+  let timeZone = requestedZone ?? savedZone ?? defaultZone;
   let timeZoneSource: WorkspaceContext['timeZoneSource'] =
-    requestedZone ? 'request' : savedZone ? 'workspace' : 'UTC_fallback';
+    requestedZone ? 'request' : savedZone ? 'workspace' : 'workspace_default';
   if (!requestedZone && savedZone && !validTimeZone(savedZone)) {
     if (input.strictWorkspaceTimeZone === false) {
-      timeZone = 'UTC';
-      timeZoneSource = 'UTC_fallback';
+      timeZone = defaultZone;
+      timeZoneSource = 'workspace_default';
     } else {
       throw new WorkspaceContextError('invalid_time_zone', 'timeZone must be a valid IANA time-zone name.');
     }

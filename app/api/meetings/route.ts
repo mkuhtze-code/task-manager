@@ -175,6 +175,35 @@ export async function POST(req: NextRequest) {
   if (body.lat != null && (typeof body.lat !== 'number' || !Number.isFinite(body.lat) || Math.abs(body.lat) > 90)) return NextResponse.json({ error: 'lat must be between -90 and 90.' }, { status: 400 });
   if (body.lng != null && (typeof body.lng !== 'number' || !Number.isFinite(body.lng) || Math.abs(body.lng) > 180)) return NextResponse.json({ error: 'lng must be between -180 and 180.' }, { status: 400 });
 
+  // Refuse a timed meeting that overlaps an existing live meeting, and name the
+  // conflicting commitment so the caller can choose another time.
+  if (body.startTime != null && durationMins > 0 && !['cancelled', 'completed', 'no_show'].includes(status)) {
+    const newStart = Date.parse(body.startTime);
+    const newEnd = newStart + durationMins * 60000;
+    if (Number.isFinite(newStart)) {
+      const overlapBase = supabaseAdmin.from('meetings').select('id,text,status,start_time,duration_mins') as any;
+      const overlapQuery = typeof overlapBase?.eq === 'function' ? overlapBase.eq('user_id', auth.userId) : overlapBase;
+      const { data: existingMeetings, error: overlapError } = await overlapQuery;
+      if (!overlapError && Array.isArray(existingMeetings)) {
+        const overlaps = existingMeetings.filter((item: any) => {
+          if (['cancelled', 'completed', 'no_show'].includes(String(item.status ?? 'scheduled'))) return false;
+          if (typeof item.start_time !== 'string') return false;
+          const start = Date.parse(item.start_time);
+          if (!Number.isFinite(start)) return false;
+          const mins = Number.isFinite(Number(item.duration_mins)) && Number(item.duration_mins) > 0 ? Number(item.duration_mins) : 60;
+          return start < newEnd && start + mins * 60000 > newStart;
+        }).map((item: any) => ({ id: item.id, title: item.text ?? 'Meeting', startAt: item.start_time }));
+        if (overlaps.length > 0) {
+          return NextResponse.json({
+            error: `This time overlaps ${overlaps.map((item) => `"${item.title}"`).join(', ')}. Choose another time.`,
+            field: 'startTime',
+            overlaps,
+          }, { status: 409 });
+        }
+      }
+    }
+  }
+
   const { data, error } = await supabaseAdmin
     .from('meetings')
     .insert({

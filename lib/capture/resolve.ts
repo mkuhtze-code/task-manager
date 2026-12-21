@@ -1,4 +1,5 @@
 import type { CaptureProposalItem } from './proposal';
+import { isExplicitStreetAddress, stripCaptureLabelPrefix } from './captureSemantics';
 
 export type CaptureGraphTask = {
   id: string;
@@ -534,10 +535,11 @@ function matchForProposal(
   jobId: string | null,
   context: CaptureGraphContext,
 ): ExistingTaskMatch {
-  const localSource = proposal.sourceText?.trim() || proposal.summary;
-  const evidenceText = proposalLocalSource(localSource, proposal.summary);
+  const rawLocalSource = proposal.sourceText?.trim() || proposal.summary;
+  const localSource = stripCaptureLabelPrefix(rawLocalSource).text || rawLocalSource;
+  const evidenceText = stripCaptureLabelPrefix(proposalLocalSource(rawLocalSource, proposal.summary)).text;
   const openTasks = context.tasks.filter((task) => !['done', 'completed', 'closed'].includes(task.status));
-  const texts = [proposal.summary, localSource, evidenceText];
+  const texts = [stripCaptureLabelPrefix(proposal.summary).text || proposal.summary, localSource, evidenceText];
 
   const describe = (task: CaptureGraphTask, similarity: number, reason: NonNullable<CaptureProposalItem['possibleMatch']>['reason']) => ({
     taskId: task.id,
@@ -649,8 +651,12 @@ export function resolveCaptureProposals(
         ? input.context.currentJobId
         : null;
     const jobId = jobMatch.id ?? focusedJobId;
-    const locationText = resolvePlace(proposal, input.context, input.rawText);
-    const existingMatch = matchForProposal(proposal, jobId, input.context);
+    const savedPlace = resolvePlace(proposal, input.context, input.rawText);
+    const explicitAddress = proposal.locationText ? isExplicitStreetAddress(proposal.locationText) : false;
+    const locationText = explicitAddress ? proposal.locationText : savedPlace;
+    const existingMatch = proposal.subtaskParentTaskId
+      ? { taskId: null, possibleMatch: null }
+      : matchForProposal(proposal, jobId, input.context);
     const existingTaskId = existingMatch.taskId;
     const resolved: CaptureProposalItem = { ...proposal };
 
@@ -671,6 +677,23 @@ export function resolveCaptureProposals(
       }
     }
     if (!proposal.locationText && locationText) resolved.locationText = locationText;
+    if (
+      !jobId &&
+      !resolved.subtaskParentTaskId &&
+      !resolved.jobId &&
+      resolved.operation === 'create' &&
+      resolved.locationText &&
+      isExplicitStreetAddress(resolved.locationText)
+    ) {
+      resolved.legacyFields = {
+        ...(resolved.legacyFields ?? {}),
+        jobCreationOffer: {
+          name: resolved.locationText,
+          locationText: resolved.locationText,
+          reason: 'no_matching_job',
+        },
+      };
+    }
     if (existingTaskId) {
       resolved.existingTaskId = existingTaskId;
     } else if (proposal.existingTaskId) {

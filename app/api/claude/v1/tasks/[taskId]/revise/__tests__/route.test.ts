@@ -91,7 +91,7 @@ describe('Claude task revision endpoint', () => {
     expect(commit).not.toHaveBeenCalled();
   });
 
-  it('moves a due date that would fall before a later surface date', async () => {
+  it('keeps the deadline when a surface date moves past it', async () => {
     const { existing } = setup(updatedAt, null, { surface_date: '2026-12-03', due_date: '2026-12-04' });
     const response = await POST(request({
       confirmed: true, requestId, expectedUpdatedAt: updatedAt,
@@ -99,8 +99,7 @@ describe('Claude task revision endpoint', () => {
     }), { params: Promise.resolve({ taskId }) });
     expect(response.status).toBe(200);
     const inserted = existing.insert.mock.calls[0][0];
-    expect(inserted.proposals[0]).toMatchObject({ surfaceDate: '2026-12-10', dueDate: '2026-12-10' });
-    expect(inserted.proposals[0].dueDate >= inserted.proposals[0].surfaceDate).toBe(true);
+    expect(inserted.proposals[0]).toMatchObject({ surfaceDate: '2026-12-10', dueDate: '2026-12-04' });
   });
 
   it('rejects an explicit due date before the new surface date', async () => {

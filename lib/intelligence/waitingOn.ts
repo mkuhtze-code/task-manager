@@ -352,10 +352,13 @@ export type EmailReplyEvidence = {
   id: string;
   fromAddress: string;
   subject: string | null;
-  body: string | null;
+  /** Used only while matching a wait; never returned in tool results. */
+  body?: string | null;
   receivedAt: string;
   /** Workspace-local date of receivedAt, YYYY-MM-DD. */
   receivedDate: string;
+  /** Linked task or wait id when known; metadata only. */
+  linkedTaskId?: string | null;
 };
 
 export type OfferEvidence = {
@@ -534,6 +537,8 @@ export type WaitOwner = {
 
 export type BuildWaitingOnInput = {
   today: string;
+  /** Workspace IANA time zone used for local closed dates. Defaults to Pacific/Auckland. */
+  timeZone?: string;
   /** Optional current UTC instant, used to skip today's window if it has passed. */
   now?: string;
   /** The signed-in owner, so a wait about the owner is never shown as open. */
@@ -564,6 +569,23 @@ export function calendarDaysBetween(fromIso: string, toIso: string): number | nu
 }
 
 const NZ_TIME_ZONE = 'Pacific/Auckland';
+
+/** Convert a stored instant to a workspace-local YYYY-MM-DD date. */
+function localDateForInstant(value: string, timeZone?: string): string | null {
+  const instant = new Date(value);
+  if (Number.isNaN(instant.getTime())) return null;
+  if (!timeZone) return value.slice(0, 10);
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(instant);
+    const fields = Object.fromEntries(parts.filter((part) => part.type !== 'literal').map((part) => [part.type, part.value]));
+    if (!fields.year || !fields.month || !fields.day) return null;
+    return `${fields.year}-${fields.month}-${fields.day}`;
+  } catch {
+    return null;
+  }
+}
 
 type NzClockParts = {
   date: string;
@@ -1743,8 +1765,8 @@ function reasonLine(reason: WaitClosureReason): string {
   }
 }
 
-function closedWhenLabel(closedAt: string, today: string): string {
-  const date = closedAt.slice(0, 10);
+function closedWhenLabel(closedAt: string, today: string, timeZone?: string): string {
+  const date = localDateForInstant(closedAt, timeZone) ?? closedAt.slice(0, 10);
   const days = calendarDaysBetween(date, today);
   if (days === 0) return 'today';
   if (days === 1) return 'yesterday';
@@ -1805,12 +1827,13 @@ function buildClosedItem(params: {
   note?: string | null;
   jobId?: string | null;
   today: string;
+  timeZone?: string;
   evidence?: WaitingEvidence;
 }): WaitingClosedItem {
   const title = params.title.trim() || 'Wait';
   const waitingOn = params.waitingOn.trim() || 'someone';
   const reason = reasonLine(params.closedReason);
-  const whenLabel = closedWhenLabel(params.closedAt, params.today);
+  const whenLabel = closedWhenLabel(params.closedAt, params.today, params.timeZone);
   const unblocked = unblockedLine(params.jobId, params.evidence);
   const route = inferWaitRoute(params.closedReason, params.kind, params.followUpDefault, params.note);
   const line = `${title} — ${reason} ${whenLabel}.${unblocked ? ` ${unblocked}` : ''}`;
@@ -2214,6 +2237,7 @@ function inferClosedAssignmentEvent(
  */
 export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
   const today = input.today;
+  const timeZone = input.timeZone;
   const evidence = input.evidence;
   const items: WaitingItem[] = [];
   const closed: WaitingClosedItem[] = [];
@@ -2292,6 +2316,7 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
         note: record.note,
         jobId: recordJobId(record, evidence),
         today,
+        timeZone,
         evidence,
       }));
       continue;
@@ -2315,6 +2340,7 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
         note: record.note,
         jobId: recordJobId(record, evidence),
         today,
+        timeZone,
         evidence,
       }));
       continue;
@@ -2438,12 +2464,13 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
   // samples; pure callers derive them from closed records by calendar date.
   const history: WaitDurationSample[] = input.timing?.history ?? closed.flatMap((item) => {
     if (!item.sinceDate) return [];
-    const days = calendarDaysBetween(item.sinceDate, item.closedAt.slice(0, 10));
+    const closedOn = localDateForInstant(item.closedAt, timeZone) ?? item.closedAt.slice(0, 10);
+    const days = calendarDaysBetween(item.sinceDate, closedOn);
     if (days == null || days < 0) return [];
     return [{
       kind: item.kind,
       days,
-      closedOn: item.closedAt.slice(0, 10),
+      closedOn,
       personKey: item.person?.key ?? null,
       personName: item.person?.name ?? null,
     }];
@@ -2457,7 +2484,7 @@ export function buildWaitingOn(input: BuildWaitingOnInput): WaitingOnResult {
     return [{
       kind: item.kind,
       route: item.route,
-      closedOn: item.closedAt.slice(0, 10),
+      closedOn: localDateForInstant(item.closedAt, timeZone) ?? item.closedAt.slice(0, 10),
       personKey: item.person?.key ?? null,
       personName: item.person?.name ?? null,
     }];

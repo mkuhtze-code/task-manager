@@ -147,15 +147,12 @@ export async function POST(request: NextRequest, context: Context) {
 
   const value = (field: string, current: unknown) => field in changes ? changes[field] : current;
   const effectiveSurface = value('surfaceDate', task.surface_date) as string | null;
-  let effectiveDue = value('dueDate', task.due_date) as string | null;
-  if (effectiveSurface && effectiveDue && effectiveDue.slice(0, 10) < effectiveSurface.slice(0, 10)) {
-    if ('dueDate' in changes) {
-      return NextResponse.json({ error: 'dueDate cannot be before surfaceDate.' }, { status: 400 });
-    }
-    // Moving the surface date later must not leave a due date in the past.
-    // Keep the due date honest by moving it to the new surface date.
-    effectiveDue = effectiveSurface;
+  const effectiveDue = value('dueDate', task.due_date) as string | null;
+  if (effectiveSurface && effectiveDue && effectiveDue.slice(0, 10) < effectiveSurface.slice(0, 10) && 'dueDate' in changes) {
+    return NextResponse.json({ error: 'dueDate cannot be before surfaceDate.' }, { status: 400 });
   }
+  // Moving a task's surface date never silently moves its deadline. The owner
+  // must pass dueDate explicitly when the deadline should change too.
   const proposal: CaptureProposalItem = {
     proposalId: randomUUID(),
     operation: 'update',

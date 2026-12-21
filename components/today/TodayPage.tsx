@@ -34,7 +34,6 @@ import { taskPeriodPatch } from '@/lib/today/dayPeriodPlacement';
 import { deriveTodayDayPresentation } from '@/lib/today/dayPresentation';
 import { buildTodaySurfaceContextSnapshot } from '@/lib/cpu/context/todayAdapter';
 import {
-  LIST_TASK_MARKER,
   matchSubtaskRefs,
   type TaskListOps,
   type ListTaskCandidate,
@@ -2584,7 +2583,6 @@ export function TodayPage() {
               due_today: false,
               source: 'came_up',
               order_index: maxOrder + 1,
-              info: LIST_TASK_MARKER,
               original_input: opts?.originalInput ?? title,
               job_id: opts?.jobId ?? null,
               location_text: opts?.locationText ?? null,

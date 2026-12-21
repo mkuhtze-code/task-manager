@@ -13,6 +13,9 @@ import {
   type ProcessCaptureSpeechInput,
 } from '@/lib/speech/captureAdapter';
 import { cleanCaptureTranscript, normalizeCaptureWorkspaceLexicon } from './cleanTranscript';
+import { isCaptureLabelOnly } from './captureSemantics';
+import { stripCaptureSignatureBlocks } from './signature';
+import { detectSameTimePlaceContradiction } from './contradictions';
 import { fromSpeechInterpretation } from '@/lib/semantic-contract/adapters';
 import { ACTION_VERB_SOURCE_INNER } from '@/lib/speech/verbs';
 import {
@@ -397,7 +400,20 @@ function hasCompleteMaterialsList(proposal: Pick<CaptureProposalItem, 'summary'>
 }
 
 export function interpretCapture(input: InterpretCaptureInput): CaptureInterpretation {
-  const rawText = input.text.trim();
+  const originalRawText = input.text.trim();
+  const signature = stripCaptureSignatureBlocks(originalRawText);
+  const rawText = signature.text;
+  if (!rawText) {
+    return {
+      rawText: originalRawText,
+      outcome: 'none',
+      proposals: [],
+      message: null,
+      ...(signature.strippedLines.length
+        ? { ignored: signature.strippedLines.map((sourceText) => ({ sourceText, reason: 'Email signature or footer ignored; not a task.' })) }
+        : {}),
+    };
+  }
   // Apply learned lexical evidence once, before any cleanup or semantic pass.
   // Both typed and speech input reach the same compiler through this seam.
   const learned = applyLearnedLexicon(
@@ -411,7 +427,19 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   const workingText = learned.text;
   const compilerText = cleanCaptureTranscript(workingText, input.lexicon ?? []);
   if (!compilerText) {
-    return { rawText: input.text, outcome: 'none', proposals: [], message: null };
+    return { rawText: originalRawText, outcome: 'none', proposals: [], message: null };
+  }
+  const contradictionProposals = detectSameTimePlaceContradiction(rawText, input.todayIso);
+  if (contradictionProposals) {
+    return {
+      rawText: originalRawText,
+      outcome: 'multiple',
+      proposals: contradictionProposals,
+      message: contradictionProposals[0]?.contradiction?.message ?? null,
+      ...(signature.strippedLines.length
+        ? { ignored: signature.strippedLines.map((sourceText) => ({ sourceText, reason: 'Email signature or footer ignored; not a task.' })) }
+        : {}),
+    };
   }
 
   const reusableSpeechResult =
@@ -914,7 +942,9 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
       return !!left && !!right && (left === right || left.includes(right) || right.includes(left));
     }),
   );
-  const proposals = [...meetinged, ...prohibitionProposals];
+  const proposals = [...meetinged, ...prohibitionProposals].filter((proposal) =>
+    !isCaptureLabelOnly(proposal.summary) && !isCaptureLabelOnly(proposal.sourceText ?? '')
+  );
 
   // Construct the detailed trace only when a test explicitly requests it.
   // This seam observes recovery decisions without changing production output.
@@ -1036,6 +1066,11 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
         : 'No task or commitment was interpreted from this sentence; the words are kept as capture evidence.',
     });
   }
+  for (const line of signature.strippedLines) {
+    if (!ignored.some((item) => item.sourceText === line)) {
+      ignored.push({ sourceText: line, reason: 'Email signature or footer ignored; not a task.' });
+    }
+  }
 
   if (proposals.length === 0 && interpretation.outcome === 'clarify') {
     return {
@@ -1047,7 +1082,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   }
 
   return {
-    ...createCaptureInterpretation(rawText, proposals, interpretation.message),
+    ...createCaptureInterpretation(originalRawText, proposals, interpretation.message),
     semanticEnvelope,
     ...(ignored.length ? { ignored } : {}),
   };

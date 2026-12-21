@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateClaudeRequest } from '@/lib/claudeAuth';
+import { stripSubtaskVerb, subtaskRequestIdFor } from '@/lib/capture/proposalCommitId';
 import { verifyUser } from '@/lib/verifyUser';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import {
@@ -169,7 +170,7 @@ export async function POST(request: NextRequest, context: Context) {
   const groundedPending = pending.map((proposal) => {
     const clean = { ...proposal };
     if (clean.jobId && !graph.jobs.some((job) => job.id === clean.jobId)) clean.jobId = null;
-    if (clean.locationText && !clean.travelRequirement && clean.legacyFields?.taskRevision !== true && clean.legacyFields?.explicitAddress !== true && !graph.places.some((place) =>
+    if (clean.locationText && !clean.travelRequirement && !clean.meetingKind && clean.legacyFields?.taskRevision !== true && clean.legacyFields?.explicitAddress !== true && !graph.places.some((place) =>
       [place.name, ...(place.keywords ?? [])].some((candidate) =>
         candidate.trim().toLocaleLowerCase() === clean.locationText?.trim().toLocaleLowerCase()
       )
@@ -218,8 +219,8 @@ export async function POST(request: NextRequest, context: Context) {
     ...(canCreateMeetingFromCapture ? {
       createMeeting: async (meeting) => {
         const startTime = meeting.date && meeting.time ? localWallToUtc(meeting.date, meeting.time, timeZone) : null;
-        const request = new NextRequest('https://dokkit.space/app/api/meetings', {
-          method: 'POST', headers: { authorization: '', 'content-type': 'application/json' },
+        const meetingRequest = new NextRequest('https://dokkit.space/app/api/meetings', {
+          method: 'POST', headers: { authorization: request.headers.get('authorization') ?? '', 'content-type': 'application/json' },
           body: JSON.stringify({
             requestId: meeting.idempotencyTaskId ?? meeting.proposalId,
             text: meeting.text,
@@ -230,9 +231,10 @@ export async function POST(request: NextRequest, context: Context) {
             jobId: meeting.jobId,
             locationText: meeting.locationText,
             notes: meeting.about ? 'About: ' + meeting.about : null,
+            ...(meeting.person ? { participants: [meeting.person] } : {}),
           }),
         });
-        const response = await createMeetingRoute(request);
+        const response = await createMeetingRoute(meetingRequest);
         const data = await response.json().catch(() => ({}));
         return response.ok && typeof data.id === 'string' ? data.id : null;
       },
@@ -258,28 +260,37 @@ export async function POST(request: NextRequest, context: Context) {
       return data.id as string;
     },
     appendSubtask: async (parentTaskId, text) => {
-      // Deterministic UUID from parent + text keeps retries idempotent.
-      let hash = 2166136261;
-      for (const char of `${parentTaskId}\u0000${text}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
-      const hex = (hash >>> 0).toString(16).padStart(8, '0');
-      const requestId = `${hex}-${hex.slice(0, 4)}-4${hex.slice(1, 4)}-8${hex.slice(2, 4)}-${hex}${hex.slice(0, 4)}`;
-      const result = await createSubtask(userId, { taskId: parentTaskId, requestId, text });
+      const cleanedText = stripSubtaskVerb(text);
+      const requestId = subtaskRequestIdFor(parentTaskId, cleanedText);
+      const result = await createSubtask(userId, { taskId: parentTaskId, requestId, text: cleanedText });
       return !!result?.subtask?.id;
     },
     write: async (overrides: CaptureCommitOverrides) => {
       if (overrides.updateTaskId) {
+        let existingRow: Record<string, any> | null = null;
+        if (overrides.preserveExistingFields) {
+          const { data: existingTask, error: existingTaskError } = await supabaseAdmin.from('tasks')
+            .select('id,text,info,priority,estimate_mins,surface_date,due_date,intended_time,time_role,trigger_condition,location_text,requires_visit,job_id')
+            .eq('id', overrides.updateTaskId).eq('user_id', userId).maybeSingle();
+          if (existingTaskError) throw new Error(existingTaskError.message);
+          existingRow = existingTask ?? null;
+        }
+        const keep = <T,>(proposed: T | null | undefined, existing: T | null | undefined): T | null =>
+          proposed === null || proposed === undefined ? (existing ?? null) : proposed;
         const patch = {
           updated_at: new Date().toISOString(),
-          text: overrides.text,
-          estimate_mins: overrides.estimateMins,
-          surface_date: overrides.surfaceDate,
-          due_date: overrides.dueDate,
-          intended_time: overrides.intendedTime,
-          time_role: overrides.timeRole,
-          trigger_condition: overrides.triggerCondition,
-          location_text: overrides.locationText,
-          requires_visit: overrides.requiresVisit ?? null,
-          job_id: overrides.jobId,
+          text: overrides.text.trim() || existingRow?.text || overrides.text,
+          estimate_mins: overrides.preserveExistingFields && Number(overrides.estimateMins) === 0 && Number(existingRow?.estimate_mins) > 0
+            ? existingRow!.estimate_mins
+            : (overrides.estimateMins ?? existingRow?.estimate_mins ?? 0),
+          surface_date: overrides.preserveExistingFields ? keep(overrides.surfaceDate, existingRow?.surface_date) : overrides.surfaceDate,
+          due_date: overrides.preserveExistingFields ? keep(overrides.dueDate, existingRow?.due_date) : overrides.dueDate,
+          intended_time: overrides.preserveExistingFields ? keep(overrides.intendedTime, existingRow?.intended_time) : overrides.intendedTime,
+          time_role: overrides.preserveExistingFields ? keep(overrides.timeRole, existingRow?.time_role) : overrides.timeRole,
+          trigger_condition: overrides.preserveExistingFields ? keep(overrides.triggerCondition, existingRow?.trigger_condition) : overrides.triggerCondition,
+          location_text: overrides.preserveExistingFields ? keep(overrides.locationText, existingRow?.location_text) : overrides.locationText,
+          requires_visit: overrides.preserveExistingFields ? keep(overrides.requiresVisit ?? null, existingRow?.requires_visit) : (overrides.requiresVisit ?? null),
+          job_id: overrides.preserveExistingFields ? keep(overrides.jobId, existingRow?.job_id) : overrides.jobId,
           ...(overrides.info !== undefined ? { info: overrides.info } : {}),
           ...(overrides.priority !== undefined ? { priority: overrides.priority ?? 0 } : {}),
         };

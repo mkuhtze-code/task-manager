@@ -2,6 +2,9 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { loadWorkspaceContext, WorkspaceContextError } from '@/lib/context/workspaceContext';
 import { applyTaskLifecycle, OperationalServiceError, reviseMeeting } from '@/lib/operations/operationalService';
 import { suggestReschedule, type BusyInterval } from '@/lib/intelligence/dayIntelligence';
+import { offerTask } from '@/lib/teams/taskOffers';
+import { createSupabaseTaskOfferStore } from '@/lib/teams/taskOfferStore';
+import { sendTaskOfferEmail } from '@/lib/teams/taskOfferEmail';
 
 type DbClient = typeof supabaseAdmin;
 
@@ -192,6 +195,14 @@ export async function readTask(userId: string, input: { taskId: string }, db: Db
     .select('id,task_id,text,mins,done,order_index,created_at,updated_at')
     .eq('user_id', userId).eq('task_id', input.taskId).order('order_index', { ascending: true });
   if (error) throw error;
+  let blockingTask: { id: string; title: string; status: string } | null = null;
+  const dependsOnTaskId = typeof task.depends_on_task_id === 'string' ? task.depends_on_task_id : null;
+  if (dependsOnTaskId) {
+    const { data: blocker, error: blockerError } = await db.from('tasks')
+      .select('id,text,status').eq('id', dependsOnTaskId).eq('user_id', userId).maybeSingle();
+    if (blockerError) throw blockerError;
+    if (blocker) blockingTask = { id: blocker.id, title: blocker.text, status: blocker.status };
+  }
   let job: unknown = null;
   if (task.job_id) {
     const { data: jobRow, error: jobError } = await db.from('jobs').select('id,name,status,client,location_text,scheduled_date').eq('id', task.job_id).eq('user_id', userId).maybeSingle();
@@ -200,10 +211,15 @@ export async function readTask(userId: string, input: { taskId: string }, db: Db
   return {
     task: {
       ...task,
-      notes: typeof task.info === 'string' ? task.info : '',
+      info: typeof task.info === 'string' && task.info !== '__list__' ? task.info : '',
+      notes: typeof task.info === 'string' && task.info !== '__list__' ? task.info : '',
       priority: typeof task.priority === 'number' ? task.priority : 0,
       subtasks: subtasks ?? [],
       job,
+      dependsOnTaskId,
+      blockingTask,
+      blockingTaskTitle: blockingTask?.title ?? null,
+      blocked: Boolean(dependsOnTaskId && blockingTask && !['done', 'completed', 'closed'].includes(String(blockingTask.status))),
     },
   };
 }
@@ -227,11 +243,15 @@ export async function appendTaskNote(
   });
   if (error) rpcReject(error);
   const result = (data ?? {}) as Record<string, unknown>;
+  // Prefer the full task row returned by the RPC. If the response is partial,
+  // read the saved row so notes never come back null or stale.
   let task = result.task as Record<string, unknown> | undefined;
-  if (!task) task = await readOwnedTask(db, userId, input.taskId);
+  if (!task || typeof task.info !== 'string' || task.info.trim() === '') task = await readOwnedTask(db, userId, input.taskId);
+  const persistedTask = task as Record<string, unknown>;
+  const savedNotes = typeof persistedTask.info === 'string' && persistedTask.info !== '__list__' ? persistedTask.info : '';
   return {
-    task,
-    notes: typeof (task as any).info === 'string' ? (task as any).info : '',
+    task: { ...persistedTask, info: savedNotes, notes: savedNotes },
+    notes: savedNotes,
     alreadyApplied: Boolean(result.alreadyApplied),
     requestReplay: Boolean(result.requestReplay),
     verified: true,
@@ -382,7 +402,8 @@ export async function searchTasks(
     return true;
   }).slice(0, limit).map((task: any) => ({
     ...task,
-    notes: typeof task.info === 'string' ? task.info : '',
+    info: typeof task.info === 'string' && task.info !== '__list__' ? task.info : '',
+    notes: typeof task.info === 'string' && task.info !== '__list__' ? task.info : '',
     priority: typeof task.priority === 'number' ? task.priority : 0,
   }));
   return { query: input.query, status, timeZone: zoneInfo.timeZone, timeZoneSource: zoneInfo.source, tasks, count: tasks.length };
@@ -842,6 +863,61 @@ export async function deleteAgentTask(
     undoAvailable: true,
     verified: true,
   };
+}
+
+export async function pushTaskToTeam(
+  userId: string,
+  input: {
+    teamId: string;
+    targetUserId: string;
+    taskId: string;
+    title?: string;
+    notes?: string | null;
+    suggestedMins?: number | null;
+  },
+  db: DbClient = supabaseAdmin,
+) {
+  if (!validUuid(input.teamId)) reject('teamId must be a valid team id.');
+  if (!validUuid(input.targetUserId)) reject('targetUserId must be a valid teammate id.');
+  if (!validUuid(input.taskId)) reject('taskId must be a valid task id.');
+  const task = await readOwnedTask(db, userId, input.taskId);
+  if (['done', 'completed', 'closed'].includes(String(task.status))) reject('A completed task cannot be sent to a teammate.');
+  const title = typeof input.title === 'string' && input.title.trim() ? input.title.trim() : String(task.text ?? '').trim();
+  if (!title || title.length > 140) reject('title must contain 1–140 characters.');
+  const notes = input.notes !== undefined
+    ? input.notes
+    : (typeof task.info === 'string' && task.info && task.info !== '__list__' ? task.info : null);
+  if (notes !== null && (typeof notes !== 'string' || notes.length > 2000)) reject('notes must be at most 2000 characters or null.');
+  const suggestedMins = input.suggestedMins !== undefined
+    ? input.suggestedMins
+    : (Number.isFinite(Number(task.estimate_mins)) ? Math.max(0, Math.min(1440, Math.round(Number(task.estimate_mins)))) : null);
+  if (suggestedMins !== null && (!Number.isInteger(suggestedMins) || suggestedMins < 0 || suggestedMins > 1440)) reject('suggestedMins must be an integer from 0 to 1440 or null.');
+  const result = await offerTask(
+    createSupabaseTaskOfferStore(db as never),
+    { actorId: userId, teamId: input.teamId, targetUserId: input.targetUserId, taskId: input.taskId, title, notes, suggestedMins },
+    sendTaskOfferEmail,
+  );
+  if (!result.ok) reject(result.error);
+  return { pushed: true, offer: result.value, verified: true };
+}
+
+export async function undoLatestTaskAction(
+  userId: string,
+  input: { taskId: string; requestId: string; deletionId?: string },
+  db: DbClient = supabaseAdmin,
+) {
+  if (!validUuid(input.taskId) || !validUuid(input.requestId)) reject('Valid taskId and requestId are required.');
+  if (input.deletionId !== undefined) {
+    if (!validUuid(input.deletionId)) reject('deletionId must be a valid deletion id.');
+    return undoAgentTaskDelete(userId, { deletionId: input.deletionId, requestId: input.requestId }, db);
+  }
+  const { data: deletion, error } = await db.from('dokkit_agent_task_deletions')
+    .select('id,undone_at')
+    .eq('user_id', userId).eq('task_id', input.taskId)
+    .order('deleted_at', { ascending: false }).limit(1).maybeSingle();
+  if (error) throw error;
+  if (!deletion || deletion.undone_at) reject('No undoable agent task action was found for this task.');
+  return undoAgentTaskDelete(userId, { deletionId: String(deletion.id), requestId: input.requestId }, db);
 }
 
 export async function undoAgentTaskDelete(

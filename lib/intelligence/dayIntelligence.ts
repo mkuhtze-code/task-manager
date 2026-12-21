@@ -502,6 +502,8 @@ export type RescheduleSuggestion = {
   clash: boolean;
   clashWith: string[];
   message: string;
+  /** Plain warning when the proposed date is after the task's deadline. */
+  warning?: string | null;
   confident: boolean;
   /** Always true: this is a suggestion only. */
   ownerConfirms: true;
@@ -616,6 +618,16 @@ function overlapsDaySlot(
  * It never writes and never moves work into a clash without naming it.
  */
 export function suggestReschedule(input: SuggestRescheduleInput): RescheduleSuggestion {
+  const result = suggestRescheduleCore(input);
+  const dueDate = input.task.due_date ? input.task.due_date.slice(0, 10) : null;
+  if (result.proposedDate && dueDate && result.proposedDate > dueDate) {
+    const warning = `This is after the deadline ${shortDateLabel(dueDate)}. Moving the task will not move its deadline unless you change it.`;
+    return { ...result, warning, message: `${result.message} ${warning}` };
+  }
+  return { ...result, warning: null };
+}
+
+function suggestRescheduleCore(input: SuggestRescheduleInput): RescheduleSuggestion {
   const now = input.now;
   const today = localDateStr(now);
   const workStart = input.workStartMins ?? DEFAULT_WORK_START;
