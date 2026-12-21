@@ -108,6 +108,7 @@ import {
   INITIALIZED_FOR_KEY,
   DEFAULT_WORK_DAYS,
   isWaitingForTrigger,
+  isPushedTaskWaiting,
   type Meeting,
   type SortMode,
   type Subtask,
@@ -2582,6 +2583,48 @@ export function TodayPage() {
     }
   }
 
+  /**
+   * Decline a pushed task from Today. The shared offer moves to declined,
+   * a moved original task returns to the sender, and the row leaves Today.
+   */
+  async function declinePushedTask(taskId: string): Promise<void> {
+    const userId = session?.user?.id;
+    if (!userId) return;
+    try {
+      const res = await authedSend<{ offer?: { status?: string }; error?: string }>(
+        '/api/teams/offers/decline',
+        'POST',
+        { taskId }
+      );
+      if (!res.ok) {
+        alert(res.data.error || 'Could not decline this task.');
+        return;
+      }
+      const next = tasksRef.current.filter((task) => task.id !== taskId);
+      tasksRef.current = next;
+      setTasks(next);
+      setOpenTaskId((id) => (id === taskId ? null : id));
+      setExpandedId((id) => (id === taskId ? null : id));
+      cacheOpenTasks(userId, next);
+      refreshDayModel();
+    } catch {
+      alert('Could not decline this task. Check your connection and try again.');
+    }
+  }
+
+  /**
+   * Delete from the task detail. A pushed task that is still waiting for
+   * accept is declined so the sender is told and their task is not deleted.
+   */
+  async function deleteTodayTask(id: string): Promise<void> {
+    const task = tasksRef.current.find((item) => item.id === id);
+    if (task && isPushedTaskWaiting(task)) {
+      await declinePushedTask(id);
+      return;
+    }
+    await deleteTask(id);
+  }
+
   /** List-as-task ops for speech capture (tasks + subtasks, not collections). */
   const listOps: TaskListOps | null = session?.user?.id
     ? {
@@ -3957,6 +4000,7 @@ export function TodayPage() {
           onToggleSubtaskDone: toggleSubtaskDone,
           onSaveInfo: saveTaskInfo,
           onAcceptPushed: acceptPushedTask,
+          onDeclinePushed: declinePushedTask,
         }}
       />
       </div>
@@ -4347,7 +4391,7 @@ export function TodayPage() {
               ),
             }))
           }
-          onDelete={deleteTask}
+          onDelete={deleteTodayTask}
           onSaveInfo={saveTaskInfo}
           onMoveToJob={moveTaskToJob}
           subDraftText={subDraftText[openTask.id] || ''}

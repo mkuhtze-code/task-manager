@@ -40,6 +40,7 @@ type TodayDayObjectProps = {
     onToggleSubtaskDone: (...args: any[]) => void;
     onSaveInfo: (...args: any[]) => void;
     onAcceptPushed?: (taskId: string) => void | Promise<void>;
+    onDeclinePushed?: (taskId: string) => void | Promise<void>;
   };
   focusTaskId?: string | null;
   commitments?: DayObjectCommitment[];

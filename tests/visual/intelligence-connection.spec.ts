@@ -827,6 +827,119 @@ test('pushing a task from Today removes it for the sender at once and shows it N
   }
 });
 
+test('a receiver declines incoming pushed tasks from Today, the sender sees the decline, and the sender\'s own tasks stay intact', async ({ browser }) => {
+  const contextA = await browser.newContext();
+  const contextB = await browser.newContext();
+  const pageA = await contextA.newPage();
+  const pageB = await contextB.newPage();
+  const taskA = { ...TASK_PUSH, id: 'd7100000-0000-4000-8000-000000000711', text: 'Chase the tile supplier for the grout', order_index: 0 };
+  const taskB = { ...TASK_PUSH, id: 'd7100000-0000-4000-8000-000000000712', text: 'Book the tile cutter for Thursday', order_index: 1 };
+  const tables = baseTables({
+    tasks: [{ ...taskA }, { ...taskB }],
+    teams: [{ id: TEAM_ID, name: 'Dokkit crew', owner_id: USER_ID, created_at: '2026-02-01T00:00:00.000Z', updated_at: '2026-02-01T00:00:00.000Z' }],
+    team_members: [
+      { id: 'c7100000-0000-4000-8000-000000000701', team_id: TEAM_ID, user_id: USER_ID, role: 'owner', status: 'active', joined_at: '2026-02-01T00:00:00.000Z', display_name: 'Owner' },
+      { id: 'c7100000-0000-4000-8000-000000000702', team_id: TEAM_ID, user_id: TEAMMATE_ID, role: 'member', status: 'active', joined_at: '2026-02-01T00:00:00.000Z', display_name: 'Sam' },
+    ],
+    user_settings: [{ ...BASE_SETTINGS }, { ...BASE_SETTINGS, user_id: TEAMMATE_ID }],
+  });
+  const shared: Record<string, any[]> = {};
+  for (const [table, rows] of Object.entries(tables)) shared[table] = rows.map((row) => ({ ...row }));
+  const backend = await installStatefulBackend(pageA, {}, { userId: USER_ID, db: shared });
+  await installStatefulBackend(pageB, {}, { userId: TEAMMATE_ID, db: shared });
+  await prepareAuckland(pageA, USER_ID);
+  await prepareAuckland(pageB, TEAMMATE_ID);
+
+  const pushFromSender = async (text: string) => {
+    const row = taskRow(pageA, text);
+    await expect(row).toBeVisible({ timeout: 20_000 });
+    await row.click();
+    const sheet = pageA.locator('[data-testid="today-task-action-sheet"]');
+    await expect(sheet).toBeVisible({ timeout: 10_000 });
+    await sheet.getByTestId('task-sheet-team-action').click();
+    const teamDialog = pageA.getByTestId('team-action-sheet');
+    await expect(teamDialog).toBeVisible({ timeout: 10_000 });
+    await teamDialog.getByLabel('Teammate').selectOption(TEAMMATE_ID);
+    await teamDialog.getByRole('button', { name: 'Send task', exact: true }).click();
+    await expect(teamDialog).toContainText(/Task sent to Sam\./, { timeout: 15_000 });
+    await teamDialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(taskRow(pageA, text)).toHaveCount(0, { timeout: 15_000 });
+  };
+
+  try {
+    await openToday(pageA);
+    await pushFromSender(taskA.text);
+    await pushFromSender(taskB.text);
+
+    await openToday(pageB);
+    await expect(taskRow(pageB, taskA.text)).toBeVisible({ timeout: 20_000 });
+    await expect(taskRow(pageB, taskB.text)).toBeVisible({ timeout: 20_000 });
+
+    // Path 1: the same Delete task control in task details that deletes an own task.
+    await taskRow(pageB, taskA.text).click();
+    const sheetA = pageB.locator('[data-testid="today-task-action-sheet"]');
+    await expect(sheetA).toBeVisible({ timeout: 10_000 });
+    await sheetA.getByRole('button', { name: 'Edit task details', exact: true }).click();
+    const detail = pageB.getByRole('region', { name: 'Task detail' });
+    await expect(detail).toBeVisible({ timeout: 10_000 });
+    pageB.once('dialog', async (dialog) => {
+      expect(dialog.message()).toContain(`Delete "${taskA.text}"`);
+      await dialog.accept();
+    });
+    await detail.getByRole('button', { name: 'Delete task', exact: true }).click();
+    await expect(pageB.locator(`.today-period-board__task-line[data-task-id="${taskA.id}"]`)).toHaveCount(0, { timeout: 15_000 });
+    await expect(taskRow(pageB, taskA.text)).toHaveCount(0);
+
+    // Path 2: the visible Decline task menu item in the Today task action sheet.
+    await taskRow(pageB, taskB.text).click();
+    const sheetB = pageB.locator('[data-testid="today-task-action-sheet"]');
+    await expect(sheetB).toBeVisible({ timeout: 10_000 });
+    await sheetB.getByTestId('task-sheet-decline-pushed').click();
+    await expect(pageB.locator(`.today-period-board__task-line[data-task-id="${taskB.id}"]`)).toHaveCount(0, { timeout: 15_000 });
+    await expect(taskRow(pageB, taskB.text)).toHaveCount(0);
+
+    // Shared records: offers are declined; both sender tasks exist again with no offer flags.
+    await expect.poll(() => backend.rows('task_offers').filter((row) => row.status === 'declined').length, { timeout: 10_000 }).toBe(2);
+    for (const offer of backend.rows('task_offers')) {
+      expect(offer.target_user_id).toBe(TEAMMATE_ID);
+      expect(offer.resolved_at).toBeTruthy();
+    }
+    for (const original of [taskA, taskB]) {
+      const restored = backend.rows('tasks').find((row) => row.id === original.id);
+      expect(restored).toBeTruthy();
+      expect(restored!.user_id).toBe(USER_ID);
+      expect(restored!.text).toBe(original.text);
+      expect(restored!.team_offer_id).toBeNull();
+      expect(restored!.team_offer_acknowledged_at).toBeNull();
+      expect(restored!.status).toBe('pending');
+    }
+    const declinedActivity = backend.rows('team_activity').filter((row) => row.action === 'task_offer_declined');
+    expect(declinedActivity).toHaveLength(2);
+    for (const entry of declinedActivity) {
+      expect(entry.actor_id).toBe(TEAMMATE_ID);
+      expect(entry.target_user_id).toBe(USER_ID);
+    }
+
+    // Receiver reload: neither task comes back to their Today.
+    await pageB.reload();
+    await expect(pageB.locator('.today-live-shell, .today-day-object-header').first()).toBeVisible({ timeout: 20_000 });
+    await expect(taskRow(pageB, taskA.text)).toHaveCount(0);
+    await expect(taskRow(pageB, taskB.text)).toHaveCount(0);
+
+    // Sender reload: both original tasks are back on their Today, intact.
+    await openToday(pageA);
+    await expect(taskRow(pageA, taskA.text)).toBeVisible({ timeout: 20_000 });
+    await expect(taskRow(pageA, taskB.text)).toBeVisible({ timeout: 20_000 });
+
+    // Sender team activity shows that Sam declined the tasks.
+    await gotoSurface(pageA, `/app/teams/${TEAM_ID}`);
+    await expect(pageA.locator('body')).toContainText('Sam declined a task from Owner.', { timeout: 20_000 });
+  } finally {
+    await contextA.close();
+    await contextB.close();
+  }
+});
+
 const TASK_CLOSE_DONE = {
   id: 'd8000000-0000-4000-8000-000000000801',
   user_id: USER_ID,

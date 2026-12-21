@@ -634,6 +634,42 @@ export async function acknowledgePushedTask(
   };
 }
 
+/**
+ * The receiver declines a pushed task right in Today (for example from the
+ * task's Delete control). One call turns the offer from pending to declined,
+ * returns a moved original task to its sender, or removes a fresh task, and
+ * records the decline for the sender. The sender's original task is restored,
+ * never deleted.
+ */
+export async function declinePushedTask(
+  store: TaskOfferStore,
+  input: { userId: string; taskId: string }
+): Promise<TeamServiceResult<{ taskId: string; offer: TaskOfferView }>> {
+  const task = await store.getTask(input.taskId);
+  if (!task) return fail(404, 'Task not found.');
+  if (task.user_id !== input.userId) {
+    return fail(403, 'This task is not yours.');
+  }
+  if (!task.team_offer_id) {
+    return fail(400, 'This task is not waiting for accept.');
+  }
+  const offer = await store.getOffer(task.team_offer_id);
+  if (!offer) return fail(404, 'Task offer not found.');
+  if (offer.target_user_id !== input.userId) {
+    return fail(403, 'This task was offered to another person.');
+  }
+  if (offer.status !== 'pending') {
+    return fail(409, 'This task offer is no longer open.');
+  }
+  const declined = await declineTaskOffer(store, {
+    userId: input.userId,
+    teamId: offer.team_id,
+    offerId: offer.id,
+  });
+  if (!declined.ok) return declined;
+  return { ok: true, value: { taskId: task.id, offer: declined.value } };
+}
+
 /** The target turns an offer down. Only the target can do this. */
 export async function declineTaskOffer(
   store: TaskOfferStore,

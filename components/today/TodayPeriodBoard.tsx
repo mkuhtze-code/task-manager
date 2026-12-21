@@ -43,6 +43,7 @@ type Props = {
     onToggleSubtaskDone: (...args: any[]) => void;
     onSaveInfo: (...args: any[]) => void;
     onAcceptPushed?: (taskId: string) => void | Promise<void>;
+    onDeclinePushed?: (taskId: string) => void | Promise<void>;
   };
   focusTaskId?: string | null;
   commitments?: DayObjectCommitment[];
@@ -151,6 +152,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   const [quickTaskId, setQuickTaskId] = useState<string | null>(null);
   const [teamTask, setTeamTask] = useState<Task | null>(null);
   const [acceptingTaskId, setAcceptingTaskId] = useState<string | null>(null);
+  const [decliningTaskId, setDecliningTaskId] = useState<string | null>(null);
   const acceptPushedTask = async (taskId: string) => {
     if (acceptingTaskId) return;
     setAcceptingTaskId(taskId);
@@ -158,6 +160,15 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
       await rowProps.onAcceptPushed?.(taskId);
     } finally {
       setAcceptingTaskId((current) => (current === taskId ? null : current));
+    }
+  };
+  const declinePushedTask = async (taskId: string) => {
+    if (decliningTaskId) return;
+    setDecliningTaskId(taskId);
+    try {
+      await rowProps.onDeclinePushed?.(taskId);
+    } finally {
+      setDecliningTaskId((current) => (current === taskId ? null : current));
     }
   };
   const newFlag = (task: Task) =>
@@ -908,6 +919,13 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                       void acceptPushedTask(quickTask.id);
                     },
                   },
+                  {
+                    label: 'Decline task',
+                    testId: 'quick-action-decline',
+                    onSelect: () => {
+                      void declinePushedTask(quickTask.id);
+                    },
+                  },
                 ]
               : []),
             {
@@ -959,6 +977,9 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                 ? [{ label: 'Start timer', disabled: contextRow.anyActive, testId: 'context-task-start', onSelect: () => rowProps.onStart(contextRow.task.id) }]
                 : []),
             { label: 'Edit task details', testId: 'context-task-details', onSelect: () => rowProps.onOpenDetails(contextRow.task.id) },
+            ...(isPushedTaskWaiting(contextRow.task)
+              ? [{ label: 'Decline task', testId: 'context-task-decline', onSelect: () => { void declinePushedTask(contextRow.task.id); } }]
+              : []),
             ...(contextRow.task.status !== 'done'
               ? [{ label: 'Carry to tomorrow', testId: 'context-task-carry', onSelect: () => onCarry(contextRow.task.id) }]
               : []),
@@ -1121,6 +1142,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
               ) : null}
               <div className="today-task-sheet__secondary">
                 {isPushedTaskWaiting(actions) ? <button type="button" className="is-primary" data-testid="task-sheet-accept" disabled={acceptingTaskId === actions.id} onClick={() => runSheetAction(() => { void acceptPushedTask(actions.id); })}>{acceptingTaskId === actions.id ? 'Accepting…' : 'Accept task'}</button> : null}
+                {isPushedTaskWaiting(actions) ? <button type="button" data-testid="task-sheet-decline-pushed" disabled={decliningTaskId === actions.id} onClick={() => runSheetAction(() => { void declinePushedTask(actions.id); })}>{decliningTaskId === actions.id ? 'Declining…' : 'Decline task'}</button> : null}
                 {actions.status !== 'done' && actions.status !== 'active' && !actionsWaiting && actions.estimate_mins > 0 ? <button type="button" disabled={selected?.anyActive} onClick={() => runSheetAction(() => rowProps.onStart(actions.id))}>Start timer</button> : null}
                 {!actionsWaiting && actions.status !== 'done' ? <button type="button" onClick={() => runSheetAction(() => onCarry(actions.id))}>Carry to another day</button> : null}
                 <button type="button" onClick={() => runSheetAction(() => rowProps.onOpenDetails(actions.id))}>Edit task details</button>

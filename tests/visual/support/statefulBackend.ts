@@ -809,6 +809,22 @@ export async function installStatefulBackend(
             ownerId: team.owner_id,
             viewerRole: team.owner_id === userId ? 'owner' : 'member',
             members,
+            activity: tableRows('team_activity')
+              .filter((row) => row.team_id === team.id)
+              .slice()
+              .reverse()
+              .map((row) => ({
+                id: row.id,
+                action: row.action,
+                role: row.role ?? null,
+                actorId: row.actor_id,
+                actorEmail: `${String(row.actor_id).slice(0, 6)}@example.com`,
+                actorName: row.actor_id === team.owner_id ? 'Owner' : (row.actor_id === ICC_TEAMMATE_ID ? 'Sam' : 'Teammate'),
+                targetId: row.target_user_id ?? null,
+                targetEmail: null,
+                targetName: row.target_user_id === team.owner_id ? 'Owner' : (row.target_user_id === ICC_TEAMMATE_ID ? 'Sam' : null),
+                createdAt: row.created_at,
+              })),
           },
         }),
       });
@@ -885,6 +901,57 @@ export async function installStatefulBackend(
             targetName: 'Sam',
             statusLabel: 'Waiting',
             taskId: resultingTaskId,
+          },
+        }),
+      });
+      return;
+    }
+
+    if (apiPath === '/api/teams/offers/decline' && method === 'POST') {
+      const taskId = body?.taskId;
+      const task = tableRows('tasks').find((row) => row.id === taskId && row.user_id === userId);
+      if (!task) {
+        await route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'Task not found.' }) });
+        return;
+      }
+      const offer = tableRows('task_offers').find((row) => row.resulting_task_id === taskId && row.status === 'pending');
+      if (!offer) {
+        await route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'This task offer is no longer open.' }) });
+        return;
+      }
+      const now = nowIso();
+      offer.status = 'declined';
+      offer.resolved_at = now;
+      if (offer.source_task_id && offer.source_task_id === task.id) {
+        // The sender's original task moves back to the sender; it is not deleted.
+        task.user_id = offer.created_by;
+        task.team_offer_id = null;
+        task.team_offer_acknowledged_at = null;
+        task.status = 'pending';
+        task.started_at = null;
+      } else {
+        db.tasks = tableRows('tasks').filter((row) => row.id !== task.id);
+      }
+      tableRows('team_activity').push({
+        id: randomUUID(),
+        team_id: offer.team_id,
+        actor_id: userId,
+        target_user_id: offer.created_by,
+        action: 'task_offer_declined',
+        role: null,
+        created_at: now,
+      });
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          taskId,
+          offer: {
+            id: offer.id,
+            title: offer.title,
+            status: 'declined',
+            statusLabel: 'Declined',
+            taskId: null,
           },
         }),
       });
