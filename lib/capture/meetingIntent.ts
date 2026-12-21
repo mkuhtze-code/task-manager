@@ -48,7 +48,7 @@ function personAfter(rest: string, allowArticle = false): string | null {
   if (!words.length) return null;
   const leading = allowArticle && /^(?:the|a|an)$/i.test(words[0]) ? words.slice(1) : words;
   if (!leading.length || NOT_A_PERSON.test(leading[0])) return null;
-  if (/\b(?:yard|depot|warehouse|office|shop|store|supplier|builder|plumber|electrician|roofer|scaffold|company|business|team|job|site)\b/i.test(leading.join(' '))) return null;
+  if (/\b(?:yard|depot|warehouse|office|shop|store|supplier|builder|plumber|electrician|roofer|scaffold|surveyor|company|business|team|job|site)\b/i.test(leading.join(' '))) return null;
   if (leading.some((word) => TIME_OR_JOINER.test(word))) return null;
   return leading.join(' ');
 }

@@ -74,6 +74,13 @@ describe('MCP test 3 capture regressions', () => {
     expect(interpreted.proposals[0].summary).toContain('ZZ TEST');
   });
 
+  it('keeps a bare ring-the-surveyor action as a normal task, not a call meeting', () => {
+    const { interpreted } = interpret('Ring the Kilmore surveyor about the boundary line');
+    expect(interpreted.proposals).toHaveLength(1);
+    expect(interpreted.proposals[0].meetingKind ?? null).toBeNull();
+    expect(interpreted.proposals[0].summary).toMatch(/^Ring the Kilmore surveyor/i);
+  });
+
   it('keeps an explicit morning clock but moves an ambiguous 1-7 clock to the afternoon', () => {
     const morning = interpret('Call the plumber tomorrow at 8am').interpreted.proposals[0];
     expect(morning.intendedTime).toBe('08:00');
