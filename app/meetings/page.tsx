@@ -39,6 +39,8 @@ import SurfaceTransitionPanel from '@/components/transitions/SurfaceTransitionPa
 import { useTransitionImpactReview } from '@/hooks/useTransitionImpactReview';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { DesktopWorkspaceSlot } from '@/components/DesktopWorkspace';
+import MeetingsLandscapeDetail from '@/components/meetings/MeetingsLandscapeDetail';
+import { usePhoneLandscape } from '@/hooks/usePhoneLandscape';
 
 type MeetingsListFilter = 'all' | 'upcoming' | 'past';
 
@@ -53,6 +55,8 @@ function fmtDur(mins: number): string {
 export default function MeetingsHome() {
   const router = useRouter();
   const { isDesktop } = useSurfaceMode();
+  const { isPhoneLandscape } = usePhoneLandscape();
+  const [selectedMeetingId, setSelectedMeetingId] = useState<string | null>(null);
   // 15s — live “ends in” stays honest without thrashing the tree
   const now = useNow(15_000);
   const [session, setSession] = useState<any>(null);
@@ -232,6 +236,12 @@ export default function MeetingsHome() {
           // the queue now so a short outage clears without a reload.
           setNotice(mutationNotice(result, 'The meeting'));
           void retryQueuedMutations(session.user.id);
+          return true;
+        }
+        if (isPhoneLandscape) {
+          setNewMeetingOpen(false);
+          setSelectedMeetingId(result.data.id);
+          void load();
           return true;
         }
         router.push(`/meetings/${result.data.id}`);
@@ -441,12 +451,22 @@ export default function MeetingsHome() {
   };
 
 
+  const selectedMeeting = selectedMeetingId ? meetings.find((meeting) => meeting.id === selectedMeetingId) ?? null : null;
+
+  useEffect(() => {
+    if (!isPhoneLandscape || loading || selectedMeetingId) return;
+    const first = sections.flatMap((section) => section.items)[0];
+    if (first) setSelectedMeetingId(first.id);
+  }, [isPhoneLandscape, loading, selectedMeetingId, sections]);
+
   function renderRow(m: Meeting) {
     const row = surface.rows[m.id];
     return (
       <MeetingObjectLink
         key={m.id}
         meeting={m}
+        onSelect={isPhoneLandscape ? (picked) => setSelectedMeetingId(picked.id) : undefined}
+        selected={isPhoneLandscape && selectedMeetingId === m.id}
         jobName={jobName(m.job_id)}
         pressure={row?.pressure ?? 'later'}
         phase={row?.phase ?? null}
@@ -469,7 +489,7 @@ export default function MeetingsHome() {
   }
 
   return (
-    <div className="app-shell meetings-shell" data-surface-root="meetings">
+    <div className={`app-shell meetings-shell${isPhoneLandscape ? ' is-phone-landscape' : ''}`} data-surface-root="meetings">
       {isDesktop ? (
         <>
           <DesktopWorkspaceSlot region="navigator">
@@ -507,6 +527,8 @@ export default function MeetingsHome() {
       ) : null}
       <MeetingsInstrument liveCount={surface.live.length} todayCount={surface.today.length} upcomingCount={surface.upcoming.length} flexibleCount={surface.flexible.length} pastCount={surface.past.length} pulseMeta={surface.pulseMeta || null} pulseAttention={surface.pulseAttention} canCreate={isDesktop ? canMeetings : false} onCreate={isDesktop ? () => setNewMeetingOpen(true) : undefined} canCapture={isDesktop ? canMeetings : false} />
 
+      <div className="meetings-landscape-shell">
+      <div className="meetings-landscape-list">
       {!isDesktop && !loading ? (
         <section className="meeting-pulse" aria-label="Meeting pulse">
           <div className="meeting-pulse__cell">
@@ -619,6 +641,22 @@ export default function MeetingsHome() {
       )}
 
       {!isDesktop ? <SurfaceTransitionPanel assessment={transitionContext.assessment} loading={transitionContext.loading} error={transitionContext.error} day={transitionDay} surface="meetings" /> : null}
+      </div>
+      {isPhoneLandscape ? (
+        selectedMeeting ? (
+          <MeetingsLandscapeDetail
+            key={selectedMeeting.id}
+            meeting={selectedMeeting}
+            jobs={jobs}
+            onUpdated={(updated) => setMeetings((current) => current.map((item) => item.id === updated.id ? updated : item))}
+          />
+        ) : (
+          <aside className="meetings-landscape-detail meetings-landscape-detail--empty" aria-label="Selected meeting details" data-testid="meetings-landscape-detail">
+            <p>Select a meeting on the left to see its details here.</p>
+          </aside>
+        )
+      ) : null}
+      </div>
 
       {transitionReview.dialog}
       {newMeetingOpen ? (

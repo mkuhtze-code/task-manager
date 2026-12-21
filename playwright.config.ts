@@ -157,6 +157,13 @@ export default defineConfig({
       metadata: { theme: 'light', viewport: '1440' },
       use: { viewport: { width: 1440, height: 900 } },
     },
+    // Phone landscape: two-pane Today, Calendar and Meetings at 844x390 and 915x412.
+    {
+      name: 'landscape',
+      testMatch: /landscape\.spec\.ts/,
+      metadata: { theme: 'light', viewport: 'responsive' },
+      use: { viewport: { width: 844, height: 390 } },
+    },
     // The Today layer also sets its own phone and wide widths per test.
     {
       name: 'today-layer',

@@ -6,12 +6,12 @@ import Link from 'next/link';
 type ObjectRowProps = {
   state: string; identity?: ReactNode; glance?: ReactNode; context?: ReactNode;
   leading?: ReactNode; trailing?: ReactNode; children?: ReactNode; href?: string;
-  onOpen?: () => void; className?: string; objectType?: 'task' | 'job' | 'meeting' | 'trip';
+  onOpen?: () => void; onClick?: (event: React.MouseEvent<HTMLElement>) => void; className?: string; objectType?: 'task' | 'job' | 'meeting' | 'trip';
   ariaLabel?: string; id?: string; entityId?: string; part?: string;
 };
 
 /** Shared presentational scan-row owner; domain data and mutations stay in adapters. */
-export default function ObjectRow({ state, identity, glance, context, leading, trailing, children, href, onOpen, className = '', objectType, ariaLabel, id, entityId, part }: ObjectRowProps) {
+export default function ObjectRow({ state, identity, glance, context, leading, trailing, children, href, onOpen, onClick, className = '', objectType, ariaLabel, id, entityId, part }: ObjectRowProps) {
   const content = children ?? <>
     {leading ? <span className="ins-object-row__leading">{leading}</span> : null}
     <div className="ins-object-row__main">
@@ -36,7 +36,7 @@ export default function ObjectRow({ state, identity, glance, context, leading, t
     ...(id ? { id } : {}),
     ...(ariaLabel ? { 'aria-label': ariaLabel } : {}),
   };
-  if (href) return <Link href={href} {...shared}>{content}</Link>;
+  if (href) return <Link href={href} {...shared} onClick={onClick}>{content}</Link>;
   return <div {...shared} {...(onOpen ? { role: 'button', tabIndex: 0, onClick: onOpen, onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) return;
     if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onOpen(); }

@@ -62,6 +62,7 @@ import { resolveSwipe } from '@/lib/gestures/swipe';
 import { CaptureSheet } from '@/components/CaptureSheet';
 import type { CaptureCommitOverrides } from '@/lib/capture/commit';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
+import { usePhoneLandscape } from '@/hooks/usePhoneLandscape';
 import {
   WHEEL_STEP_COOLDOWN_MS,
   WHEEL_STEP_THRESHOLD,
@@ -188,6 +189,7 @@ type MoveNotice = {
 };
 
 export default function CalendarPage() {
+  const { isPhoneLandscape } = usePhoneLandscape();
   const [session, setSession] = useState<{ user: { id: string } } | null>(null);
   const [loadedOnce, setLoadedOnce] = useState(false);
   const [fetching, setFetching] = useState(false);
@@ -974,7 +976,7 @@ export default function CalendarPage() {
   const lens = dayRow?.lens;
 
   return (
-    <div className="app-shell calendar-shell" data-surface-root="calendar" data-calendar-view={view}>
+    <div className={`app-shell calendar-shell${isPhoneLandscape ? ' is-phone-landscape' : ''}${selectedItem ? ' has-calendar-detail' : ''}`} data-surface-root="calendar" data-calendar-view={view}>
       <header className="calendar-header">
         <div className="calendar-header__identity">
           <p className="calendar-kicker">Time lens</p>
@@ -1288,6 +1290,27 @@ export default function CalendarPage() {
           <p className="calendar-policy">Listed for the whole day, but not counted in capacity.</p>
           <div className="calendar-list ins-object-list">{dayVisibleOutside.map(renderRow)}</div>
         </section>
+      ) : null}
+
+      {isPhoneLandscape && view === 'week' && !selectedItem ? (
+        <aside className="calendar-week-side" aria-label="Week summary and day detail" data-testid="calendar-week-side">
+          <p className="calendar-week-side__kicker">Week detail</p>
+          <h2>{selectedLabel}</h2>
+          <p className="calendar-week-side__summary">
+            <strong>{fmtMins(fit.blockedMins)}</strong> committed · {fit.commitmentCount}{' '}
+            {fit.commitmentCount === 1 ? 'commitment' : 'commitments'} · {fit.clashes.length}{' '}
+            {fit.clashes.length === 1 ? 'clash' : 'clashes'}
+          </p>
+          <div className="calendar-week-side__days" role="group" aria-label="Open a day">
+            {rail.map(({ date, key }) => (
+              <button key={key} type="button" onClick={() => openDay(key)} aria-label={`Open day ${dayLabel(date)}`}>
+                <span>{shortLabel(date)}</span>
+                <strong>{date.getDate()}</strong>
+              </button>
+            ))}
+          </div>
+          <p className="calendar-week-side__hint">Tap an event on the left to see its details here, or open a day.</p>
+        </aside>
       ) : null}
 
       {selectedItem ? (

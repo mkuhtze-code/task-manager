@@ -85,6 +85,8 @@ export function TaskDetailSheet(props: {
   estimateSuggestion?: EstimateSuggestion | null;
   /** Travel override — only when Today sort mode is geo_aware. */
   showTravelPref?: boolean;
+  /** Landscape two-pane host: portal the pane presentation into this element. */
+  paneTarget?: HTMLElement | null;
 }) {
   const {
     task,
@@ -117,6 +119,7 @@ export function TaskDetailSheet(props: {
     onOpenSibling,
     estimateSuggestion = null,
     showTravelPref = false,
+    paneTarget = null,
   } = props;
 
   const [text, setText] = useState(task.text);
@@ -1235,7 +1238,7 @@ export function TaskDetailSheet(props: {
   if (isPane) {
     const pane = (
       <div
-        className="desk-pane-detail"
+        className={`desk-pane-detail${paneTarget ? ' desk-pane-detail--landscape' : ''}`}
         ref={dialogRef}
         role="region"
         aria-label="Task detail"
@@ -1497,7 +1500,8 @@ export function TaskDetailSheet(props: {
     // Portal the desktop inspector to the document so it is never trapped in
     // the scrolling Today board or below the fold. It stays a non-modal pane:
     // the day remains visible and usable beside it.
-    return typeof document !== 'undefined' ? createPortal(pane, document.body) : pane;
+    if (typeof document === 'undefined') return pane;
+    return createPortal(pane, paneTarget ?? document.body);
   }
 
   /* ── Mobile sheet ─────────────────────────────────────────────── */

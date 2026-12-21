@@ -13,7 +13,7 @@ import {
   readSurfacePreference,
   resolveSurfaceMode,
   writeSurfacePreference,
-  DESKTOP_MIN_WIDTH_PX,
+  DESKTOP_VIEWPORT_QUERY,
   type SurfaceMode,
   type SurfacePreference,
 } from '@/lib/surfaceMode';
@@ -52,9 +52,7 @@ export function useSurfaceMode(): {
     applySurfaceAttribute(initialMode);
     setReady(true);
 
-    const mediaQuery = window.matchMedia(
-      `(min-width: ${DESKTOP_MIN_WIDTH_PX}px)`
-    );
+    const mediaQuery = window.matchMedia(DESKTOP_VIEWPORT_QUERY);
 
     function handleViewportChange(
       event: MediaQueryListEvent

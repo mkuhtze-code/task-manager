@@ -16,6 +16,8 @@ import {
 import ContextLine from '@/components/ContextLine';
 import MeetingEditSheet, { type MeetingRevision } from '@/components/meetings/MeetingEditSheet';
 import { TodayLiveShell } from '@/components/today/TodayLiveShell';
+import TodayLandscapePane from '@/components/today/TodayLandscapePane';
+import { usePhoneLandscape } from '@/hooks/usePhoneLandscape';
 import type { DroppedEmail } from '@/lib/capture/parseDroppedEmail';
 import { deriveActiveCommitments, deriveTodayCapacity, isTaskDemandForDay, sumRemainingTaskDemand } from '@/lib/today/dayCapacity';
 import {
@@ -3289,6 +3291,7 @@ export function TodayPage() {
   const projectedPercent = (projectedFinishMinutes - workStartMinutes) / trackSpan;
   const planWidthPercent = Math.max(Math.min(projectedPercent, 1) - nowPercent, 0);
 
+  const { isPhoneLandscape } = usePhoneLandscape();
   const openTask = openTaskId ? tasks.find((t) => t.id === openTaskId) || null : null;
 
   let openTaskRemaining = 0;
@@ -3509,10 +3512,13 @@ export function TodayPage() {
     openTaskId,
     expandedId,
   });
+  const landscapeNextRow = nextWork?.nextTaskId
+    ? taskRowModels.find((row) => row.task.id === nextWork.nextTaskId) ?? null
+    : null;
 
   return (
     <div
-      className={`app-shell today-desk-page${!isDesktop ? " today-redesign-page" : ""}${isDesktop && openTask ? " has-desk-detail" : ""}`}
+      className={`app-shell today-desk-page${!isDesktop ? " today-redesign-page" : ""}${isDesktop && openTask ? " has-desk-detail" : ""}${isPhoneLandscape ? " is-phone-landscape" : ""}`}
     >
       <TodayHeaderBridge
         overloaded={overloaded}
@@ -3622,7 +3628,10 @@ export function TodayPage() {
         );
       })()}
 
+      <div className="today-landscape-shell">
+      <div className="today-landscape-main">
       <TodayLiveShell
+        landscape={isPhoneLandscape}
         waitingOn={waitingOn}
         commitments={activeCommitments}
         eventTravel={eventTravelByKey}
@@ -3746,6 +3755,22 @@ export function TodayPage() {
           onAcceptPushed: acceptPushedTask,
         }}
       />
+      </div>
+      <TodayLandscapePane
+        hasSelection={Boolean(openTask)}
+        taskCount={taskRowModels.length}
+        next={landscapeNextRow ? {
+          id: landscapeNextRow.task.id,
+          title: landscapeNextRow.task.text,
+          meta: [
+            landscapeNextRow.nextEvidence?.windowLabel,
+            landscapeNextRow.remainingForThis > 0 ? fmtMins(landscapeNextRow.remainingForThis) : null,
+            landscapeNextRow.jobLabel,
+          ].filter(Boolean).join(' · '),
+        } : null}
+        onCapture={() => { setCaptureOrigin(null); setCaptureOpen(true); }}
+      />
+      </div>
 
       </>
       )}
@@ -4050,7 +4075,8 @@ export function TodayPage() {
       {transitionReview.dialog}
       {openTask && (
         <TaskDetailSheet
-          presentation={isDesktop ? 'pane' : 'sheet'}
+          presentation={isDesktop || isPhoneLandscape ? 'pane' : 'sheet'}
+          paneTarget={isPhoneLandscape && typeof document !== 'undefined' ? document.getElementById('today-landscape-detail-slot') : null}
           showTravelPref={sortMode === 'geo_aware'}
           task={openTask}
           subs={subtasksByTask[openTask.id] || []}

@@ -27,6 +27,7 @@ type Props = {
   overloaded?: boolean;
   outsideWorkHours?: boolean;
   isDesktop: boolean;
+  landscape?: boolean;
   rowProps: TodayFigureMarksProps & {
     driveFromBaseMins: number;
     baseDriveKnown: boolean;
@@ -93,7 +94,7 @@ const clockLabel = (value: string, timeLabel?: string) => {
   return fmtClock(`${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`);
 };
 
-export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWorkHours = false, isDesktop, rowProps, commitments = [], eventTravel = {}, liveDayPlan, nextWork, onNotThisOne, onMoveTaskRank, onMoveTaskPeriod, onEditCommitment, onCapture, captureOpen = false, isLoading = false, onCarry, onDismissMetadata, focusTaskId = null }: Props) {
+export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWorkHours = false, isDesktop, landscape = false, rowProps, commitments = [], eventTravel = {}, liveDayPlan, nextWork, onNotThisOne, onMoveTaskRank, onMoveTaskPeriod, onEditCommitment, onCapture, captureOpen = false, isLoading = false, onCarry, onDismissMetadata, focusTaskId = null }: Props) {
   const viewedDate = localDateStr(new Date());
   const belongsOnViewedDay = (row: TodayTaskRowModel) => !row.task.surface_date || row.task.surface_date.slice(0, 10) <= viewedDate;
   const allDayWorkRows = useMemo(() => rowProps.rows.filter((row) => belongsOnViewedDay(row) && isDayAnchorWorkRow(row)), [rowProps.rows, viewedDate]);
@@ -362,6 +363,12 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
       return;
     }
     setSheetStatus('');
+    // In landscape the selected task opens in the right-hand pane instead of
+    // the bottom action sheet.
+    if (landscape) {
+      rowProps.onOpenDetails(id);
+      return;
+    }
     setSelectedId(id);
   };
   const quickRowActions = (task: Task) => {

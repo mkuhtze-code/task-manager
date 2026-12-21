@@ -8713,3 +8713,891 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   .connections-page__columns > .incoming-page__notice,
   .connections-page__columns > .incoming-page__error { grid-column: 1 / -1; margin-top: 0; }
 }
+
+/* Phone landscape two-pane rules (kept in the surfaces layer to preserve the five-file root CSS contract). */
+
+/*
+ * Phone landscape: wide, short screens get two-pane working views and
+ * short-height survival rules. Keep the query in step with
+ * hooks/usePhoneLandscape.ts. Portrait rules are untouched.
+ */
+
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 600px) {
+  :root {
+    --landscape-dock-h: 52px;
+    --landscape-safe-top: env(safe-area-inset-top, 0px);
+    --landscape-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --landscape-safe-left: env(safe-area-inset-left, 0px);
+    --landscape-safe-right: env(safe-area-inset-right, 0px);
+    --landscape-kb: var(--kb-inset, 0px);
+  }
+
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  /* The mobile frame keeps the handheld shell even at 768px+ wide. */
+  .experience-mobile-frame.is-phone-landscape {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .instrument-shell {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .instrument-shell__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0 max(10px, var(--landscape-safe-right)) calc(var(--landscape-dock-h) + var(--landscape-safe-bottom) + 8px) max(10px, var(--landscape-safe-left));
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace[data-surface-capture="true"] {
+    padding-bottom: calc(var(--landscape-dock-h) + var(--landscape-safe-bottom) + 8px);
+    scroll-padding-bottom: calc(var(--landscape-dock-h) + var(--landscape-safe-bottom) + 8px);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace[data-today-unified-scroll="true"],
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.calendar-shell),
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.meetings-shell) {
+    overflow: hidden;
+    padding-top: 0;
+  }
+
+  /* No floating capture over rows in landscape; Today carries Capture in the
+     right pane and the compact dock carries it on the other surfaces. */
+  .experience-mobile-frame.is-phone-landscape .surface-capture-fab {
+    display: none;
+  }
+
+  /* Compact bottom bar with safe areas on both sides. The CSS 768px rule that
+     hid the dock no longer wins on a short landscape screen. */
+  .experience-mobile-frame.is-phone-landscape .ins-system-dock {
+    display: grid;
+    min-height: var(--landscape-dock-h);
+    padding: 3px max(8px, var(--landscape-safe-right)) calc(3px + var(--landscape-safe-bottom)) max(8px, var(--landscape-safe-left));
+    gap: 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .ins-system-dock__tab {
+    flex-direction: row;
+    min-height: 44px;
+    padding: 2px 4px;
+    gap: 5px;
+    font-size: 11px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .ins-system-dock__primary,
+  .experience-mobile-frame.is-phone-landscape .ins-system-dock__incoming {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .mobile-gear-slot {
+    min-height: 56px;
+    padding-bottom: calc(4px + var(--landscape-safe-bottom));
+  }
+
+  /* Generic short-height survival for screens without a two-pane use. */
+  .experience-mobile-frame.is-phone-landscape .app-shell {
+    min-height: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .app-header {
+    position: sticky;
+    z-index: 20;
+    top: 0;
+    background: var(--paper);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .content {
+    padding-bottom: calc(16px + var(--landscape-safe-bottom));
+  }
+
+  /* Forms, sheets and dialogs: full-height scroll body, sticky footer, safe
+     areas and keyboard inset. */
+  .experience-mobile-frame.is-phone-landscape .sheet-overlay,
+  .experience-mobile-frame.is-phone-landscape .sheet-backdrop {
+    padding: max(4px, var(--landscape-safe-top)) max(8px, var(--landscape-safe-right))
+      calc(4px + var(--landscape-safe-bottom) + var(--landscape-kb)) max(8px, var(--landscape-safe-left));
+    align-items: flex-end;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .sheet-panel,
+  .experience-mobile-frame.is-phone-landscape .capture-sheet,
+  .experience-mobile-frame.is-phone-landscape .task-detail-sheet,
+  .experience-mobile-frame.is-phone-landscape .reality-check-sheet,
+  .experience-mobile-frame.is-phone-landscape .commitment-edit-sheet,
+  .experience-mobile-frame.is-phone-landscape .new-meeting-sheet {
+    display: flex;
+    flex-direction: column;
+    width: min(760px, 100%);
+    max-width: 100%;
+    height: auto;
+    max-height: calc(100dvh - var(--landscape-safe-top) - var(--landscape-safe-bottom) - var(--landscape-kb) - 10px);
+    margin-inline: auto;
+    overflow: hidden;
+    border-radius: 14px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .capture-sheet .day-act-header,
+  .experience-mobile-frame.is-phone-landscape .capture-sheet .capture-sheet-header,
+  .experience-mobile-frame.is-phone-landscape .capture-sheet .task-detail-header,
+  .experience-mobile-frame.is-phone-landscape .commitment-edit-sheet .task-detail-header {
+    flex: 0 0 auto;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .capture-act-body,
+  .experience-mobile-frame.is-phone-landscape .commitment-edit-body,
+  .experience-mobile-frame.is-phone-landscape .task-detail-sheet,
+  .experience-mobile-frame.is-phone-landscape .td-sheet {
+    min-height: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .capture-act-body,
+  .experience-mobile-frame.is-phone-landscape .commitment-edit-body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 14px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .task-detail-sheet,
+  .experience-mobile-frame.is-phone-landscape .td-sheet {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scroll-padding-bottom: calc(96px + var(--landscape-safe-bottom));
+  }
+
+  .experience-mobile-frame.is-phone-landscape .capture-act-footer,
+  .experience-mobile-frame.is-phone-landscape .commitment-edit-actions,
+  .experience-mobile-frame.is-phone-landscape .capture-row {
+    flex: 0 0 auto;
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding-bottom: calc(6px + var(--landscape-safe-bottom));
+    background: var(--surface);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .capture-act-body,
+  .experience-mobile-frame.is-phone-landscape .commitment-edit-body {
+    scroll-padding-bottom: 110px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .sheet-backdrop :is(input, select, textarea) {
+    scroll-margin-top: 64px;
+    scroll-margin-bottom: 110px;
+  }
+
+  /* ---------- Today: two-pane working view ---------- */
+  .today-landscape-shell {
+    display: contents;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-unified-scroll__header {
+    flex: 0 0 auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-unified-scroll__header .today-redesign-mobile {
+    padding: 3px 0;
+    min-height: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-redesign-mobile .ins-today-instrument {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-redesign-mobile .today-hero {
+    display: contents;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-redesign-mobile .ins-today-instrument__reference-header {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 8px;
+    padding: 0;
+    margin: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-redesign-mobile .ins-today-instrument__reference-identity {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-redesign-mobile .today-hero__eyebrow,
+  .experience-mobile-frame.is-phone-landscape .today-redesign-mobile .ins-today-instrument__reference-identity > h1,
+  .experience-mobile-frame.is-phone-landscape .today-redesign-mobile .ins-today-instrument__reference-subdate,
+  .experience-mobile-frame.is-phone-landscape .today-redesign-mobile .ins-today-instrument__actions,
+  .experience-mobile-frame.is-phone-landscape .today-redesign-mobile .today-hero__read,
+  .experience-mobile-frame.is-phone-landscape .today-redesign-mobile .today-hero__runway,
+  .experience-mobile-frame.is-phone-landscape .today-redesign-mobile .ins-today-instrument__capacity-detail {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-redesign-mobile .ins-today-instrument__date-line {
+    display: flex;
+    align-items: center;
+    margin: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-redesign-mobile .ins-today-instrument__secondary {
+    display: block;
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-redesign-mobile .today-redesign-mobile__controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-redesign-mobile .today-closeout-primary {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace[data-today-unified-scroll="true"] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-desk-page.is-phone-landscape {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    height: auto;
+    max-height: 100%;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-desk-page.is-phone-landscape .today-landscape-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    grid-template-rows: minmax(0, 1fr);
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: 100%;
+    overflow: hidden;
+    padding-right: var(--landscape-safe-right);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main {
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 4px 10px 12px 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-live-shell {
+    gap: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board {
+    gap: 6px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__period-heading {
+    margin-bottom: 2px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__period-heading h2 {
+    font-size: 13px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-next-commitment,
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-travel-regime {
+    margin: 0;
+    padding: 6px 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-waiting {
+    margin: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-waiting__list {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-waiting__item {
+    flex: 0 0 min(240px, 80%);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__capture-float {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    border-left: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 55%, var(--paper));
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-pane__body {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px 10px 12px;
+    scroll-padding-bottom: 90px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-detail-slot {
+    min-height: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 10px 4px 16px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-empty__eyebrow,
+  .experience-mobile-frame.is-phone-landscape .today-landscape-empty__label {
+    margin: 0;
+    color: var(--ink-muted);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-empty h2 {
+    margin: 0;
+    color: var(--ink);
+    font-size: 20px;
+    font-weight: 760;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-empty__meta,
+  .experience-mobile-frame.is-phone-landscape .today-landscape-empty__hint {
+    margin: 0;
+    color: var(--ink-muted);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-empty__hint {
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-capture {
+    flex: 0 0 auto;
+    padding: 6px 10px calc(6px + var(--landscape-safe-bottom));
+    border-top: 1px solid var(--line);
+    background: var(--paper);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-capture__button {
+    display: inline-flex;
+    width: 100%;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border-radius: var(--radius-md);
+    font-weight: 700;
+  }
+
+  /* Task detail sheet rendered inline in the Today right pane. */
+  .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape {
+    position: static;
+    inset: auto;
+    z-index: auto;
+    width: auto;
+    max-width: none;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail {
+    display: grid;
+    gap: 8px;
+    min-height: 0;
+    padding: 0;
+    overflow: visible;
+    background: transparent;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail-toolbar {
+    position: sticky;
+    z-index: 3;
+    top: -8px;
+    margin: -8px -10px 0;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--line);
+    background: var(--paper);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail-title {
+    font-size: 18px;
+    line-height: 1.2;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail-panel {
+    padding: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail-action-pills {
+    position: sticky;
+    z-index: 2;
+    bottom: -12px;
+    margin: 0 -10px;
+    padding: 6px 10px;
+    border-top: 1px solid var(--line);
+    background: var(--paper);
+  }
+
+  /* ---------- Calendar: grid left, selected item or day detail right ---------- */
+  .experience-mobile-frame.is-phone-landscape .calendar-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-header {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-toolbar {
+    flex: 0 0 auto;
+    margin: 0 0 4px;
+    padding: 0;
+    gap: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-views__button,
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-nav__step,
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-nav__today {
+    min-height: 36px;
+    padding-block: 2px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-day-rail,
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-range-read,
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-move-hint,
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-layers__row,
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-clash-strip {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-layers {
+    flex: 0 0 auto;
+    margin: 0 0 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: calc(10px + var(--landscape-safe-bottom));
+    padding-right: var(--landscape-safe-right);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-stage--day {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-stage--day > .calendar-timeline {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    margin-top: 4px;
+    padding-bottom: 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-stage--day > .calendar-day {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    margin-top: 4px;
+    padding: 0 0 10px 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    border-left: 1px solid var(--line);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell.has-calendar-detail .calendar-stage--day > .calendar-day {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell.has-calendar-detail[data-calendar-view="week"] .calendar-stage {
+    padding-right: calc(50% + 8px);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell[data-calendar-view="week"] .calendar-week__scroll {
+    max-height: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-week-side {
+    position: fixed;
+    z-index: 10;
+    top: calc(var(--landscape-safe-top) + 84px);
+    right: var(--landscape-safe-right);
+    bottom: calc(var(--landscape-dock-h) + var(--landscape-safe-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 50%;
+    padding: 10px 12px;
+    border-left: 1px solid var(--line);
+    background: var(--paper);
+    overflow-y: auto;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-week-side__kicker {
+    margin: 0;
+    color: var(--ink-muted);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-week-side h2 {
+    margin: 0;
+    font-size: 18px;
+    letter-spacing: -0.02em;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-week-side__summary,
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-week-side__hint {
+    margin: 0;
+    color: var(--ink-muted);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-week-side__days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-week-side__days button {
+    display: flex;
+    min-height: 44px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 10px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell.has-calendar-detail[data-calendar-view="day"] .calendar-detail,
+  .experience-mobile-frame.is-phone-landscape .calendar-shell.has-calendar-detail[data-calendar-view="week"] .calendar-detail {
+    position: fixed;
+    z-index: 20;
+    top: calc(var(--landscape-safe-top) + 84px);
+    right: var(--landscape-safe-right);
+    bottom: calc(var(--landscape-dock-h) + var(--landscape-safe-bottom));
+    left: 50%;
+    width: auto;
+    padding-left: 10px;
+    background: var(--paper);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell.has-calendar-detail[data-calendar-view="day"] .calendar-detail__panel,
+  .experience-mobile-frame.is-phone-landscape .calendar-shell.has-calendar-detail[data-calendar-view="week"] .calendar-detail__panel {
+    height: 100%;
+    max-height: 100%;
+    overflow-y: auto;
+    border-radius: var(--radius-md);
+  }
+
+  /* Day view outside-workday section stays reachable in the scroll column. */
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-day.ins-list-section {
+    margin-top: 8px;
+  }
+
+  /* ---------- Meetings: list left, selected meeting right ---------- */
+  .experience-mobile-frame.is-phone-landscape .meetings-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell > .ins-surface-instrument {
+    flex: 0 0 auto;
+    margin: 0 0 4px;
+    padding: 6px 8px;
+    border-radius: var(--radius-md);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell > .ins-surface-instrument .ins-surface-instrument__hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell > .ins-surface-instrument .ins-surface-instrument__lede,
+  .experience-mobile-frame.is-phone-landscape .meetings-shell > .ins-surface-instrument .ins-surface-instrument__readout,
+  .experience-mobile-frame.is-phone-landscape .meetings-shell > .ins-surface-instrument .surface-controls,
+  .experience-mobile-frame.is-phone-landscape .meetings-shell > .ins-surface-instrument .ins-today-instrument__capacity-detail {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell > .ins-surface-instrument h1 {
+    font-size: 18px;
+  }
+
+  .meetings-landscape-shell {
+    display: contents;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    padding-right: var(--landscape-safe-right);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-list {
+    display: block;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 10px 10px 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meeting-pulse {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls--instrument {
+    margin-bottom: 6px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .ins-object-row {
+    padding: 8px 6px;
+    min-height: 52px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .job-row-gesture.is-landscape-selected .ins-object-row {
+    background: color-mix(in srgb, var(--steel) 10%, var(--paper));
+    box-shadow: inset 3px 0 0 var(--steel);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meeting-section {
+    margin-top: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-transition-panel {
+    margin-bottom: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-detail {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    border-left: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 55%, var(--paper));
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-detail__scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px 10px calc(12px + var(--landscape-safe-bottom));
+    scroll-padding-bottom: 90px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-detail--empty {
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    color: var(--ink-muted);
+    font-size: 13px;
+    text-align: center;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-detail .commitment-brief {
+    margin: 0 0 8px;
+    padding: 10px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-detail .commitment-brief__title {
+    font-size: 18px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-detail .commitment-brief__facts {
+    gap: 6px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-detail .commitment-next-step {
+    margin-top: 8px;
+    padding: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-detail__quick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-detail__quick .commitment-btn {
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-detail__loading {
+    display: flex;
+    min-height: 100px;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-section {
+    margin: 0 0 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-section h2 {
+    margin: 0 0 4px;
+    color: var(--ink-muted);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-section p,
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-section li {
+    margin: 0 0 4px;
+    color: var(--ink);
+    font-size: 12px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-section ul {
+    margin: 0;
+    padding-left: 16px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-section__pre {
+    white-space: pre-wrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-section--empty {
+    color: var(--ink-muted);
+    font-size: 12px;
+  }
+}
+
+/* Landscape-only wrappers stay layout-transparent outside the landscape query. */
+.today-landscape-shell,
+.meetings-landscape-shell,
+.meetings-landscape-list {
+  display: contents;
+}
+
+.today-landscape-pane,
+.meetings-landscape-detail,
+.calendar-week-side {
+  display: none;
+}

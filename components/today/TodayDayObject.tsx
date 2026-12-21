@@ -23,6 +23,7 @@ type TodayDayObjectProps = {
   overloaded?: boolean;
   outsideWorkHours?: boolean;
   isDesktop: boolean;
+  landscape?: boolean;
   rowProps: TodayFigureMarksProps & {
     driveFromBaseMins: number;
     baseDriveKnown: boolean;
@@ -61,6 +62,7 @@ export function TodayDayObject({
   overloaded = false,
   outsideWorkHours = false,
   isDesktop,
+  landscape = false,
   rowProps,
   commitments = [],
   liveDayPlan,
@@ -147,6 +149,7 @@ export function TodayDayObject({
           overloaded={overloaded}
           outsideWorkHours={outsideWorkHours}
           isDesktop={isDesktop}
+          landscape={landscape}
           rowProps={rowProps}
           commitments={commitments}
           eventTravel={eventTravel}
