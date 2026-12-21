@@ -24,6 +24,9 @@ type MeetingObjectLinkProps = {
   relativeLine?: string | null;
   hasNotes?: boolean;
   hasSummary?: boolean;
+  /** Landscape two-pane mode: click selects in place instead of navigating. */
+  onSelect?: (meeting: Meeting) => void;
+  selected?: boolean;
 };
 
 export default function MeetingObjectLink({
@@ -37,6 +40,8 @@ export default function MeetingObjectLink({
   relativeLine,
   hasNotes = false,
   hasSummary = false,
+  onSelect,
+  selected = false,
 }: MeetingObjectLinkProps) {
   const [quickOpen, setQuickOpen] = useState(false);
   const [teamOpen, setTeamOpen] = useState(false);
@@ -95,7 +100,8 @@ export default function MeetingObjectLink({
 
   return (
     <div
-      className="job-row-gesture"
+      className={`job-row-gesture${selected ? ' is-landscape-selected' : ''}`}
+      aria-current={selected ? 'true' : undefined}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
@@ -110,6 +116,11 @@ export default function MeetingObjectLink({
     >
       <ObjectRow
         href={'/meetings/' + meeting.id}
+        onClick={onSelect ? (event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          onSelect(meeting);
+        } : undefined}
         ariaLabel={meeting.text + ', ' + stateLabel + ', ' + timeWindow + accessibleState}
         className={'meeting-row surface-object pressure-' + pressure}
         objectType="meeting"

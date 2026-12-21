@@ -7,7 +7,6 @@
   "scope": "/app/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
-  "orientation": "portrait",
   "lang": "en",
   "dir": "ltr",
   "background_color": "#f1efe6",

@@ -15,6 +15,7 @@ import DesktopSidebar from '@/components/DesktopSidebar';
 import DesktopCommandLayer from '@/components/DesktopCommandLayer';
 import DesktopWorkspace, { type DesktopWorkspaceSurface } from '@/components/DesktopWorkspace';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
+import { useKeyboardViewport, usePhoneLandscape } from '@/hooks/usePhoneLandscape';
 import AppShell, { type InstrumentLens } from '@/components/instrument/AppShell';
 import SystemDock from '@/components/instrument/SystemDock';
 import SurfaceCapture from '@/components/instrument/SurfaceCapture';
@@ -40,6 +41,8 @@ export default function AppChrome({
   const useIsomorphicLayoutEffect =
     typeof window === 'undefined' ? useEffect : useLayoutEffect;
   const { isDesktop } = useSurfaceMode();
+  const { isPhoneLandscape } = usePhoneLandscape();
+  useKeyboardViewport(isPhoneLandscape);
   const { session, authReady } = useTodayAuth();
   const { headerProps } = useTodayHeaderState();
   const pathname = usePathname();
@@ -176,7 +179,7 @@ export default function AppChrome({
   }
 
   return (
-    <div className={`experience-mobile-frame${showSurfaceCapture ? ' has-surface-capture' : ''}`}>
+    <div className={`experience-mobile-frame${showSurfaceCapture ? ' has-surface-capture' : ''}${isPhoneLandscape ? ' is-phone-landscape' : ''}`}>
       <OfflineSyncBootstrap userId={session?.user?.id ?? null} />
       <div className="experience-mobile-frame__signals" aria-label="Current status">
         <ActiveTimerBar />
@@ -193,6 +196,8 @@ export default function AppChrome({
             <SystemDock
               lens={lens ?? 'today'}
               settings={hasMobileDock ? mobileGear : null}
+              onAdd={isPhoneLandscape && showSurfaceCapture ? requestCaptureOpen : undefined}
+              addLabel={isPhoneLandscape && showSurfaceCapture ? captureLabel : undefined}
             />
           ) : null
         }
