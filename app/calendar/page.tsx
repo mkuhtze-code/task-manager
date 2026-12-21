@@ -118,7 +118,7 @@ function contextLabel(item: CalendarLensItem): string {
       'Task marker',
       item.nextWork?.isNext ? 'Next' : null,
       item.nextWork?.windowLabel || null,
-      item.estimateMins ? `est. ${fmtMins(item.estimateMins)}` : 'no estimate',
+      item.estimateMins ? `est. ${fmtMins(item.estimateMins)}` : null,
       item.location,
     ]
       .filter(Boolean)

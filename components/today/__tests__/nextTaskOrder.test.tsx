@@ -157,8 +157,9 @@ describe('Today next-work order', () => {
     expect(lead?.textContent).toContain('10:45–11:15');
     expect(lead?.textContent).toContain('Fits in the day');
     const chips = Array.from(firstLine?.querySelectorAll('.today-period-board__next-chip') ?? []).map((chip) => chip.textContent);
-    expect(chips).toContain('Stored estimate 30m');
+    expect(chips).not.toContain('Stored estimate 30m');
     expect(chips).toContain('Carried work');
+    expect(firstLine?.textContent?.match(/30m/g) ?? []).toHaveLength(1);
     expect(firstLine?.querySelector('.today-period-board__next-chip.is-carry')?.textContent).toBe('Carried work');
     expect(firstLine?.querySelector('.today-period-board__next-after')?.textContent).toContain('Next: Call supplier about paint');
   });

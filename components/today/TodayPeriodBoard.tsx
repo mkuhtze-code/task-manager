@@ -363,16 +363,26 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   const contextRow = contextMenu ? rowProps.rows.find(row => row.task.id === contextMenu.taskId) ?? null : null;
   const quickTask = quickTaskId ? rowProps.rows.find(row => row.task.id === quickTaskId)?.task ?? null : null;
   const taskDuration = (row: TodayTaskRowModel) => {
-    // The row, action sheet and active timer must all show the estimate the
-    // person entered, after logged time. The planner's blended duration is a
-    // capacity input, not the task's duration.
+    // Length, estimate and duration are one time fact: the entered estimate,
+    // after logged time. The planner's blended duration is a capacity input,
+    // not the task's duration. When no estimate is set, show nothing.
     const mins = row.remainingForThis;
     if (!Number.isFinite(mins) || mins <= 0) {
       if (isWaitingForTrigger(row.task)) return 'When possible';
-      return row.task.estimate_mins > 0 ? fmtMins(0) : 'Duration unknown';
+      return row.task.estimate_mins > 0 ? fmtMins(0) : '';
     }
     return fmtMins(mins);
   };
+  const TIME_PLACEHOLDER = /^(Estimate unknown|Length unknown|Travel unknown|Duration unknown)$/i;
+  const cleanTimeLabel = (label: string | null | undefined) => {
+    const value = (label ?? '').trim();
+    if (!value || TIME_PLACEHOLDER.test(value) || /length unknown/i.test(value)) return '';
+    return value;
+  };
+  const visibleEvidenceWindow = (evidence: { windowLabel?: string | null } | null | undefined) =>
+    cleanTimeLabel(evidence?.windowLabel);
+  const visibleEvidenceWhy = (evidence: { why?: string[] } | null | undefined) =>
+    (evidence?.why ?? []).filter((item) => cleanTimeLabel(item) !== '' && !/^Stored estimate\b/i.test(item));
   const taskTimeLabel = (row: TodayTaskRowModel) => {
     const priorDayTime = Boolean(row.task.surface_date && row.task.surface_date.slice(0, 10) < viewedDate);
     if (!priorDayTime && row.task.intended_time && taskMinute(row.task.intended_time) != null) return fmtClock(row.task.intended_time);
@@ -482,6 +492,9 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
     setSheetStatus('');
   };
   const actionEvidence = selected?.nextEvidence ?? null;
+  const actionEvidenceParts = actionEvidence
+    ? [visibleEvidenceWindow(actionEvidence), ...visibleEvidenceWhy(actionEvidence)].filter(Boolean)
+    : [];
   const actionNextAfterId = actions ? nextWork?.nextAfterTaskIdById[actions.id] ?? null : null;
   const actionNextAfterTitle = actionNextAfterId
     ? rowProps.rows.find((row) => row.task.id === actionNextAfterId)?.task.text ?? null
@@ -555,7 +568,8 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                     const row = entry.row;
                     const rowNext = row.nextEvidence ?? null;
                     const isNextTask = Boolean(rowNext?.isNext);
-                    const nextWhyItems = isNextTask && rowNext ? rowNext.why : [];
+                    const nextWhyItems = isNextTask && rowNext ? visibleEvidenceWhy(rowNext) : [];
+                    const nextWindowLabel = isNextTask && rowNext ? visibleEvidenceWindow(rowNext) : '';
                     // The lead line names the time window and the main reason this task is next.
                     // Estimate, carry, travel, order-rule and fit facts stay as quiet chips.
                     const nextLeadWhy = nextWhyItems.find((item) =>
@@ -602,10 +616,12 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                             <strong>{newFlag(row.task)}{isNextTask ? <span className="today-period-board__next-flag">NEXT</span> : null}{row.task.text}</strong>
                             {isNextTask ? (
                               <>
-                                <span className="today-period-board__next-lead">
-                                  {rowNext?.windowLabel ? <span className="today-period-board__next-window">{rowNext.windowLabel}</span> : null}
-                                  {nextLeadWhy ? <span className="today-period-board__next-reason">{nextLeadWhy}</span> : null}
-                                </span>
+                                {nextWindowLabel || nextLeadWhy ? (
+                                  <span className="today-period-board__next-lead">
+                                    {nextWindowLabel ? <span className="today-period-board__next-window">{nextWindowLabel}</span> : null}
+                                    {nextLeadWhy ? <span className="today-period-board__next-reason">{nextLeadWhy}</span> : null}
+                                  </span>
+                                ) : null}
                                 {nextChipWhy.length || duplicateOfIds.length ? (
                                   <span className="today-period-board__next-chips">
                                     {nextChipWhy.map((item) => (
@@ -881,7 +897,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                   onClick={() => openTask(row.task.id)}
                 >
                   <span className={`today-period-board__task-state is-${row.task.status}`} aria-hidden="true" />
-                  <span className="today-period-board__task-copy"><strong>{newFlag(row.task)}{row.nextEvidence?.isNext ? <span className="today-period-board__next-flag">NEXT</span> : null}{row.task.text}</strong><small>{waitingFlag(row.task)}{isPushedTaskWaiting(row.task) ? ' · ' : ''}{[waitingForLabel(row.task), row.jobLabel, taskDuration(row), row.task.location_text, liveDayPlan?.byId[row.task.id]?.reason, row.nextEvidence?.nextAfterLabel ? `Next: ${row.nextEvidence.nextAfterLabel}` : null, row.nextEvidence?.isNext ? [row.nextEvidence.windowLabel, ...row.nextEvidence.why].filter(Boolean).join(' · ') : null].filter(Boolean).join(' · ')}</small></span>
+                  <span className="today-period-board__task-copy"><strong>{newFlag(row.task)}{row.nextEvidence?.isNext ? <span className="today-period-board__next-flag">NEXT</span> : null}{row.task.text}</strong><small>{waitingFlag(row.task)}{isPushedTaskWaiting(row.task) ? ' · ' : ''}{[waitingForLabel(row.task), row.jobLabel, taskDuration(row), row.task.location_text, liveDayPlan?.byId[row.task.id]?.reason, row.nextEvidence?.nextAfterLabel ? `Next: ${row.nextEvidence.nextAfterLabel}` : null, row.nextEvidence?.isNext ? [visibleEvidenceWindow(row.nextEvidence), ...visibleEvidenceWhy(row.nextEvidence)].filter(Boolean).join(' · ') : null].filter(Boolean).join(' · ')}</small></span>
                   <span className="today-period-board__task-chevron" aria-hidden="true">›</span>
                 </button>
                 {quickRowActions(row.task)}
@@ -1023,18 +1039,20 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
               <div><span>PERIOD</span><strong>{actionsWaiting ? 'Waiting for trigger' : actionsExplicitPeriod || actionsSuggestedPeriod || 'Placement exception'}</strong></div>
               <div><span>JOB</span><strong>{selected?.jobLabel && actions.job_id ? <Link href={`/jobs/${actions.job_id}`}>{selected.jobLabel}</Link> : selected?.jobLabel || 'No job link'}</strong></div>
               <div><span>PLACE</span><strong>{actions.location_text || 'No place set'}</strong></div>
-              <div><span>MINUTES</span><strong>{selected ? taskDuration(selected) : 'Unknown'}</strong></div>
+              {selected && taskDuration(selected) ? (
+                <div><span>MINUTES</span><strong>{taskDuration(selected)}</strong></div>
+              ) : null}
               {taskWaits[actions.id]?.open ? (
                 <div data-testid="today-task-wait"><span>WAITING ON</span><strong>{taskWaits[actions.id].open!.waitingOn} · {taskWaits[actions.id].open!.title}</strong></div>
               ) : taskWaits[actions.id]?.closed ? (
                 <div data-testid="today-task-wait"><span>WAIT ANSWER</span><strong>{taskWaits[actions.id].closed!.reasonLine}{taskWaits[actions.id].closed!.unblocked ? ` · ${taskWaits[actions.id].closed!.unblocked}` : ''}</strong></div>
               ) : null}
             </section>
-            {actionEvidence ? (
+            {actionEvidence && (actionEvidenceParts.length || actionNextAfterTitle) ? (
               <p className="today-period-board__next-evidence" data-testid="today-task-next-evidence">
-                <strong>{actionEvidence.isNext ? 'NEXT' : 'WORK ORDER'}</strong>{' '}
-                {[actionEvidence.windowLabel, ...actionEvidence.why].filter(Boolean).join(' · ')}
-                {actionNextAfterTitle ? ` · Next: ${actionNextAfterTitle}` : ''}
+                <strong>{actionEvidence.isNext ? 'NEXT' : 'WORK ORDER'}</strong>{actionEvidenceParts.length || actionNextAfterTitle ? ' ' : ''}
+                {actionEvidenceParts.join(' · ')}
+                {actionNextAfterTitle ? `${actionEvidenceParts.length ? ' · ' : ''}Next: ${actionNextAfterTitle}` : ''}
               </p>
             ) : null}
             {actionSubtasks.length > 0 ? (

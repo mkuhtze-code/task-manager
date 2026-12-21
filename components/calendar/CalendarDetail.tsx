@@ -47,8 +47,8 @@ function kicker(item: CalendarLensItem): string {
 
 function glance(item: CalendarLensItem): string {
   if (item.kind === 'marker') {
-    const effort = item.estimateMins ? `Estimated ${fmtMins(item.estimateMins)}` : 'No estimate';
-    return `${effort} · counts as a commitment, not hours`;
+    const effort = item.estimateMins ? `Estimated ${fmtMins(item.estimateMins)} · ` : '';
+    return `${effort}counts as a commitment, not hours`;
   }
   if (item.kind === 'band') {
     return 'Date band · does not block hours';

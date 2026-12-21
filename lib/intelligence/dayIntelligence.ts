@@ -136,7 +136,6 @@ function cleanReason(reason: string, dueDate: string | null): string {
   }
   if (reason === 'Due today') return 'Due today';
   if (reason === 'Running now') return 'In progress';
-  if (reason === 'Estimate unknown') return 'No estimate';
   if (reason === 'Carried work') return 'From earlier';
   if (reason.startsWith('Stored estimate')) return 'Stored estimate';
   if (reason.startsWith('Fixed ')) return reason;
@@ -157,7 +156,7 @@ function whyLineFor(params: {
   else if (why.includes('Running now')) lead.push('In progress');
   else if (why.some((item) => item.startsWith('Fixed '))) {
     const fixed = why.find((item) => item.startsWith('Fixed '));
-    if (fixed) lead.push(fixed.replace(' · length unknown', ''));
+    if (fixed) lead.push(fixed);
   } else if (why.some((item) => item.startsWith('Fits ')) || why.includes('No free window today')) {
     const fit = why.find((item) => item.startsWith('Fits ') || item === 'No free window today');
     if (fit) lead.push(fit);
@@ -295,9 +294,7 @@ export function buildWhatNext(input: BuildWhatNextInput): WhatNextSuggestion {
     evidence.unknownEstimate ||
     evidence.unknownTravel ||
     evidence.tier === 'fit_unknown' ||
-    noFreeTime ||
-    evidence.windowLabel === 'Length unknown' ||
-    evidence.windowLabel === 'Travel unknown';
+    noFreeTime;
 
   if (evidence.tier === 'later' || evidence.windowLabel === 'No free window' || noFreeTime) {
     return {

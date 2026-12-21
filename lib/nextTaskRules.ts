@@ -430,10 +430,11 @@ export function buildNextWorkProjection(input: RankNextWorkInput): NextWorkProje
       why.push('Due today');
     }
 
-    if (unknownEstimate) why.push('Estimate unknown');
-    else why.push(`Stored estimate ${fmtMins(facts.estimateMins as number)}`);
-    if (facts.needsTravel) {
-      why.push(facts.travelUnknown ? 'Travel unknown' : `Travel ${fmtMins(facts.travelMins)}`);
+    // Missing time facts stay quiet on the surface. The flags above keep the
+    // uncertainty for fit decisions without printing placeholder copy.
+    if (!unknownEstimate) why.push(`Stored estimate ${fmtMins(facts.estimateMins as number)}`);
+    if (facts.needsTravel && !facts.travelUnknown) {
+      why.push(`Travel ${fmtMins(facts.travelMins)}`);
     }
     if (facts.carried) why.push('Carried work');
 
@@ -470,7 +471,7 @@ export function buildNextWorkProjection(input: RankNextWorkInput): NextWorkProje
         consumeGap(mutableGaps, windowStartMs, endMs);
         windowLabel = `${clockTextAt(startDate)}–${clockText(facts.fixedMins + facts.estimateMins)}`;
       } else {
-        windowLabel = `Fixed ${clockText(facts.fixedMins)} · length unknown`;
+        windowLabel = `Fixed ${clockText(facts.fixedMins)}`;
       }
     } else if (facts.tier === 'active') {
       const startDate = now;
@@ -481,12 +482,12 @@ export function buildNextWorkProjection(input: RankNextWorkInput): NextWorkProje
         consumeGap(mutableGaps, windowStartMs, endMs);
         windowLabel = `${clockTextAt(startDate)}–${clockTextAt(new Date(endMs))}`;
       } else {
-        windowLabel = 'Length unknown';
+        windowLabel = '';
       }
     } else if (facts.estimateMins == null) {
-      windowLabel = 'Length unknown';
+      windowLabel = '';
     } else if (facts.travelUnknown) {
-      windowLabel = 'Travel unknown';
+      windowLabel = '';
     } else {
       const requiredMs = (facts.estimateMins + facts.travelMins) * 60000;
       const gap = mutableGaps.find((candidate) => candidate.endMs - candidate.startMs >= requiredMs);

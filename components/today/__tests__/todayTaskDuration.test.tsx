@@ -191,4 +191,169 @@ describe('Today row duration', () => {
     const dialog = screen.getByRole('dialog', { name: /Actions for Site visit/ });
     expect(within(dialog).getByText('0m')).toBeTruthy();
   });
+
+  it('shows a clean card with no time placeholders when the task has no estimate', () => {
+    const item = task();
+    item.text = 'Archtech';
+    item.estimate_mins = 0;
+    const noTime = { ...row(), task: item, remainingForThis: 0 };
+    const rowElsRef = createRef<Record<string, HTMLDivElement | null>>() as unknown as React.MutableRefObject<Record<string, HTMLDivElement | null>>;
+    rowElsRef.current = {};
+    const { container } = render(
+      <TodayPeriodBoard
+        taskLoadError={null}
+        isDesktop={false}
+        rowProps={{
+          rows: [noTime],
+          onToggleExpand: vi.fn(),
+          sortMode: 'manual',
+          orderedIds: ['t1'],
+          rowElsRef,
+          dragRowStyle: () => ({}),
+          handleDragHandlePointerDown: vi.fn(),
+          handleDragHandlePointerMove: vi.fn(),
+          handleDragHandlePointerUp: vi.fn(),
+          driveFromBaseMins: 0,
+          baseDriveKnown: false,
+          verifiedRouteLegIds: [],
+          onComplete: vi.fn(),
+          onStart: vi.fn(),
+          onStop: vi.fn(),
+          onOpenDetails: vi.fn(),
+          geoAware: false,
+          originLabel: 'Base',
+          returnLabel: null,
+          locatedInOrder: [item],
+          onToggleSubtaskDone: vi.fn(),
+          onSaveInfo: vi.fn(),
+        }}
+        onCarry={vi.fn()}
+        onDismissMetadata={vi.fn()}
+      />
+    );
+
+    const rowButton = container.querySelector('[data-task-id="t1"] button');
+    expect(rowButton?.textContent).toContain('Archtech');
+    expect(rowButton?.textContent).not.toMatch(/unknown/i);
+    expect(rowButton?.querySelector('small')?.textContent ?? '').toBe('');
+    fireEvent.click(screen.getByRole('button', { name: /Archtech/ }));
+    const dialog = screen.getByRole('dialog', { name: /Actions for Archtech/ });
+    expect(dialog.textContent).not.toMatch(/unknown/i);
+    expect(within(dialog).queryByText('MINUTES')).toBeNull();
+  });
+
+  it('shows a real estimate once on the card and in the action sheet', () => {
+    const item = task();
+    item.text = 'Price up glazing';
+    item.estimate_mins = 45;
+    const timed = { ...row(), task: item, remainingForThis: 45 };
+    const rowElsRef = createRef<Record<string, HTMLDivElement | null>>() as unknown as React.MutableRefObject<Record<string, HTMLDivElement | null>>;
+    rowElsRef.current = {};
+    const { container } = render(
+      <TodayPeriodBoard
+        taskLoadError={null}
+        isDesktop={false}
+        rowProps={{
+          rows: [timed],
+          onToggleExpand: vi.fn(),
+          sortMode: 'manual',
+          orderedIds: ['t1'],
+          rowElsRef,
+          dragRowStyle: () => ({}),
+          handleDragHandlePointerDown: vi.fn(),
+          handleDragHandlePointerMove: vi.fn(),
+          handleDragHandlePointerUp: vi.fn(),
+          driveFromBaseMins: 0,
+          baseDriveKnown: false,
+          verifiedRouteLegIds: [],
+          onComplete: vi.fn(),
+          onStart: vi.fn(),
+          onStop: vi.fn(),
+          onOpenDetails: vi.fn(),
+          geoAware: false,
+          originLabel: 'Base',
+          returnLabel: null,
+          locatedInOrder: [item],
+          onToggleSubtaskDone: vi.fn(),
+          onSaveInfo: vi.fn(),
+        }}
+        onCarry={vi.fn()}
+        onDismissMetadata={vi.fn()}
+      />
+    );
+
+    const rowButton = container.querySelector('[data-task-id="t1"] button');
+    expect(rowButton?.textContent?.match(/45m/g) ?? []).toHaveLength(1);
+    expect(container.textContent).not.toMatch(/unknown/i);
+    fireEvent.click(screen.getByRole('button', { name: /Price up glazing/ }));
+    const dialog = screen.getByRole('dialog', { name: /Actions for Price up glazing/ });
+    expect(within(dialog).getByText('MINUTES')).toBeTruthy();
+    expect(within(dialog).getByText('45m')).toBeTruthy();
+  });
+
+  it('ignores legacy placeholder evidence on the next card', () => {
+    const item = task();
+    item.text = 'Archtech';
+    item.estimate_mins = 0;
+    const evidence = {
+      rank: 1,
+      tier: 'fit_unknown' as const,
+      why: ['Estimate unknown', 'Stored estimate 0m'],
+      windowLabel: 'Length unknown',
+      windowStartMs: null,
+      windowEndMs: null,
+      unknownEstimate: true,
+      unknownTravel: false,
+      isNext: true,
+      nextAfterLabel: null,
+    };
+    const nextRow = { ...row(), task: item, remainingForThis: 0, nextEvidence: evidence };
+    const rowElsRef = createRef<Record<string, HTMLDivElement | null>>() as unknown as React.MutableRefObject<Record<string, HTMLDivElement | null>>;
+    rowElsRef.current = {};
+    const nextWork = {
+      orderedIds: ['t1'],
+      rankById: { t1: 1 },
+      evidenceById: { t1: evidence },
+      nextTaskId: 't1',
+      nextAfterTaskIdById: { t1: null },
+    } as unknown as NonNullable<Parameters<typeof TodayPeriodBoard>[0]['nextWork']>;
+    const { container } = render(
+      <TodayPeriodBoard
+        taskLoadError={null}
+        isDesktop={false}
+        nextWork={nextWork}
+        rowProps={{
+          rows: [nextRow],
+          onToggleExpand: vi.fn(),
+          sortMode: 'manual',
+          orderedIds: ['t1'],
+          rowElsRef,
+          dragRowStyle: () => ({}),
+          handleDragHandlePointerDown: vi.fn(),
+          handleDragHandlePointerMove: vi.fn(),
+          handleDragHandlePointerUp: vi.fn(),
+          driveFromBaseMins: 0,
+          baseDriveKnown: false,
+          verifiedRouteLegIds: [],
+          onComplete: vi.fn(),
+          onStart: vi.fn(),
+          onStop: vi.fn(),
+          onOpenDetails: vi.fn(),
+          geoAware: false,
+          originLabel: 'Base',
+          returnLabel: null,
+          locatedInOrder: [item],
+          onToggleSubtaskDone: vi.fn(),
+          onSaveInfo: vi.fn(),
+        }}
+        onCarry={vi.fn()}
+        onDismissMetadata={vi.fn()}
+      />
+    );
+
+    const rowButton = container.querySelector('[data-task-id="t1"] button');
+    expect(rowButton?.textContent).toContain('Archtech');
+    expect(rowButton?.textContent).not.toMatch(/unknown/i);
+    expect(rowButton?.textContent).not.toContain('Stored estimate');
+  });
 });

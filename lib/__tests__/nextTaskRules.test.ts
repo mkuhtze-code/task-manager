@@ -79,8 +79,8 @@ describe('next work ranking tiers', () => {
     expect(evidence.unknownEstimate).toBe(true);
     expect(evidence.windowStartMs).toBeNull();
     expect(evidence.windowEndMs).toBeNull();
-    expect(evidence.windowLabel).toBe('Length unknown');
-    expect(evidence.why).toContain('Estimate unknown');
+    expect(evidence.windowLabel).toBe('');
+    expect(evidence.why.join(' ')).not.toMatch(/unknown/i);
     expect(evidence.windowLabel).not.toMatch(/\d{1,2}:\d{2}/);
   });
 
@@ -100,8 +100,8 @@ describe('next work ranking tiers', () => {
     expect(evidence.unknownTravel).toBe(true);
     expect(evidence.windowStartMs).toBeNull();
     expect(evidence.windowEndMs).toBeNull();
-    expect(evidence.windowLabel).toBe('Travel unknown');
-    expect(evidence.why).toContain('Travel unknown');
+    expect(evidence.windowLabel).toBe('');
+    expect(evidence.why.join(' ')).not.toMatch(/unknown/i);
   });
 
   it('uses known stored travel and estimate to fit before a fixed commitment', () => {
