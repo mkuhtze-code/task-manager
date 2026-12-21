@@ -8722,7 +8722,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
  * hooks/usePhoneLandscape.ts. Portrait rules are untouched.
  */
 
-@media (orientation: landscape) and (max-height: 520px) and (min-width: 600px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 600px), (min-aspect-ratio: 4/3) and (max-height: 520px) and (min-width: 600px) {
   :root {
     --landscape-dock-h: 52px;
     --landscape-safe-top: env(safe-area-inset-top, 0px);
@@ -9603,7 +9603,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
 }
 
 /* Landscape Today: inline ring with the plan, gap detail in the right pane. */
-@media (orientation: landscape) and (max-height: 520px) and (min-width: 600px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 600px), (min-aspect-ratio: 4/3) and (max-height: 520px) and (min-width: 600px) {
   .experience-mobile-frame.is-phone-landscape .today-landscape-ring {
     flex: 0 0 auto;
     padding: 0 0 8px;

@@ -151,7 +151,7 @@ function ensureFcm() {
   }
 }
 
-const CACHE_VERSION = 'dokkit-v11';
+const CACHE_VERSION = 'dokkit-v12';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -237,6 +237,23 @@ self.addEventListener('fetch', function (event) {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.indexOf('/api/') === 0) return;
   if (url.pathname.indexOf('/app/') !== 0 && url.pathname !== '/app') return;
+
+  // Manifest is network-first so a changed orientation or icon policy is never
+  // served from an old app-shell cache.
+  if (req.destination === 'manifest') {
+    event.respondWith(
+      fetch(req)
+        .then(function (res) {
+          var copy = res.clone();
+          caches.open(RUNTIME_CACHE).then(function (cache) { cache.put(req, copy); });
+          return res;
+        })
+        .catch(function () {
+          return caches.match(req);
+        })
+    );
+    return;
+  }
 
   if (req.mode === 'navigate') {
     event.respondWith(
