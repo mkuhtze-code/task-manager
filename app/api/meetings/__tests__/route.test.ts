@@ -208,6 +208,36 @@ describe('meeting creation API', () => {
     expect(inserted?.trip_id).toBe('trip-fiji');
   });
 
+  it('refuses a timed meeting that overlaps an existing meeting and names it', async () => {
+    verifyUser.mockResolvedValue({ ok: true, userId: 'owner-1' });
+    authenticateClaudeRequest.mockResolvedValue({ ok: false });
+    let inserted = false;
+    const meetingQuery: any = {
+      select: vi.fn(() => meetingQuery),
+      eq: vi.fn(() => meetingQuery),
+      then: (resolve: (value: unknown) => unknown) => resolve({
+        data: [{ id: 'm-existing', text: 'Site meeting with Dave', status: 'scheduled', start_time: '2026-12-22T01:00:00.000Z', duration_mins: 60 }],
+        error: null,
+      }),
+      insert: vi.fn(() => { inserted = true; return meetingQuery; }),
+      single: vi.fn().mockResolvedValue({ data: { id: 'meeting-new' }, error: null }),
+    };
+    const emptyQuery: any = {
+      select: vi.fn(() => emptyQuery), eq: vi.fn(() => emptyQuery),
+      then: (resolve: (value: unknown) => unknown) => resolve({ data: [], error: null }),
+    };
+    from.mockImplementation((table: string) => table === 'meetings' ? meetingQuery : emptyQuery);
+    const response = await POST(request({
+      text: 'Overlapping meeting', startTime: '2026-12-22T01:30:00.000Z', durationMins: 60,
+    }));
+    const body = await response.json();
+    expect(response.status).toBe(409);
+    expect(body.error).toContain('Site meeting with Dave');
+    expect(body.field).toBe('startTime');
+    expect(body.overlaps[0]).toMatchObject({ id: 'm-existing', title: 'Site meeting with Dave' });
+    expect(inserted).toBe(false);
+  });
+
   it('rejects a bad plannedDate before writing', async () => {
     verifyUser.mockResolvedValue({ ok: true, userId: 'owner-1' });
     authenticateClaudeRequest.mockResolvedValue({ ok: false });

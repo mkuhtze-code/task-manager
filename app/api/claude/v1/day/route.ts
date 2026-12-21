@@ -468,8 +468,14 @@ export async function GET(request: NextRequest) {
       start: segment.range[0],
       end: segment.range[1],
     }));
+  const taskById = new Map(plannerSourceTasks.map((task) => [task.id, task]));
   const openWork = tasks.filter((task) => task.status !== 'done').map((task) => {
     const surfaceDate = task.surface_date?.slice(0, 10) ?? null;
+    const dependsOnTaskId = typeof task.depends_on_task_id === 'string' ? task.depends_on_task_id : null;
+    const blockingTask = dependsOnTaskId ? taskById.get(dependsOnTaskId) ?? null : null;
+    const blockerDone = blockingTask ? ['done', 'completed', 'closed'].includes(String(blockingTask.status)) : false;
+    const blocked = Boolean(dependsOnTaskId && !blockerDone);
+    const blockingTaskTitle = blockingTask?.text ?? null;
     const isCarriedForward = surfaceDate !== null && surfaceDate < day;
     // A clock time belongs to the day on which the task was surfaced.
     const deadlineTime = task.time_role === 'deadline' ? task.intended_time ?? null : null;
@@ -513,6 +519,9 @@ export async function GET(request: NextRequest) {
       period,
       timeRole: task.time_role ?? null,
       triggerCondition: task.trigger_condition ?? null,
+      dependsOnTaskId,
+      blockingTaskTitle,
+      blocked,
       surfaceDate,
       isCarriedForward,
       isOverdue: Boolean(task.due_date && task.due_date.slice(0, 10) < day),
@@ -537,6 +546,9 @@ export async function GET(request: NextRequest) {
       status: task.status,
       surfaceDate: task.surfaceDate,
       job: task.job,
+      dependsOnTaskId: task.dependsOnTaskId,
+      blockingTaskTitle: task.blockingTaskTitle,
+      blocked: task.blocked,
     }));
 
   const jobsSummary = jobs.map((job) => {

@@ -607,6 +607,7 @@ export async function loadWaitingOn(
 
   const result = buildWaitingOn({
     today,
+    timeZone,
     now: new Date().toISOString(),
     owner: {
       id: userId,
@@ -619,6 +620,22 @@ export async function loadWaitingOn(
     evidence,
     timing: { history, overrides, personOverrides, personRouteOverrides, personWindowOverrides },
   });
+
+  // Recent inbound email evidence is metadata only in tool results. Bodies are
+  // used privately above to match a wait, then stripped before returning.
+  if (result.evidence) {
+    result.evidence = {
+      ...result.evidence,
+      replies: (result.evidence.replies ?? []).map((reply) => ({
+        id: reply.id,
+        subject: reply.subject,
+        fromAddress: reply.fromAddress,
+        receivedAt: reply.receivedAt,
+        receivedDate: reply.receivedDate,
+        linkedTaskId: null,
+      })),
+    };
+  }
 
   // Persist new evidence closures for recorded waits. The update only touches
   // rows that are still open, so a closed wait can never reopen.

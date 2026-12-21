@@ -26,6 +26,8 @@ export type CaptureCommitOverrides = {
   updateTaskId?: string;
   /** Optimistic-concurrency guard for explicit machine task revisions. */
   expectedUpdatedAt?: string;
+  /** Capture merges must never empty an existing task field. */
+  preserveExistingFields?: boolean;
 };
 
 export type CaptureMeetingCreate = {
@@ -179,6 +181,9 @@ function overridesFor(
     ...(typeof proposal.legacyFields?.expectedUpdatedAt === 'string'
       ? { expectedUpdatedAt: proposal.legacyFields.expectedUpdatedAt }
       : {}),
+    ...(proposal.operation === 'update' && proposal.existingTaskId && !taskRevision
+      ? { preserveExistingFields: true }
+      : {}),
   };
 }
 
@@ -323,13 +328,16 @@ export async function commitCaptureProposals(
       const parentName = proposal.subtaskParentName || 'the list';
       const idempotencyTaskId = proposal.idempotencyTaskId ?? createId();
       proposal.idempotencyTaskId = idempotencyTaskId;
+      const strippedSubtaskTitle = proposal.summary.trim().replace(/^(?:add|put|include|stick|throw)\s+/i, '').trim() || proposal.summary.trim();
+      const subtaskTitle = strippedSubtaskTitle.charAt(0).toLocaleUpperCase() + strippedSubtaskTitle.slice(1);
+      proposal.summary = subtaskTitle;
       try {
         if (!input.appendSubtask) {
           throw new Error(`Cannot add a subtask to ${parentName} on this surface.`);
         }
-        const appended = await input.appendSubtask(parentTaskId, proposal.summary.trim());
+        const appended = await input.appendSubtask(parentTaskId, subtaskTitle);
         if (appended === false || appended === 0) {
-          throw new Error(`Could not add "${proposal.summary.trim()}" to ${parentName}.`);
+          throw new Error(`Could not add "${subtaskTitle}" to ${parentName}.`);
         }
         proposal.status = 'created';
         proposal.createdTaskId = parentTaskId;

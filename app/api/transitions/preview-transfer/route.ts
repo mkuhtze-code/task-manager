@@ -14,11 +14,12 @@ function validDate(value: unknown): value is string {
   const date = new Date(value + 'T00:00:00.000Z');
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
-async function readAssessment(request: Request, date?: string, machine = false) {
+async function readAssessment(request: Request, date?: string, machine = false, timeZone?: string) {
   const url = new URL(request.url);
   url.pathname = machine ? '/app/api/claude/v1/day' : '/app/api/transitions/day';
   url.search = '';
   if (date) url.searchParams.set('date', date);
+  if (timeZone) url.searchParams.set('timeZone', timeZone);
   const response = machine
     ? await readClaudeDay(new NextRequest(url, { headers: request.headers }))
     : await readDay(new Request(url, { headers: request.headers }));
@@ -44,8 +45,14 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
   }
-  if (Object.keys(body).some((key) => !['sourceAt','sourceDate','change'].includes(key)) ||
+  if (Object.keys(body).some((key) => !['sourceAt','sourceDate','change','timeZone'].includes(key)) ||
       !body.change || typeof body.change !== 'object' || Array.isArray(body.change)) return NextResponse.json({ error: 'A source date or instant and fixed commitment change are required.' }, { status: 400 });
+  if (body.timeZone !== undefined) {
+    if (typeof body.timeZone !== 'string' || !body.timeZone.trim()) return NextResponse.json({ error: 'timeZone must be a valid IANA time-zone name.' }, { status: 400 });
+    try { new Intl.DateTimeFormat('en', { timeZone: body.timeZone }).format(new Date(0)); }
+    catch { return NextResponse.json({ error: 'timeZone must be a valid IANA time-zone name.' }, { status: 400 }); }
+  }
+  const requestedTimeZone = typeof body.timeZone === 'string' ? body.timeZone : undefined;
   const change = body.change as Record<string, unknown>;
   // Accept common agent aliases and clock forms for the moved commitment.
   if (change.targetId === undefined) {
@@ -87,7 +94,7 @@ export async function POST(request: Request) {
   const wallClockMode = validDate(body.sourceDate) && validDate(change.targetDate) &&
     Number.isInteger(change.startMinute) && Number(change.startMinute) >= 0 && Number(change.startMinute) <= 1439;
   if (absoluteMode) {
-    const initial = await readAssessment(request, undefined, machineAuth.ok);
+    const initial = await readAssessment(request, undefined, machineAuth.ok, requestedTimeZone);
     if (!initial.response.ok || !initial.data.assessment) return NextResponse.json({ error: 'The workspace day and timezone could not be read.' }, { status: initial.response.status || 503 });
     const zone = initial.data.assessment.timeZone;
     if (typeof zone !== 'string') return NextResponse.json({ error: 'The workspace timezone is unavailable.' }, { status: 503 });
@@ -111,7 +118,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Supply sourceAt and startAt instants, or sourceDate, targetDate and startMinute workspace-local values.' }, { status: 400 });
   }
   if (!validDate(sourceDate) || !validDate(targetDate)) return NextResponse.json({ error: 'The source or destination workspace-local date could not be resolved.' }, { status: 400 });
-  const destination = await readAssessment(request, targetDate, machineAuth.ok);
+  const destination = await readAssessment(request, targetDate, machineAuth.ok, requestedTimeZone);
   if (!destination.response.ok || !destination.data.assessment) return NextResponse.json({ error: 'The destination day assessment could not be read.' }, { status: destination.response.status || 503 });
   try {
     const durationMins = change.durationMins === undefined ? null : change.durationMins as number | null;
@@ -121,7 +128,7 @@ export async function POST(request: Request) {
         title: change.title as string | undefined, place: change.place as string | null | undefined,
       }), { headers: { 'Cache-Control': 'private, no-store' } });
     }
-    const source = await readAssessment(request, sourceDate, machineAuth.ok);
+    const source = await readAssessment(request, sourceDate, machineAuth.ok, requestedTimeZone);
     if (!source.response.ok || !source.data.assessment) return NextResponse.json({ error: 'The source day assessment could not be read.' }, { status: source.response.status || 503 });
     const targetId = change.targetId as string;
     // A non-fixed task (no stored clock time) is not in the transition sequence.

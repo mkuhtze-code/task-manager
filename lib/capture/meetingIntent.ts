@@ -1,7 +1,7 @@
 import type { CommitmentKind } from '@/lib/meetingTypes';
 import { parseThought } from '@/lib/unifiedInput/parse';
 import { localDateStr, parseClockText } from '@/lib/timeFormat';
-import { stripAppliedCaptureTemporalPhrase } from './captureSemantics';
+import { normalizeCaptureAmbiguousClock, stripCaptureLabelPrefix, stripAppliedCaptureTemporalPhrase } from './captureSemantics';
 import type { CaptureProposalItem } from './proposal';
 
 /**
@@ -42,12 +42,13 @@ function cleanPhrase(value: string): string {
 }
 
 function personAfter(rest: string, allowArticle = false): string | null {
-  const cut = cleanPhrase(rest.split(/\s+(?:about|regarding|re|around|tomorrow|today|tonight|this\s+\w+|next\s+\w+|on\s+\w+|at\s+\d|\d{1,2}(?::\d{2})?\s*(?:am|pm)|for\s+\d)|[,.;!?]/i)[0] ?? '');
+  const cut = cleanPhrase(rest.split(/\s+(?:about|regarding|re|around|tomorrow|today|tonight|this\b|next\b|on\s+|at\s+|in\s+|for\s+|by\s+|with\s+|\d{1,2}(?::\d{2})?\s*(?:am|pm))|[,.;!?]/i)[0] ?? '');
   if (!cut) return null;
   const words = cut.split(' ').filter(Boolean).slice(0, 3);
   if (!words.length) return null;
   const leading = allowArticle && /^(?:the|a|an)$/i.test(words[0]) ? words.slice(1) : words;
   if (!leading.length || NOT_A_PERSON.test(leading[0])) return null;
+  if (/\b(?:yard|depot|warehouse|office|shop|store|supplier|builder|plumber|electrician|roofer|scaffold|company|business|team|job|site)\b/i.test(leading.join(' '))) return null;
   if (leading.some((word) => TIME_OR_JOINER.test(word))) return null;
   return leading.join(' ');
 }
@@ -92,7 +93,10 @@ export function detectCaptureMeetingFields(
   if (/\b(?:leave|keep|cancel|change|move|check|review|edit|update)\s+(?:the\s+|my\s+|a\s+|an\s+)?(?:booking|appointment|inspection|event|viewing)\b/i.test(original)) return null;
   if (/\b(?:book|schedule|arrange|prepare|organize|organise|complete|finish)\b[^.!?;]*\b(?:inspection|appointment|viewing|event|booking)\b/i.test(original)) return null;
 
-  const text = stripLead(original).replace(/[.!?]+$/g, '').trim();
+  const labelled = stripCaptureLabelPrefix(original);
+  const labelPrefix = labelled.prefix;
+  const originalBody = labelled.text || original;
+  const text = stripLead(originalBody).replace(/[.!?]+$/g, '').trim();
   const rest = text;
 
   let kind: CommitmentKind | null = null;
@@ -104,7 +108,7 @@ export function detectCaptureMeetingFields(
   const catchUp = rest.match(/^catch\s+up\s+with\s+([\s\S]+)$/i);
   const meetWith = rest.match(/^meet(?:ing)?\s+with\s+([\s\S]+)$/i);
   const genericMeeting = rest.match(/^meeting\b([\s\S]*)$/i);
-  const callLike = rest.match(/^(call|ring|phone)\s+([\s\S]+)$/i);
+  const callLike = rest.match(/^(?:phone\s+call|call|ring)(?:\s+with)?\s+([\s\S]+)$/i);
   const seePerson = rest.match(/^see\s+([\s\S]+)$/i);
   const appointment = rest.match(/^(?:(.+?)\s+)?appointment\b([\s\S]*)$/i) ?? rest.match(/\bappointment\b([\s\S]*)$/i);
   const inspection = rest.match(/^(?:(.+?)\s+)?inspection\b([\s\S]*)$/i) ?? rest.match(/\binspection\b([\s\S]*)$/i);
@@ -139,15 +143,17 @@ export function detectCaptureMeetingFields(
     title = person ? `Meeting with ${person}` : 'Meeting';
   } else if (callLike) {
     kind = 'call';
-    person = personAfter(callLike[2]);
-    if (!person) return null;
+    const rawPersonPhrase = cleanPhrase(callLike[1]
+      .split(/\s+(?=at\s+\d|tomorrow\b|today\b|tonight\b|this\b|next\b|on\s+|about\b|regarding\b)/i)[0] ?? '');
+    person = personAfter(callLike[1], true);
+    if (!person || !rawPersonPhrase) return null;
     // A compound action list ("call James ..., finish ..., get back ...") is
     // not one call to every person named in the rest of the sentence.
     const afterCall = rest.slice(rest.toLocaleLowerCase().indexOf(person.toLocaleLowerCase()) + person.length);
     if (/[,;]\s*(?:and\s+)?(?:then\s+)?(?:call|email|send|message|text|meet|finish|complete|get|pick|buy|order|prepare|write|check|inspect|pay|book|schedule|go|head|drive|travel|visit|remind|tell|ask)\b/i.test(afterCall)) {
       return null;
     }
-    title = `Call ${person}`;
+    title = `Call ${rawPersonPhrase}`;
   } else if (seePerson) {
     kind = 'meeting';
     person = personAfter(seePerson[1]);
@@ -163,15 +169,17 @@ export function detectCaptureMeetingFields(
   } else if (inspection) {
     const prefix = cleanPhrase(inspection[1] ?? '');
     const withPerson = inspection[2]?.match(/\bwith\s+([\s\S]+)$/i);
-    person = withPerson ? personAfter(withPerson[1]) : (prefix ? personAfter(prefix) : null);
+    person = withPerson ? personAfter(withPerson[1], true) : null;
     kind = 'inspection';
-    title = (prefix && !TIME_OR_JOINER.test(prefix.split(' ')[0]) ? titleCase(prefix) + ' ' : '') + 'Inspection' + (person ? ` with ${person}` : '');
+    const descriptor = prefix && !TIME_OR_JOINER.test(prefix.split(' ')[0]) ? titleCase(prefix) + ' ' : '';
+    title = descriptor + 'Inspection' + (person ? ` with ${person}` : '');
   } else if (viewing) {
     const prefix = cleanPhrase(viewing[1] ?? '');
     const withPerson = viewing[2]?.match(/\bwith\s+([\s\S]+)$/i);
-    person = withPerson ? personAfter(withPerson[1]) : (prefix ? personAfter(prefix) : null);
+    person = withPerson ? personAfter(withPerson[1], true) : null;
     kind = 'inspection';
-    title = (prefix && !TIME_OR_JOINER.test(prefix.split(' ')[0]) ? titleCase(prefix) + ' ' : '') + 'Viewing' + (person ? ` with ${person}` : '');
+    const descriptor = prefix && !TIME_OR_JOINER.test(prefix.split(' ')[0]) ? titleCase(prefix) + ' ' : '';
+    title = descriptor + 'Viewing' + (person ? ` with ${person}` : '');
   } else if (booking) {
     const prefix = cleanPhrase(booking[1] ?? '');
     person = prefix && !TIME_OR_JOINER.test(prefix.split(' ')[0]) ? personAfter(prefix) : null;
@@ -185,17 +193,20 @@ export function detectCaptureMeetingFields(
   }
 
   if (!kind || !title) return null;
+  if (labelPrefix && !title.toLocaleLowerCase().startsWith(labelPrefix.toLocaleLowerCase())) {
+    title = `${labelPrefix} ${title}`;
+  }
 
-  const about = aboutAfter(original);
+  const about = aboutAfter(originalBody);
   const today = options?.todayIso ?? localDateStr(new Date());
-  const parsed = parseThought(original, today);
+  const parsed = parseThought(originalBody, today);
   let date = options?.date ?? parsed.date ?? null;
   let time = options?.time ?? parsed.time?.label ?? null;
   if (!time) {
     // A bare generic meeting ("Meeting at 10:30") may not be picked up by the
     // general thought parser; read the explicit clock next to "at".
-    const clockMatch = original.match(/\bat\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i)
-      ?? original.match(/\b(\d{1,2}):(\d{2})\s*(am|pm)?\b/i);
+    const clockMatch = originalBody.match(/\bat\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i)
+      ?? originalBody.match(/\b(\d{1,2}):(\d{2})\s*(am|pm)?\b/i);
     if (clockMatch) {
       time = parseClockText(`${clockMatch[1]}${clockMatch[2] ? ':' + clockMatch[2] : ''}${clockMatch[3] ?? ''}`)?.label
         ?? `${clockMatch[1].padStart(2, '0')}:${clockMatch[2] ?? '00'}`;
@@ -204,8 +215,9 @@ export function detectCaptureMeetingFields(
   if (time && !options?.time) {
     time = parseClockText(time)?.label ?? time;
   }
+  time = normalizeCaptureAmbiguousClock(originalBody, time);
   if (time && !date) date = today;
-  const locationMatch = original.match(/\b(?:at|in)\s+([A-Z][\p{L}'’-]+(?:\s+[A-Z][\p{L}'’-]+){0,2})(?=\s*(?:[,.;!?]|$|\s+(?:at|on|tomorrow|today|should|for|with)\b))/u);
+  const locationMatch = originalBody.match(/\b(?:at|in)\s+(?:the\s+)?([A-Z][\p{L}'’-]+(?:\s+(?!(?:at|on|in|by|for|with|tomorrow|today|tonight|should|about|regarding)\b)[\p{L}'’-]+){0,2})(?=\s*(?:[,.;!?]|$|\s+(?:at|on|in|by|for|with|tomorrow|today|tonight|should|about|regarding)\b))/u);
   const location = locationMatch && !/^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Today|Tomorrow)$/i.test(locationMatch[1])
     ? locationMatch[1].trim()
     : null;
@@ -219,7 +231,7 @@ export function applyCaptureMeetingProposals(
   todayIso?: string,
   includeUncovered = true,
 ): CaptureProposalItem[] {
-  if (!proposals.length) return proposals;
+  if (!proposals.length && !includeUncovered) return proposals;
   const mapped = proposals.map((proposal) => {
     if (proposal.operation !== 'create' || proposal.blocked || proposal.subtaskParentTaskId) return proposal;
     const source = proposal.sourceText || (proposals.length === 1 ? rawText : proposal.summary);
@@ -236,6 +248,10 @@ export function applyCaptureMeetingProposals(
       found = detectCaptureMeetingFields(proposal.summary, options);
     }
     if (!found) return proposal;
+    const existingLocation = proposal.locationText?.trim() || null;
+    const personName = found.meetingPerson?.trim().toLocaleLowerCase() ?? '';
+    const existingIsPerson = !!existingLocation && !!personName &&
+      (existingLocation.toLocaleLowerCase() === personName || personName.includes(existingLocation.toLocaleLowerCase()));
     return {
       ...proposal,
       summary: found.title,
@@ -246,7 +262,7 @@ export function applyCaptureMeetingProposals(
       meetingKind: found.meetingKind,
       meetingPerson: found.meetingPerson,
       meetingAbout: found.meetingAbout,
-      locationText: proposal.locationText ?? found.location ?? null,
+      locationText: found.location ?? (existingIsPerson ? null : existingLocation),
       // A fixed meeting is a commitment; a call instruction stays a normal
       // action unless the interpreter already classified it as an event.
       timeRole: found.meetingKind === 'call' ? proposal.timeRole : 'event',

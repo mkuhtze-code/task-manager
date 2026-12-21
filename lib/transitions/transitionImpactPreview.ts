@@ -5,6 +5,33 @@ export type DayChangePreviewInput =
   | { operation: 'create'; proposalId: string; kind: 'task' | 'meeting' | 'calendar'; title: string; startMinute: number; durationMins: number | null; place?: string | null }
   | { operation: 'update'; targetId: string; startMinute: number; durationMins?: number | null; title?: string; place?: string | null };
 
+export type DayOverlap = {
+  idA: string; titleA: string; idB: string; titleB: string;
+  startMinute: number; endMinute: number; overlapMins: number;
+};
+
+export function findSequenceOverlaps(items: Array<{ id: string; title: string; startMinute: number; durationMins: number | null }>): DayOverlap[] {
+  const overlaps: DayOverlap[] = [];
+  for (let i = 0; i < items.length; i += 1) {
+    const current = items[i];
+    if (typeof current.durationMins !== 'number' || current.durationMins <= 0) continue;
+    const end = current.startMinute + current.durationMins;
+    for (let j = i + 1; j < items.length; j += 1) {
+      const next = items[j];
+      if (next.startMinute >= end) break;
+      if (typeof next.durationMins === 'number' && next.durationMins <= 0) continue;
+      const overlapMins = Math.min(end, next.startMinute + (next.durationMins ?? 0)) - next.startMinute;
+      if (overlapMins > 0) {
+        overlaps.push({
+          idA: current.id, titleA: current.title, idB: next.id, titleB: next.title,
+          startMinute: next.startMinute, endMinute: next.startMinute + overlapMins, overlapMins,
+        });
+      }
+    }
+  }
+  return overlaps;
+}
+
 export type DayChangeImpact = {
   transitionId: string;
   before: CommitmentTransition | null;
@@ -92,27 +119,18 @@ export function previewWorkspaceDayChange(baseline: WorkspaceDayTransitionAssess
     return { transitionId: transition.id, before, after: transition, changed };
   }).filter((impact) => impact.changed);
 
-  const overlapCount = (items: typeof sequence) => {
-    let count = 0;
-    for (let i = 0; i < items.length; i += 1) {
-      const current = items[i];
-      if (typeof current.durationMins !== 'number') continue;
-      const end = current.startMinute + current.durationMins;
-      for (let j = i + 1; j < items.length; j += 1) {
-        if (items[j].startMinute >= end) break;
-        if (items[j].startMinute < end) count += 1;
-      }
-    }
-    return count;
-  };
+  const baselineOverlaps = findSequenceOverlaps(baseline.sequence);
+  const projectedOverlaps = findSequenceOverlaps(sequence);
   const baselineCounts = countStatuses(baseline.transitions);
-  baselineCounts.conflict += overlapCount(baseline.sequence);
+  baselineCounts.conflict += baselineOverlaps.length;
   const projectedCounts = countStatuses(after);
-  projectedCounts.conflict += overlapCount(sequence);
+  projectedCounts.conflict += projectedOverlaps.length;
   return {
     day: baseline.day, timeZone: baseline.timeZone, proposedChange: { ...change, targetId: changedId },
     baselineStatusCounts: baselineCounts, projectedStatusCounts: projectedCounts,
     impacts,
+    overlaps: projectedOverlaps,
+    baselineOverlaps,
     sequence: sequence.map(({ id, kind, title, startMinute, durationMins, place, jobContext }) =>
       ({ id, kind, title, startMinute, durationMins, place, jobContext })),
     authority: 'preview_only' as const, persistedRecordsChanged: false as const,

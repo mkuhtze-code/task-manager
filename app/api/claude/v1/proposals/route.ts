@@ -182,6 +182,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Could not stage the proposal for review.' }, { status: 500 });
   }
 
+  const warningList: string[] = [];
+  for (const proposal of safeProposals) {
+    const legacy = (proposal.legacyFields ?? {}) as Record<string, any>;
+    if (typeof legacy.listAppendUnavailable === 'string' && legacy.listAppendUnavailable) {
+      warningList.push(`No existing list named "${legacy.listAppendUnavailable}" was found. The item was kept as a task.`);
+    }
+    const contradiction = proposal.contradiction ?? legacy.contradiction;
+    if (contradiction && typeof contradiction.message === 'string') warningList.push(contradiction.message);
+    const jobOffer = legacy.jobCreationOffer;
+    if (jobOffer && typeof jobOffer.locationText === 'string') {
+      warningList.push(`No existing Job matches "${jobOffer.locationText}". The address is saved as the task location; create a Job if you want this work linked.`);
+    }
+  }
   return NextResponse.json({
     status: 'needs_review',
     proposalId: data.id,
@@ -191,28 +204,37 @@ export async function POST(request: NextRequest) {
     reviewRequired: true,
     committed: false,
     message: 'Nothing has been written. Present these proposals to the user and call the commit endpoint only after explicit approval.',
-    warnings: [...new Set(safeProposals.map((proposal) => (proposal.legacyFields as Record<string, unknown> | undefined)?.listAppendUnavailable).filter((value): value is string => typeof value === 'string' && !!value).map((target) => `No existing list named "${target}" was found. The item was kept as a task.`))],
+    warnings: [...new Set(warningList)],
     ignored,
-    proposals: safeProposals.map((proposal) => ({
-      proposalId: proposal.proposalId,
-      operation: proposal.operation,
-      title: proposal.summary,
-      sourceText: proposal.sourceText ?? null,
-      surfaceDate: proposal.surfaceDate ?? null,
-      dueDate: proposal.dueDate ?? null,
-      intendedTime: proposal.intendedTime ?? null,
-      timeRole: proposal.timeRole ?? null,
-      jobId: proposal.jobId ?? null,
-      jobName: proposal.jobName ?? null,
-      locationText: proposal.locationText ?? null,
-      estimateMins: proposal.estimateMins ?? null,
-      confidence: proposal.confidence ?? null,
-      needsReview: true,
-      blocked: proposal.blocked ?? false,
-      blockReason: proposal.blockReason ?? null,
-      possibleMatch: proposal.possibleMatch ?? null,
-      triggerCondition: proposal.triggerCondition ?? null,
-      meetingKind: proposal.meetingKind ?? null,
-    })),
+    proposals: safeProposals.map((proposal) => {
+      const legacy = (proposal.legacyFields ?? {}) as Record<string, any>;
+      return {
+        proposalId: proposal.proposalId,
+        operation: proposal.operation,
+        title: proposal.summary,
+        sourceText: proposal.sourceText ?? null,
+        surfaceDate: proposal.surfaceDate ?? null,
+        dueDate: proposal.dueDate ?? null,
+        intendedTime: proposal.intendedTime ?? null,
+        timeRole: proposal.timeRole ?? null,
+        jobId: proposal.jobId ?? null,
+        jobName: proposal.jobName ?? null,
+        locationText: proposal.locationText ?? null,
+        estimateMins: proposal.estimateMins ?? null,
+        confidence: proposal.confidence ?? null,
+        needsReview: true,
+        blocked: proposal.blocked ?? false,
+        blockReason: proposal.blockReason ?? null,
+        possibleMatch: proposal.possibleMatch ?? null,
+        triggerCondition: proposal.triggerCondition ?? null,
+        contradiction: proposal.contradiction ?? legacy.contradiction ?? null,
+        jobCreationOffer: legacy.jobCreationOffer ?? null,
+        subtaskParentTaskId: proposal.subtaskParentTaskId ?? null,
+        subtaskParentName: proposal.subtaskParentName ?? null,
+        meetingKind: proposal.meetingKind ?? null,
+        meetingPerson: proposal.meetingPerson ?? null,
+        meetingAbout: proposal.meetingAbout ?? null,
+      };
+    }),
   }, { status: 201 });
 }

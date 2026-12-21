@@ -1,12 +1,17 @@
 import {
+  captureLabelPrefix,
   captureSchedulingFields,
   extractCaptureEstimate,
   extractCapturePlaceCandidate,
+  extractExplicitStreetAddress,
+  isExplicitStreetAddress,
+  normalizeCaptureAmbiguousClock,
   resolveCaptureDueDate,
   stripAppliedCaptureTemporalPhrase,
   stripCaptureReminderLead,
   stripEncounterConditionPhrase,
 } from './captureSemantics';
+import type { SameTimePlaceContradiction } from './contradictions';
 import { classifyCaptureTimeRole, isBookingForEvent } from './timeRole';
 import { isEncounterCondition, isOutcomeCondition } from '@/lib/speech/semantic/conditions';
 import { linkConditionalProposals } from './dependencyLink';
@@ -85,6 +90,8 @@ export type CaptureProposalItem = {
   createdTaskId?: string | null;
   confidence?: number | null;
   reason?: string | null;
+  /** Flagged when two clear commitments contradict each other. */
+  contradiction?: SameTimePlaceContradiction | null;
   /** Set when a clear meeting phrase makes this proposal a commitment, not a task. */
   meetingKind?: import('@/lib/meetingTypes').CommitmentKind | null;
   meetingPerson?: string | null;
@@ -264,6 +271,7 @@ type ReviewedProposalLike = {
   waiting?: CaptureProposalItem['waiting'];
   confidence?: number | null;
   blockReason?: string | null;
+  contradiction?: CaptureProposalItem['contradiction'];
   meetingKind?: import('@/lib/meetingTypes').CommitmentKind | null;
   meetingPerson?: string | null;
   meetingAbout?: string | null;
@@ -523,18 +531,33 @@ function canonicalTaskFields(input: {
       .trim(),
     triggerCondition ?? '',
   );
-  const summaryText = summary || input.title.trim() || cleanSource;
+  let summaryText = summary || input.title.trim() || cleanSource;
+  // Keep a verb-final deadline clause readable: "send the invoice to Pete,
+  // needs to be done by Friday" must not lose "by Friday" from the title.
+  if (dateWasApplied) {
+    const deadline = source.match(/\b((?:needs?|has|have)\s+to\s+be\s+(?:done|sent|paid|finished|completed|submitted)|is\s+due|due)\s+((?:by|before|on)\s+[^,.;!?]+)$/i);
+    if (deadline && summaryText.toLocaleLowerCase().includes(deadline[1].toLocaleLowerCase()) && !summaryText.toLocaleLowerCase().includes(deadline[2].toLocaleLowerCase())) {
+      summaryText = `${summaryText.replace(/[\s,]+$/g, '')} ${deadline[2].trim()}`;
+    }
+  }
   const sourceStartsCapitalized = /^[\p{Lu}]/u.test(source);
-  const preservedSummary = sourceStartsCapitalized
+  let preservedSummary = sourceStartsCapitalized
     ? summaryText.charAt(0).toLocaleUpperCase() + summaryText.slice(1)
     : summaryText;
+  // Preserve a leading capture label such as "ZZ TEST" in the title so the
+  // owner's own words are searchable and reviewable.
+  const label = captureLabelPrefix(source);
+  if (label && input.trustResolvedDate !== true && !preservedSummary.toLocaleLowerCase().startsWith(label.toLocaleLowerCase())) {
+    preservedSummary = `${label} ${preservedSummary}`;
+  }
+  const resolvedClock = learnedTime?.time ?? parsed.time?.label ?? inferredDayPartTime(itemText, input.schedule);
   return {
     summary: preservedSummary,
     surfaceDate: conditional || bookingAsAct ? null : scheduling.surfaceDate,
     dueDate: conditional || bookingAsAct ? null : scheduling.dueDate,
     intendedTime: conditional || bookingAsAct || vagueDayPart
       ? null
-      : (learnedTime?.time ?? parsed.time?.label ?? inferredDayPartTime(itemText, input.schedule)),
+      : normalizeCaptureAmbiguousClock(itemText, resolvedClock),
     timeRole,
     bookingAsAct,
     triggerCondition,
@@ -667,10 +690,9 @@ export function speechResultToCaptureInterpretation(
       // this deliberately does not apply to recipient prepositions such as
       // "email the quote to Morgan".
       locationText: proposal.entityLinks?.find((link) => link.kind === 'place')?.label ??
-        (extractCapturePlaceCandidate(act?.rawSpan ?? '') && /\b\d{1,5}\s+[A-Z][\p{L}'’.-]*\s+(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Lane|Ln|Terrace|Tce|Crescent|Cres|Place|Pl|Way|Highway|Hwy)\b/iu.test(act?.rawSpan ?? '')
-          ? extractCapturePlaceCandidate(act?.rawSpan ?? '')
-          : /(?:\b(?:head(?:ing)?|go(?:ing)?|get(?:ting)?|drive|travel(?:ling|ing)?|visit|arrive|stop|return|walk|ride|fly)\s+(?:to|towards|for|at)\b|\b(?:pick\s+up|collect|fetch|grab)\b[\s\S]*\bfrom\b)/i.test(act?.rawSpan ?? '')
-            ? extractCapturePlaceCandidate(act?.rawSpan ?? '') : null),
+        (extractExplicitStreetAddress(act?.rawSpan ?? '') ||
+          (/(?:\b(?:head(?:ing)?|go(?:ing)?|get(?:ting)?|drive|travel(?:ling|ing)?|visit|arrive|stop|return|walk|ride|fly)\s+(?:to|towards|for|at)\b|\b(?:pick\s+up|collect|fetch|grab)\b[\s\S]*\bfrom\b)/i.test(act?.rawSpan ?? '')
+            ? extractCapturePlaceCandidate(act?.rawSpan ?? '') : null)),
       blocked: softAmbiguousAction ? false : proposal.blocked,
       blockReason: proposal.blocked && !softAmbiguousAction ? proposal.reason : null,
       confidence: softAmbiguousAction ? 0.46 : null,
@@ -686,11 +708,7 @@ export function speechResultToCaptureInterpretation(
         entityLinks: proposal.entityLinks,
         polarity: proposal.polarity,
         actionConfidence: softAmbiguousAction ? 'low' : proposal.actionConfidence,
-        explicitAddress:
-          !!extractCapturePlaceCandidate(act?.rawSpan ?? '') &&
-          /\b\d{1,5}\s+[A-Z][\p{L}'’.-]*\s+(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Lane|Ln|Terrace|Tce|Crescent|Cres|Place|Pl|Way|Highway|Hwy)\b/iu.test(
-            act?.rawSpan ?? ''
-          ),
+        explicitAddress: isExplicitStreetAddress(act?.rawSpan ?? ''),
         // Cheap traceability: the original words and the interpretation
         // reason ride with the review proposal into resolution and commit.
         trace: {
@@ -755,6 +773,7 @@ export function reviewedProposalsToCaptureInterpretation(
       requiresVisit: proposal.requiresVisit ?? null,
       waiting: proposal.waiting ?? null,
       confidence: proposal.confidence ?? null,
+      contradiction: proposal.contradiction ?? null,
       meetingKind: proposal.meetingKind ?? null,
       meetingPerson: proposal.meetingPerson ?? null,
       meetingAbout: proposal.meetingAbout ?? null,
@@ -777,7 +796,7 @@ export function reviewedProposalsToCaptureInterpretation(
       entityLinks: proposal.entityLinks,
       polarity: proposal.polarity,
       actionConfidence: proposal.actionConfidence,
-      explicitAddress: !!proposal.locationText && /^\\d{1,5}\\s+.+\\b(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Lane|Ln|Terrace|Tce|Crescent|Cres|Place|Pl|Way|Highway|Hwy)\\b/i.test(proposal.locationText),
+      explicitAddress: isExplicitStreetAddress(proposal.locationText ?? ''),
     },
     };
   });
@@ -815,6 +834,7 @@ export function captureProposalToReviewed<T extends ReviewedProposalLike>(
     requiresVisit: proposal.requiresVisit ?? null,
     waiting: proposal.waiting ?? null,
     confidence: proposal.confidence ?? null,
+    contradiction: proposal.contradiction ?? null,
     meetingKind: proposal.meetingKind ?? null,
     meetingPerson: proposal.meetingPerson ?? null,
     meetingAbout: proposal.meetingAbout ?? null,

@@ -3,6 +3,69 @@ import { extractEncounterConditionText } from '@/lib/speech/semantic/conditions'
 
 export type CaptureEstimate = { text: string; estimateMins?: number };
 
+/** A leading all-caps capture label such as "ZZ TEST" or "MCP-TEST-DEC20". */
+export function captureLabelPrefix(value: string): string | null {
+  const match = value.match(/^((?:[A-Z][A-Z0-9]{1,})(?:[- \t]+[A-Z0-9]{2,}){0,3})(?:[ \t]*[-–—:][ \t]*|[ \t]+)(?=\S)/);
+  if (!match) return null;
+  const prefix = match[1].trim();
+  if (!prefix) return null;
+  return prefix;
+}
+
+/** Split a leading capture label from the words that follow it. */
+export function stripCaptureLabelPrefix(value: string): { prefix: string | null; text: string } {
+  const prefix = captureLabelPrefix(value);
+  if (!prefix) return { prefix: null, text: value };
+  const index = value.indexOf(prefix) + prefix.length;
+  return {
+    prefix,
+    text: value.slice(index).replace(/^[ \t]*[-–—:][ \t]*/, '').trim(),
+  };
+}
+
+/** True when the whole value is only a capture label, with no action or detail. */
+export function isCaptureLabelOnly(value: string): boolean {
+  const cleaned = value.trim().replace(/[.,;:!?]+$/g, '').trim();
+  if (!cleaned) return false;
+  return /^(?:[A-Z][A-Z0-9]{1,})(?:[- \t]+[A-Z0-9]{2,}){0,4}$/.test(cleaned);
+}
+
+const STREET_TYPE = '(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Lane|Ln|Terrace|Tce|Crescent|Cres|Place|Pl|Way|Highway|Hwy)';
+const STREET_ADDRESS_RE = new RegExp(`\\b\\d{1,5}\\s+(?:[A-Z][\\p{L}'’.-]*\\s+){1,4}${STREET_TYPE}\\b(?:,\\s*[A-Z][\\p{L}'’.-]*(?:\\s+[A-Z][\\p{L}'’.-]*){0,2})?`, 'u');
+
+/** Explicit street address in the owner's words, independent of a saved place. */
+export function extractExplicitStreetAddress(value: string): string | null {
+  const match = value.match(STREET_ADDRESS_RE);
+  return match ? match[0].replace(/[.,;:]+$/, '').trim() : null;
+}
+
+export function isExplicitStreetAddress(value: string): boolean {
+  return extractExplicitStreetAddress(value) !== null;
+}
+
+/**
+ * Resolve an ambiguous bare clock the way a working day is spoken in NZ:
+ * "at 4:30 tomorrow" is 16:30, not 04:30, unless am/pm was stated.
+ */
+export function normalizeCaptureAmbiguousClock(text: string, clock: string | null | undefined): string | null {
+  if (!clock) return null;
+  const match = clock.match(/^(\d{2}):(\d{2})$/);
+  if (!match) return clock;
+  const hour = Number(match[1]);
+  if (hour < 1 || hour > 7) return clock;
+  const source = text.toLocaleLowerCase();
+  // Only adjust a clock the speaker actually stated as digits. A clock inferred
+  // from work hours ("first thing" -> 06:30) must keep the user's own schedule.
+  if (!new RegExp(`(?:^|[^\\d])0?${hour}(?::${match[2]})?\\b`, 'i').test(source)) return clock;
+  const hourPattern = new RegExp(`(?:^|[^\\d])0?${hour}(?::${match[2]})?\\s*(a\\.?m\\.?|p\\.?m\\.?)`, 'i');
+  const explicit = source.match(hourPattern);
+  if (explicit?.[1]?.toLocaleLowerCase().startsWith('a')) return clock;
+  if (explicit?.[1]?.toLocaleLowerCase().startsWith('p')) {
+    return `${String(hour + 12).padStart(2, '0')}:${match[2]}`;
+  }
+  return `${String(hour + 12).padStart(2, '0')}:${match[2]}`;
+}
+
 /** Remove reminder phrasing from an action label without changing the user's source text. */
 export function stripCaptureReminderLead(value: string): string {
   return value
@@ -59,7 +122,9 @@ export function captureSchedulingFields(args: { timeRole: CaptureTimeRole; date:
 
 /** Conservative deterministic candidate for explicit user-named places in review. */
 export function extractCapturePlaceCandidate(value: string): string | null {
-  const address = value.match(/\b(?:at|from|near|outside|inside)\s+(\d{1,5}\s+\p{Lu}[\p{L}'’.-]*(?:\s+\p{Lu}[\p{L}'’.-]*){0,2}\s+(?:[Rr]oad|[Rr]d|[Ss]treet|[Ss]t|[Aa]venue|[Aa]ve|[Dd]rive|[Dd]r|[Ll]ane|[Ll]n|[Tt]errace|[Tt]ce|[Cc]rescent|[Cc]res|[Pp]lace|[Pp]l|[Ww]ay|[Hh]ighway|[Hh]wy)(?:,\s*\p{Lu}[\p{L}'’.-]*(?:\s+\p{Lu}[\p{L}'’.-]*){0,2})?)/u);
+  const street = extractExplicitStreetAddress(value);
+  if (street) return street;
+  const address = value.match(/\b(?:at|from|near|outside|inside)\s+(\d{1,5}\s+\p{Lu}[\p{L}'’.-]*(?:\s+\p{Lu}[\p{L}'’.-]*){0,3}\s+(?:[Rr]oad|[Rr]d|[Ss]treet|[Ss]t|[Aa]venue|[Aa]ve|[Dd]rive|[Dd]r|[Ll]ane|[Ll]n|[Tt]errace|[Tt]ce|[Cc]rescent|[Cc]res|[Pp]lace|[Pp]l|[Ww]ay|[Hh]ighway|[Hh]wy)(?:,\s*\p{Lu}[\p{L}'’.-]*(?:\s+\p{Lu}[\p{L}'’.-]*){0,2})?)/u);
   if (address) return address[1].replace(/[.,;:]+$/, '').trim();
   const match = value.match(/\b(?:from|at|to|near|by|outside|inside)\s+((?:[A-Z][\p{L}\w'’&.-]*)(?:\s+(?:[A-Z][\p{L}\w'’&.-]*|entrance|place|Depot|Kitchen|Bistro|Warehouse|Yard|Gate|Centre|Center|Shop|Road|Street|Rd|St)){0,4})/u);
   if (match) {

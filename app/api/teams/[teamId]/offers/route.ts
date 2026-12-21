@@ -76,6 +76,7 @@ export async function POST(request: NextRequest, context: Params) {
   let body:
     | {
         targetUserId?: unknown;
+        taskId?: unknown;
         title?: unknown;
         notes?: unknown;
         suggestedMins?: unknown;
@@ -101,6 +102,7 @@ export async function POST(request: NextRequest, context: Params) {
         actorId: auth.userId,
         teamId: params.teamId,
         targetUserId: body.targetUserId,
+        taskId: body.taskId,
         title: body.title,
         notes: body.notes,
         suggestedMins: body.suggestedMins,
