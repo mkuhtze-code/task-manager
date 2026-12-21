@@ -2,7 +2,7 @@
 
 import { useRef, useState, type ReactNode } from 'react';
 import { DayDial } from '@/components/today/DayDial';
-import type { DayDialData } from '@/lib/today/dayDial';
+import type { DayDialData, DayDialSegment } from '@/lib/today/dayDial';
 
 type DayDialLauncherProps = {
   triggerClassName: string;
@@ -15,6 +15,8 @@ type DayDialLauncherProps = {
   onAddWork?: () => void;
   onOpenMap?: () => void;
   onEditCommitment?: (meetingId: string) => void;
+  onOpenSegment?: (segment: DayDialSegment) => void;
+  onPullTaskIntoGap?: (taskId: string, startMs: number) => Promise<boolean | void> | boolean | void;
   children: ReactNode;
 };
 
@@ -30,6 +32,8 @@ export function DayDialLauncher({
   onAddWork,
   onOpenMap,
   onEditCommitment,
+  onOpenSegment,
+  onPullTaskIntoGap,
   children,
 }: DayDialLauncherProps) {
   const [open, setOpen] = useState(false);
@@ -64,6 +68,8 @@ export function DayDialLauncher({
         onAddWork={onAddWork}
         onOpenMap={onOpenMap}
         onEditCommitment={onEditCommitment}
+        onOpenSegment={onOpenSegment}
+        onPullTaskIntoGap={onPullTaskIntoGap}
       />
     </>
   );

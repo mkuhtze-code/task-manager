@@ -11,7 +11,7 @@ import { fmtClock, fmtMins } from '@/lib/timeFormat';
 import { TodayInstrument } from '@/components/today/TodayInstrument';
 import { TodayCapacityGauge } from '@/components/today/TodayCapacityGauge';
 import { DayDialLauncher } from '@/components/today/DayDialLauncher';
-import { makeFallbackDayDialData, type DayDialData } from '@/lib/today/dayDial';
+import { makeFallbackDayDialData, type DayDialData, type DayDialSegment } from '@/lib/today/dayDial';
 import { deriveTodayCapacityProgress, formatTodayCapacity } from '@/lib/todayCapacityPresentation';
 import { SectionGlyph, TEAMS_NAV_ITEM } from '@/components/SurfaceNav';
 import { useTeamsNav } from '@/components/teams/TeamNavProvider';
@@ -87,6 +87,8 @@ export function TodayHeader(props: {
   dial?: DayDialData | null;
   onOpenTask?: (taskId: string) => void;
   onEditCommitment?: (meetingId: string) => void;
+  onOpenSegment?: (segment: DayDialSegment) => void;
+  onPullTaskIntoGap?: (taskId: string, startMs: number) => Promise<boolean | void> | boolean | void;
   moreContent?: ReactNode;
   patternInsight?: {
     taskText: string;
@@ -129,6 +131,8 @@ export function TodayHeader(props: {
     dial = null,
     onOpenTask,
     onEditCommitment,
+    onOpenSegment,
+    onPullTaskIntoGap,
     patternInsight = null,
     moreContent = null,
   } = props;
@@ -257,6 +261,8 @@ export function TodayHeader(props: {
           onAddWork={onDockIt}
           onOpenMap={onViewMap}
           onEditCommitment={onEditCommitment}
+          onOpenSegment={onOpenSegment}
+          onPullTaskIntoGap={onPullTaskIntoGap}
           secondary={
             <div className={`today-redesign-mobile__controls${hasTeam ? ' has-teams' : ''}`} data-testid="today-header-utility-row">
               {closeDayPromptVisible ? (
@@ -355,6 +361,8 @@ export function TodayHeader(props: {
               onAddWork={onDockIt}
               onOpenMap={onViewMap}
               onEditCommitment={onEditCommitment}
+              onOpenSegment={onOpenSegment}
+              onPullTaskIntoGap={onPullTaskIntoGap}
             >
               <TodayCapacityGauge capacity={capacityPresentation} progress01={capacityProgress?.progress01 ?? null} className="today-day-object-header__capacity" />
             </DayDialLauncher>

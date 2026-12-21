@@ -4,7 +4,7 @@ import { type ReactNode } from 'react';
 import { formatTodayCapacity } from '@/lib/todayCapacityPresentation';
 import { TodayCapacityGauge } from '@/components/today/TodayCapacityGauge';
 import { DayDialLauncher } from '@/components/today/DayDialLauncher';
-import { makeFallbackDayDialData, type DayDialData } from '@/lib/today/dayDial';
+import { makeFallbackDayDialData, type DayDialData, type DayDialSegment } from '@/lib/today/dayDial';
 import { fmtMins } from '@/lib/timeFormat';
 
 export type TodayInstrumentProps = {
@@ -26,6 +26,8 @@ export type TodayInstrumentProps = {
   onAddWork?: () => void;
   onOpenMap?: () => void;
   onEditCommitment?: (meetingId: string) => void;
+  onOpenSegment?: (segment: DayDialSegment) => void;
+  onPullTaskIntoGap?: (taskId: string, startMs: number) => Promise<boolean | void> | boolean | void;
 };
 
 /** The shared Today header: identity, date, capacity and secondary tools. */
@@ -47,6 +49,8 @@ export function TodayInstrument({
   onAddWork,
   onOpenMap,
   onEditCommitment,
+  onOpenSegment,
+  onPullTaskIntoGap,
 }: TodayInstrumentProps) {
   const capacity = formatTodayCapacity({ overloaded, isWorkDay, minutesLeftToday, remainingWorkMins });
   const dialData =
@@ -87,6 +91,8 @@ export function TodayInstrument({
                 onAddWork={onAddWork}
                 onOpenMap={onOpenMap}
                 onEditCommitment={onEditCommitment}
+                onOpenSegment={onOpenSegment}
+                onPullTaskIntoGap={onPullTaskIntoGap}
               >
                 <TodayCapacityGauge capacity={capacity} progress01={capacityProgress01} />
               </DayDialLauncher>

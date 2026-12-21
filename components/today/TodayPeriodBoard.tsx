@@ -520,7 +520,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                       const durationLabel = travelBlock && item.scheduled === false ? '' : fmtMins(commitmentDurationMins(item));
                       const content = <><span>{clockLabel(item.start_at, item.timeLabel)}</span><strong>{item.title}{kindLabel ? <span className="today-period-board__commitment-kind">{kindLabel}</span> : null}</strong><small>{item.status === 'done' ? 'Done' : durationLabel}{item.jobLabel ? ` · ${item.jobLabel}` : ''}{item.detail ? ` · ${item.detail}` : ''}{eventTravelLine ? <span className="today-period-board__event-travel"> · {eventTravelLine}</span> : null}{arrival ? <span className="today-period-board__arrival" data-status={transitionByTarget.get(item.id)?.status}> · {arrival}</span> : null}</small></>;
                       return (
-                        <div key={entry.id} className="today-period-board__commitment-entry">
+                        <div key={entry.id} className="today-period-board__commitment-entry" data-commitment-id={item.id}>
                           {item.href
                             ? <Link className="today-period-board__commitment" data-kind={item.kind ?? 'calendar'} href={item.href}>{content}</Link>
                             : <div className="today-period-board__commitment" data-kind={item.kind ?? 'calendar'}>{content}</div>}
@@ -700,7 +700,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
       {allDayCommitments.length ? (
         <div className="today-period-board__all-day" aria-label="All-day commitments" data-count={allDayCommitments.length}>
           {allDayCommitments.map(item => (
-            <div key={item.id} className="today-period-board__all-day-entry">
+            <div key={item.id} className="today-period-board__all-day-entry" data-commitment-id={item.id}>
               {item.href ? <Link className="today-period-board__all-day-item" href={item.href}>{item.title}</Link> : <span className="today-period-board__all-day-item">{item.title}</span>}
               {item.kind === 'meeting' && item.recordId && onEditCommitment ? <button type="button" className="today-period-board__commitment-edit" onClick={() => onEditCommitment(item.recordId!)}>Edit</button> : null}
             </div>
@@ -867,9 +867,9 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
               </div>
             ))}
             {placementSegments.flatMap(segment => segment.commitments.map(item => ({ segment, item }))).map(({ segment, item }) => (
-              <div key={item.id} className="today-placement-review__item" data-reason={segment.id}>
+                              <div key={item.id} className="today-placement-review__item" data-reason={segment.id}>
                 <span className="today-placement-review__reason">{segment.label}</span>
-                <div className="today-period-board__commitment-entry">
+                <div className="today-period-board__commitment-entry" data-commitment-id={item.id}>
                   {item.href
                     ? <Link className="today-period-board__commitment" href={item.href}><strong>{item.title}</strong></Link>
                     : <div className="today-period-board__commitment"><strong>{item.title}</strong></div>}

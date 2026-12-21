@@ -54,6 +54,9 @@ function renderDial(overrides: Partial<DayDialData> = {}, props: DialProps = {})
     onAddWork: vi.fn(),
     onOpenMap: vi.fn(),
     onEditCommitment: vi.fn(),
+    onOpenSegment: vi.fn(),
+    onPullTaskIntoGap: vi.fn(async () => true),
+    onSelectGap: vi.fn(),
   };
   const data = makeData(overrides);
   const view = render(
@@ -102,6 +105,17 @@ const pointer = {
   button: 0,
 };
 
+function dragRingTo(elapsedMins: number) {
+  setupSvgRect();
+  const ring = screen.getByTestId('day-dial-ring');
+  const svg = ring.closest('svg')!;
+  const start = ringPoint(0);
+  const end = ringPoint(elapsedMins);
+  fireEvent.pointerDown(ring, { ...pointer, ...start });
+  fireEvent.pointerMove(svg, { ...pointer, ...end });
+  fireEvent.pointerUp(svg, { ...pointer, ...end });
+}
+
 describe('DayDial ring control', () => {
   it('uses a focusable slider with 5 and 15 minute keys, Home, End and Enter', () => {
     renderDial();
@@ -145,30 +159,21 @@ describe('DayDial ring control', () => {
     expect(screen.getByRole('button', { name: 'Back to now' })).toBeTruthy();
   });
 
-  it('previews the real time and fixed commitment when the ring is tapped', () => {
-    const { container } = renderDial();
-    setupSvgRect(container);
-    const ring = screen.getByTestId('day-dial-ring');
-    const point = ringPoint(48);
-
-    fireEvent.pointerDown(ring, { ...pointer, ...point });
-    fireEvent.pointerUp(screen.getByTestId('day-dial-ring').closest('svg')!, { ...pointer, ...point });
+  it('previews the real time and fixed commitment when the ring is dragged', () => {
+    renderDial();
+    dragRingTo(45);
 
     const panel = screen.getByRole('region', { name: 'Time preview' });
-    expect(within(panel).getByText('14:30 · 2h 30m left')).toBeTruthy();
+    expect(within(panel).getByText('14:27 · 2h 33m left')).toBeTruthy();
     expect(within(panel).getByText('Next fixed: Site visit, 15:00–15:45.')).toBeTruthy();
-    expect(within(panel).getByText('If the rest of the day starts at 14:30: 33m committed, 1h 57m room.')).toBeTruthy();
+    expect(within(panel).getByText('If the rest of the day starts at 14:27: 33m committed, 2h room.')).toBeTruthy();
     expect(within(panel).getByText('Preview only. No work is moved.')).toBeTruthy();
-    expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe('14:30, 2h 30m of workday left');
+    expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe('14:27, 2h 33m of workday left');
   });
 
   it('does not claim the preview moved work, and Back to now returns to the live readout', () => {
-    const { container } = renderDial({}, { readLabel: 'You have room for another task.' });
-    setupSvgRect(container);
-    const ring = screen.getByTestId('day-dial-ring');
-    const point = ringPoint(48);
-    fireEvent.pointerDown(ring, { ...pointer, ...point });
-    fireEvent.pointerUp(screen.getByTestId('day-dial-ring').closest('svg')!, { ...pointer, ...point });
+    renderDial({}, { readLabel: 'You have room for another task.' });
+    dragRingTo(48);
 
     expect(screen.getByText('You have room for another task.')).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Committed:/ }).textContent).toContain('33m');
@@ -208,12 +213,8 @@ describe('DayDial ring control', () => {
   });
 
   it('clears a preview when a stat box is tapped, and from Workday left jumps to real preview points', async () => {
-    const { container } = renderDial();
-    setupSvgRect(container);
-    const ring = screen.getByTestId('day-dial-ring');
-    const point = ringPoint(48);
-    fireEvent.pointerDown(ring, { ...pointer, ...point });
-    fireEvent.pointerUp(screen.getByTestId('day-dial-ring').closest('svg')!, { ...pointer, ...point });
+    renderDial();
+    dragRingTo(48);
     expect(screen.getByText('Preview at')).toBeTruthy();
 
     const workday = screen.getByRole('button', { name: /^Workday left:/ });
@@ -234,6 +235,130 @@ describe('DayDial ring control', () => {
     expect(slider.getAttribute('aria-valuetext')).toBe('15:00, 2h of workday left');
     expect(screen.getByText('Running: Site visit until 15:45.')).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(slider));
+  });
+});
+
+describe('DayDial real segments, gaps and next item', () => {
+  it('renders real plan segments and a now marker without overlaps', () => {
+    renderDial({
+      tasks: [
+        { id: 'task-1', title: 'Order oak skirting', minutes: 12, startMs: at(14, 0), endMs: at(14, 12) },
+      ],
+    });
+    expect(screen.getByTestId('day-dial-now')).toBeTruthy();
+    expect(screen.getByTestId('day-dial-segment-work')).toBeTruthy();
+    expect(screen.getByTestId('day-dial-segment-meeting')).toBeTruthy();
+    expect(screen.getAllByTestId('day-dial-segment-free').length).toBeGreaterThan(0);
+    expect(screen.getByText('Work')).toBeTruthy();
+    expect(screen.getByText('Booked 57m of 3h 18m')).toBeTruthy();
+  });
+
+  it('taps a free gap, lists tasks that fit at real durations, and pulls one in with one tap', async () => {
+    const { callbacks } = renderDial();
+    setupSvgRect();
+    const ring = screen.getByTestId('day-dial-ring');
+    const point = ringPoint(10);
+    fireEvent.pointerDown(ring, { ...pointer, ...point });
+    fireEvent.pointerUp(ring.closest('svg')!, { ...pointer, ...point });
+
+    const panel = screen.getByRole('region', { name: 'Free gap details' });
+    expect(within(panel).getByText('13:42–15:00 · 1h 18m')).toBeTruthy();
+    expect(within(panel).getByText('Order oak skirting')).toBeTruthy();
+    expect(within(panel).getByText('Send quote')).toBeTruthy();
+    expect(within(panel).getByText('Call plumber')).toBeTruthy();
+    expect(within(panel).getByText('Price extension')).toBeTruthy();
+    expect(within(panel).queryByText('Collect tiles')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Time preview' })).toBeNull();
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Put Order oak skirting in this gap' }));
+    await waitFor(() => expect(callbacks.onPullTaskIntoGap).toHaveBeenCalledWith('task-1', NOW));
+    expect(callbacks.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('says in plain words when nothing fits a gap', () => {
+    renderDial({
+      tasks: [],
+      roomCandidates: [{ id: 'big', title: 'Collect tiles', minutes: 260 }],
+      fixedCommitments: [],
+    });
+    setupSvgRect();
+    const ring = screen.getByTestId('day-dial-ring');
+    const point = ringPoint(10);
+    fireEvent.pointerDown(ring, { ...pointer, ...point });
+    fireEvent.pointerUp(ring.closest('svg')!, { ...pointer, ...point });
+    const panel = screen.getByRole('region', { name: 'Free gap details' });
+    expect(within(panel).getByText('Nothing fits. The shortest open task is Collect tiles (4h 20m).')).toBeTruthy();
+  });
+
+  it('taps a booked segment to open its item and uses the same path for Next', () => {
+    const { callbacks } = renderDial();
+    setupSvgRect();
+    const ring = screen.getByTestId('day-dial-ring');
+    const point = ringPoint(88);
+    fireEvent.pointerDown(ring, { ...pointer, ...point });
+    fireEvent.pointerUp(ring.closest('svg')!, { ...pointer, ...point });
+    expect(callbacks.onOpenSegment).toHaveBeenCalledTimes(1);
+    expect(callbacks.onOpenSegment.mock.calls[0][0]).toMatchObject({ kind: 'meeting', commitmentId: 'meeting-1' });
+
+    const next = screen.getByTestId('day-dial-next');
+    expect(next.textContent).toContain('Site visit');
+    fireEvent.click(next);
+    expect(callbacks.onOpenSegment).toHaveBeenCalledTimes(2);
+    expect(callbacks.onOpenSegment.mock.calls[1][0]).toMatchObject({ kind: 'meeting', commitmentId: 'meeting-1' });
+  });
+
+  it('taps booked work and passes the task through the segment callback', () => {
+    const { callbacks } = renderDial({
+      tasks: [
+        { id: 'task-1', title: 'Order oak skirting', minutes: 12, startMs: at(14, 0), endMs: at(14, 12) },
+      ],
+      fixedCommitments: [],
+    });
+    setupSvgRect();
+    const ring = screen.getByTestId('day-dial-ring');
+    const point = ringPoint(20);
+    fireEvent.pointerDown(ring, { ...pointer, ...point });
+    fireEvent.pointerUp(ring.closest('svg')!, { ...pointer, ...point });
+    expect(callbacks.onOpenSegment.mock.calls[0][0]).toMatchObject({ kind: 'work', taskId: 'task-1' });
+  });
+
+  it('shows an off-plan line only when the plan is off plan', () => {
+    const { rerender } = renderDial();
+    expect(screen.queryByTestId('day-dial-offplan')).toBeNull();
+    const data = makeData({
+      tasks: [
+        { id: 'task-1', title: 'Order oak skirting', minutes: 90, startMs: at(14, 30), endMs: at(16, 0) },
+      ],
+    });
+    rerender(
+      <DayDial
+        open
+        data={data}
+        weekdayLabel="Thursday"
+        dateOnlyLabel="Dec 17"
+        onClose={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId('day-dial-offplan').textContent).toBe('Order oak skirting runs past Site visit.');
+  });
+
+  it('renders inline for landscape and sends gap and booked taps to the shared selection', () => {
+    const { callbacks } = renderDial({}, { variant: 'inline' });
+    expect(screen.getByTestId('day-dial-inline')).toBeTruthy();
+    const ring = screen.getByTestId('day-dial-ring');
+    const gapPoint = ringPoint(10);
+    fireEvent.pointerDown(ring, { ...pointer, ...gapPoint });
+    fireEvent.pointerUp(ring.closest('svg')!, { ...pointer, ...gapPoint });
+    expect(callbacks.onSelectGap).toHaveBeenCalledTimes(1);
+    expect(callbacks.onSelectGap.mock.calls[0][0]).toMatchObject({ kind: 'free' });
+    expect(screen.queryByRole('region', { name: 'Free gap details' })).toBeNull();
+
+    setupSvgRect();
+    const ringAgain = screen.getByTestId('day-dial-ring');
+    const bookedPoint = ringPoint(88);
+    fireEvent.pointerDown(ringAgain, { ...pointer, clientX: bookedPoint.clientX, clientY: bookedPoint.clientY });
+    fireEvent.pointerUp(ringAgain.closest('svg')!, { ...pointer, clientX: bookedPoint.clientX, clientY: bookedPoint.clientY });
+    expect(callbacks.onOpenSegment.mock.calls[0][0]).toMatchObject({ kind: 'meeting', commitmentId: 'meeting-1' });
   });
 });
 

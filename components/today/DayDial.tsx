@@ -19,6 +19,8 @@ import {
   buildDayDialPreview,
   dayDialEndMs,
   deriveDayDialModel,
+  deriveDayDialSummary,
+  fittingGapTasks,
   fittingRoomCandidates,
   fmtClock24,
   jumpDayDialPreviewToEnd,
@@ -29,8 +31,10 @@ import {
   previewRoomSentence,
   stepDayDialPreview,
   statusMessageForDial,
+  unbookedDialTasks,
   wholeMinutes,
   type DayDialData,
+  type DayDialSegment,
   type DayDialTaskItem,
 } from '@/lib/today/dayDial';
 import { fmtMins } from '@/lib/timeFormat';
@@ -40,11 +44,38 @@ import './DayDial.css';
 const SIZE = 280;
 const CENTER = SIZE / 2;
 const RADIUS = 112;
-const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 const HANDLE_STEP_MINS = 5;
 const HANDLE_PAGE_MINS = 15;
 
-type StatPanel = 'committed' | 'workday' | 'room';
+type StatPanel = 'committed' | 'workday' | 'room' | 'gap';
+
+function arcPath(startFraction: number, endFraction: number, radius: number): string {
+  const start = clamp(startFraction, 0, 1);
+  const end = clamp(endFraction, 0, 1);
+  if (end - start <= 0.00001) return '';
+  if (end - start >= 0.99999) {
+    return [
+      `M ${CENTER} ${CENTER - radius}`,
+      `A ${radius} ${radius} 0 1 1 ${CENTER} ${CENTER + radius}`,
+      `A ${radius} ${radius} 0 1 1 ${CENTER} ${CENTER - radius}`,
+    ].join(' ');
+  }
+  const startAngle = start * Math.PI * 2 - Math.PI / 2;
+  const endAngle = end * Math.PI * 2 - Math.PI / 2;
+  const x1 = CENTER + radius * Math.cos(startAngle);
+  const y1 = CENTER + radius * Math.sin(startAngle);
+  const x2 = CENTER + radius * Math.cos(endAngle);
+  const y2 = CENTER + radius * Math.sin(endAngle);
+  const largeArc = endAngle - startAngle > Math.PI ? 1 : 0;
+  return `M ${x1} ${y1} A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2}`;
+}
+
+function segmentAtFraction(segments: DayDialSegment[], fraction: number): DayDialSegment | null {
+  const normalised = ((fraction % 1) + 1) % 1;
+  return segments.find((segment) =>
+    normalised >= segment.startFraction && normalised < segment.endFraction
+  ) ?? segments.find((segment) => segment.endFraction >= 1 && normalised >= segment.startFraction) ?? null;
+}
 
 export type DayDialProps = {
   open: boolean;
@@ -59,6 +90,14 @@ export type DayDialProps = {
   onAddWork?: () => void;
   onOpenMap?: () => void;
   onEditCommitment?: (meetingId: string) => void;
+  /** Open the selected booked segment through Today's shared selection. */
+  onOpenSegment?: (segment: DayDialSegment) => void;
+  /** Pull an open task into an exact free gap at the gap start. */
+  onPullTaskIntoGap?: (taskId: string, startMs: number) => Promise<boolean | void> | boolean | void;
+  /** Inline landscape ring: a gap selection is shown in the right pane. */
+  onSelectGap?: (gap: DayDialSegment) => void;
+  selectedGapId?: string | null;
+  variant?: 'sheet' | 'inline';
 };
 
 function clamp(value: number, min: number, max: number): number {
@@ -77,19 +116,24 @@ export function DayDial({
   onAddWork,
   onOpenMap,
   onEditCommitment,
+  onOpenSegment,
+  onPullTaskIntoGap,
+  onSelectGap,
+  selectedGapId: selectedGapIdProp = null,
+  variant = 'sheet',
 }: DayDialProps) {
   const titleId = useId();
   const hintId = useId();
   const panelId = useId();
-  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  const arcId = `dayDialArc-${uid}`;
-  const glowId = `dayDialGlow-${uid}`;
-  const dialogRef = useDialogA11y(onClose, { trapFocus: open });
+  const dialogRef = useDialogA11y(onClose, { trapFocus: open && variant !== 'inline' });
 
   const [mounted, setMounted] = useState(false);
   const [panel, setPanel] = useState<StatPanel | null>(null);
+  const [selectedGapId, setSelectedGapId] = useState<string | null>(null);
   const [previewMs, setPreviewMs] = useState<number | null>(null);
   const [scrubbing, setScrubbing] = useState(false);
+  const [pullingTaskId, setPullingTaskId] = useState<string | null>(null);
+  const [pullError, setPullError] = useState<string | null>(null);
 
   const svgRef = useRef<SVGSVGElement>(null);
   const handleRef = useRef<HTMLButtonElement>(null);
@@ -105,14 +149,23 @@ export function DayDial({
   } | null>(null);
 
   const model = deriveDayDialModel(data);
+  const summary = deriveDayDialSummary(data);
   const previewEnabled = model.state !== 'outside' && model.state !== 'ended' && model.workdayLeftMins > 0;
   const endMs = dayDialEndMs(data);
+  const activeGapId = variant === 'inline' ? selectedGapIdProp : selectedGapId;
+  const selectedGap = panel === 'gap' && selectedGapId
+    ? summary.segments.find((segment) => segment.id === selectedGapId) ?? null
+    : null;
+  const gapCandidates = selectedGap ? fittingGapTasks(data, selectedGap, summary.segments) : [];
 
   useEffect(() => {
     if (!open) {
       setPanel(null);
+      setSelectedGapId(null);
       setPreviewMs(null);
       setMounted(false);
+      setPullError(null);
+      setPullingTaskId(null);
       dragRef.current = null;
       setScrubbing(false);
       return;
@@ -143,6 +196,7 @@ export function DayDial({
   const handleY = CENTER + RADIUS * Math.sin(handleAngle);
 
   const tasks = data.tasks.filter((task) => wholeMinutes(task.minutes) > 0);
+  const bookedLabel = `Booked ${fmtMins(summary.bookedMins)} of ${fmtMins(model.workdayLeftMins)}`;
   const workdayValue =
     model.state === 'outside'
       ? 'Outside'
@@ -168,7 +222,7 @@ export function DayDial({
   } else if (model.state === 'available') {
     kicker = 'Left in the day';
     headline = fmtMins(model.workdayLeftMins);
-    load = `${model.percent}% committed`;
+    load = bookedLabel;
   } else if (model.state === 'clear') {
     kicker = 'Day clear';
     headline = fmtMins(model.workdayLeftMins);
@@ -193,7 +247,7 @@ export function DayDial({
 
   const status = statusMessageForDial(data, model, readLabel);
   const hint = previewEnabled
-    ? 'Tap the ring or drag the handle to preview a time'
+    ? 'Tap a gap or booked block. Drag the handle to preview a time.'
     : model.state === 'outside'
       ? 'No workday today to preview'
       : 'No workday time left to preview';
@@ -220,16 +274,70 @@ export function DayDial({
       if (current === 'committed') committedRef.current?.focus();
       else if (current === 'workday') workdayRef.current?.focus();
       else if (current === 'room') roomRef.current?.focus();
+      else handleRef.current?.focus();
     });
   }
 
   function selectPanel(next: StatPanel) {
     if (panel === next) {
       setPanel(null);
+      setSelectedGapId(null);
       return;
     }
     setPanel(next);
+    setSelectedGapId(null);
     setPreviewMs(null);
+  }
+
+  function openBookedSegment(segment: DayDialSegment) {
+    if (segment.kind === 'free') return;
+    if (onOpenSegment) {
+      leaveForAction(() => onOpenSegment(segment));
+      return;
+    }
+    if (segment.taskId && onOpenTask) {
+      leaveForAction(() => onOpenTask(segment.taskId!));
+      return;
+    }
+    if (segment.editable && segment.recordId && onEditCommitment) {
+      leaveForAction(() => onEditCommitment(segment.recordId!));
+      return;
+    }
+    if (segment.href) {
+      leaveForAction(() => { window.location.href = segment.href!; });
+    }
+  }
+
+  function selectGap(segment: DayDialSegment) {
+    if (variant === 'inline' && onSelectGap) {
+      setPreviewMs(null);
+      onSelectGap(segment);
+      return;
+    }
+    setPreviewMs(null);
+    setSelectedGapId(segment.id);
+    setPanel('gap');
+    setPullError(null);
+  }
+
+  async function pullTask(task: DayDialTaskItem) {
+    if (!selectedGap || !onPullTaskIntoGap || pullingTaskId) return;
+    setPullingTaskId(task.id);
+    setPullError(null);
+    try {
+      const result = await onPullTaskIntoGap(task.id, selectedGap.startMs);
+      if (result === false) {
+        setPullError('Could not move this task into the gap. Its old time was kept.');
+        return;
+      }
+      setPanel(null);
+      setSelectedGapId(null);
+      if (variant === 'sheet') onClose();
+    } catch {
+      setPullError('Could not move this task into the gap. Its old time was kept.');
+    } finally {
+      setPullingTaskId(null);
+    }
   }
 
   function leaveForAction(action: () => void) {
@@ -343,6 +451,12 @@ export function DayDial({
         if (!hasPreview) setPreviewForUser(data.nowMs);
         return;
       }
+      const tapped = segmentAtFraction(summary.segments, fractionFromPoint(event.clientX, event.clientY));
+      if (tapped) {
+        if (tapped.kind === 'free') selectGap(tapped);
+        else openBookedSegment(tapped);
+        return;
+      }
       setPreviewForUser(previewFromPointer(event.clientX, event.clientY, false));
     }
   }
@@ -375,6 +489,17 @@ export function DayDial({
   const fitting = fittingRoomCandidates(data, model.roomMins);
   const previewPlusHour = previewAtNowPlus(data, 60);
   const nextFixed = nextFixedAfterNow(data);
+  const nextSegment = summary.next;
+  const nextSegmentLabel = nextSegment
+    ? nextSegment.running
+      ? `Now · until ${fmtClock24(nextSegment.endMs)} · ${nextSegment.label}`
+      : `${fmtClock24(nextSegment.startMs)} · ${nextSegment.label}`
+    : null;
+  const shortestUnbooked = [...unbookedDialTasks(data, summary.segments)]
+    .sort((a, b) => wholeMinutes(a.minutes) - wholeMinutes(b.minutes))[0] ?? null;
+  const noGapFitMessage = shortestUnbooked
+    ? `Nothing fits. The shortest open task is ${shortestUnbooked.title} (${fmtMins(shortestUnbooked.minutes)}).`
+    : 'No open task fits in this gap.';
   const windowLabel =
     data.workStart && data.workEnd ? `${data.workStart}–${data.workEnd}` : null;
   const canAddWork =
@@ -382,19 +507,18 @@ export function DayDial({
     (model.state === 'available' || model.state === 'clear') &&
     model.roomMins > 0;
 
-  return createPortal(
-    <div className="day-dial" role="presentation" onClick={onClose}>
+  const card = (
       <div
-        ref={dialogRef}
+        ref={variant === 'inline' ? undefined : dialogRef}
         className="day-dial__card"
-        data-open={mounted ? 'true' : 'false'}
+        data-open={variant === 'inline' ? 'true' : mounted ? 'true' : 'false'}
         data-state={model.state}
         data-panel={panel ?? undefined}
         data-preview={hasPreview ? 'true' : 'false'}
         data-scrubbing={scrubbing ? 'true' : undefined}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
+        role={variant === 'inline' ? undefined : 'dialog'}
+        aria-modal={variant === 'inline' ? undefined : true}
+        aria-labelledby={variant === 'inline' ? undefined : titleId}
         data-testid="day-dial"
         onClick={(event) => event.stopPropagation()}
       >
@@ -424,21 +548,6 @@ export function DayDial({
               onPointerUp={(event) => endScrub(event, false)}
               onPointerCancel={(event) => endScrub(event, true)}
             >
-              <defs>
-                <linearGradient id={arcId} x1="0" y1="0" x2="1" y2="1">
-                  <stop className="day-dial__arc-stop is-start" offset="0%" />
-                  <stop className="day-dial__arc-stop is-mid" offset="55%" />
-                  <stop className="day-dial__arc-stop is-end" offset="100%" />
-                </linearGradient>
-                <filter id={glowId} x="-40%" y="-40%" width="180%" height="180%">
-                  <feGaussianBlur stdDeviation="4" result="blur" />
-                  <feMerge>
-                    <feMergeNode in="blur" />
-                    <feMergeNode in="SourceGraphic" />
-                  </feMerge>
-                </filter>
-              </defs>
-
               <circle className="day-dial__track" cx={CENTER} cy={CENTER} r={RADIUS} />
               <circle className="day-dial__inner" cx={CENTER} cy={CENTER} r={RADIUS - 28} />
 
@@ -460,23 +569,30 @@ export function DayDial({
                 );
               })}
 
-              {model.ratio > 0 ? (
-                <g transform={`rotate(-90 ${CENTER} ${CENTER})`}>
-                  <circle
-                    className="day-dial__arc"
-                    cx={CENTER}
-                    cy={CENTER}
-                    r={RADIUS}
-                    stroke={`url(#${arcId})`}
-                    filter={`url(#${glowId})`}
-                    strokeDasharray={`${CIRCUMFERENCE} ${CIRCUMFERENCE}`}
-                    strokeDashoffset={mounted ? CIRCUMFERENCE * (1 - model.ratio) : CIRCUMFERENCE}
+              {summary.segments.map((segment) => {
+                const path = arcPath(segment.startFraction, segment.endFraction, RADIUS);
+                if (!path) return null;
+                const selected = activeGapId === segment.id;
+                return (
+                  <path
+                    key={segment.id}
+                    className={`day-dial__segment is-${segment.kind}${selected ? ' is-selected' : ''}`}
+                    data-testid={`day-dial-segment-${segment.kind}`}
+                    data-segment-id={segment.id}
+                    d={path}
                   />
-                </g>
-              ) : null}
+                );
+              })}
 
               {model.state === 'over' ? (
                 <circle className="day-dial__over-rim" cx={CENTER} cy={CENTER} r={RADIUS + 10} />
+              ) : null}
+
+              {previewEnabled ? (
+                <g className="day-dial__now-marker" data-testid="day-dial-now">
+                  <line x1={CENTER} y1={CENTER - RADIUS - 20} x2={CENTER} y2={CENTER - RADIUS + 4} />
+                  <circle cx={CENTER} cy={CENTER - RADIUS - 20} r={3.2} />
+                </g>
               ) : null}
 
               <circle
@@ -524,6 +640,35 @@ export function DayDial({
         <p className={`day-dial__read${hasPreview ? ' is-preview' : ''}`} data-state={model.state}>
           {status}
         </p>
+
+        {nextSegment && nextSegmentLabel ? (
+          <button
+            type="button"
+            className="day-dial__next"
+            data-testid="day-dial-next"
+            onClick={() => openBookedSegment(nextSegment)}
+            aria-label={`Open ${nextSegment.running ? 'current' : 'next'} item: ${nextSegment.label}, ${fmtClock24(nextSegment.startMs)}`}
+          >
+            <span className="day-dial__next-kicker">{nextSegment.running ? 'Now' : 'Next'}</span>
+            <strong>{nextSegment.label}</strong>
+            <span className="day-dial__next-time">{nextSegmentLabel.split(' · ').slice(0, nextSegment.running ? 2 : 1).join(' · ')}</span>
+          </button>
+        ) : null}
+
+        {summary.offPlan ? (
+          <p className="day-dial__offplan" data-testid="day-dial-offplan">{summary.offPlan}</p>
+        ) : null}
+
+        {summary.segments.length > 0 ? (
+          <div className="day-dial__legend" aria-hidden="true">
+            <span><i className="is-work" />Work</span>
+            <span><i className="is-meeting" />Meetings</span>
+            {summary.segments.some((segment) => segment.kind === 'calendar') ? <span><i className="is-calendar" />Calendar</span> : null}
+            <span><i className="is-travel" />Travel</span>
+            <span><i className="is-drive" />Drive</span>
+            <span><i className="is-free" />Free</span>
+          </div>
+        ) : null}
 
         <div className="day-dial__stats" role="group" aria-label="Day capacity details">
           <button
@@ -789,6 +934,53 @@ export function DayDial({
           </section>
         ) : null}
 
+        {panel === 'gap' && selectedGap ? (
+          <section className="day-dial__panel" id={panelId} aria-label="Free gap details">
+            <div className="day-dial__panel-head">
+              <div>
+                <p className="day-dial__panel-kicker">Free gap</p>
+                <h3>{fmtClock24(selectedGap.startMs)}–{fmtClock24(selectedGap.endMs)} · {fmtMins(selectedGap.minutes)}</h3>
+              </div>
+              <button
+                type="button"
+                className="day-dial__panel-close"
+                onClick={closePanelAndRestoreFocus}
+                aria-label="Close details"
+              >
+                ×
+              </button>
+            </div>
+            <p className="day-dial__panel-text">This gap is free in the day plan.</p>
+            {gapCandidates.length > 0 ? (
+              <div className="day-dial__section">
+                <h4>Fits in this gap <span>{gapCandidates.length}</span></h4>
+                <div className="day-dial__rows">
+                  {gapCandidates.map((task) => (
+                    <div key={task.id} className="day-dial__row">
+                      <span className="day-dial__row-copy"><strong>{task.title}</strong></span>
+                      <span className="day-dial__row-meta">{fmtMins(task.minutes)}</span>
+                      {onPullTaskIntoGap ? (
+                        <button
+                          type="button"
+                          className="day-dial__inline-action"
+                          disabled={pullingTaskId === task.id}
+                          onClick={() => void pullTask(task)}
+                          aria-label={`Put ${task.title} in this gap`}
+                        >
+                          {pullingTaskId === task.id ? 'Adding…' : 'Put in gap'}
+                        </button>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="day-dial__fine">{noGapFitMessage}</p>
+            )}
+            {pullError ? <p className="day-dial__panel-warn" role="alert">{pullError}</p> : null}
+          </section>
+        ) : null}
+
         {!panel && hasPreview ? (
           <section className="day-dial__panel day-dial__panel--preview" aria-label="Time preview">
             <p className="day-dial__panel-kicker">Preview only</p>
@@ -809,9 +1001,20 @@ export function DayDial({
         ) : null}
 
         {!panel && !hasPreview ? (
-          <p className="day-dial__hint-note">Tap a number to see what makes it up.</p>
+          <p className="day-dial__hint-note">Tap a gap or a booked block. Tap a number to see what makes it up.</p>
         ) : null}
       </div>
+  );
+  if (variant === 'inline') {
+    return (
+      <section className="day-dial day-dial--inline" data-testid="day-dial-inline" data-state={model.state}>
+        {card}
+      </section>
+    );
+  }
+  return createPortal(
+    <div className="day-dial" role="presentation" onClick={onClose}>
+      {card}
     </div>,
     document.body,
   );
