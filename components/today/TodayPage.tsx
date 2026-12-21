@@ -17,13 +17,19 @@ import ContextLine from '@/components/ContextLine';
 import MeetingEditSheet, { type MeetingRevision } from '@/components/meetings/MeetingEditSheet';
 import { TodayLiveShell } from '@/components/today/TodayLiveShell';
 import TodayLandscapePane from '@/components/today/TodayLandscapePane';
+import { DayDial } from '@/components/today/DayDial';
 import { usePhoneLandscape } from '@/hooks/usePhoneLandscape';
 import type { DroppedEmail } from '@/lib/capture/parseDroppedEmail';
 import { deriveActiveCommitments, deriveTodayCapacity, isTaskDemandForDay, sumRemainingTaskDemand } from '@/lib/today/dayCapacity';
 import {
+  deriveDayDialSegments,
+  fittingGapTasks,
   formatDialTimeLabel,
+  unbookedDialTasks,
   type DayDialData,
+  type DayDialDriveBlock,
   type DayDialFixedItem,
+  type DayDialSegment,
   type DayDialTaskItem,
   type DayDialTimedCommitment,
 } from '@/lib/today/dayDial';
@@ -293,6 +299,8 @@ export function TodayPage() {
   const tasksRef = useRef(tasks);
   tasksRef.current = tasks;
   const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
+  const [focusCommitmentId, setFocusCommitmentId] = useState<string | null>(null);
+  const [selectedGap, setSelectedGap] = useState<DayDialSegment | null>(null);
 
   // The push email opens Today with ?task=<id>. Read it after mount so server
   // and client markup match, then scroll the pushed row into view once loaded.
@@ -316,6 +324,17 @@ export function TodayPage() {
     });
     return () => cancelAnimationFrame(frame);
   }, [focusTaskId, tasks]);
+
+  useEffect(() => {
+    if (!focusCommitmentId) return;
+    const frame = requestAnimationFrame(() => {
+      const node = document.querySelector<HTMLElement>(
+        `[data-commitment-id="${CSS.escape(focusCommitmentId)}"]`
+      );
+      node?.scrollIntoView({ block: 'center' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusCommitmentId]);
 
   // A task pushed from Today leaves the owner's plate at once. The server
   // moved the row to the receiver; drop the local copy and the cache without
@@ -3402,15 +3421,46 @@ export function TodayPage() {
     (task) => task.status !== 'done' && !isWaitingForTrigger(task) && isTaskDemandForDay(task, todayStr)
   );
   const countedDialTaskIds = new Set(countedDialTasks.map((task) => task.id));
+  const dialTaskTimes = new Map<string, { startMs: number | null; endMs: number | null }>();
+  const dialTimingForTask = (task: Task, minutes: number) => {
+    const plan = liveDayPlan.byId[task.id];
+    let startMs = typeof plan?.projectedStartMs === 'number' && Number.isFinite(plan.projectedStartMs)
+      ? plan.projectedStartMs
+      : null;
+    let endMs = typeof plan?.projectedEndMs === 'number' && Number.isFinite(plan.projectedEndMs)
+      ? plan.projectedEndMs
+      : null;
+    const priorDay = Boolean(task.surface_date && task.surface_date.slice(0, 10) < todayStr);
+    if (startMs == null && !priorDay && task.intended_time) {
+      const startMins = timeStringToMinutes(task.intended_time);
+      if (Number.isFinite(startMins)) {
+        const startDate = new Date(
+          now.getFullYear(), now.getMonth(), now.getDate(),
+          Math.floor(startMins / 60), startMins % 60, 0, 0
+        );
+        startMs = startDate.getTime();
+      }
+    }
+    if (startMs != null && (endMs == null || endMs <= startMs)) {
+      endMs = startMs + Math.max(0, minutes) * 60000;
+    }
+    return { startMs, endMs };
+  };
   const dialTaskItems: DayDialTaskItem[] = countedDialTasks
     .map((task) => {
       const minutes = effectiveRemainingForTask(task);
       const plan = liveDayPlan.byId[task.id];
+      const timing = dialTimingForTask(task, minutes);
+      if (minutes > 0) dialTaskTimes.set(task.id, timing);
       return {
         id: task.id,
         title: task.text.trim() || 'Untitled task',
         minutes,
         inferred: plan ? !plan.durationKnown : undefined,
+        startMs: timing.startMs,
+        endMs: timing.endMs,
+        timeRole: task.time_role ?? null,
+        intendedTime: task.intended_time ?? null,
       };
     })
     .filter((task) => task.minutes > 0);
@@ -3444,11 +3494,39 @@ export function TodayPage() {
           startMs,
           endMs,
           kind,
+          href: item.href ?? undefined,
           editable: Boolean(kind === 'meeting' && item.recordId && record?.updated_at),
         };
       })
       .filter((item) => Number.isFinite(item.startMs) && Number.isFinite(item.endMs) && item.endMs > item.startMs)
       .sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
+
+  const dialDriveBlocks: DayDialDriveBlock[] = [];
+  if (geoAware && locatedInOrder.length > 0) {
+    const firstStop = locatedInOrder[0];
+    const firstTiming = firstStop ? dialTaskTimes.get(firstStop.id) : null;
+    if (firstStop && firstTiming?.startMs != null && driveFromBaseMins > 0) {
+      dialDriveBlocks.push({
+        id: `drive-base-${firstStop.id}`,
+        title: 'Drive from base',
+        startMs: firstTiming.startMs - driveFromBaseMins * 60000,
+        endMs: firstTiming.startMs,
+      });
+    }
+    locatedInOrder.forEach((task, index) => {
+      const nextTask = locatedInOrder[index + 1];
+      if (!nextTask) return;
+      const mins = Math.max(0, Number(task.drive_mins_to_next ?? 0));
+      const timing = dialTaskTimes.get(task.id);
+      if (!timing?.endMs || mins <= 0) return;
+      dialDriveBlocks.push({
+        id: `drive-${task.id}-${nextTask.id}`,
+        title: `Drive to ${(nextTask.text.trim() || 'next stop').slice(0, 28)}`,
+        startMs: timing.endMs,
+        endMs: timing.endMs + mins * 60000,
+      });
+    });
+  }
 
   const dialFixedItems: DayDialFixedItem[] = [
     ...timedDialCommitments
@@ -3487,12 +3565,88 @@ export function TodayPage() {
     travelMins: dayDepth.travelMins,
     tasks: dialTaskItems,
     fixedItems: dialFixedItems,
-    fixedCommitments: timedDialCommitments.map(({ id, title, startMs, endMs }) => ({ id, title, startMs, endMs })),
+    fixedCommitments: timedDialCommitments.map(({ id, title, startMs, endMs, kind, recordId, href, editable }) => ({
+      id, title, startMs, endMs, kind, recordId, href, editable,
+    })),
+    driveBlocks: dialDriveBlocks,
     roomCandidates: dialRoomCandidates,
     fixedNote: fixedOverlaps ? 'Overlapping fixed time counts once.' : null,
     travelLabel: dayDepth.travelMins > 0 ? (travelRegimeLabel || 'Travel') : null,
     hasRoute,
   };
+  const dialSegments = deriveDayDialSegments(dialData);
+  const selectedGapCandidates = selectedGap
+    ? fittingGapTasks(dialData, selectedGap, dialSegments)
+    : [];
+  const selectedGapShortest = selectedGap
+    ? [...unbookedDialTasks(dialData, dialSegments)].sort((a, b) => a.minutes - b.minutes)[0] ?? null
+    : null;
+
+  function selectTask(taskId: string) {
+    setSelectedGap(null);
+    setFocusCommitmentId(null);
+    setExpandedId(null);
+    setOpenTaskId(taskId);
+    setFocusTaskId(taskId);
+  }
+
+  function selectGapFromRing(gap: DayDialSegment) {
+    setOpenTaskId(null);
+    setFocusCommitmentId(null);
+    setFocusTaskId(null);
+    setSelectedGap(gap);
+  }
+
+  function openRingSegment(segment: DayDialSegment) {
+    if (segment.kind === 'free') return;
+    if (segment.taskId) {
+      selectTask(segment.taskId);
+      return;
+    }
+    setSelectedGap(null);
+    setOpenTaskId(null);
+    const commitmentId = segment.commitmentId;
+    if (!commitmentId) {
+      if (segment.href) router.push(segment.href);
+      return;
+    }
+    setFocusCommitmentId(commitmentId);
+    const item = activeCommitments.find((commitment) => commitment.id === commitmentId);
+    if (item?.kind === 'meeting' && item.recordId) {
+      const record = meetings.find((meeting) => meeting.id === item.recordId);
+      if (record?.updated_at) {
+        setEditingCommitment(record);
+        return;
+      }
+    }
+    const href = item?.href ?? segment.href;
+    if (href) router.push(href);
+  }
+
+  async function pullTaskIntoGap(taskId: string, startMs: number): Promise<boolean> {
+    const task = tasksRef.current.find((item) => item.id === taskId);
+    if (!task) return false;
+    const start = new Date(startMs);
+    const clock = `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`;
+    const saved = await updateTask(
+      task.id,
+      task.text,
+      task.estimate_mins,
+      todayStr,
+      task.location_text,
+      task.lat ?? null,
+      task.lng ?? null,
+      task.requires_visit ?? undefined,
+      clock
+    );
+    if (saved === false) return false;
+    setSelectedGap(null);
+    setFocusCommitmentId(null);
+    setFocusTaskId(taskId);
+    setOpenTaskId(null);
+    refreshDayModel();
+    return true;
+  }
 
   const taskRowModels = deriveTodayTaskRowModels({
     ordered,
@@ -3560,7 +3714,9 @@ export function TodayPage() {
         deskContext={deskContext}
         dayDepth={dayDepth}
         dial={dialData}
-        onOpenTask={(taskId) => { setExpandedId(null); setOpenTaskId(taskId); }}
+        onOpenTask={selectTask}
+        onOpenSegment={openRingSegment}
+        onPullTaskIntoGap={pullTaskIntoGap}
         onEditCommitment={(meetingId) => {
           const record = meetings.find((item) => item.id === meetingId);
           if (record?.updated_at) setEditingCommitment(record);
@@ -3630,6 +3786,24 @@ export function TodayPage() {
 
       <div className="today-landscape-shell">
       <div className="today-landscape-main">
+      {isPhoneLandscape ? (
+        <div className="today-landscape-ring">
+          <DayDial
+            open
+            variant="inline"
+            data={dialData}
+            weekdayLabel={weekdayLabel}
+            dateOnlyLabel={dateOnlyLabel}
+            onOpenTask={selectTask}
+            onOpenSegment={openRingSegment}
+            onPullTaskIntoGap={pullTaskIntoGap}
+            onSelectGap={selectGapFromRing}
+            selectedGapId={selectedGap?.id ?? null}
+            onOpenMap={() => setMapOpen(true)}
+            onClose={() => {}}
+          />
+        </div>
+      ) : null}
       <TodayLiveShell
         landscape={isPhoneLandscape}
         waitingOn={waitingOn}
@@ -3746,7 +3920,7 @@ export function TodayPage() {
               setExpandedId((current) => (current === taskId ? null : taskId));
             }
           },
-          onOpenDetails: (taskId) => { setExpandedId(null); setOpenTaskId(taskId); },
+          onOpenDetails: (taskId) => { selectTask(taskId); },
           onComplete: requestComplete,
           onStart: startTask,
           onStop: stopTask,
@@ -3757,7 +3931,14 @@ export function TodayPage() {
       />
       </div>
       <TodayLandscapePane
-        hasSelection={Boolean(openTask)}
+        hasSelection={Boolean(openTask || selectedGap)}
+        taskSelected={Boolean(openTask)}
+        gap={selectedGap ? {
+          segment: selectedGap,
+          candidates: selectedGapCandidates,
+          shortest: selectedGapShortest,
+        } : null}
+        onPullTaskIntoGap={pullTaskIntoGap}
         taskCount={taskRowModels.length}
         next={landscapeNextRow ? {
           id: landscapeNextRow.task.id,
@@ -4099,7 +4280,7 @@ export function TodayPage() {
                   .map((t) => ({ id: t.id, text: t.text, status: t.status }))
               : []
           }
-          onOpenSibling={(id) => setOpenTaskId(id)}
+          onOpenSibling={(id) => selectTask(id)}
           onClose={() => setOpenTaskId(null)}
           onSave={async (id, text, mins, surfaceDate, locationText, lat, lng, requiresVisit, intendedTime) => {
             const existing = tasks.find((task) => task.id === id);

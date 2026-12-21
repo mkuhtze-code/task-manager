@@ -815,3 +815,253 @@ button.day-dial__row:focus-visible,
     transition: none;
   }
 }
+
+/* Real day-plan segments, now marker, next item and inline landscape ring. */
+.day-dial {
+  --dial-work: #2451d4;
+  --dial-meeting: #7c3aed;
+  --dial-calendar: #0f766e;
+  --dial-travel: #c06a0b;
+  --dial-drive: #5b8c2a;
+  --dial-free: rgba(26, 41, 51, 0.14);
+  --dial-free-strong: rgba(26, 41, 51, 0.34);
+}
+
+:root[data-theme="dark"] .day-dial {
+  --dial-work: #9fd0ff;
+  --dial-meeting: #c4a8ff;
+  --dial-calendar: #6ee3d4;
+  --dial-travel: #ffc08a;
+  --dial-drive: #b6e08a;
+  --dial-free: rgba(255, 255, 255, 0.14);
+  --dial-free-strong: rgba(255, 255, 255, 0.4);
+}
+
+.day-dial__segment {
+  fill: none;
+  stroke-width: 12;
+  stroke-linecap: butt;
+  pointer-events: none;
+  transition: opacity 160ms ease;
+}
+
+.day-dial__segment.is-work { stroke: var(--dial-work); }
+.day-dial__segment.is-meeting { stroke: var(--dial-meeting); }
+.day-dial__segment.is-calendar { stroke: var(--dial-calendar); }
+.day-dial__segment.is-travel { stroke: var(--dial-travel); }
+.day-dial__segment.is-drive { stroke: var(--dial-drive); }
+.day-dial__segment.is-free { stroke: var(--dial-free); stroke-dasharray: 2 4; }
+.day-dial__segment.is-free.is-selected { stroke: var(--dial-free-strong); stroke-dasharray: none; }
+
+.day-dial__now-marker {
+  pointer-events: none;
+}
+
+.day-dial__now-marker line {
+  stroke: var(--dial-accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.day-dial__now-marker circle {
+  fill: var(--dial-accent);
+}
+
+.day-dial__next {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--dial-line);
+  border-radius: 11px;
+  background: var(--dial-raised);
+  color: var(--dial-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.day-dial__next:hover {
+  border-color: var(--dial-accent);
+  background: var(--dial-raised-hover);
+}
+
+.day-dial__next:focus-visible {
+  outline: 2px solid var(--dial-focus);
+  outline-offset: 2px;
+}
+
+.day-dial__next-kicker {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dial-accent) 14%, transparent);
+  color: var(--dial-ink);
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.day-dial__next strong {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dial-ink);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.day-dial__next-time {
+  flex: 0 0 auto;
+  color: var(--dial-muted);
+  font-size: 10.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.day-dial__offplan {
+  margin: 0;
+  padding: 7px 9px;
+  border: 1px solid color-mix(in srgb, var(--dial-warm) 38%, var(--dial-line));
+  border-radius: 9px;
+  background: var(--dial-warm-soft);
+  color: var(--dial-warm);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.day-dial__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--dial-muted);
+  font-size: 9px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.day-dial__legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.day-dial__legend i {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--dial-free);
+}
+
+.day-dial__legend i.is-work { background: var(--dial-work); }
+.day-dial__legend i.is-meeting { background: var(--dial-meeting); }
+.day-dial__legend i.is-calendar { background: var(--dial-calendar); }
+.day-dial__legend i.is-travel { background: var(--dial-travel); }
+.day-dial__legend i.is-drive { background: var(--dial-drive); }
+.day-dial__legend i.is-free { background: var(--dial-free); border: 1px solid var(--dial-line-strong); }
+
+/* Inline landscape ring: sits with the day plan in the left pane. */
+.day-dial.day-dial--inline {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  display: block;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  animation: none;
+}
+
+.day-dial--inline .day-dial__card {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 10px;
+  width: 100%;
+  max-height: none;
+  padding: 8px 10px;
+  overflow: visible;
+  border: 1px solid var(--dial-line);
+  border-radius: 14px;
+  box-shadow: none;
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+.day-dial--inline .day-dial__head,
+.day-dial--inline .day-dial__hint,
+.day-dial--inline .day-dial__hint-note,
+.day-dial--inline .day-dial__read,
+.day-dial--inline .day-dial__stats,
+.day-dial--inline .day-dial__panel,
+.day-dial--inline .day-dial__legend {
+  display: none;
+}
+
+.day-dial--inline .day-dial__stage {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  gap: 0;
+}
+
+.day-dial--inline .day-dial__dial {
+  width: 128px;
+}
+
+.day-dial--inline .day-dial__centre {
+  gap: 2px;
+  padding: 0 22px;
+}
+
+.day-dial--inline .day-dial__kicker {
+  font-size: 7px;
+  letter-spacing: 0.08em;
+}
+
+.day-dial--inline .day-dial__headline {
+  font-size: clamp(1.15rem, 4.8vw, 1.5rem);
+}
+
+.day-dial--inline .day-dial__load {
+  max-width: 88px;
+  font-size: 8.5px;
+  line-height: 1.25;
+}
+
+.day-dial--inline .day-dial__handle {
+  width: 24px;
+  height: 24px;
+  pointer-events: none;
+}
+
+.day-dial--inline .day-dial__handle-grip {
+  width: 16px;
+  height: 16px;
+}
+
+.day-dial--inline .day-dial__next {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: end;
+  padding: 6px 8px;
+}
+
+.day-dial--inline .day-dial__offplan {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: start;
+  padding: 5px 7px;
+  font-size: 10px;
+}

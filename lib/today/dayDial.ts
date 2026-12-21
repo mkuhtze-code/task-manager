@@ -9,6 +9,11 @@ export type DayDialTaskItem = {
   title: string;
   minutes: number;
   inferred?: boolean;
+  /** Real planned interval for this task when the day plan has placed it. */
+  startMs?: number | null;
+  endMs?: number | null;
+  timeRole?: string | null;
+  intendedTime?: string | null;
 };
 
 export type DayDialFixedItem = {
@@ -21,6 +26,17 @@ export type DayDialFixedItem = {
 };
 
 export type DayDialTimedCommitment = {
+  id: string;
+  title: string;
+  startMs: number;
+  endMs: number;
+  kind?: string;
+  recordId?: string;
+  href?: string;
+  editable?: boolean;
+};
+
+export type DayDialDriveBlock = {
   id: string;
   title: string;
   startMs: number;
@@ -44,6 +60,43 @@ export type DayDialData = {
   fixedNote?: string | null;
   travelLabel?: string | null;
   hasRoute?: boolean;
+  driveBlocks?: DayDialDriveBlock[];
+};
+
+export type DayDialSegmentKind = 'work' | 'meeting' | 'calendar' | 'travel' | 'drive' | 'free';
+
+export type DayDialSegment = {
+  id: string;
+  kind: DayDialSegmentKind;
+  label: string;
+  /** Clipped interval inside the rest of the workday. */
+  startMs: number;
+  endMs: number;
+  minutes: number;
+  /** Real planned start before clipping to now. */
+  realStartMs: number;
+  running: boolean;
+  startFraction: number;
+  endFraction: number;
+  taskId?: string;
+  commitmentId?: string;
+  recordId?: string;
+  href?: string;
+  editable?: boolean;
+  timeRole?: string | null;
+  intendedTime?: string | null;
+};
+
+export type DayDialSummary = {
+  segments: DayDialSegment[];
+  bookedMins: number;
+  freeMins: number;
+  next: DayDialSegment | null;
+  offPlan: string | null;
+  nowMs: number;
+  endMs: number;
+  /** Current time on the ring. The rest-of-day ring starts at the top. */
+  nowFraction: number;
 };
 
 export type DayDialCategoryTotals = {
@@ -350,5 +403,369 @@ export function makeFallbackDayDialData(input: {
     fixedNote: null,
     travelLabel: null,
     hasRoute: false,
+  };
+}
+
+type RawDialInterval = {
+  id: string;
+  kind: Exclude<DayDialSegmentKind, 'free'>;
+  label: string;
+  startMs: number;
+  endMs: number;
+  realStartMs: number;
+  taskId?: string;
+  commitmentId?: string;
+  recordId?: string;
+  href?: string;
+  editable?: boolean;
+  timeRole?: string | null;
+  intendedTime?: string | null;
+};
+
+function parseDialClock(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const match = value.trim().match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+function subtractIntervals(
+  startMs: number,
+  endMs: number,
+  blocks: Array<{ startMs: number; endMs: number }>,
+): Array<{ startMs: number; endMs: number }> {
+  if (endMs <= startMs) return [];
+  const sorted = blocks
+    .filter((block) => block.endMs > startMs && block.startMs < endMs)
+    .sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
+  const pieces: Array<{ startMs: number; endMs: number }> = [];
+  let cursor = startMs;
+  for (const block of sorted) {
+    if (block.startMs > cursor) pieces.push({ startMs: cursor, endMs: Math.min(block.startMs, endMs) });
+    cursor = Math.max(cursor, block.endMs);
+    if (cursor >= endMs) break;
+  }
+  if (cursor < endMs) pieces.push({ startMs: cursor, endMs });
+  return pieces.filter((piece) => piece.endMs > piece.startMs);
+}
+
+function fixedKind(value: string | undefined): 'meeting' | 'calendar' | 'travel' | 'drive' {
+  if (value === 'travel') return 'travel';
+  if (value === 'drive') return 'drive';
+  if (value === 'calendar') return 'calendar';
+  return 'meeting';
+}
+
+/**
+ * Build the real segments for the rest of the workday: booked work, fixed
+ * meetings/calendar events, travel and drive blocks, plus exact free gaps.
+ * Fixed blocks win overlaps; work that overlaps a fixed block is trimmed so
+ * segments never overlap. The ring starts at now and ends at work end.
+ */
+export function deriveDayDialSegments(data: DayDialData): DayDialSegment[] {
+  const model = deriveDayDialModel(data);
+  if (!data.isWorkDay || model.workdayLeftMins <= 0) return [];
+  const windowStart = data.nowMs;
+  const windowEnd = dayDialEndMs(data);
+  const windowMs = windowEnd - windowStart;
+  if (!Number.isFinite(windowMs) || windowMs <= 0) return [];
+
+  const rawFixed: RawDialInterval[] = [];
+  for (const item of data.fixedCommitments ?? []) {
+    if (!Number.isFinite(item.startMs) || !Number.isFinite(item.endMs) || item.endMs <= item.startMs) continue;
+    const kind = fixedKind(item.kind);
+    rawFixed.push({
+      id: `${kind}-${item.id}`,
+      kind,
+      label: item.title || (kind === 'travel' ? 'Travel' : kind === 'drive' ? 'Drive' : 'Commitment'),
+      startMs: item.startMs,
+      endMs: item.endMs,
+      realStartMs: item.startMs,
+      commitmentId: item.id,
+      recordId: item.recordId,
+      href: item.href,
+      editable: item.editable,
+    });
+  }
+  for (const block of data.driveBlocks ?? []) {
+    if (!Number.isFinite(block.startMs) || !Number.isFinite(block.endMs) || block.endMs <= block.startMs) continue;
+    rawFixed.push({
+      id: `drive-${block.id}`,
+      kind: 'drive',
+      label: block.title || 'Drive',
+      startMs: block.startMs,
+      endMs: block.endMs,
+      realStartMs: block.startMs,
+    });
+  }
+
+  // Keep fixed blocks chronological and trim any fixed-to-fixed overlap.
+  const acceptedFixed: RawDialInterval[] = [];
+  let lastFixedEnd = Number.NEGATIVE_INFINITY;
+  for (const item of rawFixed.sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs)) {
+    const start = Math.max(item.startMs, lastFixedEnd);
+    if (item.endMs <= start) continue;
+    acceptedFixed.push({ ...item, startMs: start });
+    lastFixedEnd = item.endMs;
+  }
+
+  const fixedBlocks = acceptedFixed.map((item) => ({ startMs: item.startMs, endMs: item.endMs }));
+  const rawWork: RawDialInterval[] = [];
+  for (const task of data.tasks ?? []) {
+    const start = task.startMs;
+    if (start == null || !Number.isFinite(start)) continue;
+    const end = task.endMs != null && Number.isFinite(task.endMs)
+      ? task.endMs
+      : start + wholeMinutes(task.minutes) * 60_000;
+    if (!Number.isFinite(end) || end <= start) continue;
+    rawWork.push({
+      id: `work-${task.id}`,
+      kind: 'work',
+      label: task.title || 'Task',
+      startMs: start,
+      endMs: end,
+      realStartMs: start,
+      taskId: task.id,
+      timeRole: task.timeRole,
+      intendedTime: task.intendedTime,
+    });
+  }
+
+  const acceptedWork: RawDialInterval[] = [];
+  for (const item of rawWork.sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs)) {
+    const fixedPieces = subtractIntervals(item.startMs, item.endMs, fixedBlocks);
+    for (const piece of fixedPieces) {
+      const occupied = [
+        ...fixedBlocks,
+        ...acceptedWork.map((work) => ({ startMs: work.startMs, endMs: work.endMs })),
+      ];
+      const freePieces = subtractIntervals(piece.startMs, piece.endMs, occupied);
+      freePieces.forEach((freePiece, index) => {
+        acceptedWork.push({
+          ...item,
+          id: fixedPieces.length > 1 || freePieces.length > 1
+            ? `${item.id}-${acceptedWork.length + index + 1}`
+            : item.id,
+          startMs: freePiece.startMs,
+          endMs: freePiece.endMs,
+          realStartMs: item.realStartMs,
+        });
+      });
+    }
+  }
+
+  const booked = [...acceptedFixed, ...acceptedWork]
+    .map((item) => {
+      const start = Math.max(item.startMs, windowStart);
+      const end = Math.min(item.endMs, windowEnd);
+      if (end <= start) return null;
+      return {
+        ...item,
+        startMs: start,
+        endMs: end,
+        running: item.startMs <= windowStart && item.endMs > windowStart,
+      };
+    })
+    .filter((item): item is RawDialInterval & { running: boolean } => item !== null)
+    .sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
+
+  const toSegment = (
+    item: {
+      id: string;
+      label: string;
+      realStartMs: number;
+      running?: boolean;
+      taskId?: string;
+      commitmentId?: string;
+      recordId?: string;
+      href?: string;
+      editable?: boolean;
+      timeRole?: string | null;
+      intendedTime?: string | null;
+    },
+    kind: DayDialSegmentKind,
+    startMs: number,
+    endMs: number,
+  ): DayDialSegment => ({
+    id: item.id,
+    kind,
+    label: item.label,
+    startMs,
+    endMs,
+    minutes: Math.round((endMs - startMs) / 60_000),
+    realStartMs: item.realStartMs,
+    running: Boolean(item.running),
+    startFraction: clamp((startMs - windowStart) / windowMs, 0, 1),
+    endFraction: clamp((endMs - windowStart) / windowMs, 0, 1),
+    taskId: item.taskId,
+    commitmentId: item.commitmentId,
+    recordId: item.recordId,
+    href: item.href,
+    editable: item.editable,
+    timeRole: item.timeRole,
+    intendedTime: item.intendedTime,
+  });
+
+  const segments: DayDialSegment[] = [];
+  let cursor = windowStart;
+  let gapIndex = 0;
+  for (const item of booked) {
+    if (item.startMs > cursor) {
+      segments.push(toSegment({
+        id: `free-${gapIndex}`,
+        label: 'Free',
+        realStartMs: cursor,
+      }, 'free', cursor, item.startMs));
+      gapIndex += 1;
+    }
+    segments.push(toSegment(item, item.kind, item.startMs, item.endMs));
+    cursor = Math.max(cursor, item.endMs);
+  }
+  if (cursor < windowEnd) {
+    segments.push(toSegment({
+      id: `free-${gapIndex}`,
+      label: 'Free',
+      realStartMs: cursor,
+    }, 'free', cursor, windowEnd));
+  }
+  return segments;
+}
+
+/** All open tasks that are not already booked as a work segment. */
+export function unbookedDialTasks(data: DayDialData, segments: DayDialSegment[]): DayDialTaskItem[] {
+  const booked = new Set(
+    segments.filter((segment) => segment.kind === 'work' && segment.taskId).map((segment) => segment.taskId!),
+  );
+  const seen = new Set<string>();
+  const result: DayDialTaskItem[] = [];
+  for (const task of [...(data.tasks ?? []), ...(data.roomCandidates ?? [])]) {
+    if (seen.has(task.id) || booked.has(task.id)) continue;
+    seen.add(task.id);
+    if (wholeMinutes(task.minutes) > 0) result.push(task);
+  }
+  return result;
+}
+
+/** Tasks whose real duration fits inside this exact free gap. */
+export function fittingGapTasks(
+  data: DayDialData,
+  gap: DayDialSegment,
+  segments: DayDialSegment[] = deriveDayDialSegments(data),
+): DayDialTaskItem[] {
+  if (gap.kind !== 'free' || gap.minutes <= 0) return [];
+  return unbookedDialTasks(data, segments).filter((task) => {
+    const minutes = wholeMinutes(task.minutes);
+    return minutes > 0 && minutes <= gap.minutes;
+  });
+}
+
+export function nextDialBookedSegment(segments: DayDialSegment[], nowMs: number): DayDialSegment | null {
+  return segments.find((segment) => segment.kind !== 'free' && segment.endMs > nowMs) ?? null;
+}
+
+/**
+ * One short, true line when the day is off plan. It only fires on a real
+ * conflict in the plan data and always names the item involved.
+ */
+export function deriveDayDialOffPlan(
+  data: DayDialData,
+  model: DayDialModel = deriveDayDialModel(data),
+  segments: DayDialSegment[] = deriveDayDialSegments(data),
+): string | null {
+  const nowMs = data.nowMs;
+  const endMs = dayDialEndMs(data);
+  const fixed = (data.fixedCommitments ?? [])
+    .filter((item) => Number.isFinite(item.startMs) && Number.isFinite(item.endMs) && item.endMs > item.startMs)
+    .map((item) => ({ ...item, kind: fixedKind(item.kind) }))
+    .sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
+  const plannedTasks = (data.tasks ?? [])
+    .filter((task) => task.startMs != null && Number.isFinite(task.startMs))
+    .map((task) => ({
+      ...task,
+      startMs: task.startMs!,
+      endMs: task.endMs != null && Number.isFinite(task.endMs)
+        ? task.endMs
+        : task.startMs! + wholeMinutes(task.minutes) * 60_000,
+    }))
+    .filter((task) => Number.isFinite(task.endMs) && task.endMs > task.startMs)
+    .sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
+
+  for (const task of plannedTasks) {
+    if (task.endMs <= nowMs) continue;
+    const conflict = fixed.find((item) =>
+      item.startMs >= task.startMs && item.startMs < task.endMs && item.endMs > nowMs
+    );
+    if (conflict) return `${task.title} runs past ${conflict.title}.`;
+    if (task.endMs > endMs) return `${task.title} runs past the end of the workday.`;
+  }
+
+  for (const task of plannedTasks) {
+    if (task.timeRole !== 'deadline' || task.endMs <= nowMs) continue;
+    const intended = parseDialClock(task.intendedTime);
+    if (intended == null) continue;
+    const dayStart = new Date(nowMs);
+    dayStart.setHours(0, 0, 0, 0);
+    const landedAfter = fixed.find((item) => {
+      if (item.startMs < dayStart.getTime() || item.endMs > task.startMs || item.endMs <= nowMs) return false;
+      const startMinute = new Date(item.startMs).getHours() * 60 + new Date(item.startMs).getMinutes();
+      return startMinute > intended;
+    });
+    if (landedAfter) return `${task.title} now lands after ${landedAfter.title}.`;
+  }
+
+  const dayStart = new Date(nowMs);
+  dayStart.setHours(0, 0, 0, 0);
+  const afternoonStart = dayStart.getTime() + 12 * 60 * 60_000;
+  const afternoonEnd = dayStart.getTime() + 17 * 60 * 60_000;
+  for (const item of fixed) {
+    if (item.kind === 'travel' || item.kind === 'drive' || item.endMs <= nowMs) continue;
+    const overlap = Math.min(item.endMs, afternoonEnd) - Math.max(item.startMs, afternoonStart);
+    if (overlap >= 120 * 60_000) {
+      return `${item.title} takes ${fmtMins(Math.round(overlap / 60_000))} of the afternoon.`;
+    }
+  }
+
+  const gaps = segments.filter((segment) => segment.kind === 'free');
+  if (gaps.length > 0) {
+    const candidates = unbookedDialTasks(data, segments);
+    if (candidates.length > 0) {
+      const largestGap = Math.max(...gaps.map((gap) => gap.minutes));
+      if (candidates.every((task) => wholeMinutes(task.minutes) > largestGap)) {
+        const shortest = [...candidates].sort((a, b) => wholeMinutes(a.minutes) - wholeMinutes(b.minutes))[0];
+        return `No free gap fits ${shortest.title}.`;
+      }
+    }
+  }
+
+  if (model.state === 'over') {
+    const booked = new Set(
+      segments.filter((segment) => segment.kind === 'work' && segment.taskId).map((segment) => segment.taskId!),
+    );
+    const unplaced = plannedTasks
+      .filter((task) => !booked.has(task.id))
+      .sort((a, b) => wholeMinutes(b.minutes) - wholeMinutes(a.minutes))[0];
+    if (unplaced) return `No room left today for ${unplaced.title}.`;
+  }
+  return null;
+}
+
+export function deriveDayDialSummary(data: DayDialData): DayDialSummary {
+  const segments = deriveDayDialSegments(data);
+  const bookedMins = segments
+    .filter((segment) => segment.kind !== 'free')
+    .reduce((total, segment) => total + segment.minutes, 0);
+  const freeMins = segments
+    .filter((segment) => segment.kind === 'free')
+    .reduce((total, segment) => total + segment.minutes, 0);
+  const model = deriveDayDialModel(data);
+  return {
+    segments,
+    bookedMins,
+    freeMins,
+    next: nextDialBookedSegment(segments, data.nowMs),
+    offPlan: deriveDayDialOffPlan(data, model, segments),
+    nowMs: data.nowMs,
+    endMs: dayDialEndMs(data),
+    nowFraction: 0,
   };
 }

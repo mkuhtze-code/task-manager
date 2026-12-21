@@ -94,6 +94,107 @@ async function expectNoPageOverflow(page: Page) {
   expect(m.scrollWidth).toBeLessThanOrEqual(m.innerWidth + 1);
 }
 
+const RING_TASK = {
+  id: 'r1000000-0000-4000-8000-000000000001',
+  user_id: TEST_USER_ID,
+  text: 'Ring planned task',
+  status: 'pending',
+  source: 'planned',
+  estimate_mins: 30,
+  logged_mins: 0,
+  started_at: null,
+  due_today: true,
+  order_index: 0,
+  created_at: '2026-03-01T09:00:00.000Z',
+  surface_date: DAY,
+  due_date: null,
+  intended_time: '09:00',
+  location_text: null,
+  lat: null,
+  lng: null,
+  requires_visit: null,
+  drive_mins_to_next: 0,
+  route_polyline: null,
+  info: '',
+  job_id: null,
+  original_input: null,
+  time_role: 'act',
+  trigger_condition: null,
+  team_offer_id: null,
+  team_offer_acknowledged_at: null,
+};
+
+async function openRingFixture(page: Page, viewport: { width: number; height: number }) {
+  await page.setViewportSize(viewport);
+  await stubBackend(page, {
+    meetings: [],
+    calendar_events: [],
+    tasks: [RING_TASK],
+    user_settings: USER_SETTINGS,
+  });
+  await preparePage(page, 'light');
+  await gotoSurface(page, '/app');
+}
+
+async function tapRingSegment(page: Page, kind: string, scope = '') {
+  const path = page.locator(`${scope} .day-dial__segment.is-${kind}`).first();
+  await expect(path).toBeVisible({ timeout: 20_000 });
+  const point = await path.evaluate((el) => {
+    const svgPath = el as SVGPathElement;
+    const svg = svgPath.ownerSVGElement!;
+    const p = svgPath.getPointAtLength(svgPath.getTotalLength() / 2);
+    const rect = svg.getBoundingClientRect();
+    return {
+      x: rect.left + (p.x / 280) * rect.width,
+      y: rect.top + (p.y / 280) * rect.height,
+    };
+  });
+  await page.mouse.click(point.x, point.y);
+}
+
+test('portrait: tapping a free gap and a booked segment works on the day ring', async ({ page }) => {
+  await openRingFixture(page, { width: 390, height: 844 });
+  await page.locator('.today-hero__dial:visible, .today-day-object-header__dial:visible').first().click();
+  await expect(page.locator('.day-dial__card')).toBeVisible({ timeout: 20_000 });
+
+  await tapRingSegment(page, 'free', '.day-dial__card');
+  const gapPanel = page.getByRole('region', { name: 'Free gap details' });
+  await expect(gapPanel).toBeVisible();
+  await expect(gapPanel).toContainText('This gap is free in the day plan.');
+  await gapPanel.getByRole('button', { name: 'Close details' }).click();
+
+  await tapRingSegment(page, 'work', '.day-dial__card');
+  await expect(page.locator('.task-detail-sheet')).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('.task-detail-sheet')).toContainText('Ring planned task');
+  await expect(page.locator('.day-dial__card')).toHaveCount(0);
+  await expect(page.locator(`[data-task-id="${RING_TASK.id}"]`).first()).toBeAttached();
+  await expectNoPageOverflow(page);
+});
+
+test('landscape: ring sits with the plan and gap or item detail uses the right pane', async ({ page }) => {
+  await openRingFixture(page, { width: 844, height: 390 });
+  await expect(page.locator('.experience-mobile-frame')).toHaveClass(/is-phone-landscape/);
+  const inlineRing = page.locator('.today-landscape-main .day-dial--inline');
+  await expect(inlineRing).toBeVisible({ timeout: 20_000 });
+  await expect(inlineRing.getByTestId('day-dial-ring')).toBeVisible();
+
+  await tapRingSegment(page, 'free', '.today-landscape-main');
+  const gap = page.locator('.today-landscape-pane [data-testid="today-landscape-gap"]');
+  await expect(gap).toBeVisible();
+  await expect(gap).toContainText('Free gap');
+  const pane = await page.locator('.today-landscape-pane').boundingBox();
+  const gapBox = await gap.boundingBox();
+  expect(gapBox!.x).toBeGreaterThanOrEqual(pane!.x - 2);
+
+  await tapRingSegment(page, 'work', '.today-landscape-main');
+  const detail = page.locator('[data-testid="today-landscape-pane"] .desk-pane-detail--landscape');
+  await expect(detail).toBeVisible({ timeout: 10_000 });
+  await expect(detail.locator('input').first()).toHaveValue('Ring planned task');
+  await expect(gap).toHaveCount(0);
+  await expect(page.locator('.task-detail-sheet')).toHaveCount(0);
+  await expectNoPageOverflow(page);
+});
+
 for (const viewport of VIEWPORTS) {
   const label = `${viewport.width}x${viewport.height}`;
 
