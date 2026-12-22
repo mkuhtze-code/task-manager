@@ -910,13 +910,12 @@ button.day-dial__row:focus-visible,
 .day-dial__next strong {
   flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
+  overflow-wrap: anywhere;
   color: var(--dial-ink);
   font-size: 12px;
   font-weight: 650;
   line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .day-dial__next-time {
@@ -1041,14 +1040,20 @@ button.day-dial__row:focus-visible,
 }
 
 .day-dial--inline .day-dial__handle {
-  width: 24px;
-  height: 24px;
+  width: 44px;
+  height: 44px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
   pointer-events: none;
 }
 
 .day-dial--inline .day-dial__handle-grip {
-  width: 16px;
-  height: 16px;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--dial-handle-border);
+  background: var(--dial-handle-base);
+  box-shadow: 0 0 0 4px var(--dial-handle-halo);
 }
 
 .day-dial--inline .day-dial__next {

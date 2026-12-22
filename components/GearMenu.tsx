@@ -34,6 +34,21 @@ function GearIcon() {
 
 export type GearMenuPosition = { top: number; left: number; maxHeight: number };
 
+const GEAR_HISTORY_KEY = '__dokkitGearMenu';
+
+function isGearHistoryEntry(): boolean {
+  const state = window.history.state as Record<string, unknown> | null;
+  return Boolean(state && state[GEAR_HISTORY_KEY] === true);
+}
+
+function stripGearHistoryEntry() {
+  const state = window.history.state as Record<string, unknown> | null;
+  if (!state || state[GEAR_HISTORY_KEY] !== true) return;
+  const next = { ...state };
+  delete next[GEAR_HISTORY_KEY];
+  window.history.replaceState(next, '');
+}
+
 /**
  * Keep the menu inside the visible screen. The old code pinned its right edge
  * to the trigger, so a gear near the left edge pushed the menu off screen.
@@ -179,28 +194,49 @@ export default function GearMenu({
     }
   }, [menuOpen, menuPos]);
 
+  function closeMenu({ back = false }: { back?: boolean } = {}) {
+    setMenuOpen(false);
+    if (!isGearHistoryEntry()) return;
+    if (back) window.history.back();
+    else stripGearHistoryEntry();
+  }
+
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       const t = e.target as Node;
       if (btnRef.current?.contains(t)) return;
       if (menuRef.current?.contains(t)) return;
-      setMenuOpen(false);
+      closeMenu({ back: true });
     }
     function handleKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setMenuOpen(false);
+      if (e.key === 'Escape') closeMenu({ back: true });
     }
-    if (menuOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-      document.addEventListener('keydown', handleKey);
+    function handlePopState() {
+      setMenuOpen(false);
     }
+    if (!menuOpen) return;
+    if (!isGearHistoryEntry()) {
+      try {
+        window.history.pushState(
+          { ...(window.history.state ?? {}), [GEAR_HISTORY_KEY]: true },
+          ''
+        );
+      } catch {
+        // History is unavailable in some embedded WebViews; Escape and outside tap still close.
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKey);
+    window.addEventListener('popstate', handlePopState);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKey);
+      window.removeEventListener('popstate', handlePopState);
     };
   }, [menuOpen]);
 
   async function handleLogOut() {
-    setMenuOpen(false);
+    closeMenu();
     await supabase.auth.signOut();
     router.push('/');
   }
@@ -238,7 +274,7 @@ export default function GearMenu({
                   href="/analytics"
                   className="gear-dropdown-item"
                   role="menuitem"
-                  onClick={() => setMenuOpen(false)}
+                  onClick={() => closeMenu()}
                 >
                   Analytics
                 </Link>
@@ -246,7 +282,7 @@ export default function GearMenu({
                   href="/preferences"
                   className="gear-dropdown-item"
                   role="menuitem"
-                  onClick={() => setMenuOpen(false)}
+                  onClick={() => closeMenu()}
                 >
                   Preferences
                 </Link>
@@ -256,7 +292,7 @@ export default function GearMenu({
               href="/connections"
               className="gear-dropdown-item"
               role="menuitem"
-              onClick={() => setMenuOpen(false)}
+              onClick={() => closeMenu()}
             >
               Connections
             </Link>
@@ -264,7 +300,7 @@ export default function GearMenu({
               href="/account"
               className="gear-dropdown-item"
               role="menuitem"
-              onClick={() => setMenuOpen(false)}
+              onClick={() => closeMenu()}
             >
               Account
             </Link>
@@ -272,7 +308,7 @@ export default function GearMenu({
               href={feedbackHref}
               className="gear-dropdown-item"
               role="menuitem"
-              onClick={() => setMenuOpen(false)}
+              onClick={() => closeMenu()}
             >
               Feedback
             </Link>
@@ -281,7 +317,7 @@ export default function GearMenu({
                 href="/admin"
                 className="gear-dropdown-item"
                 role="menuitem"
-                onClick={() => setMenuOpen(false)}
+                onClick={() => closeMenu()}
               >
                 Admin
               </Link>
@@ -306,7 +342,7 @@ export default function GearMenu({
         ref={btnRef}
         type="button"
         className="gear-btn"
-        onClick={() => setMenuOpen((v) => !v)}
+        onClick={() => (menuOpen ? closeMenu({ back: true }) : setMenuOpen(true))}
         aria-label="Settings and tools"
         title="Settings and tools"
         aria-expanded={menuOpen}

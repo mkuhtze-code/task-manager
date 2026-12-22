@@ -1227,6 +1227,7 @@ body[data-gear-open="true"] .surface-capture-fab {
 .jobs-drive__head strong{color:var(--ink);font-size:12px;font-weight:750}
 .jobs-drive__head span,.jobs-drive__muted{color:var(--ink-muted);font-size:10px;line-height:1.5}
 .jobs-drive__muted{margin:0}
+.jobs-drive__muted a{display:inline-flex;min-height:44px;align-items:center;font-weight:650}
 .jobs-drive__error{margin:0;color:#a33;font-size:10px;line-height:1.5}
 .jobs-drive__reconnect{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
 .jobs-drive__notice{margin:0;color:var(--steel);font-size:10px;line-height:1.5}

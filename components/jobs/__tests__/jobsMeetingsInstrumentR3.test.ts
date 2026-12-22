@@ -26,7 +26,8 @@ describe('R3 Jobs and Meetings composition contract',()=>{
     expect(mi).toContain('upcomingCount');
     expect(mi).toContain('flexibleCount');
     expect(mp).toContain('<MeetingsInstrument');
-    expect(mp).toContain('canCreate={isDesktop ? canMeetings : false}');
+    expect(mp).toContain('canCreate={canMeetings}');
+    expect(mp).toContain('onCreate={() => setNewMeetingOpen(true)}');
     expect(mp).toContain('canCapture={isDesktop ? canMeetings : false}');
     expect(mp).toContain('meeting-pulse');
     expect(mp).toContain("registerDesktopPrimaryAction('Add meeting'");

@@ -219,6 +219,57 @@ test.describe('settings gear phone', () => {
       expect(Math.abs(position.y - positions[0].y), `gear y position is the same: ${JSON.stringify(positions)}`).toBeLessThanOrEqual(1);
     }
   });
+
+  test('opens fully on screen at 360x640 with 44px targets and closes by outside tap, Escape and Back', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await gotoSurface(page, '/app');
+    const gear = page.locator('[aria-label="Settings and tools"]:visible');
+    await expect(gear).toHaveCount(1);
+    const gearBox = await gear.boundingBox();
+    expect(gearBox!.width).toBeGreaterThanOrEqual(44);
+    expect(gearBox!.height).toBeGreaterThanOrEqual(44);
+    await gear.click();
+
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    const menuBox = await menu.boundingBox();
+    expect(menuBox).toBeTruthy();
+    expect(menuBox!.x, 'menu left').toBeGreaterThanOrEqual(8);
+    expect(menuBox!.x + menuBox!.width, 'menu right').toBeLessThanOrEqual(352);
+    expect(menuBox!.y, 'menu top').toBeGreaterThanOrEqual(8);
+    expect(menuBox!.y + menuBox!.height, 'menu bottom').toBeLessThanOrEqual(632);
+
+    const shortItems = await menu.locator('.gear-dropdown-item').evaluateAll((items) =>
+      items.map((el) => {
+        const rect = el.getBoundingClientRect();
+        return {
+          label: el.textContent?.trim() ?? '',
+          width: Math.round(rect.width * 10) / 10,
+          height: Math.round(rect.height * 10) / 10,
+        };
+      }).filter((item) => item.width < 44 || item.height < 44)
+    );
+    expect(shortItems, 'settings menu targets under 44px').toEqual([]);
+
+    // Tap outside closes the menu.
+    await page.mouse.click(8, 300);
+    await expect(menu).toBeHidden();
+
+    // Escape closes the menu.
+    await gear.click();
+    await expect(menu).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+
+    // Browser/Android Back closes the menu without leaving the screen.
+    await gear.click();
+    await expect(menu).toBeVisible();
+    const before = page.url();
+    await page.goBack();
+    await expect(menu).toBeHidden();
+    await expect(gear).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe(new URL(before).pathname);
+  });
 });
 
 test.describe('preferences controls phone', () => {

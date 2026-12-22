@@ -21,8 +21,9 @@ describe('Meetings create entry', () => {
     expect(page).toContain('<NewMeetingSheet');
     expect(page).toContain('initialDate={selectedDate ?? undefined}');
     expect(page).toContain('onCreate={createMeeting}');
-    expect(page).toContain('canCreate={isDesktop ? canMeetings : false}');
-    expect(page).toContain('onCreate={isDesktop ? () => setNewMeetingOpen(true) : undefined}');
+    expect(page).toContain('canCreate={canMeetings}');
+    expect(page).toContain('onCreate={() => setNewMeetingOpen(true)}');
+    expect(page).not.toContain('canCreate={isDesktop ? canMeetings : false}');
     expect(instrument).toContain('primaryLabel="Add meeting"');
     expect(instrument).toContain('primaryTestId="meetings-add-primary"');
     expect(instrument).toContain('onPrimary={p.canCreate && p.onCreate ? p.onCreate : undefined}');

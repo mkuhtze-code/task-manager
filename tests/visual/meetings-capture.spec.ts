@@ -489,8 +489,8 @@ test('New meeting and Edit sheets audit at 360x640 and 1440 dark', async ({ page
     await gotoSurface(page, '/app/meetings');
     await expect(page.locator('body')).toContainText('Survey with the Bramble builder');
     await settleChrome(page, true);
-    if (options.width < 900) await page.locator('[data-testid="surface-capture-primary"]').click();
-    else await page.locator('[data-testid="meetings-add-primary"]').click();
+    await expect(page.locator('[data-testid="meetings-add-primary"]')).toBeVisible();
+    await page.locator('[data-testid="meetings-add-primary"]').click();
     const create = page.getByRole('dialog', { name: 'New meeting' });
     await expect(create).toBeVisible();
     await expectAuditRules(page, `New meeting ${options.width}x${options.height} ${options.theme}`);

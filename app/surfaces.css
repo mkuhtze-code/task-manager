@@ -8622,7 +8622,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
 .calendar-connections__row > div:first-child { display: grid; gap: 2px; min-width: 0; }
 .calendar-connections__row strong { font-size: var(--text-sm); }
 .calendar-connections__row small { font-size: var(--text-xs); opacity: .8; overflow-wrap: anywhere; }
-.calendar-connections__row .btn, .calendar-connections__feed .btn { min-height: 44px; }
+.calendar-connections__row .btn, .calendar-connections__feed .btn { flex: 0 0 auto; min-width: 44px; min-height: 44px; }
 .calendar-connections__calendars { display: grid; gap: 8px; }
 .calendar-connections__toggle { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm, 8px); background: transparent; color: inherit; font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; }
 .calendar-connections__toggle span:last-child { font-size: var(--text-xs); opacity: .7; white-space: nowrap; }
@@ -9255,7 +9255,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-views__button,
   .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-nav__step,
   .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-nav__today {
-    min-height: 36px;
+    min-height: 44px;
     padding-block: 2px;
   }
 
@@ -9553,7 +9553,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   }
 
   .experience-mobile-frame.is-phone-landscape .meetings-landscape-detail__quick .commitment-btn {
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 12px;
     font-size: 12px;
   }
@@ -9735,7 +9735,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   }
 
   .experience-mobile-frame.is-phone-landscape .today-landscape-gap__pull {
-    min-height: 34px;
+    min-height: 44px;
     padding: 0 9px;
     border-radius: 9px;
     font-size: 11px;
@@ -9814,9 +9814,9 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   }
 
   .experience-mobile-frame.is-phone-landscape .dokkit-player-stop {
-    width: 28px;
-    height: 28px;
-    min-height: 28px;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
   }
 
   .experience-mobile-frame.is-phone-landscape .dokkit-player-stop svg {
@@ -9832,7 +9832,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
     flex-direction: row;
     align-items: center;
     gap: 8px;
-    min-height: 30px;
+    min-height: 44px;
     margin: 2px 0 4px;
     padding: 3px 10px;
     border-radius: 9px;
@@ -9985,8 +9985,8 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   }
 
   .experience-mobile-frame.is-phone-landscape .today-redesign-mobile .today-redesign-mobile__quick-actions button {
-    min-height: 36px;
-    height: 36px;
+    min-height: 44px;
+    height: 44px;
   }
 
   .experience-mobile-frame.is-phone-landscape .today-landscape-shell {
@@ -10074,7 +10074,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   }
 
   .experience-mobile-frame.is-phone-landscape .today-landscape-pane .day-dial--inline .day-dial__next {
-    min-height: 34px;
+    min-height: 44px;
     padding: 5px 7px;
   }
 
@@ -10096,7 +10096,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   }
 
   .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail-title {
-    min-height: 36px;
+    min-height: 44px;
     padding: 4px 6px;
     font-size: 17px;
   }
@@ -10213,13 +10213,13 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   }
 
   .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument > .surface-date-picker-pill {
-    min-height: 34px;
+    min-height: 44px;
     padding: 0 9px;
     font-size: 11px;
   }
 
   .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument .surface-search {
-    min-height: 34px;
+    min-height: 44px;
     padding: 0 9px;
     border-radius: 9px;
     font-size: 11.5px;
@@ -10230,7 +10230,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   }
 
   .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument .experience-filter-bar .segmented-btn {
-    min-height: 32px;
+    min-height: 44px;
     padding: 0 4px;
     border-radius: 9px;
     font-size: 11px;
@@ -10335,7 +10335,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   }
 
   .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-instrument__action {
-    min-height: 34px;
+    min-height: 44px;
     padding: 0 10px;
     border-radius: 9px;
     font-size: 12px;
@@ -10359,7 +10359,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   }
 
   .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-controls .segmented-btn {
-    min-height: 34px;
+    min-height: 44px;
     padding: 0 8px;
     border-radius: 9px;
     font-size: 11px;
@@ -10378,7 +10378,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   }
 
   .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-controls__utility .surface-date-picker-pill {
-    min-height: 34px;
+    min-height: 44px;
     padding: 0 9px;
     font-size: 11px;
   }
@@ -10387,7 +10387,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
     flex: 1 1 auto;
     width: auto;
     min-width: 0;
-    min-height: 34px;
+    min-height: 44px;
     padding: 0 9px;
     border-radius: 9px;
     font-size: 11.5px;
@@ -10482,7 +10482,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   }
 
   .experience-mobile-frame.is-phone-landscape .travel-shell .ins-surface-instrument__action {
-    min-height: 34px;
+    min-height: 44px;
     padding: 0 10px;
     border-radius: 9px;
     font-size: 12px;
@@ -10505,7 +10505,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
 
   .experience-mobile-frame.is-phone-landscape .travel-shell .surface-controls.surface-controls--instrument .surface-date-picker-pill {
     flex: 0 0 auto;
-    min-height: 34px;
+    min-height: 44px;
     padding: 0 9px;
     font-size: 11px;
   }
@@ -10518,7 +10518,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   }
 
   .experience-mobile-frame.is-phone-landscape .travel-shell .surface-controls.surface-controls--instrument .segmented-btn {
-    min-height: 34px;
+    min-height: 44px;
     padding: 0 8px;
     border-radius: 9px;
     font-size: 11px;
@@ -10528,7 +10528,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
     flex: 1 1 auto;
     width: auto;
     min-width: 0;
-    min-height: 34px;
+    min-height: 44px;
     padding: 0 9px;
     border-radius: 9px;
     font-size: 11.5px;
@@ -10548,8 +10548,8 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   }
 
   .experience-mobile-frame.is-phone-landscape .travel-shell .travel-row__delete {
-    width: 36px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
   }
 }
 
@@ -10565,8 +10565,8 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   }
 
   .experience-mobile-frame.is-phone-landscape .today-unified-scroll__header .today-redesign-mobile .today-redesign-mobile__quick-actions button {
-    min-height: 34px;
-    height: 34px;
+    min-height: 44px;
+    height: 44px;
   }
 
   .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-travel-regime {
@@ -10744,7 +10744,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail-action-pills .detail-pill {
     flex: 1 1 0;
     min-width: 0;
-    min-height: 34px;
+    min-height: 44px;
     gap: 4px;
     padding: 0 6px;
     border-radius: 9px;
@@ -10831,9 +10831,9 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
 
   .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail-toolbar .gear-btn {
     flex: 0 0 auto;
-    width: 30px;
-    height: 30px;
-    min-height: 30px;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
   }
 
   .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail-insight-strip,
@@ -10921,7 +10921,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
 
   .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__commitment-edit {
     flex: 0 0 auto;
-    min-height: 32px;
+    min-height: 44px;
     padding: 0 8px;
     font-size: 11px;
   }
@@ -10989,7 +10989,8 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   }
 
   .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-clash__action {
-    min-height: 28px;
+    min-width: 44px;
+    min-height: 44px;
     padding: 0 8px;
     font-size: 9px;
   }
@@ -11063,8 +11064,8 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-toolbar .calendar-views__button,
   .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-toolbar .calendar-nav__step,
   .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-toolbar .calendar-nav__today {
-    min-height: 34px;
-    height: 34px;
+    min-height: 44px;
+    height: 44px;
     padding-block: 0;
   }
 

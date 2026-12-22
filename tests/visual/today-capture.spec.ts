@@ -457,8 +457,10 @@ function dayDialTrigger(page: Page) {
 
 async function openDayDial(page: Page) {
   await dayDialTrigger(page).click();
-  await page.locator('.day-dial__card').waitFor({ timeout: 5000 });
-  await page.waitForTimeout(450);
+  const card = page.locator('.day-dial__card');
+  await card.waitFor({ timeout: 5000 });
+  await expect(card).toHaveCSS('transform', 'none');
+  await page.waitForTimeout(100);
 }
 
 async function expectDayDialTargets(page: Page, label: string) {
@@ -897,10 +899,10 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(slider).toHaveAttribute('aria-valuetext', /end of workday/);
         await page.keyboard.press('Home');
         await expect(page.getByRole('region', { name: 'Time preview' })).toHaveCount(0);
-        const ringBox = await page.locator('.day-dial__svg').boundingBox();
-        expect(ringBox).not.toBeNull();
-        // Tap the right side of the ring (roughly a quarter of the workday left).
-        await page.mouse.click(ringBox!.x + ringBox!.width * 0.9, ringBox!.y + ringBox!.height * 0.5);
+        // The visible slider is the always-available Time preview control. A ring
+        // tap now opens the booked block or free gap details instead.
+        await slider.focus();
+        await page.keyboard.press('ArrowRight');
         await expect(page.getByRole('region', { name: 'Time preview' })).toBeVisible();
         await page.getByRole('button', { name: 'Back to now' }).click();
         await expect(page.getByRole('region', { name: 'Time preview' })).toHaveCount(0);

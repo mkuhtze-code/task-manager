@@ -3,8 +3,8 @@ import SurfaceInstrument from '@/components/instrument/SurfaceInstrument';
 export type MeetingsInstrumentProps={liveCount:number;todayCount:number;upcomingCount:number;flexibleCount:number;pastCount?:number;pulseMeta:string|null;pulseAttention:boolean;canCreate?:boolean;onCreate?:()=>void;canCapture?:boolean};
 /**
  * Meetings header adapter; all pulse data comes from the existing surface model.
- * Desktop keeps the direct Add meeting action and an optional link to Today
- * capture. On mobile the shared capture pill opens the same meeting form.
+ * Desktop and phone both keep the direct Add meeting action. Desktop also
+ * keeps an optional link to Today capture.
  */
 export function MeetingsInstrument(p:MeetingsInstrumentProps) {
  const ahead=p.upcomingCount+p.flexibleCount;

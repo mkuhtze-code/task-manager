@@ -525,7 +525,7 @@ export default function MeetingsHome() {
           </DesktopWorkspaceSlot>
         </>
       ) : null}
-      <MeetingsInstrument liveCount={surface.live.length} todayCount={surface.today.length} upcomingCount={surface.upcoming.length} flexibleCount={surface.flexible.length} pastCount={surface.past.length} pulseMeta={surface.pulseMeta || null} pulseAttention={surface.pulseAttention} canCreate={isDesktop ? canMeetings : false} onCreate={isDesktop ? () => setNewMeetingOpen(true) : undefined} canCapture={isDesktop ? canMeetings : false} />
+      <MeetingsInstrument liveCount={surface.live.length} todayCount={surface.today.length} upcomingCount={surface.upcoming.length} flexibleCount={surface.flexible.length} pastCount={surface.past.length} pulseMeta={surface.pulseMeta || null} pulseAttention={surface.pulseAttention} canCreate={canMeetings} onCreate={() => setNewMeetingOpen(true)} canCapture={isDesktop ? canMeetings : false} />
 
       <div className="meetings-landscape-shell">
       <div className="meetings-landscape-list">

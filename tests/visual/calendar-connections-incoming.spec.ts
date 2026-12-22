@@ -502,6 +502,11 @@ async function audit(page: Page) {
         if (el.closest('.incoming-page__attachment-text')) return false;
         // Month chips truncate their title with ellipsis on purpose; the chip keeps the full title in its aria-label.
         if (el.matches('.calendar-month__chip-title') && el.closest('.calendar-month__chip')?.getAttribute('aria-label')) return false;
+        // Calendar event meta stays one line inside compact landscape blocks; the block carries the full text and opens the detail.
+        if (el.matches('.calendar-event__meta')) return false;
+        const rect = el.getBoundingClientRect();
+        // A 1px sr-only label is hidden by design, not text clipped in view.
+        if (rect.width <= 1 || rect.height <= 1) return false;
         const style = window.getComputedStyle(el);
         const hiddenX = ['hidden', 'clip', 'auto', 'scroll'].includes(style.overflowX);
         return hiddenX && el.scrollWidth > el.clientWidth + 1 && el.textContent?.trim();
@@ -531,7 +536,7 @@ async function audit(page: Page) {
       .filter((el) => {
         const s = window.getComputedStyle(el);
         if (el.classList.contains('contact-thread__summary')) return false;
-        if (el.matches('.calendar-views__button, .calendar-week__day, .calendar-month__date, .calendar-month__chip, .calendar-month__more, .calendar-row, .calendar-marker, .btn-text, .ins-nav-dismiss')) return false;
+        if (el.matches('.calendar-views__button, .calendar-week__day, .calendar-month__date, .calendar-month__chip, .calendar-month__more, .calendar-row, .calendar-marker, .today-period-board__task-row, .btn-text, .ins-nav-dismiss')) return false;
         if (el.closest('.calendar-day-rail')) return false;
         return s.borderTopStyle === 'none' && s.backgroundColor === 'rgba(0, 0, 0, 0)';
       })
@@ -681,7 +686,176 @@ async function openQuickActions(page: Page) {
   await page.locator('[data-testid="quick-actions-menu"]').waitFor({ timeout: 5000 });
 }
 
+async function auditFixedControls(page: Page, label: string) {
+  const report = await page.evaluate(() => {
+    const visible = (el: Element) => {
+      const style = window.getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      return style.display !== 'none' && style.visibility !== 'hidden' && parseFloat(style.opacity || '1') > 0 && rect.width > 0 && rect.height > 0;
+    };
+    const roots = Array.from(document.querySelectorAll<HTMLElement>('[data-instrument-dock], .mobile-gear-slot, .surface-capture-fab'));
+    const controls: Array<{ label: string; cls: string; w: number; h: number; left: number; top: number; right: number; bottom: number }> = [];
+    for (const root of roots) {
+      if (!visible(root)) continue;
+      const items = root.matches('button, a[href], input, select, textarea, [role="button"], [role="tab"]')
+        ? [root]
+        : Array.from(root.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [role="button"], [role="tab"]'));
+      for (const el of items) {
+        if (!visible(el)) continue;
+        const r = el.getBoundingClientRect();
+        controls.push({
+          label: el.getAttribute('aria-label') || el.textContent?.trim().replace(/\s+/g, ' ').slice(0, 40) || el.tagName,
+          cls: typeof el.className === 'string' ? el.className : '',
+          w: Math.round(r.width * 10) / 10,
+          h: Math.round(r.height * 10) / 10,
+          left: Math.round(r.left * 10) / 10,
+          top: Math.round(r.top * 10) / 10,
+          right: Math.round(r.right * 10) / 10,
+          bottom: Math.round(r.bottom * 10) / 10,
+        });
+      }
+    }
+    const clippedLabels = Array.from(document.querySelectorAll<HTMLElement>('[data-instrument-dock] .ins-system-dock__label'))
+      .filter(visible)
+      .filter((el) => el.scrollWidth > el.clientWidth + 1)
+      .map((el) => el.textContent?.trim() ?? '');
+    return {
+      innerWidth: window.innerWidth,
+      innerHeight: window.innerHeight,
+      scrollWidth: document.documentElement.scrollWidth,
+      controls,
+      clippedLabels,
+    };
+  });
+  expect(report.scrollWidth, `${label} horizontal overflow`).toBeLessThanOrEqual(report.innerWidth + 1);
+  expect(report.controls.length, `${label} fixed controls found`).toBeGreaterThan(0);
+  const short = report.controls.filter((item) => item.w < 43.5 || item.h < 43.5);
+  expect(short, `${label} short fixed controls`).toEqual([]);
+  const offscreen = report.controls.filter((item) =>
+    item.left < -0.5 || item.right > report.innerWidth + 0.5 || item.top < -0.5 || item.bottom > report.innerHeight + 0.5
+  );
+  expect(offscreen, `${label} offscreen fixed controls`).toEqual([]);
+  expect(report.clippedLabels, `${label} clipped dock labels`).toEqual([]);
+}
+
+test('connections: saved state, leave prompt, Back and Done agree with the screen', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await installFixtures(page);
+  mailboxMode = 'connected';
+  driveMode = 'connected';
+  await preparePage(page, 'light');
+  const patches: Array<Record<string, unknown>> = [];
+  let blockPendingSaves = false;
+  page.on('request', (request) => {
+    if (request.method() === 'PATCH' && request.url().includes('/api/integrations/email/mailbox')) {
+      patches.push(request.postDataJSON() as Record<string, unknown>);
+    }
+  });
+  await page.route('**/api/integrations/email/mailbox**', async (route) => {
+    if (blockPendingSaves && route.request().method() === 'PATCH') {
+      return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Save held for the leave check.' }) });
+    }
+    return route.fallback();
+  });
+  await gotoSurface(page, '/app/connections');
+  await expect(page.locator('h1', { hasText: 'Connections' })).toBeVisible({ timeout: 20_000 });
+
+  const alias = page.locator('#connections-mailbox-alias');
+  const aliasStatus = page.locator('.incoming-page__sender-rules:has(#connections-mailbox-alias) .autosave-status');
+  await expect(alias).toHaveValue('ashworth.jobs');
+  await alias.fill('ashworth.jobs2');
+  await expect(aliasStatus).toHaveText('Saved', { timeout: 5000 });
+  await expect.poll(() => patches.some((body) => body.localPart === 'ashworth.jobs2')).toBe(true);
+  await expect(alias).toHaveValue('ashworth.jobs2');
+  await expectAuditRules(page, 'Connections saved state');
+
+  async function clickWithDialog(action: () => Promise<void>, accept: boolean) {
+    const dialogPromise = page.waitForEvent('dialog').then(async (dialog) => {
+      const message = dialog.message();
+      if (accept) await dialog.accept();
+      else await dialog.dismiss();
+      return message;
+    });
+    await action();
+    return dialogPromise;
+  }
+
+  // An unsaved change asks before Back leaves. Hold the background save so the
+  // prompt stays deterministic while Cancel is checked. Cancel stays on screen.
+  blockPendingSaves = true;
+  await alias.fill('ashworth.jobs3');
+  await expect(aliasStatus).toContainText('Save held', { timeout: 5000 });
+  const cancelMessage = await clickWithDialog(
+    () => page.getByRole('button', { name: 'Back', exact: true }).click(),
+    false
+  );
+  expect(cancelMessage).toContain('Save before leaving');
+  await expect(page).toHaveURL(/\/app\/connections$/);
+  await expect(alias).toHaveValue('ashworth.jobs3');
+  await expectAuditRules(page, 'Connections leave prompt cancel');
+
+  // Accepting the prompt saves first, then leaves through Back.
+  blockPendingSaves = false;
+  const backMessage = await clickWithDialog(
+    () => page.getByRole('button', { name: 'Back', exact: true }).click(),
+    true
+  );
+  expect(backMessage).toContain('Save before leaving');
+  await page.waitForURL((url) => url.pathname === '/app', { timeout: 10_000 });
+  await expect.poll(() => patches.some((body) => body.localPart === 'ashworth.jobs3')).toBe(true);
+
+  // Done exits to Today after the saved state is confirmed.
+  await gotoSurface(page, '/app/connections');
+  await expect(page.locator('h1', { hasText: 'Connections' })).toBeVisible({ timeout: 20_000 });
+  await alias.fill('ashworth.jobs4');
+  await expect(aliasStatus).toHaveText('Saved', { timeout: 5000 });
+  await expect.poll(() => patches.some((body) => body.localPart === 'ashworth.jobs4')).toBe(true);
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.waitForURL((url) => url.pathname === '/app', { timeout: 10_000 });
+});
+
 for (const theme of ['light', 'dark'] as const) {
+  test(`phone sweep: dock, gear, capture and landscape controls fit (${theme})`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await installFixtures(page);
+    mailboxMode = 'connected';
+    driveMode = 'connected';
+    await preparePage(page, theme);
+
+    for (const viewport of [
+      { name: '360x640', width: 360, height: 640, landscape: false },
+      { name: '844x390', width: 844, height: 390, landscape: true },
+    ]) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      for (const path of ['/app', '/app/jobs', '/app/meetings', '/app/travel', '/app/calendar', '/app/connections']) {
+        await gotoSurface(page, path);
+        await page.locator('[data-instrument-dock]').waitFor({ timeout: 20_000 });
+        await expectAuditRules(page, `${theme} ${viewport.name} ${path} fixed sweep`);
+        await auditFixedControls(page, `${theme} ${viewport.name} ${path}`);
+        const dock = page.locator('[data-instrument-dock]');
+        await expect(dock.getByRole('tab')).toHaveCount(4);
+        await expect(dock.getByRole('tab', { name: /^Meetings/ })).toBeVisible();
+        if (viewport.landscape) {
+          expect(await page.locator('.surface-capture-fab:visible').count()).toBe(0);
+          await expect(page.locator('.experience-mobile-frame')).toHaveClass(/is-phone-landscape/);
+        } else {
+          await expect(page.locator('[aria-label="Settings and tools"]:visible')).toHaveCount(1);
+        }
+      }
+    }
+
+    // Rule 7: task row quick actions (swipe or long hold) also exist as visible
+    // controls in the task sheet reached by a normal tap.
+    await page.setViewportSize({ width: 360, height: 640 });
+    await gotoSurface(page, '/app');
+    await page.locator('.today-period-board__task-row').first().waitFor({ timeout: 20_000 });
+    await page.locator('.today-period-board__task-row').first().click();
+    await expect(page.getByRole('button', { name: /Mark as done|Stop timer/ }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Carry to another day' })).toBeVisible();
+    await page.keyboard.press('Escape');
+  });
+
   test.describe(`calendar, connections, incoming, contact and claude rules (${theme})`, () => {
     test('every control passes at 360x800, 360x640 and 1440x900', async ({ page }) => {
       test.setTimeout(240_000);

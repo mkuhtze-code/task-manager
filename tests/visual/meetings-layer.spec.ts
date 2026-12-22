@@ -1022,10 +1022,10 @@ test('phone: the Add meeting control opens the meeting form on Meetings with the
   await page.getByLabel('Jump to date').fill('2026-03-05');
   await expect(page.getByRole('dialog', { name: 'Choose a date' })).toHaveCount(0);
 
-  const pill = page.locator('[data-testid="surface-capture-primary"]');
-  await expect(pill).toBeVisible();
-  await expect(pill).toHaveText('Add meeting');
-  await pill.click();
+  const add = page.locator('[data-testid="meetings-add-primary"]');
+  await expect(add).toBeVisible();
+  await expect(add).toContainText('Add meeting');
+  await add.click();
 
   await expect(page).toHaveURL(/\/app\/meetings$/);
   const dialog = page.getByRole('dialog', { name: 'New meeting' });
