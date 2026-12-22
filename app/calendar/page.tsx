@@ -1268,16 +1268,23 @@ export default function CalendarPage() {
         ) : null}
 
         {view === 'month' ? (
-          <MonthGrid
-            rows={rows}
-            selectedKey={selectedKey}
-            visible={visibleLayers}
-            onSelect={openItem}
-            onLongPress={(item) => {
-              if (teamKindForItem(item)) setQuickItem(item);
-            }}
-            onOpenDay={(day) => openDay(day.key)}
-          />
+          isPhoneLandscape ? (
+            <div className="calendar-rotate-hint" data-testid="calendar-rotate-hint" role="status">
+              <strong>Month view is better upright</strong>
+              <span>Rotate your phone to portrait, or switch to Day or Week.</span>
+            </div>
+          ) : (
+            <MonthGrid
+              rows={rows}
+              selectedKey={selectedKey}
+              visible={visibleLayers}
+              onSelect={openItem}
+              onLongPress={(item) => {
+                if (teamKindForItem(item)) setQuickItem(item);
+              }}
+              onOpenDay={(day) => openDay(day.key)}
+            />
+          )
         ) : null}
       </div>
 

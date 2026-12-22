@@ -3,15 +3,19 @@ import { preparePage, TEST_USER_ID } from './support/session';
 import { stubBackend, gotoSurface } from './support/app';
 
 /**
- * Phone landscape viewport checks: Today, Calendar and Meetings must use two
- * panes at 844x390 and 915x412, keep the handheld shell and dock, and never
- * rely on a floating capture button over a row.
+ * Phone landscape viewport checks.
+ *
+ * Cover 844x390 and 740x360 (a typical tall phone and a short one). Each
+ * surface must keep the handheld shell, show several rows above the compact
+ * dock, have a pane that really scrolls, avoid horizontal overflow, and keep
+ * Capture in the dock instead of floating over content. Nothing may switch to
+ * the desktop rail at this height.
  */
 
 const DAY = '2026-03-02';
 const VIEWPORTS = [
   { width: 844, height: 390 },
-  { width: 915, height: 412 },
+  { width: 740, height: 360 },
 ] as const;
 
 const CALENDAR_EVENTS = [
@@ -86,12 +90,64 @@ async function openLandscape(page: Page, path: string, viewport: { width: number
   await gotoSurface(page, path);
 }
 
+async function expectHandheldShell(page: Page) {
+  await expect(page.locator('.experience-mobile-frame')).toHaveClass(/is-phone-landscape/);
+  await expect(page.locator('.desk-shell')).toHaveCount(0);
+  await expect(page.locator('[data-instrument-dock]')).toBeVisible();
+  await expect(page.locator('.surface-capture-fab')).toBeHidden();
+}
+
 async function expectNoPageOverflow(page: Page) {
   const m = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
     innerWidth: window.innerWidth,
   }));
   expect(m.scrollWidth).toBeLessThanOrEqual(m.innerWidth + 1);
+}
+
+/** Largest scrollable overflow inside a region (the region or any descendant). */
+async function scrollableOverflow(page: Page, selector: string) {
+  return page.locator(selector).first().evaluate((root) => {
+    const nodes = [root, ...Array.from(root.querySelectorAll('*'))];
+    let max = 0;
+    for (const node of nodes) {
+      const el = node as HTMLElement;
+      const style = getComputedStyle(el);
+      if (!/(auto|scroll)/.test(style.overflowY)) continue;
+      max = Math.max(max, el.scrollHeight - el.clientHeight);
+    }
+    return max;
+  });
+}
+
+async function expectDockDoesNotOverlap(page: Page, selector: string) {
+  const dock = await page.locator('[data-instrument-dock]').boundingBox();
+  const pane = await page.locator(selector).first().boundingBox();
+  expect(dock).not.toBeNull();
+  expect(pane).not.toBeNull();
+  expect(pane!.y + pane!.height).toBeLessThanOrEqual(dock!.y + 2);
+}
+
+async function countRowsAboveDock(page: Page, selector: string) {
+  const dock = await page.locator('[data-instrument-dock]').boundingBox();
+  return page.locator(selector).evaluateAll((els, dockTop) => {
+    return els.filter((el) => {
+      const r = el.getBoundingClientRect();
+      return r.top >= 0 && r.top < dockTop - 24 && r.bottom > r.top;
+    }).length;
+  }, dock!.y);
+}
+
+async function expectSideBySide(page: Page, leftSelector: string, rightSelector: string) {
+  const left = await page.locator(leftSelector).first().boundingBox();
+  const right = await page.locator(rightSelector).first().boundingBox();
+  expect(left).not.toBeNull();
+  expect(right).not.toBeNull();
+  expect(left!.x + left!.width).toBeLessThanOrEqual(right!.x + 4);
+  expect(left!.width).toBeGreaterThan(120);
+  expect(right!.width).toBeGreaterThan(120);
+  expect(left!.height).toBeGreaterThan(140);
+  expect(right!.height).toBeGreaterThan(140);
 }
 
 const RING_TASK = {
@@ -171,14 +227,14 @@ test('portrait: tapping a free gap and a booked segment works on the day ring', 
   await expectNoPageOverflow(page);
 });
 
-test('landscape: ring sits with the plan and gap or item detail uses the right pane', async ({ page }) => {
+test('landscape: ring sits in the right pane and gap or item detail uses the same pane', async ({ page }) => {
   await openRingFixture(page, { width: 844, height: 390 });
-  await expect(page.locator('.experience-mobile-frame')).toHaveClass(/is-phone-landscape/);
-  const inlineRing = page.locator('.today-landscape-main .day-dial--inline');
+  await expectHandheldShell(page);
+  const inlineRing = page.locator('.today-landscape-pane .day-dial--inline');
   await expect(inlineRing).toBeVisible({ timeout: 20_000 });
   await expect(inlineRing.getByTestId('day-dial-ring')).toBeVisible();
 
-  await tapRingSegment(page, 'free', '.today-landscape-main');
+  await tapRingSegment(page, 'free', '.today-landscape-pane');
   const gap = page.locator('.today-landscape-pane [data-testid="today-landscape-gap"]');
   await expect(gap).toBeVisible();
   await expect(gap).toContainText('Free gap');
@@ -186,7 +242,7 @@ test('landscape: ring sits with the plan and gap or item detail uses the right p
   const gapBox = await gap.boundingBox();
   expect(gapBox!.x).toBeGreaterThanOrEqual(pane!.x - 2);
 
-  await tapRingSegment(page, 'work', '.today-landscape-main');
+  await tapRingSegment(page, 'work', '.today-landscape-pane');
   const detail = page.locator('[data-testid="today-landscape-pane"] .desk-pane-detail--landscape');
   await expect(detail).toBeVisible({ timeout: 10_000 });
   await expect(detail.locator('input').first()).toHaveValue('Ring planned task');
@@ -198,60 +254,85 @@ test('landscape: ring sits with the plan and gap or item detail uses the right p
 for (const viewport of VIEWPORTS) {
   const label = `${viewport.width}x${viewport.height}`;
 
-  test(`landscape ${label}: Today uses day plan left and detail/capture right`, async ({ page }) => {
+  test(`landscape ${label}: Today shows several tasks, scrolls, and opens detail in the right pane`, async ({ page }) => {
     await openLandscape(page, '/app', viewport);
-    await expect(page.locator('.experience-mobile-frame')).toHaveClass(/is-phone-landscape/);
-    await expect(page.locator('.today-landscape-main .today-period-board__task-row').first()).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator('.today-landscape-pane')).toBeVisible();
-    await expect(page.locator('.today-landscape-empty')).toBeVisible();
+    await expectHandheldShell(page);
 
-    // Mobile dock remains on screen; no floating capture over rows.
-    const dock = page.locator('[data-instrument-dock]');
-    await expect(dock).toBeVisible();
-    await expect(page.locator('.surface-capture-fab')).toBeHidden();
-    const dockBox = await dock.boundingBox();
-    expect(dockBox!.y + dockBox!.height).toBeLessThanOrEqual(viewport.height + 1);
-
+    const left = page.locator('.today-landscape-main');
     const pane = page.locator('.today-landscape-pane');
-    await expect(pane.getByRole('button', { name: 'Capture' })).toBeVisible();
+    await expect(left.locator('.today-period-board__task-row').first()).toBeVisible({ timeout: 20_000 });
+    await expect(pane).toBeVisible();
+    await expectSideBySide(page, '.today-landscape-main', '.today-landscape-pane');
 
-    // Two panes sit side by side and do not overlap.
-    const left = await page.locator('.today-landscape-main').boundingBox();
-    const right = await pane.boundingBox();
-    expect(left!.x + left!.width).toBeLessThanOrEqual(right!.x + 2);
+    // Several tasks are visible above the dock, not only a heading or one line.
+    await expectDockDoesNotOverlap(page, '.today-landscape-main');
+    await expectDockDoesNotOverlap(page, '.today-landscape-pane');
+    const visibleRows = await countRowsAboveDock(page, '.today-landscape-main .today-period-board__task-row');
+    expect(visibleRows).toBeGreaterThanOrEqual(2);
+    expect(await scrollableOverflow(page, '.today-landscape-main')).toBeGreaterThan(40);
+    expect(await scrollableOverflow(page, '.today-landscape-pane')).toBeGreaterThan(20);
 
-    // Capture bar sits above the dock, never floating over a task.
-    const capture = await pane.getByRole('button', { name: 'Capture' }).boundingBox();
-    expect(capture!.y + capture!.height).toBeLessThanOrEqual(dockBox!.y + 1);
+    // Capture lives inside the dock and does not float over the panes.
+    const dock = page.locator('[data-instrument-dock]');
+    const primary = dock.locator('.ins-system-dock__primary');
+    await expect(primary).toBeVisible();
+    await expect(primary).toContainText('Capture');
+    const dockBox = await dock.boundingBox();
+    const primaryBox = await primary.boundingBox();
+    expect(primaryBox!.y + primaryBox!.height).toBeLessThanOrEqual(dockBox!.y + dockBox!.height + 1);
+    expect(dockBox!.y + dockBox!.height).toBeLessThanOrEqual(viewport.height + 1);
     await expectNoPageOverflow(page);
 
     // Tapping a task opens its detail in the right pane, not a modal sheet.
-    await page.locator('.today-period-board__task-row').first().click();
-    await expect(page.locator('[data-testid="today-landscape-pane"] .desk-pane-detail--landscape')).toBeVisible({ timeout: 10_000 });
+    await left.locator('.today-period-board__task-row').first().click();
+    const detail = page.locator('[data-testid="today-landscape-pane"] .desk-pane-detail--landscape');
+    await expect(detail).toBeVisible({ timeout: 10_000 });
     await expect(page.locator('.task-detail-sheet')).toHaveCount(0);
-    await expect(pane.getByRole('button', { name: 'Capture' })).toBeVisible();
-    await expect(page.locator('.today-landscape-main .today-period-board__task-row').first()).toBeVisible();
+    await expect(left.locator('.today-period-board__task-row').first()).toBeVisible();
+
+    const title = detail.locator('.desk-detail-title');
+    await expect(title).toBeVisible();
+    const titleBox = await title.boundingBox();
+    const paneBox = await pane.boundingBox();
+    expect(titleBox!.y).toBeGreaterThanOrEqual(paneBox!.y - 2);
+    expect(titleBox!.y + titleBox!.height).toBeLessThanOrEqual(dockBox!.y);
+    await expect(detail.locator('.desk-detail-action-pills')).toBeVisible();
+    const pillsBox = await detail.locator('.desk-detail-action-pills').boundingBox();
+    expect(pillsBox!.y).toBeGreaterThanOrEqual(paneBox!.y);
+    expect(pillsBox!.y + pillsBox!.height).toBeLessThanOrEqual(dockBox!.y + 1);
+    expect(await scrollableOverflow(page, '.today-landscape-pane')).toBeGreaterThan(20);
+    await expect(primary).toBeVisible();
+    await expectNoPageOverflow(page);
   });
 
-  test(`landscape ${label}: Calendar puts the grid left and day/event detail right`, async ({ page }) => {
+  test(`landscape ${label}: Calendar day timeline scrolls, selects detail, and month asks for portrait`, async ({ page }) => {
     await openLandscape(page, '/app/calendar', viewport);
+    await expectHandheldShell(page);
     await expect(page.locator('.calendar-shell')).toHaveClass(/is-phone-landscape/);
     await expect(page.locator('.calendar-timeline')).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('.calendar-day')).toBeVisible();
     await expect(page.locator('.calendar-shell .calendar-header')).toBeHidden();
+    await expectSideBySide(page, '.calendar-timeline', '.calendar-day');
+    await expectDockDoesNotOverlap(page, '.calendar-timeline');
+    expect(await scrollableOverflow(page, '.calendar-shell .calendar-timeline')).toBeGreaterThan(46);
 
-    const timeline = await page.locator('.calendar-timeline').boundingBox();
-    const day = await page.locator('.calendar-day').boundingBox();
-    expect(timeline!.x + timeline!.width).toBeLessThanOrEqual(day!.x + 2);
+    // The agenda shows content above the dock.
+    const agendaRows = await countRowsAboveDock(page, '.calendar-day .calendar-row, .calendar-day [class*="row"]');
+    expect(agendaRows).toBeGreaterThanOrEqual(1);
+    await expectNoPageOverflow(page);
 
     // Selecting an event moves its detail into the right pane.
-    await page.locator('.calendar-day .calendar-row[data-commitment-origin="calendar"]').first().click();
+    const eventRow = page.locator('.calendar-day .calendar-row[data-commitment-origin="calendar"]').first();
+    await expect(eventRow).toBeVisible();
+    await eventRow.click();
     const detail = page.locator('.calendar-detail');
     await expect(detail).toBeVisible();
     const detailBox = await detail.boundingBox();
+    const dock = await page.locator('[data-instrument-dock]').boundingBox();
     expect(detailBox!.x).toBeGreaterThanOrEqual(viewport.width * 0.45);
+    expect(detailBox!.y + detailBox!.height).toBeLessThanOrEqual(dock!.y + 2);
+    await expect(detail).toContainText('Supplier call');
     await expect(page.locator('.calendar-shell .calendar-stage--day > .calendar-day')).toBeHidden();
-    await expect(page.locator('.calendar-detail')).toContainText('Supplier call');
     await expectNoPageOverflow(page);
 
     // Week view keeps the grid on the left and a day summary on the right.
@@ -262,18 +343,32 @@ for (const viewport of VIEWPORTS) {
     await expect(weekSide).toBeVisible();
     const sideBox = await weekSide.boundingBox();
     expect(sideBox!.x).toBeGreaterThanOrEqual(viewport.width * 0.45);
+
+    // Month grid is better upright: show the quiet rotate hint, not a cramped grid.
+    await page.getByRole('button', { name: 'Month', exact: true }).click();
+    const hint = page.getByTestId('calendar-rotate-hint');
+    await expect(hint).toBeVisible();
+    await expect(hint).toContainText('Rotate your phone to portrait');
+    await expect(page.locator('.calendar-month, .calendar-month-grid')).toHaveCount(0);
+    await expectNoPageOverflow(page);
   });
 
-  test(`landscape ${label}: Meetings puts the list left and selects meeting detail right`, async ({ page }) => {
+  test(`landscape ${label}: Meetings shows compact chrome, multiple rows and detail in the right pane`, async ({ page }) => {
     await openLandscape(page, '/app/meetings', viewport);
+    await expectHandheldShell(page);
     await expect(page.locator('.meetings-shell')).toHaveClass(/is-phone-landscape/);
     await expect(page.locator('.meetings-landscape-list')).toBeVisible({ timeout: 20_000 });
     const detail = page.locator('[data-testid="meetings-landscape-detail"]');
     await expect(detail).toBeVisible();
+    await expectSideBySide(page, '.meetings-landscape-list', '[data-testid="meetings-landscape-detail"]');
+    await expectDockDoesNotOverlap(page, '.meetings-landscape-list');
+    await expectDockDoesNotOverlap(page, '[data-testid="meetings-landscape-detail"]');
 
-    const list = await page.locator('.meetings-landscape-list').boundingBox();
-    const right = await detail.boundingBox();
-    expect(list!.x + list!.width).toBeLessThanOrEqual(right!.x + 2);
+    const hero = await page.locator('.meetings-shell > .ins-surface-instrument').boundingBox();
+    expect(hero!.height).toBeLessThanOrEqual(60);
+    const meetingsVisible = await countRowsAboveDock(page, '.meetings-landscape-list a.ins-object-row');
+    expect(meetingsVisible).toBeGreaterThanOrEqual(2);
+    expect(await scrollableOverflow(page, '[data-testid="meetings-landscape-detail"]')).toBeGreaterThan(20);
 
     // Selecting another row updates the right pane without navigating away.
     const second = page.locator('.meetings-landscape-list a.ins-object-row[data-experience-object="meeting"]').nth(1);
@@ -284,5 +379,59 @@ for (const viewport of VIEWPORTS) {
     await expect(page.locator('.meeting-edit-sheet, .capture-sheet[role="dialog"]')).toHaveCount(0);
     await expectNoPageOverflow(page);
   });
-}
 
+  test(`landscape ${label}: Jobs and Travel keep compact headers and show rows above the dock`, async ({ page }) => {
+    await openLandscape(page, '/app/jobs', viewport);
+    await expectHandheldShell(page);
+    await expect(page.locator('.jobs-shell .ins-object-row').first()).toBeVisible({ timeout: 20_000 });
+    const jobsHero = await page.locator('.jobs-shell .jobs-instrument').boundingBox();
+    expect(jobsHero!.height).toBeLessThanOrEqual(60);
+    const jobsPad = await page
+      .locator('.experience-mobile-frame__workspace')
+      .evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
+    expect(jobsPad).toBeGreaterThanOrEqual(48);
+    const jobsVisible = await countRowsAboveDock(page, '.jobs-shell .ins-object-row');
+    expect(jobsVisible).toBeGreaterThanOrEqual(2);
+    const jobsScroll = await page.locator('.experience-mobile-frame__workspace').evaluate((el) => el.scrollHeight - el.clientHeight);
+    expect(jobsScroll).toBeGreaterThan(40);
+    await expectNoPageOverflow(page);
+
+    await openLandscape(page, '/app/travel', viewport);
+    await expectHandheldShell(page);
+    await expect(page.locator('.travel-shell .travel-row').first()).toBeVisible({ timeout: 20_000 });
+    const travelHero = await page.locator('.travel-shell .ins-surface-instrument').boundingBox();
+    expect(travelHero!.height).toBeLessThanOrEqual(60);
+    const travelPad = await page
+      .locator('.experience-mobile-frame__workspace')
+      .evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
+    expect(travelPad).toBeGreaterThanOrEqual(48);
+    const travelRow = await page.locator('.travel-shell .travel-row').first().boundingBox();
+    const dock = await page.locator('[data-instrument-dock]').boundingBox();
+    expect(travelRow!.y).toBeGreaterThanOrEqual(0);
+    expect(travelRow!.y).toBeLessThan(dock!.y - 24);
+    await expectNoPageOverflow(page);
+  });
+
+  test(`landscape ${label}: Capture sheet keeps its header and action visible`, async ({ page }) => {
+    await openLandscape(page, '/app', viewport);
+    await expectHandheldShell(page);
+    const primary = page.locator('[data-instrument-dock] .ins-system-dock__primary');
+    await expect(primary).toBeVisible();
+    await primary.click();
+
+    const sheet = page.locator('.capture-sheet[role="dialog"]');
+    await expect(sheet).toBeVisible();
+    const header = sheet.locator('.capture-sheet-header, .day-act-header').first();
+    await expect(header).toBeVisible();
+    const footer = sheet.locator('.capture-act-footer');
+    await expect(footer).toBeVisible();
+    const headerBox = await header.boundingBox();
+    const footerBox = await footer.boundingBox();
+    expect(headerBox!.y).toBeGreaterThanOrEqual(0);
+    expect(footerBox!.y + footerBox!.height).toBeLessThanOrEqual(viewport.height + 1);
+    const bodyBox = await sheet.locator('.capture-act-body').boundingBox();
+    expect(bodyBox!.height).toBeGreaterThan(60);
+    await expect(footer.locator('button').first()).toBeVisible();
+    await expectNoPageOverflow(page);
+  });
+}

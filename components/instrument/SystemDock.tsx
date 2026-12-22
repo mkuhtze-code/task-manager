@@ -100,7 +100,7 @@ export default function SystemDock({ lens, onAdd, addLabel, settings }: { lens: 
           aria-label={incomingCount > 0 ? incomingCount + ' incoming proposals need review' : 'Incoming'} title="Incoming">
           <MailIcon />{incomingCount > 0 ? <span className="ins-system-dock__incoming-count">{incomingCount > 99 ? '99+' : incomingCount}</span> : null}
         </Link> : null}
-        {onAdd ? <button type="button" className="ins-system-dock__primary" onClick={onAdd} aria-label={addLabel ?? 'Add'}><PlusIconFallback /></button> : null}
+        {onAdd ? <button type="button" className="ins-system-dock__primary" onClick={onAdd} aria-label={addLabel ?? 'Add'}><PlusIconFallback /><span className="ins-system-dock__primary-label">{addLabel ?? 'Capture'}</span></button> : null}
         {settings ? <div className="ins-system-dock__settings">{settings}</div> : null}
       </div>
     </nav>

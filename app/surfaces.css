@@ -9752,3 +9752,1368 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
     border-top: 1px solid var(--line);
   }
 }
+
+/*
+ * Phone landscape rework.
+ *
+ * Wide and short screens keep the handheld shell but give most of the height
+ * to the working pane. Every screen gets one compact chrome row, one labelled
+ * Capture action in the dock, and a real scrolling pane beside or below it.
+ * Keep the query in step with hooks/usePhoneLandscape.ts. Portrait untouched.
+ */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 600px), (min-aspect-ratio: 4/3) and (max-height: 520px) and (min-width: 600px) {
+  /* Top signals: one quiet line each so the working view keeps its height. */
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__signals {
+    flex: 0 0 auto;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .dokkit-player-inner {
+    min-height: 32px;
+    padding: 0 max(10px, var(--landscape-safe-right)) 0 max(10px, var(--landscape-safe-left));
+    gap: 6px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .dokkit-player-main {
+    gap: 6px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .dokkit-player-copy {
+    min-width: 0;
+    gap: 6px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .dokkit-player-title {
+    flex: 0 1 auto;
+    overflow: hidden;
+    font-size: 11.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .dokkit-player-meta {
+    font-size: 10px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .dokkit-player-stop {
+    width: 28px;
+    height: 28px;
+    min-height: 28px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .dokkit-player-stop svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .dokkit-player-track {
+    height: 1px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-aware-banner {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    min-height: 30px;
+    margin: 2px 0 4px;
+    padding: 3px 10px;
+    border-radius: 9px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-aware-banner-top {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 6px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-aware-banner-title {
+    overflow: hidden;
+    font-size: 11.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-aware-banner-sub {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 48%;
+    overflow: hidden;
+    padding-left: 0;
+    font-size: 10.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-aware-banner-until {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .offline-status-bar {
+    min-height: 26px;
+    padding: 2px 10px;
+    font-size: 10.5px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .ins-mutation-notice {
+    margin: 0 0 4px;
+    padding: 4px 10px;
+    font-size: 11px;
+  }
+
+  /* Dock: compact bar. The one Capture control is a labelled action here. */
+  .experience-mobile-frame.is-phone-landscape .ins-system-dock {
+    min-height: 48px;
+    padding: 2px max(8px, var(--landscape-safe-right)) calc(2px + var(--landscape-safe-bottom)) max(8px, var(--landscape-safe-left));
+    gap: 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .ins-system-dock__tab {
+    min-height: 44px;
+    padding: 2px 4px;
+    gap: 3px;
+    font-size: 10.5px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .ins-system-dock__primary {
+    display: inline-flex;
+    width: auto;
+    min-width: 44px;
+    height: 44px;
+    padding: 0 11px 0 9px;
+    gap: 5px;
+    border-radius: 12px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .ins-system-dock__primary-label {
+    display: inline;
+    font-size: 11px;
+    font-weight: 720;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .mobile-gear-slot {
+    min-height: 52px;
+    padding-bottom: calc(4px + var(--landscape-safe-bottom));
+  }
+
+  /* Sheets: fixed header, scrolling body, action kept above the keyboard. */
+  .experience-mobile-frame.is-phone-landscape .capture-sheet,
+  .experience-mobile-frame.is-phone-landscape .task-detail-sheet {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .capture-sheet .capture-sheet-header,
+  .experience-mobile-frame.is-phone-landscape .capture-sheet .day-act-header {
+    padding-bottom: 6px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .capture-sheet #capture-task-text {
+    min-height: 92px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .capture-act-body {
+    padding: 10px 2px 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .capture-act-footer {
+    flex: 0 0 auto;
+    padding: 6px 0 calc(4px + var(--landscape-safe-bottom));
+  }
+
+  .experience-mobile-frame.is-phone-landscape .capture-sheet .capture-dock-btn {
+    min-height: 44px;
+    margin-top: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .task-detail-sheet {
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .task-detail-sheet > .td-hero {
+    flex: 0 0 auto;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .task-detail-sheet .td-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .task-detail-sheet .td-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin-top: 8px;
+    padding: 6px 0 calc(4px + var(--landscape-safe-bottom));
+    background: var(--paper);
+  }
+
+  /* ---------- Today: task list left, ring + detail right ---------- */
+  .experience-mobile-frame.is-phone-landscape .today-unified-scroll__header .today-redesign-mobile {
+    padding: 1px 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-redesign-mobile .ins-today-instrument__reference-header {
+    min-height: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-redesign-mobile .today-redesign-mobile__controls {
+    min-height: 0;
+    height: auto;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-redesign-mobile .today-redesign-mobile__quick-actions button {
+    min-height: 36px;
+    height: 36px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-shell {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 0 10px;
+    padding-right: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main {
+    padding: 2px 0 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board {
+    gap: 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__period[data-empty="true"] {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__period-heading {
+    padding: 4px 0 2px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__period-heading p {
+    font-size: 10px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__task-row {
+    min-height: 46px;
+    padding: 6px 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__task-copy strong {
+    font-size: 12.5px;
+    line-height: 1.25;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__task-copy small {
+    font-size: 10px;
+    line-height: 1.25;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-pane__body {
+    padding: 8px 10px 10px;
+    scroll-padding-bottom: 12px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-pane__body.has-selection {
+    padding-top: 6px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-pane .today-landscape-ring {
+    padding: 0 0 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-pane .day-dial--inline .day-dial__card {
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: 2px 8px;
+    padding: 6px 8px;
+    border-radius: 12px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-pane .day-dial--inline .day-dial__dial {
+    width: 92px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-pane .day-dial--inline .day-dial__centre {
+    gap: 1px;
+    padding: 0 14px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-pane .day-dial--inline .day-dial__kicker {
+    font-size: 6.5px;
+    letter-spacing: 0.06em;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-pane .day-dial--inline .day-dial__headline {
+    font-size: 16px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-pane .day-dial--inline .day-dial__load {
+    max-width: 62px;
+    font-size: 7.5px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-pane .day-dial--inline .day-dial__next {
+    min-height: 34px;
+    padding: 5px 7px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-empty {
+    gap: 4px;
+    padding: 6px 2px 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-empty h2 {
+    font-size: 17px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-empty__hint {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail {
+    gap: 6px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail-title {
+    min-height: 36px;
+    padding: 4px 6px;
+    font-size: 17px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail-panel {
+    padding: 7px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-capture {
+    display: none;
+  }
+
+  /* ---------- Calendar: day timeline + agenda, quiet hint for month ---------- */
+  .experience-mobile-frame.is-phone-landscape .calendar-shell {
+    --calendar-hour: 46px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-toolbar {
+    margin-bottom: 2px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-layers {
+    margin-bottom: 2px;
+    font-size: 10px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-rotate-hint {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-width: 360px;
+    margin: 18px auto;
+    padding: 16px 18px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--ink);
+    text-align: center;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-rotate-hint strong {
+    font-size: 14px;
+    font-weight: 740;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-rotate-hint span {
+    color: var(--ink-muted);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  /* ---------- Meetings: compact hero and controls, list left, detail right ---------- */
+  .experience-mobile-frame.is-phone-landscape .meetings-shell > .ins-surface-instrument {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    margin: 0 0 4px;
+    padding: 5px 10px;
+    border-radius: 12px;
+    box-shadow: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell > .ins-surface-instrument .ins-surface-instrument__hero {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell > .ins-surface-instrument .ins-surface-instrument__identity {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell > .ins-surface-instrument .ins-surface-instrument__eyebrow,
+  .experience-mobile-frame.is-phone-landscape .meetings-shell > .ins-surface-instrument .ins-surface-instrument__meta,
+  .experience-mobile-frame.is-phone-landscape .meetings-shell > .ins-surface-instrument .ins-surface-instrument__command {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell > .ins-surface-instrument .ins-surface-instrument__identity h1 {
+    margin: 0;
+    font-size: 16px;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell > .ins-surface-instrument .ins-surface-instrument__readout {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell > .ins-surface-instrument .ins-surface-instrument__readout-label {
+    font-size: 8.5px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell > .ins-surface-instrument .ins-surface-instrument__signal {
+    font-size: 12px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 6px;
+    margin: 0 0 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument > .surface-date-picker-pill {
+    min-height: 34px;
+    padding: 0 9px;
+    font-size: 11px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument .surface-search {
+    min-height: 34px;
+    padding: 0 9px;
+    border-radius: 9px;
+    font-size: 11.5px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument .experience-filter-bar {
+    gap: 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument .experience-filter-bar .segmented-btn {
+    min-height: 32px;
+    padding: 0 4px;
+    border-radius: 9px;
+    font-size: 11px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .ins-object-row {
+    min-height: 46px;
+    padding: 6px 6px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .ins-object-row__identity {
+    font-size: 12.5px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meeting-section {
+    gap: 4px;
+    margin-top: 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-detail__scroll {
+    padding: 8px 10px 10px;
+    scroll-padding-bottom: 12px;
+  }
+
+  /* ---------- Jobs and Travel: compact dark bar and controls, dense list ---------- */
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-instrument {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    margin: 0 0 4px;
+    padding: 5px 10px;
+    border-radius: 12px;
+    box-shadow: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-instrument__hero {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-instrument__identity {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-instrument__identity p,
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-instrument__identity > span {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-instrument__identity h1 {
+    margin: 0;
+    font-size: 16px;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-instrument__readout {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-instrument__readout > span {
+    max-width: none;
+    font-size: 8.5px;
+    letter-spacing: 0.08em;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-instrument__readout strong {
+    font-size: 13px;
+    letter-spacing: 0;
+    line-height: 1;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-instrument__readout small {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-instrument__lower {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-instrument__measures {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-instrument__action {
+    min-height: 34px;
+    padding: 0 10px;
+    border-radius: 9px;
+    font-size: 12px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .surface-controls--instrument {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 6px;
+    padding: 0;
+    border: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-controls .experience-filter-bar {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 4px;
+    width: auto;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-controls .segmented-btn {
+    min-height: 34px;
+    padding: 0 8px;
+    border-radius: 9px;
+    font-size: 11px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-controls__utility {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-controls__utility > *:first-child {
+    min-width: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-controls__utility .surface-date-picker-pill {
+    min-height: 34px;
+    padding: 0 9px;
+    font-size: 11px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-controls__utility .surface-search {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    min-height: 34px;
+    padding: 0 9px;
+    border-radius: 9px;
+    font-size: 11.5px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-stage {
+    margin-top: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-stage > header {
+    padding-bottom: 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .ins-object-row {
+    min-height: 52px;
+    padding: 7px 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .ins-object-row:hover {
+    padding-right: 8px;
+    padding-left: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .ins-surface-instrument {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    margin: 0 0 4px;
+    padding: 5px 10px;
+    border-radius: 12px;
+    box-shadow: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .ins-surface-instrument__hero {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .ins-surface-instrument__identity {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .ins-surface-instrument__eyebrow,
+  .experience-mobile-frame.is-phone-landscape .travel-shell .ins-surface-instrument__meta {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .ins-surface-instrument__identity h1 {
+    margin: 0;
+    font-size: 16px;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .ins-surface-instrument__readout {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .ins-surface-instrument__readout-label {
+    font-size: 8.5px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .ins-surface-instrument__signal {
+    font-size: 12px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .ins-surface-instrument__command {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .ins-surface-instrument__command-context {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .ins-surface-instrument__action {
+    min-height: 34px;
+    padding: 0 10px;
+    border-radius: 9px;
+    font-size: 12px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .surface-controls.surface-controls--instrument {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 6px;
+    padding: 0;
+    border: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .surface-controls.surface-controls--instrument > * {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .surface-controls.surface-controls--instrument .surface-date-picker-pill {
+    flex: 0 0 auto;
+    min-height: 34px;
+    padding: 0 9px;
+    font-size: 11px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .surface-controls.surface-controls--instrument .experience-filter-bar {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 4px;
+    width: auto;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .surface-controls.surface-controls--instrument .segmented-btn {
+    min-height: 34px;
+    padding: 0 8px;
+    border-radius: 9px;
+    font-size: 11px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .surface-controls.surface-controls--instrument .surface-search {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    min-height: 34px;
+    padding: 0 9px;
+    border-radius: 9px;
+    font-size: 11.5px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .trip-section {
+    gap: 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .trip-section-lede {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .travel-row > .ins-object-row {
+    min-height: 52px;
+    padding: 7px 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .travel-row__delete {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/*
+ * Phone landscape rework — density pass.
+ * Today keeps only one trip strip and one compact next-commitment line above
+ * the task list, so the list itself always shows several rows.
+ */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 600px), (min-aspect-ratio: 4/3) and (max-height: 520px) and (min-width: 600px) {
+  .experience-mobile-frame.is-phone-landscape .today-unified-scroll__header .today-redesign-mobile .ins-today-instrument {
+    min-height: 34px;
+    height: 34px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-unified-scroll__header .today-redesign-mobile .today-redesign-mobile__quick-actions button {
+    min-height: 34px;
+    height: 34px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-travel-regime {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-next-commitment {
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-height: 0;
+    margin: 1px 0 4px;
+    padding: 4px 8px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-next-commitment__label {
+    flex: 0 0 auto;
+    min-height: 16px;
+    padding: 0 5px;
+    font-size: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-next-commitment strong {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 11.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-next-commitment small {
+    flex: 0 0 auto;
+    font-size: 10px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-live-shell {
+    gap: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board {
+    gap: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__period {
+    padding: 2px 0 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__period-heading {
+    min-height: 0;
+    margin: 0;
+    padding: 2px 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__period-heading p {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__period-heading h2 {
+    font-size: 12px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__period-load {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__period:not([data-empty="true"]) .today-period-board__period-content {
+    margin-top: 0;
+    padding: 0 8px;
+    border-radius: 12px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__task-row,
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__task-line.is-next .today-period-board__task-row {
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    margin: 0;
+    padding: 5px 0;
+    border: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 68%, transparent);
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__task-line:last-child .today-period-board__task-row {
+    border-bottom: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__task-line.is-next .today-period-board__task-copy {
+    gap: 2px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__task-line.is-next .today-period-board__task-copy strong {
+    font-size: 12.5px;
+    font-weight: 720;
+    line-height: 1.25;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__next-lead,
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__next-chips {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__task-copy strong {
+    font-size: 12.5px;
+    line-height: 1.25;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__task-copy small {
+    display: block;
+    overflow: hidden;
+    font-size: 10px;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__next-flag {
+    margin-right: 4px;
+    padding: 1px 5px;
+    font-size: 8px;
+  }
+
+  /* Meetings rows use a long selector upstream; match it to compact them. */
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-workspace .meeting-section .meeting-list .ins-object-row {
+    min-height: 48px;
+    padding: 6px 6px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-workspace .meeting-section .meeting-list .ins-object-row:hover,
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-workspace .meeting-section .meeting-list .ins-object-row:focus-visible {
+    padding-right: 6px;
+    padding-left: 6px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meeting-section .meeting-list {
+    gap: 2px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .ins-object-row__top {
+    gap: 2px 6px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .ins-object-row__identity {
+    font-size: 12.5px;
+    line-height: 1.25;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .ins-object-row__glance {
+    font-size: 10px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .ins-object-row__context {
+    margin-top: 2px;
+    overflow: hidden;
+    font-size: 10.5px;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Task detail pane: keep the three actions on one compact row. */
+  .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail-action-pills {
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin: 0 -10px;
+    padding: 5px 10px;
+    bottom: -10px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail-action-pills .detail-pill {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 34px;
+    gap: 4px;
+    padding: 0 6px;
+    border-radius: 9px;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail-action-pills .detail-pill svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  /* The NEXT row already carries its next hint in the board's line below. */
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__next-after {
+    display: none;
+  }
+
+  /* Jobs rows: one clipped context line keeps two or three jobs in view. */
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .ins-object-row__identity {
+    font-size: 12.5px;
+    line-height: 1.2;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .ins-object-row__context {
+    margin-top: 2px;
+    overflow: hidden;
+    font-size: 10.5px;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .ins-object-row {
+    min-height: 48px;
+    padding: 6px 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .job-row__next {
+    display: none;
+  }
+
+  /* Meeting rows: title + time on one line, the rest lives in the detail pane. */
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .ins-object-row__context {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-workspace .meeting-section .meeting-list .job-row-gesture .ins-object-row {
+    min-height: 44px;
+    padding: 5px 6px;
+  }
+
+  /* Task detail pane: single-line toolbar so the title stays above the actions. */
+  .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail-toolbar {
+    position: sticky;
+    top: 0;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 2px 0 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail-toolbar-left {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail-toolbar-left .task-detail-context-line {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail-kicker,
+  .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail-badge {
+    flex: 0 0 auto;
+    padding: 1px 5px;
+    border-radius: 999px;
+    font-size: 9px;
+    line-height: 1.4;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail-toolbar .gear-btn {
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    min-height: 30px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail-insight-strip,
+  .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail-fit-note,
+  .experience-mobile-frame.is-phone-landscape .desk-pane-detail--landscape .desk-detail-progress {
+    display: none;
+  }
+}
+
+/*
+ * Phone landscape rework — pane fit and calendar density.
+ * The global travel banner sits in the workspace above each surface. Make the
+ * fixed-height surfaces flex columns so their panes end above the dock even
+ * while the banner is showing, and keep the calendar drawing visible.
+ */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 600px), (min-aspect-ratio: 4/3) and (max-height: 520px) and (min-width: 600px) {
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.calendar-shell),
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.meetings-shell) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.calendar-shell) > *,
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.meetings-shell) > * {
+    flex: 0 0 auto;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.calendar-shell) > .calendar-shell,
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.meetings-shell) > .meetings-shell {
+    flex: 1 1 0;
+    height: auto;
+    max-height: 100%;
+    min-height: 0;
+  }
+
+  /* Today: compact commitments so a scheduled meeting is one 44px row. */
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__commitment-entry {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__period-content .today-period-board__commitment-entry .today-period-board__commitment {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    margin: 0;
+    padding: 5px 0;
+    border: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 68%, transparent);
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__commitment-entry:last-child .today-period-board__commitment {
+    border-bottom: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__commitment strong {
+    font-size: 12.5px;
+    line-height: 1.25;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__commitment-kind {
+    margin-left: 4px;
+    padding: 0 4px;
+    font-size: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__commitment small {
+    display: block;
+    overflow: hidden;
+    font-size: 10px;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__commitment > span:first-child {
+    font-size: 9px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__commitment-edit {
+    flex: 0 0 auto;
+    min-height: 32px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+
+  /* Meetings: compact row height and a clear list scrollport. */
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .job-row-gesture .ins-object-row.meeting-row {
+    height: 44px;
+    min-height: 0;
+    padding: 5px 6px;
+  }
+
+  /* Calendar: the timeline drawing gets the height, not the rules around it. */
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-layers__note {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-layers {
+    padding: 0;
+    margin: 0 0 2px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-timeline .calendar-band {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-clash {
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    gap: 6px;
+    align-items: center;
+    margin-top: 2px;
+    padding: 4px 8px;
+    border-radius: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-clash__flag {
+    width: 16px;
+    height: 16px;
+    font-size: 9px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-clash__body {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-clash__title {
+    flex: 0 0 auto;
+    font-size: 8px;
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-clash__text {
+    margin: 0;
+    overflow: hidden;
+    font-size: 10.5px;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-clash__sub {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-clash__action {
+    min-height: 28px;
+    padding: 0 8px;
+    font-size: 9px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-day > header {
+    padding-bottom: 3px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-day h2 {
+    font-size: 14px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-read {
+    margin: 2px 0;
+    font-size: 10.5px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-fit {
+    margin: 0 0 4px;
+    font-size: 10px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-policy,
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-origin {
+    display: none;
+  }
+
+  /* Today commitment card: time column, then title over one clipped detail line. */
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__period-content .today-period-board__commitment-entry .today-period-board__commitment {
+    grid-template-columns: 42px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-content: center;
+    gap: 1px 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__commitment > span:first-child {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__commitment strong {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__commitment small {
+    grid-column: 2;
+    grid-row: 2;
+    min-width: 0;
+  }
+
+  /* Meetings list: one-line section header so two rows fit above the dock. */
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .meeting-section {
+    margin-top: 2px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .meeting-section-header {
+    margin-bottom: 2px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .meeting-section-lede {
+    display: none;
+  }
+
+  /* Calendar: compact all-day band and toolbar to give the day timeline height. */
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-toolbar .calendar-views__button,
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-toolbar .calendar-nav__step,
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-toolbar .calendar-nav__today {
+    min-height: 34px;
+    height: 34px;
+    padding-block: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-toolbar {
+    margin-bottom: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-allday {
+    grid-template-columns: 32px minmax(0, 1fr);
+    align-items: center;
+    gap: 4px;
+    padding: 2px 0 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-allday__label {
+    padding-top: 0;
+    font-size: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-allday__items {
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-allday__item {
+    padding: 1px 6px;
+    font-size: 9px;
+  }
+
+  /* Today: the top strip repeats the first row, so the list starts at the top. */
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-next-commitment {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__period-heading {
+    padding: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__period-heading h2 {
+    font-size: 11.5px;
+    line-height: 1.2;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__period-count {
+    padding: 0 6px;
+    font-size: 9.5px;
+  }
+
+  /* Calendar: all-day band is one quiet line; the drawing gets the rest. */
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-allday {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    padding: 2px 0 3px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-allday__label {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-allday__items {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-stage {
+    padding-bottom: 4px;
+  }
+}

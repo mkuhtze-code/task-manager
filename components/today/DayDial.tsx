@@ -1033,6 +1033,11 @@ export function DayDial({
   return createPortal(
     <div className="day-dial" role="presentation" onClick={onClose}>
       {card}
+      <div className="day-dial__rotate-hint" role="status">
+        <strong>Day dial is better upright</strong>
+        <span>Rotate your phone to portrait for the full day dial. In landscape, Today keeps a compact ring in its side pane.</span>
+        <button type="button" className="day-dial__btn" onClick={onClose}>Close</button>
+      </div>
     </div>,
     document.body,
   );

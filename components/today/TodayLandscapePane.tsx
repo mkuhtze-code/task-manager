@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { fmtMins } from '@/lib/timeFormat';
 import {
   fmtClock24,
@@ -22,11 +22,11 @@ export type TodayLandscapeGap = {
 
 /**
  * Right-hand working pane for Today in phone landscape.
- * When a task is selected, TaskDetailSheet portals into the slot above the
- * capture bar. When a free gap is selected on the ring, it shows what fits
- * and can be pulled in from here. When nothing is selected, the pane shows
- * what is next. Capture is always pinned to the bottom of this pane, never
- * over a row.
+ * The compact day ring sits at the top of this pane. When a task is selected,
+ * TaskDetailSheet portals into the slot and owns the pane. When a free gap is
+ * selected on the ring, it shows what fits and can be pulled in from here.
+ * When nothing is selected, the pane shows what is next. Capture lives in the
+ * dock, so the pane keeps its full height for content.
  */
 export default function TodayLandscapePane({
   hasSelection,
@@ -35,7 +35,7 @@ export default function TodayLandscapePane({
   onPullTaskIntoGap,
   next,
   taskCount,
-  onCapture,
+  ring,
 }: {
   hasSelection: boolean;
   taskSelected?: boolean;
@@ -43,7 +43,7 @@ export default function TodayLandscapePane({
   onPullTaskIntoGap?: (taskId: string, startMs: number) => Promise<boolean | void> | boolean | void;
   next: TodayLandscapeNext;
   taskCount: number;
-  onCapture: () => void;
+  ring?: ReactNode;
 }) {
   const [pullingId, setPullingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,6 +67,7 @@ export default function TodayLandscapePane({
   return (
     <aside className="today-landscape-pane" aria-label="Today side pane" data-testid="today-landscape-pane">
       <div className={`today-landscape-pane__body${hasSelection ? ' has-selection' : ''}`}>
+        {ring && !taskSelected ? <div className="today-landscape-ring">{ring}</div> : null}
         {!hasSelection ? (
           <div className="today-landscape-empty" data-testid="today-landscape-next">
             <p className="today-landscape-empty__eyebrow">Today · {taskCount ? `${taskCount} ${taskCount === 1 ? 'item' : 'items'}` : 'Open day'}</p>
@@ -127,11 +128,6 @@ export default function TodayLandscapePane({
           </section>
         ) : null}
         <div id="today-landscape-detail-slot" className="today-landscape-detail-slot" />
-      </div>
-      <div className="today-landscape-capture">
-        <button type="button" className="btn btn-primary today-landscape-capture__button" onClick={onCapture}>
-          <span aria-hidden="true">+</span> Capture
-        </button>
       </div>
     </aside>
   );

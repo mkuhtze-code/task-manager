@@ -161,6 +161,10 @@
   background: var(--steel);
 }
 
+.ins-system-dock__primary-label {
+  display: none;
+}
+
 .experience-primary-nav {
   display: none;
 }

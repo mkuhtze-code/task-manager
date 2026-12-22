@@ -3858,24 +3858,6 @@ export function TodayPage() {
 
       <div className="today-landscape-shell">
       <div className="today-landscape-main">
-      {isPhoneLandscape ? (
-        <div className="today-landscape-ring">
-          <DayDial
-            open
-            variant="inline"
-            data={dialData}
-            weekdayLabel={weekdayLabel}
-            dateOnlyLabel={dateOnlyLabel}
-            onOpenTask={selectTask}
-            onOpenSegment={openRingSegment}
-            onPullTaskIntoGap={pullTaskIntoGap}
-            onSelectGap={selectGapFromRing}
-            selectedGapId={selectedGap?.id ?? null}
-            onOpenMap={() => setMapOpen(true)}
-            onClose={() => {}}
-          />
-        </div>
-      ) : null}
       <TodayLiveShell
         landscape={isPhoneLandscape}
         waitingOn={waitingOn}
@@ -4023,7 +4005,22 @@ export function TodayPage() {
             landscapeNextRow.jobLabel,
           ].filter(Boolean).join(' · '),
         } : null}
-        onCapture={() => { setCaptureOrigin(null); setCaptureOpen(true); }}
+        ring={isPhoneLandscape ? (
+          <DayDial
+            open
+            variant="inline"
+            data={dialData}
+            weekdayLabel={weekdayLabel}
+            dateOnlyLabel={dateOnlyLabel}
+            onOpenTask={selectTask}
+            onOpenSegment={openRingSegment}
+            onPullTaskIntoGap={pullTaskIntoGap}
+            onSelectGap={selectGapFromRing}
+            selectedGapId={selectedGap?.id ?? null}
+            onOpenMap={() => setMapOpen(true)}
+            onClose={() => {}}
+          />
+        ) : undefined}
       />
       </div>
 
