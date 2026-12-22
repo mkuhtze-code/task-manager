@@ -33,15 +33,18 @@ describe('calendar wheel moves a whole week', () => {
     expect(page).toContain('WHEEL_STEP_THRESHOLD');
     expect(page).toContain('WHEEL_STEP_COOLDOWN_MS');
 
-    // The earlier contract stands: touch left/right is a day, up/down a week.
+    // Touch changes a day only on a clear horizontal swipe. Vertical drags scroll.
     expect(page).toContain('data-calendar-swipe="true"');
     expect(page).toContain('onCalendarTouchStart');
+    expect(page).toContain('onCalendarTouchMove');
     expect(page).toContain('onCalendarTouchEnd');
-    expect(page).toContain('resolveSwipe');
+    expect(page).toContain('beginSwipeLock');
+    expect(page).toContain('updateSwipeLock');
+    expect(page).toContain('finishCalendarSwipe');
     expect(page).toContain('addDays(anchor, 1)');
     expect(page).toContain('addDays(anchor, -1)');
-    expect(page).toContain('addDays(anchor, 7)');
-    expect(page).toContain('addDays(anchor, -7)');
+    expect(page).not.toContain('addDays(anchor, 7)');
+    expect(page).not.toContain('addDays(anchor, -7)');
 
     // Buttons stay available for the same moves.
     expect(page).toContain('aria-label={`Previous ${view}`}');

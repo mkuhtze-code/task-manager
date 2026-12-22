@@ -13,15 +13,18 @@ describe('gesture contract', () => {
     expect(chrome).toContain('Tabs in the dock change screens');
   });
 
-  it('calendar swipes left/right by a day and up/down by a week', () => {
+  it('calendar swipes left/right by a day and never changes the period on a vertical drag', () => {
     const page = read('app/calendar/page.tsx');
     expect(page).toContain('data-calendar-swipe="true"');
     expect(page).toContain('onCalendarTouchStart');
-    expect(page).toContain('resolveSwipe');
+    expect(page).toContain('onCalendarTouchMove');
+    expect(page).toContain('beginSwipeLock');
+    expect(page).toContain('updateSwipeLock');
+    expect(page).toContain('finishCalendarSwipe');
     expect(page).toContain('addDays(anchor, 1)');
     expect(page).toContain('addDays(anchor, -1)');
-    expect(page).toContain('addDays(anchor, 7)');
-    expect(page).toContain('addDays(anchor, -7)');
+    expect(page).not.toContain('addDays(anchor, 7)');
+    expect(page).not.toContain('addDays(anchor, -7)');
     // Non-gesture alternatives stay on screen.
     expect(page).toContain('calendar-day-rail');
     expect(page).toContain('aria-label={`Previous ${view}`}');

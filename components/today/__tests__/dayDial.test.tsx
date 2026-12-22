@@ -199,6 +199,40 @@ describe('DayDial ring control', () => {
     expect(screen.getAllByText('14:57').length).toBeGreaterThan(0);
   });
 
+  it('lets a vertical touch drag scroll the sheet instead of scrubbing the ring', () => {
+    renderDial();
+    setupSvgRect();
+    const ring = screen.getByTestId('day-dial-ring');
+    const svg = ring.closest('svg')!;
+    const touch = { pointerId: 2, pointerType: 'touch', button: 0 };
+    const start = ringPoint(0);
+
+    fireEvent.pointerDown(ring, { ...touch, ...start });
+    fireEvent.pointerMove(svg, { ...touch, clientX: start.clientX + 4, clientY: start.clientY + 40 });
+    fireEvent.pointerUp(svg, { ...touch, clientX: start.clientX + 4, clientY: start.clientY + 40 });
+
+    expect(screen.queryByRole('region', { name: 'Time preview' })).toBeNull();
+    expect(screen.getByTestId('day-dial').dataset.scrubbing).toBeUndefined();
+    expect(screen.getByRole('slider').getAttribute('aria-valuenow')).toBe('0');
+  });
+
+  it('still scrubs the ring on a clear horizontal touch drag', () => {
+    renderDial();
+    setupSvgRect();
+    const ring = screen.getByTestId('day-dial-ring');
+    const svg = ring.closest('svg')!;
+    const touch = { pointerId: 3, pointerType: 'touch', button: 0 };
+    const start = ringPoint(0);
+
+    fireEvent.pointerDown(ring, { ...touch, ...start });
+    fireEvent.pointerMove(svg, { ...touch, clientX: start.clientX + 100, clientY: start.clientY });
+    fireEvent.pointerMove(svg, { ...touch, clientX: start.clientX + 100, clientY: start.clientY - 10 });
+    fireEvent.pointerUp(svg, { ...touch, clientX: start.clientX + 100, clientY: start.clientY - 10 });
+
+    expect(screen.getByRole('region', { name: 'Time preview' })).toBeTruthy();
+    expect(screen.getByRole('slider').getAttribute('aria-valuenow')).not.toBe('0');
+  });
+
   it('opens a preview at the current time when the live handle is tapped', () => {
     renderDial();
     const handle = screen.getByRole('slider');

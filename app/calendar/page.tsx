@@ -58,7 +58,12 @@ import { useTeamsNav } from '@/components/teams/TeamNavProvider';
 import LayerBar from '@/components/calendar/LayerBar';
 import ClashStrip from '@/components/calendar/ClashStrip';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
-import { resolveSwipe } from '@/lib/gestures/swipe';
+import {
+  beginSwipeLock,
+  finishCalendarSwipe,
+  updateSwipeLock,
+  type SwipeLock,
+} from '@/lib/gestures/swipe';
 import { CaptureSheet } from '@/components/CaptureSheet';
 import type { CaptureCommitOverrides } from '@/lib/capture/commit';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
@@ -228,7 +233,7 @@ export default function CalendarPage() {
   const requestRef = useRef(0);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const movingRef = useRef(false);
-  const swipeRef = useRef<{ x: number; y: number } | null>(null);
+  const swipeRef = useRef<SwipeLock | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const anchorKeyRef = useRef(anchorKey);
   const wheelAccumRef = useRef(0);
@@ -398,7 +403,8 @@ export default function CalendarPage() {
   }, []);
 
   // One wheel step moves the full calendar a whole week, never one day.
-  // Touch swipes keep the shipped contract: left/right a day, up/down a week.
+  // Touch swipes change a day only on a clear horizontal swipe. A vertical
+  // or diagonal drag scrolls the page and never changes the period.
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
@@ -610,24 +616,31 @@ export default function CalendarPage() {
   }
 
   function onCalendarTouchStart(event: React.TouchEvent<HTMLDivElement>) {
-    if (event.touches.length !== 1) return;
+    if (event.touches.length !== 1) {
+      swipeRef.current = null;
+      return;
+    }
     const touch = event.touches[0];
-    swipeRef.current = { x: touch.clientX, y: touch.clientY };
+    swipeRef.current = beginSwipeLock(touch.clientX, touch.clientY);
+  }
+
+  function onCalendarTouchMove(event: React.TouchEvent<HTMLDivElement>) {
+    const lock = swipeRef.current;
+    if (!lock || event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    swipeRef.current = updateSwipeLock(lock, touch.clientX, touch.clientY);
   }
 
   function onCalendarTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
-    const start = swipeRef.current;
+    const lock = swipeRef.current;
     swipeRef.current = null;
-    if (!start) return;
+    if (!lock) return;
     const touch = event.changedTouches[0];
-    const direction = resolveSwipe(touch.clientX - start.x, touch.clientY - start.y, {
+    const direction = finishCalendarSwipe(lock, touch.clientX, touch.clientY, {
       minDistance: 52,
     });
-    if (!direction) return;
     if (direction === 'left') setAnchorKey(dateKey(addDays(anchor, 1)));
     else if (direction === 'right') setAnchorKey(dateKey(addDays(anchor, -1)));
-    else if (direction === 'up') setAnchorKey(dateKey(addDays(anchor, 7)));
-    else setAnchorKey(dateKey(addDays(anchor, -7)));
   }
 
   async function linkEventTrip(tripId: string | null): Promise<boolean> {
@@ -1182,6 +1195,7 @@ export default function CalendarPage() {
         className={`calendar-stage calendar-stage--${view}`}
         data-calendar-swipe="true"
         onTouchStart={onCalendarTouchStart}
+        onTouchMove={onCalendarTouchMove}
         onTouchEnd={onCalendarTouchEnd}
         onTouchCancel={() => {
           swipeRef.current = null;

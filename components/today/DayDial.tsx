@@ -39,6 +39,11 @@ import {
 } from '@/lib/today/dayDial';
 import { fmtMins } from '@/lib/timeFormat';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import {
+  SWIPE_LOCK_DISTANCE,
+  beginSwipeLock,
+  updateSwipeLock,
+} from '@/lib/gestures/swipe';
 import './DayDial.css';
 
 const SIZE = 280;
@@ -142,9 +147,11 @@ export function DayDial({
   const roomRef = useRef<HTMLButtonElement>(null);
   const dragRef = useRef<{
     pointerId: number;
+    pointerType: string;
     startX: number;
     startY: number;
     moved: boolean;
+    axis: 'horizontal' | 'vertical' | null;
     fromHandle: boolean;
   } | null>(null);
 
@@ -415,22 +422,56 @@ export function DayDial({
     }
     dragRef.current = {
       pointerId: event.pointerId,
+      pointerType: event.pointerType || 'mouse',
       startX: event.clientX,
       startY: event.clientY,
       moved: false,
+      axis: null,
       fromHandle,
     };
-    setScrubbing(true);
+    if ((event.pointerType || 'mouse') !== 'touch') setScrubbing(true);
+  }
+
+  function abortScrub() {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    setScrubbing(false);
+    if (!drag) return;
+    try {
+      svgRef.current?.releasePointerCapture(drag.pointerId);
+    } catch {
+      /* Capture may already be released. */
+    }
   }
 
   function handlePointerMove(event: ReactPointerEvent<SVGSVGElement>) {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
-    if (!drag.moved) {
+    if (!drag.axis) {
+      const touch = drag.pointerType === 'touch';
       const distance = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
-      if (distance >= 4) drag.moved = true;
+      if (touch) {
+        if (distance < SWIPE_LOCK_DISTANCE) return;
+        const lock = updateSwipeLock(
+          beginSwipeLock(drag.startX, drag.startY),
+          event.clientX,
+          event.clientY,
+        );
+        drag.axis = lock.axis;
+        if (drag.axis !== 'horizontal') {
+          // A vertical drag scrolls the sheet. Do not scrub the ring.
+          abortScrub();
+          return;
+        }
+        drag.moved = true;
+        setScrubbing(true);
+      } else {
+        if (distance < 4) return;
+        drag.axis = 'horizontal';
+        drag.moved = true;
+      }
     }
-    if (!drag.moved) return;
+    if (!drag.moved || drag.axis !== 'horizontal') return;
     setPreviewForUser(previewFromPointer(event.clientX, event.clientY, true));
   }
 

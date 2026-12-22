@@ -267,7 +267,7 @@
   stroke: transparent;
   stroke-width: 44;
   pointer-events: stroke;
-  touch-action: none;
+  touch-action: pan-y;
   cursor: grab;
 }
 
@@ -333,7 +333,7 @@
   box-shadow: 0 0 0 4px var(--dial-handle-halo);
   color: var(--dial-ink);
   cursor: grab;
-  touch-action: none;
+  touch-action: pan-y;
   transform: translate(-50%, -50%);
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
