@@ -4,12 +4,23 @@ export const GOOGLE_CALENDAR_STATE_COOKIE = 'dokkit_google_calendar_state';
 export const GOOGLE_CALENDAR_USER_COOKIE = 'dokkit_google_calendar_user';
 export const GOOGLE_CALENDAR_VERIFIER_COOKIE = 'dokkit_google_calendar_verifier';
 export const GOOGLE_CALENDAR_COOKIE_PATH = '/app/api/auth/google-calendar';
+export const GOOGLE_CALENDAR_CALENDARLIST_READONLY_SCOPE = 'https://www.googleapis.com/auth/calendar.calendarlist.readonly';
+export const GOOGLE_CALENDAR_EVENTS_READONLY_SCOPE = 'https://www.googleapis.com/auth/calendar.events.readonly';
 export const GOOGLE_CALENDAR_SCOPES = [
   'openid',
   'email',
-  'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
-  'https://www.googleapis.com/auth/calendar.events',
+  GOOGLE_CALENDAR_CALENDARLIST_READONLY_SCOPE,
+  GOOGLE_CALENDAR_EVENTS_READONLY_SCOPE,
 ];
+
+// A Google connection must carry both read-only Calendar scopes. Grants made
+// with the old calendar.events write scope (or no Calendar scope) must be
+// reconnected so Google issues the narrower grant.
+export function hasGoogleCalendarReadOnlyScopes(scopes: string | null | undefined): boolean {
+  const list = String(scopes || '').split(/\s+/).filter(Boolean);
+  return list.includes(GOOGLE_CALENDAR_CALENDARLIST_READONLY_SCOPE)
+    && list.includes(GOOGLE_CALENDAR_EVENTS_READONLY_SCOPE);
+}
 
 export function googleCalendarRedirectUri(origin: string): string {
   const pinned = (process.env.GOOGLE_CALENDAR_REDIRECT_URI || '').trim();

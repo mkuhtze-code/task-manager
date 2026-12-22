@@ -6,10 +6,9 @@ import { JOB_ASHWORTH, JOB_BRAMBLE } from './fixtures/data';
 /**
  * Batch 6 — Meetings audit.
  *
- * Covers the Meetings list, detail More sheets, the calendar panel under
- * Connections & files, the Calendar connections UI that touches meetings, and
- * the export review dialog at 360 × 800, 360 × 640 and 1440 × 900 in light and
- * dark.
+ * Covers the Meetings list, detail More sheets, the Calendar connections UI
+ * that touches meetings, and the export review dialog at 360 × 800, 360 × 640
+ * and 1440 × 900 in light and dark.
  */
 
 const DETAIL_ID = 'm2000000-0000-4000-8000-000000000001';
@@ -204,7 +203,7 @@ async function audit(page: Page) {
       .filter((el) => el.tagName === 'BUTTON')
       .filter((el) => {
         const s = window.getComputedStyle(el);
-        if (el.matches('.btn-text, .meeting-export-history-toggle, .export-save-files, .desk-meetings-register__filters button, .desk-meetings-register__date > button, .desk-meeting-navigator__sections button, .desk-meeting-inspector__tabs button, .commitment-more-row, .commitment-outcome-row, .calendar-connections__toggle, .export-select-row, .export-chip, .segmented-btn, .meeting-calendar-panel__row select')) return false;
+        if (el.matches('.btn-text, .meeting-export-history-toggle, .export-save-files, .desk-meetings-register__filters button, .desk-meetings-register__date > button, .desk-meeting-navigator__sections button, .desk-meeting-inspector__tabs button, .commitment-more-row, .commitment-outcome-row, .calendar-connections__toggle, .export-select-row, .export-chip, .segmented-btn')) return false;
         const hasBorder = (s.borderTopStyle !== 'none' && parseFloat(s.borderTopWidth) >= 1) || (s.borderRightStyle !== 'none' && parseFloat(s.borderRightWidth) >= 1) || (s.borderBottomStyle !== 'none' && parseFloat(s.borderBottomWidth) >= 1) || (s.borderLeftStyle !== 'none' && parseFloat(s.borderLeftWidth) >= 1);
         return !hasBorder && s.backgroundColor === 'rgba(0, 0, 0, 0)';
       })
@@ -382,7 +381,7 @@ test('list empty and error states fit and offer recovery', async ({ page }) => {
 });
 
 /* ------------------------------------------------------------------ */
-/* Detail More sheets and calendar panel                              */
+/* Detail More sheets                                                 */
 /* ------------------------------------------------------------------ */
 
 for (const theme of ['light', 'dark'] as const) {
@@ -417,132 +416,6 @@ test('detail appointment People row and desktop inspector More audit', async ({ 
   await expect(page.locator('#commitment-inspector-panel')).toContainText('Connections & files');
   await expectAuditRules(page, 'Desktop inspector More');
   await focusAudit(page, 'Desktop inspector More');
-});
-
-async function stubCalendarPanel(page: Page, state: {
-  calendars?: Array<{ id: string; name: string; is_default: boolean }>;
-  link?: { provider_event_id?: string; provider_calendar_id: string; link_state: string; last_pushed_hash: string } | null;
-  pendingReview?: { id: string; state: string; kind: string; remote_snapshot: { title: string; start: string; end: string; status: string } } | null;
-  failLoad?: boolean;
-  failPush?: boolean;
-}) {
-  let link = state.link ?? null;
-  let pendingReview = state.pendingReview ?? null;
-  await page.route('**/api/calendar/meetings/*', async (route) => {
-    const req = route.request();
-    if (req.method() === 'GET') {
-      if (state.failLoad) {
-        return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Could not load calendar status.' }) });
-      }
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          calendars: state.calendars ?? [{ id: 'cal-work', name: 'Work', is_default: true }],
-          link,
-          pendingReview,
-        }),
-      });
-    }
-    if (state.failPush) {
-      return route.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: 'Google Calendar did not answer. Try again.' }) });
-    }
-    const body = req.postDataJSON?.() as { action?: string } | undefined;
-    if (body?.action === 'push') {
-      link = { provider_event_id: 'evt-1', provider_calendar_id: 'cal-work', link_state: 'linked', last_pushed_hash: 'hash-1' };
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, status: 'linked', message: 'Sent to Google Calendar. Later Dokkit edits stay local until you choose Update Google.' }) });
-    }
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, status: 'updated', message: 'Google Calendar updated.' }) });
-  });
-  await page.route('**/api/calendar/reviews', async (route) => {
-    if (route.request().method() === 'POST') {
-      pendingReview = null;
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, status: 'applied' }) });
-    }
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ reviews: [] }) });
-  });
-}
-
-test('calendar panel: no calendars, preview and send, linked update, review and error', async ({ page }) => {
-  // No calendars.
-  await openDetail(page, CALL_MEETING, {
-    width: 360,
-    height: 800,
-    theme: 'light',
-    beforeGoto: async (target) => stubCalendarPanel(target, { calendars: [] }),
-  });
-  let dialog = await openMoreRow(page, 'Connections & files');
-  await expect(dialog).toContainText('Connect Google Calendar in Settings → Connections first.');
-  await expectAuditRules(page, 'Calendar panel no calendars');
-  await closeDialog(page);
-
-  // Preview and send, then linked state and update.
-  await openDetail(page, CALL_MEETING, {
-    width: 360,
-    height: 800,
-    theme: 'light',
-    beforeGoto: async (target) => stubCalendarPanel(target, {}),
-  });
-  dialog = await openMoreRow(page, 'Connections & files');
-  await expect(dialog.getByLabel('Google calendar')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Preview and send' }).click();
-  await expect(dialog.getByRole('group', { name: 'Confirm calendar change' })).toContainText('Send this meeting to Google');
-  await expectAuditRules(page, 'Calendar panel preview');
-  await dialog.getByRole('button', { name: 'Confirm' }).click();
-  await expect(dialog.locator('.meeting-calendar-panel').getByRole('status')).toContainText('Sent to Google Calendar.');
-  await expect(dialog.getByRole('button', { name: 'Preview and update Google' })).toBeVisible();
-  await expectAuditRules(page, 'Calendar panel linked');
-  await dialog.getByRole('button', { name: 'Preview and update Google' }).click();
-  await expect(dialog.getByRole('group', { name: 'Confirm calendar change' })).toContainText('Update the Google event');
-  await dialog.getByRole('button', { name: 'Confirm' }).click();
-  await expect(dialog.locator('.meeting-calendar-panel').getByRole('status')).toContainText('Google Calendar updated.');
-  await closeDialog(page);
-
-  // Pending review with confirm.
-  await openDetail(page, CALL_MEETING, {
-    width: 360,
-    height: 800,
-    theme: 'dark',
-    beforeGoto: async (target) => stubCalendarPanel(target, {
-      link: { provider_event_id: 'evt-1', provider_calendar_id: 'cal-work', link_state: 'linked', last_pushed_hash: 'hash-1' },
-      pendingReview: { id: 'rev-1', state: 'pending', kind: 'remote_changed', remote_snapshot: { title: 'Supplier call — moved', start: '2026-03-02T11:00:00.000Z', end: '2026-03-02T11:30:00.000Z', status: 'confirmed' } },
-    }),
-  });
-  dialog = await openMoreRow(page, 'Connections & files');
-  await expect(dialog.getByRole('group', { name: 'Google change review' })).toContainText('Google changed this event');
-  await expectAuditRules(page, 'Calendar panel review');
-  page.once('dialog', (prompt) => void prompt.dismiss());
-  await dialog.getByRole('button', { name: 'Use Google version' }).click();
-  await expect(dialog.getByRole('group', { name: 'Google change review' })).toBeVisible();
-  page.once('dialog', (prompt) => void prompt.accept());
-  await dialog.getByRole('button', { name: 'Keep Dokkit' }).click();
-  await expect(dialog.locator('.meeting-calendar-panel').getByRole('status')).toContainText('Google updated to match Dokkit.');
-  await closeDialog(page);
-
-  // Load error must be visible, not silent.
-  await openDetail(page, CALL_MEETING, {
-    width: 360,
-    height: 800,
-    theme: 'light',
-    beforeGoto: async (target) => stubCalendarPanel(target, { failLoad: true }),
-  });
-  dialog = await openMoreRow(page, 'Connections & files');
-  await expect(dialog.getByRole('alert')).toContainText('Could not load calendar status.');
-  await expectAuditRules(page, 'Calendar panel load error');
-  await closeDialog(page);
-
-  // Push error.
-  await openDetail(page, CALL_MEETING, {
-    width: 360,
-    height: 800,
-    theme: 'light',
-    beforeGoto: async (target) => stubCalendarPanel(target, { failPush: true }),
-  });
-  dialog = await openMoreRow(page, 'Connections & files');
-  await dialog.getByRole('button', { name: 'Preview and send' }).click();
-  await dialog.getByRole('button', { name: 'Confirm' }).click();
-  await expect(dialog.getByRole('alert')).toContainText('Google Calendar did not answer.');
-  await expectAuditRules(page, 'Calendar panel push error');
 });
 
 /* ------------------------------------------------------------------ */
@@ -655,25 +528,7 @@ function connectionsBackend() {
       { id: 'cal-family', provider_calendar_id: 'family', name: 'Family', is_default: false, selected: false },
     ],
   };
-  const reviews = [
-    {
-      id: 'rev-1',
-      meeting_id: DETAIL_ID,
-      kind: 'remote_changed',
-      state: 'pending',
-      local_snapshot: { text: 'Supplier call — oak worktops', start_time: '2026-03-02T09:30:00.000Z', location_text: null },
-      remote_snapshot: { title: 'Supplier call — moved', start: '2026-03-02T11:00:00.000Z', end: '2026-03-02T11:30:00.000Z', location: null, status: 'confirmed' },
-    },
-    {
-      id: 'rev-2',
-      meeting_id: DETAIL_ID,
-      kind: 'remote_changed',
-      state: 'applied',
-      local_snapshot: { text: 'Dentist check-up', start_time: '2026-03-02T09:30:00.000Z', location_text: null },
-      remote_snapshot: { title: 'Dentist check-up', start: '2026-03-02T09:30:00.000Z', end: '2026-03-02T10:00:00.000Z', location: null, status: 'confirmed' },
-    },
-  ];
-  return { connection, reviews };
+  return { connection };
 }
 
 async function stubConnections(page: Page, backend = connectionsBackend(), options: { failLoad?: boolean } = {}) {
@@ -696,12 +551,6 @@ async function stubConnections(page: Page, backend = connectionsBackend(), optio
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, message: 'Calendar disconnected.' }) });
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, syncStatus: 'ok', synced: 1 }) });
-  });
-  await page.route(/\/api\/calendar\/reviews(\?.*)?$/, async (route: Route) => {
-    if (route.request().method() === 'POST') {
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, status: 'applied' }) });
-    }
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ reviews: backend.reviews }) });
   });
   await page.route(/\/api\/calendar\/calendars(\?.*)?$/, async (route: Route) => {
     if (route.request().method() === 'POST') {
@@ -738,7 +587,7 @@ for (const theme of ['light', 'dark'] as const) {
       await openConnections(page, { width: viewport.width, height: viewport.height, theme });
       const section = page.locator('#calendar');
       await expect(section).toContainText('Google Calendar');
-      await expect(section).toContainText('Changes to review');
+      await expect(section).toContainText('Google Calendar stays read-only.');
       await expectAuditRules(page, `Calendar connections ${viewport.name} ${theme}`);
       await focusAudit(page, `Calendar connections ${viewport.name} ${theme}`);
       await section.scrollIntoViewIfNeeded();
@@ -771,13 +620,26 @@ test('calendar connections: toggles, feed validation, confirmations and error', 
   await section.getByRole('button', { name: 'Disconnect' }).click();
   await expect(section.getByRole('status')).toContainText('Calendar disconnected.');
 
-  page.once('dialog', (prompt) => void prompt.accept());
-  await section.getByRole('button', { name: 'Use Google version' }).click();
-  await expect(section.getByRole('status')).toContainText('Google version applied to the Dokkit meeting.');
-
   await openConnections(page, { width: 360, height: 640, theme: 'dark', failLoad: true });
   await expect(page.locator('#calendar').getByRole('alert')).toContainText('Could not load calendar connections.');
   await expectAuditRules(page, 'Calendar connections error');
+});
+
+test('calendar connections: an old wider-scope Google grant asks for reconnect', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await stubBackend(page, { meetings: LIST_MEETINGS, calendar_events: CALENDAR_EVENTS });
+  const backend = connectionsBackend();
+  (backend.connection as Record<string, unknown>).needs_reconnect = true;
+  (backend.connection as Record<string, unknown>).reconnect_reason = 'missing_readonly_scope';
+  await stubConnections(page, backend);
+  await preparePage(page, 'light');
+  await gotoSurface(page, '/app/connections');
+  const section = page.locator('#calendar');
+  await expect(section).toBeVisible({ timeout: 20_000 });
+  await expect(section.getByRole('status')).toContainText('Reconnect needed to grant read-only Google Calendar access.');
+  await expect(section.getByRole('button', { name: 'Reconnect Google Calendar' })).toBeVisible();
+  await expect(section).not.toContainText('Send chosen Dokkit meetings');
+  await expectAuditRules(page, 'Calendar connections reconnect');
 });
 
 /* ------------------------------------------------------------------ */

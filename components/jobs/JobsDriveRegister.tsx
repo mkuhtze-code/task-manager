@@ -10,21 +10,17 @@ type Connection = { id: string; connected_email: string | null; connection_statu
 type Root = { id: string; name: string; connection_id: string; folder_id: string; location_kind: string };
 type DriveLink = { id: string; job_id: string; drive_folder_id: string; folder_name: string };
 type DriveItem = { id: string; name: string; mimeType: string; modifiedTime: string | null };
-type Crumb = { id: string; name: string };
 type FolderState = { loading: boolean; error: string; items: DriveItem[] };
 
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
-
-function rootCrumb(root: Root): Crumb {
-  return { id: root.folder_id || root.id, name: root.name };
-}
+const EMPTY_LISTING_MESSAGE = 'Pick that folder in the picker to add it as a root.';
 
 /**
- * Live Google Drive on the Jobs portfolio.
- * Jobs are the Dokkit record; Drive folders are the working files. This
- * register shows saved roots, lets the user walk folders at any depth, and
- * lets the user create a Job from a Drive folder that Dokkit does not know
- * about yet.
+ * Google Drive on the Jobs portfolio.
+ * Dokkit uses the narrow drive.file scope and connects folders the user picks
+ * in Google Picker at any depth. This register shows saved roots and their
+ * direct folders. It does not walk into nested folders, because Drive does not
+ * let Dokkit list a parent folder's children under drive.file.
  */
 export default function JobsDriveRegister() {
   const router = useRouter();
@@ -33,7 +29,6 @@ export default function JobsDriveRegister() {
   const [links, setLinks] = useState<DriveLink[]>([]);
   const [jobNames, setJobNames] = useState<Record<string, string>>({});
   const [openRoot, setOpenRoot] = useState('');
-  const [trails, setTrails] = useState<Record<string, Crumb[]>>({});
   const [folders, setFolders] = useState<Record<string, FolderState>>({});
   const foldersRef = useRef<Record<string, FolderState>>({});
   const [loading, setLoading] = useState(true);
@@ -75,38 +70,35 @@ export default function JobsDriveRegister() {
 
   useEffect(() => { void load(); }, [load]);
 
-  const updateFolder = useCallback((folderId: string, next: FolderState) => {
-    foldersRef.current = { ...foldersRef.current, [folderId]: next };
+  const updateFolder = useCallback((rootId: string, next: FolderState) => {
+    foldersRef.current = { ...foldersRef.current, [rootId]: next };
     setFolders(foldersRef.current);
   }, []);
 
-  // The root is read by rootId. Every deeper folder is read by its Drive
-  // folder ID, so browsing has no depth limit.
-  const loadFolder = useCallback(async (root: Root, crumb: Crumb, isRoot = false, force = false) => {
-    const cached = foldersRef.current[crumb.id];
+  // The Jobs list reads direct folders from the saved root only. It never
+  // walks into a child folder; deep folders are connected by picking them.
+  const loadFolder = useCallback(async (root: Root, force = false) => {
+    const cached = foldersRef.current[root.id];
     if (!force && cached && !cached.error) return;
-    updateFolder(crumb.id, { loading: true, error: '', items: cached?.items ?? [] });
+    updateFolder(root.id, { loading: true, error: '', items: cached?.items ?? [] });
     const headers = await authHeaders();
     if (!headers) {
-      updateFolder(crumb.id, { loading: false, error: 'Sign in again to read this folder.', items: [] });
+      updateFolder(root.id, { loading: false, error: 'Sign in again to read this folder.', items: [] });
       return;
     }
     try {
-      const body = isRoot
-        ? { rootId: root.id, connectionId: root.connection_id }
-        : { folderId: crumb.id, connectionId: root.connection_id };
       const response = await fetch(apiUrl('/api/drive/browse'), {
-        method: 'POST', headers, body: JSON.stringify(body),
+        method: 'POST', headers, body: JSON.stringify({ rootId: root.id, connectionId: root.connection_id }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'This folder could not be read.');
-      updateFolder(crumb.id, {
+      updateFolder(root.id, {
         loading: false,
         error: '',
         items: ((data.items || []) as DriveItem[]).filter((item) => item.mimeType === FOLDER_MIME),
       });
     } catch (cause) {
-      updateFolder(crumb.id, {
+      updateFolder(root.id, {
         loading: false,
         error: cause instanceof Error ? cause.message : 'This folder could not be read.',
         items: [],
@@ -117,33 +109,12 @@ export default function JobsDriveRegister() {
   function toggleRoot(root: Root) {
     if (openRoot === root.id) { setOpenRoot(''); return; }
     setOpenRoot(root.id);
-    const crumb = rootCrumb(root);
-    setTrails((current) => current[root.id] ? current : { ...current, [root.id]: [crumb] });
-    void loadFolder(root, crumb, true);
-  }
-
-  function openFolder(root: Root, trail: Crumb[], folder: DriveItem) {
-    const next = [...trail, { id: folder.id, name: folder.name }];
-    setTrails((current) => ({ ...current, [root.id]: next }));
-    void loadFolder(root, next[next.length - 1]);
-  }
-
-  function jumpTo(root: Root, trail: Crumb[], index: number) {
-    const next = trail.slice(0, index + 1);
-    setTrails((current) => ({ ...current, [root.id]: next }));
-    const crumb = next[next.length - 1];
-    void loadFolder(root, crumb, index === 0);
-  }
-
-  function goUp(root: Root, trail: Crumb[]) {
-    if (trail.length < 2) return;
-    jumpTo(root, trail, trail.length - 2);
+    void loadFolder(root);
   }
 
   function refresh() {
     foldersRef.current = {};
     setFolders({});
-    setTrails({});
     setOpenRoot('');
     void load();
   }
@@ -246,16 +217,13 @@ export default function JobsDriveRegister() {
 
       {!loading && (connected.length || reconnectConnections.length) && !roots.length ? (
         <p className="jobs-drive__muted">
-          No Drive root is saved yet. <Link href="/connections#prefs-drive">Choose a root folder</Link>
+          No Drive root is saved yet. Pick a folder in the Google picker in <Link href="/connections#prefs-drive">Connections</Link>.
         </p>
       ) : null}
 
       {roots.map((root) => {
         const isOpen = openRoot === root.id;
-        const trail = trails[root.id] || [rootCrumb(root)];
-        const current = trail[trail.length - 1];
-        const state = folders[current.id];
-        const atRoot = trail.length === 1;
+        const state = folders[root.id];
         return (
           <div className="jobs-drive__root" key={root.id}>
             <button type="button" className="jobs-drive__root-button" aria-expanded={isOpen} onClick={() => toggleRoot(root)}>
@@ -268,45 +236,29 @@ export default function JobsDriveRegister() {
             {isOpen ? (
               <div className="jobs-drive__folders">
                 <div className="jobs-drive__path">
-                  {!atRoot ? (
-                    <button type="button" className="jobs-drive__action jobs-drive__up" onClick={() => goUp(root, trail)}>
-                      <span aria-hidden="true">←</span> Up
-                    </button>
-                  ) : null}
-                  <nav className="jobs-drive__crumbs" aria-label={'Folder path in ' + root.name}>
-                    {trail.map((crumb, index) => {
-                      const last = index === trail.length - 1;
-                      return last ? (
-                        <span key={crumb.id} className="jobs-drive__crumb is-current" aria-current="true">{crumb.name}</span>
-                      ) : (
-                        <span key={crumb.id} className="jobs-drive__crumb-wrap">
-                          <button type="button" className="jobs-drive__action jobs-drive__crumb" onClick={() => jumpTo(root, trail, index)}>{crumb.name}</button>
-                          <span aria-hidden="true">/</span>
-                        </span>
-                      );
-                    })}
-                  </nav>
+                  <span className="jobs-drive__crumb is-current" aria-current="true">{root.name}</span>
+                  <a
+                    className="jobs-drive__action"
+                    href={'https://drive.google.com/drive/folders/' + encodeURIComponent(root.folder_id || root.id)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open in Drive ↗
+                  </a>
                 </div>
                 {state?.loading ? <p className="jobs-drive__muted">Reading folders…</p> : null}
                 {state?.error ? <p className="jobs-drive__error" role="alert">{state.error}</p> : null}
                 {state && !state.loading && !state.error && !state.items.length ? (
-                  <p className="jobs-drive__muted">{atRoot ? 'No subfolders in this root.' : 'No subfolders in this folder.'}</p>
+                  <p className="jobs-drive__muted">{EMPTY_LISTING_MESSAGE}</p>
                 ) : null}
                 {state?.items.map((folder) => {
                   const link = linkedByFolder.get(folder.id);
                   return (
                     <div className="jobs-drive__folder" key={folder.id}>
-                      <button
-                        type="button"
-                        className="jobs-drive__action jobs-drive__folder-open"
-                        aria-label={'Open folder ' + folder.name}
-                        onClick={() => openFolder(root, trail, folder)}
-                      >
-                        <span className="jobs-drive__folder-copy">
-                          <strong>{folder.name}</strong>
-                          <small>{link ? 'Linked to ' + (jobNames[link.job_id] || 'a Job') : 'Not linked to a Job'}</small>
-                        </span>
-                      </button>
+                      <span className="jobs-drive__folder-copy">
+                        <strong>{folder.name}</strong>
+                        <small>{link ? 'Linked to ' + (jobNames[link.job_id] || 'a Job') : 'Not linked to a Job'}</small>
+                      </span>
                       <span className="jobs-drive__folder-actions">
                         <a
                           className="jobs-drive__icon"

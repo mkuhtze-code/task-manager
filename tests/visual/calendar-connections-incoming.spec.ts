@@ -310,10 +310,6 @@ async function installFixtures(page: Page) {
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, syncStatus: 'ok', synced: 0 }) });
   });
 
-  await page.route('**/api/calendar/reviews**', async (route) => {
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ reviews: [] }) });
-  });
-
   await page.route('**/api/meetings/**', async (route) => {
     const req = route.request();
     if (req.method() === 'PATCH') {
@@ -504,6 +500,8 @@ async function audit(page: Page) {
       .filter((el) => {
         if (el.closest('.calendar-week__scroll')) return false;
         if (el.closest('.incoming-page__attachment-text')) return false;
+        // Month chips truncate their title with ellipsis on purpose; the chip keeps the full title in its aria-label.
+        if (el.matches('.calendar-month__chip-title') && el.closest('.calendar-month__chip')?.getAttribute('aria-label')) return false;
         const style = window.getComputedStyle(el);
         const hiddenX = ['hidden', 'clip', 'auto', 'scroll'].includes(style.overflowX);
         return hiddenX && el.scrollWidth > el.clientWidth + 1 && el.textContent?.trim();

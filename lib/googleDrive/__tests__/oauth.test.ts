@@ -17,9 +17,9 @@ describe('Google Drive OAuth', () => {
   Date.now = () => 1_601_000;
   expect(verifyGoogleDriveState(cookie, state)).toBe(false);
  });
- it('requests the full Drive scope once so folder trees can be read and Job folders created', () => {
-  expect(GOOGLE_DRIVE_SCOPES).toContain('https://www.googleapis.com/auth/drive');
-  expect(GOOGLE_DRIVE_SCOPES).not.toContain('https://www.googleapis.com/auth/drive.file');
+ it('requests only the narrow drive.file scope so folders are picked, not browsed', () => {
+  expect(GOOGLE_DRIVE_SCOPES).toEqual(['openid', 'email', 'https://www.googleapis.com/auth/drive.file']);
+  expect(GOOGLE_DRIVE_SCOPES).not.toContain('https://www.googleapis.com/auth/drive');
   expect(GOOGLE_DRIVE_SCOPES).not.toContain('https://www.googleapis.com/auth/drive.readonly');
  });
  it('uses the app-prefixed callback route', () => {

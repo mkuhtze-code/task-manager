@@ -32,7 +32,7 @@ const FOLDER = 'application/vnd.google-apps.folder';
 const HEALTHY_CONNECTION = {
   id: 'conn-1',
   connection_status: 'connected',
-  scopes: 'openid email https://www.googleapis.com/auth/drive',
+  scopes: 'openid email https://www.googleapis.com/auth/drive.file',
   expires_at: '2099-01-01T00:00:00.000Z',
   refresh_token: 'encrypted-refresh-secret',
 };

@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { authedFetch, authedGet, apiUrl } from '@/lib/authedFetch';
-import AutoSaveStatus from '@/components/AutoSaveStatus';
 
 type CalendarItem = {
   id: string;
@@ -19,14 +18,8 @@ type Connection = {
   connected_email: string | null;
   sync: { state: string; label: string; detail: string | null; canRetry: boolean };
   calendars: CalendarItem[];
-};
-type Review = {
-  id: string;
-  meeting_id: string;
-  kind: string;
-  state: string;
-  local_snapshot: { text: string; start_time: string; location_text: string | null };
-  remote_snapshot: { title: string; start: string; end: string; location: string | null; status: string };
+  needs_reconnect?: boolean;
+  reconnect_reason?: string | null;
 };
 
 function providerName(connection: Connection): string {
@@ -36,16 +29,8 @@ function providerName(connection: Connection): string {
   return connection.provider;
 }
 
-function when(value: string | null | undefined): string {
-  if (!value) return 'a time that is not recorded';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'a time that is not recorded';
-  return date.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-}
-
 export default function CalendarConnections() {
   const [connections, setConnections] = useState<Connection[]>([]);
-  const [reviews, setReviews] = useState<Review[]>([]);
   const [google, setGoogle] = useState<{ configured: boolean; redirectUri: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
@@ -53,7 +38,6 @@ export default function CalendarConnections() {
   const [error, setError] = useState('');
   const [feedLabel, setFeedLabel] = useState('');
   const [feedUrl, setFeedUrl] = useState('');
-  const [toggleSaved, setToggleSaved] = useState(false);
 
   const load = useCallback(async (syncFirst = false) => {
     setLoading(true);
@@ -63,12 +47,10 @@ export default function CalendarConnections() {
         const syncResult = await authedFetch('/api/calendar/connections', { force: true });
         if (!syncResult?.ok) syncError = syncResult?.error || 'Calendar sync did not complete. Your connection is saved; try again shortly.';
       }
-      const result = await authedGet<{ connections?: Connection[]; reviews?: Review[]; google?: { configured: boolean; redirectUri: string }; error?: string }>('/api/calendar/connections');
+      const result = await authedGet<{ connections?: Connection[]; google?: { configured: boolean; redirectUri: string }; error?: string }>('/api/calendar/connections');
       if (!result.ok) throw new Error(result.data.error || 'Could not load calendar connections.');
       setConnections(result.data.connections || []);
       setGoogle(result.data.google || null);
-      const reviewResult = await authedGet<{ reviews?: Review[] }>('/api/calendar/reviews');
-      setReviews(reviewResult.ok ? (reviewResult.data.reviews || []) : []);
       if (syncError) setError(syncError);
       else if (syncFirst) setMessage('Calendars synced. Selected commitments are included in Today.');
     } catch (cause) {
@@ -163,12 +145,12 @@ export default function CalendarConnections() {
   async function toggleCalendar(calendar: CalendarItem) {
     setBusy(calendar.id);
     setError('');
-    setToggleSaved(false);
+    setMessage('');
     try {
       const payload = await authedFetch('/api/calendar/calendars', { calendarId: calendar.id, selected: !calendar.selected });
       if (!payload?.ok) throw new Error(payload?.error || 'Could not update this calendar.');
       if (payload.syncStatus === 'error') setError(payload.syncError || 'Choice saved, but the follow-up sync failed.');
-      else setToggleSaved(true);
+      else setMessage('Calendar selection saved and synced.');
       await load(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not update this calendar.');
@@ -177,38 +159,17 @@ export default function CalendarConnections() {
     }
   }
 
-  async function reviewAction(review: Review, action: 'use_google' | 'keep_dokkit' | 'undo') {
-    const prompt = action === 'use_google'
-      ? 'Use the Google change in Dokkit? You can undo it if the meeting is not edited again.'
-      : action === 'keep_dokkit'
-        ? 'Keep Dokkit and update the Google event to match it?'
-        : 'Undo the change applied from Google and restore the earlier Dokkit meeting?';
-    if (!window.confirm(prompt)) return;
-    setBusy(review.id);
-    setError('');
-    setMessage('');
-    try {
-      const payload = await authedFetch('/api/calendar/reviews', { reviewId: review.id, action });
-      if (!payload?.ok && !payload?.status) throw new Error(payload?.error || 'Could not resolve this calendar review.');
-      setMessage(action === 'use_google' ? 'Google version applied to the Dokkit meeting. Undo is available below.' : action === 'keep_dokkit' ? 'Google updated to match Dokkit.' : 'Earlier Dokkit version restored.');
-      await load(false);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not resolve this calendar review.');
-    } finally {
-      setBusy('');
-    }
-  }
+  const googleNeedsReconnect = connections.some((connection) => connection.provider === 'google' && connection.needs_reconnect === true);
 
   return (
     <section id="calendar" className="incoming-page__mailbox calendar-connections" aria-label="Calendar connections">
       <div className="calendar-connections__head">
         <span>CALENDAR</span>
         <strong>Your day, with your real commitments</strong>
-        <small>Imported events block time in Today. Dokkit meetings stay yours to edit. Nothing is pushed to Google unless you choose it.</small>
+        <small>Imported events block time in Today. Dokkit meetings stay yours to edit. Google Calendar is read-only; Dokkit never changes your Google events.</small>
       </div>
 
       <p className="settings-help">Calendar switches save as you change them. Read-only feeds save when you choose Add read-only feed.</p>
-      <AutoSaveStatus status={toggleSaved ? 'saved' : 'idle'} error="" />
       {loading ? <p className="settings-help">Checking calendars…</p> : null}
 
       {connections.map((connection) => (
@@ -226,6 +187,9 @@ export default function CalendarConnections() {
               {busy === connection.connection_id ? 'Disconnecting…' : 'Disconnect'}
             </button>
           </div>
+          {connection.provider === 'google' && connection.needs_reconnect ? (
+            <p className="settings-help calendar-connections__reconnect" role="status">Reconnect needed to grant read-only Google Calendar access.</p>
+          ) : null}
           {connection.calendars.length > 0 ? (
             <div className="calendar-connections__calendars" role="group" aria-label={`Calendars for ${providerName(connection)}`}>
               {connection.calendars.map((calendar) => (
@@ -249,10 +213,10 @@ export default function CalendarConnections() {
       <div className="calendar-connections__row calendar-connections__actions">
         <div>
           <strong>Google Calendar</strong>
-          <small>Read events into Today. Send chosen Dokkit meetings to Google after a preview.</small>
+          <small>{googleNeedsReconnect ? 'Reconnect Google Calendar to grant read-only access. Dokkit never changes your Google events.' : 'Read events into Today. Google Calendar stays read-only.'}</small>
         </div>
         <button type="button" className="btn btn-steel" disabled={busy === 'google' || !google?.configured} onClick={() => void connectGoogle()}>
-          {busy === 'google' ? 'Opening Google…' : google?.configured ? 'Connect Google Calendar' : 'Google Calendar is not configured'}
+          {busy === 'google' ? 'Opening Google…' : !google?.configured ? 'Google Calendar is not configured' : googleNeedsReconnect ? 'Reconnect Google Calendar' : 'Connect Google Calendar'}
         </button>
       </div>
       {google?.configured && google.redirectUri ? (
@@ -282,34 +246,6 @@ export default function CalendarConnections() {
           {busy === 'sync' ? 'Syncing…' : 'Sync now'}
         </button>
       </div>
-
-      {reviews.length > 0 ? (
-        <div className="calendar-connections__reviews" aria-label="Calendar changes to review">
-          <strong>Changes to review</strong>
-          {reviews.map((review) => {
-            const remoteWhen = when(review.remote_snapshot.start);
-            return (
-              <div key={review.id} className="calendar-connections__review">
-                <div>
-                  <strong>{review.state === 'applied' ? 'Google version applied' : review.kind === 'remote_cancelled' ? 'Google cancelled this event' : 'Google changed this event'}</strong>
-                  <small>Dokkit: {review.local_snapshot.text} · {when(review.local_snapshot.start_time)}</small>
-                  <small>Google: {review.remote_snapshot.status === 'cancelled' ? 'Cancelled' : review.remote_snapshot.title} · {remoteWhen}</small>
-                </div>
-                <div className="calendar-connections__review-actions">
-                  {review.state === 'pending' ? (
-                    <>
-                      <button type="button" className="btn btn-steel" disabled={busy === review.id} onClick={() => void reviewAction(review, 'use_google')}>Use Google version</button>
-                      <button type="button" className="btn btn-ghost" disabled={busy === review.id} onClick={() => void reviewAction(review, 'keep_dokkit')}>Keep Dokkit</button>
-                    </>
-                  ) : (
-                    <button type="button" className="btn btn-ghost" disabled={busy === review.id} onClick={() => void reviewAction(review, 'undo')}>Undo</button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      ) : null}
 
       {message ? <p className="incoming-page__notice" role="status">{message}</p> : null}
       {error ? <p className="incoming-page__error" role="alert">{error}</p> : null}

@@ -71,7 +71,7 @@ function driveFolderUrl(id: string): string {
 
 /**
  * Google Drive inside one Job.
- * Links a live folder, browses it folder by folder, and provisions the
+ * Links a live folder, shows its visible contents, and provisions the
  * configured Job folder from the user's layout after an explicit preview.
  */
 export default function JobDrivePanel({ jobId }: { jobId: string }) {
@@ -521,7 +521,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
                   {folder?.error ? <p className="job-drive-panel__error" role="alert">{folder.error}</p> : null}
                   {!folder ? <p className="job-drive-panel__muted">Reading this folder…</p> : null}
                   {folder && !folder.loading && !folder.error && !ordered.length ? (
-                    <p className="job-drive-panel__muted">This folder is empty.</p>
+                    <p className="job-drive-panel__muted">No items are visible here. Pick that folder in the picker to connect it again.</p>
                   ) : null}
                   {ordered.length ? (
                     <ul className="job-drive-panel__items">

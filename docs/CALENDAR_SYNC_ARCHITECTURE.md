@@ -1,7 +1,7 @@
 # Calendar sync architecture
 
-**Status:** current as of the calendar connections V1 (2026-12-24)
-**Scope:** web app at `/app`, Google Calendar read plus owner-chosen push, read-only `.ics` feeds, existing Microsoft read-only sync.
+**Status:** current as of the calendar connections V1 (2026-12-24), narrowed to read-only Google Calendar access
+**Scope:** web app at `/app`, read-only Google Calendar, read-only `.ics` feeds, existing Microsoft read-only sync.
 
 ## 1. One provider boundary
 
@@ -76,18 +76,17 @@ Web push and Firebase stay behind configuration and mocks:
 ## 5a. Google Calendar and .ics feeds (V1)
 
 - **Providers.** `lib/calendar/providers.ts` maps `google`, `microsoft` and `ics` to one adapter contract. The core still runs every provider.
-- **Google.** OAuth is separate from sign-in. It uses `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `CALENDAR_TOKEN_ENCRYPTION_KEY`, and the callback `/app/api/auth/google-calendar/callback`. Sync reads one day back to 30 days ahead. Shared invitations are deduplicated by Google's shared event ID plus occurrence start. Free (`transparent`) events are not imported. Tokens stay encrypted and server only.
+- **Google.** OAuth is separate from sign-in. It uses `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `CALENDAR_TOKEN_ENCRYPTION_KEY`, and the callback `/app/api/auth/google-calendar/callback`. Dokkit requests only `openid`, `email`, `https://www.googleapis.com/auth/calendar.calendarlist.readonly` and `https://www.googleapis.com/auth/calendar.events.readonly`. Sync reads one day back to 30 days ahead. Shared invitations are deduplicated by Google's shared event ID plus occurrence start. Free (`transparent`) events are not imported. Tokens stay encrypted and server only. A connection made with the old `calendar.events` write scope reports `needs_reconnect` until the owner reconnects and grants the read-only scopes. Dokkit meetings are created, edited and deleted in Dokkit only; nothing is sent to Google Calendar.
 - **.ics feeds.** The owner pastes an HTTPS feed address. Dokkit checks the address and every resolved IP against private ranges, follows at most three safe redirects, caps the response at 5 MB, and reads a single calendar. The address is encrypted and never returned to the browser. Common daily, weekly and monthly repeats are expanded. An unsupported repeat is skipped as a whole series.
-- **Push.** A Dokkit meeting is sent only after a preview. Google receives the title, start, end and place; no attendees. The Google event ID comes from the meeting ID, so a retry cannot create a second event. Updates use the Google version tag and stop on a conflict.
-- **Review and undo.** Google-side edits and cancellations of linked events never change the meeting. They create `calendar_change_reviews`. The owner chooses Use Google (Dokkit changes, with Undo while the meeting is unedited) or Keep Dokkit (Google is updated after preview). Pushed events are excluded from the imported-event mirror so Today never counts them twice.
-- **Disconnect.** Removes the local connection, links and imported copies. Dokkit meetings stay. Google events stay. Google access is revoked when possible.
+- **Read-only Google Calendar.** Dokkit never creates, updates or deletes Google Calendar events. There is no preview, push, update or review flow. Google-side edits and cancellations stay in Google; Dokkit only mirrors the events it reads. Dokkit meetings stay in Dokkit and never change Google events.
+- **Disconnect.** Removes the local connection and imported copies. Dokkit meetings stay. Google events stay. Google access is revoked when possible.
 - **Sync triggers.** The app asks for a rate-limited sync on open. Connections has Sync now. The protected batch route covers every provider. There are no Google webhooks in V1.
-- **Access.** The browser can read its own provider calendars and events. It cannot read or write connection tokens, feed addresses, links or reviews. Those are server only.
+- **Access.** The browser can read its own provider calendars and events. It cannot read or write connection tokens or feed addresses. Those are server only.
 
 ## 6. Still unverified
 
 - Live Microsoft OAuth, token refresh against the real token endpoint, and real Graph responses.
-- Live Google OAuth, consent screen verification, token refresh, push and review against the real Google Calendar API.
+- Live Google OAuth, consent screen verification, token refresh and read-only event sync against the real Google Calendar API.
 - Live `.ics` feeds from Apple, iCloud and other providers.
 - Live Firebase registration and delivery.
 - The owner's device and assistive-technology checks.

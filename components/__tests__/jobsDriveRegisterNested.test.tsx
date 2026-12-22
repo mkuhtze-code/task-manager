@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -45,79 +45,53 @@ function jsonResponse(payload: unknown) {
 
 const ROOT = { id: 'root-row', name: 'Main root', connection_id: 'conn-1', folder_id: 'root-folder', location_kind: 'my_drive' };
 
-const CHILDREN: Record<string, Array<{ id: string; name: string; mimeType: string; modifiedTime: string | null }>> = {
-  root: [{ id: 'lvl1', name: 'Projects', mimeType: FOLDER, modifiedTime: null }],
-  lvl1: [{ id: 'lvl2', name: '2026', mimeType: FOLDER, modifiedTime: null }],
-  lvl2: [{ id: 'lvl3', name: 'Job 12', mimeType: FOLDER, modifiedTime: null }],
-  lvl3: [],
-};
+function stubRegister(items: Array<Record<string, unknown>>) {
+  mocks.from.mockImplementation((table: string) => {
+    if (table === 'drive_roots') return tableChain([ROOT]);
+    return tableChain([]);
+  });
+  const browseBodies: Array<Record<string, unknown>> = [];
+  vi.stubGlobal('fetch', vi.fn(async (input: unknown, init?: { body?: string }) => {
+    const url = String(input);
+    if (url.includes('/api/auth/google-drive/status')) {
+      return jsonResponse({ connections: [{ id: 'conn-1', connected_email: 'owner@example.com', connection_status: 'connected' }] });
+    }
+    if (url.includes('/api/drive/browse')) {
+      const body = JSON.parse(init?.body || '{}') as Record<string, unknown>;
+      browseBodies.push(body);
+      return jsonResponse({ items });
+    }
+    return jsonResponse({});
+  }));
+  return browseBodies;
+}
 
-describe('Jobs Drive register folder browsing', () => {
-  it('opens folders several levels down and walks back up through the path and Up', async () => {
-    mocks.from.mockImplementation((table: string) => {
-      if (table === 'drive_roots') return tableChain([ROOT]);
-      return tableChain([]);
-    });
-    const browseBodies: Array<Record<string, unknown>> = [];
-    vi.stubGlobal('fetch', vi.fn(async (input: unknown, init?: { body?: string }) => {
-      const url = String(input);
-      if (url.includes('/api/auth/google-drive/status')) {
-        return jsonResponse({ connections: [{ id: 'conn-1', connected_email: 'owner@example.com', connection_status: 'connected' }] });
-      }
-      if (url.includes('/api/drive/browse')) {
-        const body = JSON.parse(init?.body || '{}') as Record<string, unknown>;
-        browseBodies.push(body);
-        const key = body.rootId ? 'root' : String(body.folderId);
-        return jsonResponse({ items: CHILDREN[key] ?? [] });
-      }
-      return jsonResponse({});
-    }));
+describe('Jobs Drive register folder listing', () => {
+  it('lists direct folders from the picked root without deep folder navigation', async () => {
+    const browseBodies = stubRegister([
+      { id: 'nested-folder', name: 'Projects', mimeType: FOLDER, modifiedTime: null },
+    ]);
 
     render(<JobsDriveRegister />);
-    const rootButton = await screen.findByRole('button', { name: /Main root/ });
-    fireEvent.click(rootButton);
+    fireEvent.click(await screen.findByRole('button', { name: /Main root/ }));
 
-    // Level 1 from the saved root.
-    const projects = await screen.findByRole('button', { name: 'Open folder Projects' });
-    expect(browseBodies[0]).toMatchObject({ rootId: 'root-row', connectionId: 'conn-1' });
-
-    // Level 2: open Projects.
-    fireEvent.click(projects);
-    const year = await screen.findByRole('button', { name: 'Open folder 2026' });
-    expect(browseBodies[1]).toMatchObject({ folderId: 'lvl1', connectionId: 'conn-1' });
-
-    // Level 3: open 2026.
-    fireEvent.click(year);
-    const jobFolder = await screen.findByRole('button', { name: 'Open folder Job 12' });
-    expect(browseBodies[2]).toMatchObject({ folderId: 'lvl2', connectionId: 'conn-1' });
-
-    // A folder at depth 3 can create a Job directly.
+    expect(await screen.findByText('Projects')).toBeTruthy();
+    expect(browseBodies).toEqual([{ rootId: 'root-row', connectionId: 'conn-1' }]);
+    expect(screen.queryByRole('button', { name: 'Open folder Projects' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Up/ })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: /Folder path/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Create Job' })).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: /in Google Drive/ }).length).toBeGreaterThan(0);
+  });
 
-    // Level 4: open the Job folder.
-    fireEvent.click(jobFolder);
-    await screen.findByText('No subfolders in this folder.');
-    expect(browseBodies[3]).toMatchObject({ folderId: 'lvl3', connectionId: 'conn-1' });
+  it('tells the user to pick an empty folder in the picker instead of claiming no subfolders', async () => {
+    stubRegister([]);
 
-    const path = screen.getByRole('navigation', { name: 'Folder path in Main root' });
-    expect(path.textContent).toContain('Main root');
-    expect(path.textContent).toContain('Projects');
-    expect(path.textContent).toContain('2026');
-    expect(path.textContent).toContain('Job 12');
+    render(<JobsDriveRegister />);
+    fireEvent.click(await screen.findByRole('button', { name: /Main root/ }));
 
-    // Up walks back one folder and reuses the loaded list.
-    fireEvent.click(screen.getByRole('button', { name: /Up/ }));
-    await screen.findByRole('button', { name: 'Open folder Job 12' });
-    expect(screen.getByRole('navigation', { name: 'Folder path in Main root' }).textContent).not.toContain('Job 12');
-    expect(browseBodies).toHaveLength(4);
-
-    // The path line walks straight back to any parent.
-    fireEvent.click(screen.getByRole('button', { name: 'Projects' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Open folder 2026' })).toBeTruthy());
-    expect(screen.getByRole('button', { name: 'Open folder 2026' })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Main root' }));
-    await screen.findByRole('button', { name: 'Open folder Projects' });
+    expect(await screen.findByText('Pick that folder in the picker to add it as a root.')).toBeTruthy();
+    expect(screen.queryByText('No subfolders in this root.')).toBeNull();
     expect(screen.queryByRole('button', { name: /Up/ })).toBeNull();
   });
 });

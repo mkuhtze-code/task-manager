@@ -6493,7 +6493,7 @@ a.selected-day-item:focus-visible {
   color: var(--ink);
 }
 .connections-page .incoming-page__sender-row .btn { min-height: 44px; border-radius: 5px; }
-.connections-page .incoming-page__back { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink-muted); font: inherit; font-size: 11px; cursor: pointer; }
+.connections-page .incoming-page__back { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--ink-muted); font: inherit; font-size: 11px; cursor: pointer; }
 .connections-page .incoming-page__sender-row--auto { grid-template-columns: minmax(0, 1fr); }
 .connections-page .autosave-status { color: var(--ink-muted); font-size: 11px; line-height: 1.4; }
 .connections-page .autosave-status--error { color: #b34d4d; }
@@ -8611,7 +8611,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
 .incoming-page__edit-actions button { min-height: 44px; }
 @media (max-width: 420px) { .incoming-page__edit-grid { grid-template-columns: minmax(0, 1fr); } .incoming-page__edit-wide { grid-column: auto; } }
 
-/* Calendar connections and meeting calendar panel */
+/* Calendar connections */
 .calendar-connections { display: grid; gap: 16px; }
 .calendar-connections__head, .calendar-connections__feed { display: grid; gap: 4px; }
 .calendar-connections__head > span { font-size: var(--text-xs); letter-spacing: .08em; font-weight: 700; opacity: .7; }
@@ -8622,7 +8622,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
 .calendar-connections__row > div:first-child { display: grid; gap: 2px; min-width: 0; }
 .calendar-connections__row strong { font-size: var(--text-sm); }
 .calendar-connections__row small { font-size: var(--text-xs); opacity: .8; overflow-wrap: anywhere; }
-.calendar-connections__row .btn, .calendar-connections__review-actions .btn, .calendar-connections__feed .btn { min-height: 44px; }
+.calendar-connections__row .btn, .calendar-connections__feed .btn { min-height: 44px; }
 .calendar-connections__calendars { display: grid; gap: 8px; }
 .calendar-connections__toggle { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm, 8px); background: transparent; color: inherit; font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; }
 .calendar-connections__toggle span:last-child { font-size: var(--text-xs); opacity: .7; white-space: nowrap; }
@@ -8631,23 +8631,8 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
 .calendar-connections__feed-grid label { font-size: var(--text-xs); font-weight: 650; }
 .calendar-connections__feed-grid input { min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm, 8px); background: var(--surface, transparent); color: inherit; width: 100%; }
 .calendar-connections__redirect { overflow-wrap: anywhere; }
-.calendar-connections__reviews { display: grid; gap: 10px; }
-.calendar-connections__review { border: 1px solid var(--line); border-radius: var(--radius-md); padding: 12px; display: grid; gap: 10px; }
-.calendar-connections__review > div:first-child { display: grid; gap: 2px; }
-.calendar-connections__review small { font-size: var(--text-xs); opacity: .8; }
-.calendar-connections__review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.meeting-calendar-panel { border: 1px solid var(--line); border-radius: var(--radius-md); padding: 14px; margin: 12px 0; display: grid; gap: 10px; }
-.meeting-calendar-panel__head { display: flex; align-items: baseline; gap: 8px; }
-.meeting-calendar-panel__head span { font-size: var(--text-xs); letter-spacing: .08em; font-weight: 700; opacity: .7; }
-.meeting-calendar-panel__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.meeting-calendar-panel__row label { font-size: var(--text-xs); font-weight: 650; }
-.meeting-calendar-panel__row select { min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm, 8px); background: var(--surface, transparent); color: inherit; max-width: 100%; }
-.meeting-calendar-panel__row .commitment-btn { min-height: 44px; }
-.meeting-calendar-panel__review { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 8px; }
-.meeting-calendar-panel__review small { font-size: var(--text-xs); opacity: .8; line-height: 1.4; }
 @media (max-width: 480px) {
   .calendar-connections__row > .btn { width: 100%; }
-  .calendar-connections__review-actions .btn { flex: 1 1 auto; }
 }
 
 /* Desktop batch 2 — shared wide-screen layout, content-hugging sheets and

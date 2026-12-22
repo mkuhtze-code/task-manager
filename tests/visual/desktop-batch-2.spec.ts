@@ -159,9 +159,6 @@ async function stubConnectionRoutes(page: Page) {
       }),
     });
   });
-  await page.route('**/api/calendar/reviews**', async (route) => {
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ reviews: [] }) });
-  });
   await page.route('**/api/integrations/email/mailbox**', async (route) => {
     await route.fulfill({
       status: 200,

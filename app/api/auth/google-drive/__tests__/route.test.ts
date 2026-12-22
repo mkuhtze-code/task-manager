@@ -49,14 +49,14 @@ const MISSING_SCOPE_ROW = {
 const DRIVE_SCOPE_ROW = {
   ...MISSING_SCOPE_ROW,
   id: 'conn-2',
-  scopes: 'openid email https://www.googleapis.com/auth/drive',
+  scopes: 'openid email https://www.googleapis.com/auth/drive.file',
   expires_at: '2099-01-01T00:00:00.000Z',
 };
 
-const OLD_FILE_SCOPE_ROW = {
+const OLD_FULL_SCOPE_ROW = {
   ...MISSING_SCOPE_ROW,
   id: 'conn-3',
-  scopes: 'openid email https://www.googleapis.com/auth/drive.file',
+  scopes: 'openid email https://www.googleapis.com/auth/drive',
   expires_at: '2099-01-01T00:00:00.000Z',
 };
 
@@ -97,8 +97,8 @@ describe('Google Drive status route', () => {
     expect(connection.last_error).toBeNull();
   });
 
-  it('flags an old drive.file connection for reconnect so folder trees can be read', async () => {
-    m.rows = [OLD_FILE_SCOPE_ROW];
+  it('flags an old full-drive connection for reconnect so Drive narrows to drive.file', async () => {
+    m.rows = [OLD_FULL_SCOPE_ROW];
     const response = await getStatus(statusRequest());
     expect(response.status).toBe(200);
     const connection = (await response.json()).connections[0];
@@ -107,7 +107,7 @@ describe('Google Drive status route', () => {
     expect(connection.reconnect_reason).toBe('missing_drive_scope');
   });
 
-  it('reports a healthy connection when the Drive scope is granted', async () => {
+  it('reports a healthy connection when the drive.file scope is granted', async () => {
     m.rows = [DRIVE_SCOPE_ROW];
     const response = await getStatus(statusRequest());
     expect(response.status).toBe(200);
@@ -152,6 +152,17 @@ describe('Google Drive roots route', () => {
   it('still requires a connection and folder', async () => {
     const response = await postRoot(rootsRequest({ connectionId: 'conn-1' }));
     expect(response.status).toBe(400);
+  });
+
+  it('rejects an old full-drive connection when saving a picked root', async () => {
+    m.connection = OLD_FULL_SCOPE_ROW;
+    const response = await postRoot(rootsRequest({ connectionId: 'conn-3', folderId: 'folder-1' }));
+    expect(response.status).toBe(409);
+    const payload = await response.json();
+    expect(payload.needsReconnect).toBe(true);
+    expect(payload.error).toMatch(/reconnect/i);
+    expect(m.getToken).not.toHaveBeenCalled();
+    expect(m.writes).toEqual([]);
   });
 
   it('saves a Drive folder picked three levels deep as the root and keeps its folder id', async () => {

@@ -217,10 +217,6 @@ async function stubCalendarRoutes(page: Page, backend: Backend) {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, syncStatus: 'ok', synced: 1 }) });
   });
 
-  await page.route(/\/api\/calendar\/reviews(\?.*)?$/, async (route: Route) => {
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ reviews: [] }) });
-  });
-
   await page.route(/\/api\/calendar\/calendars(\?.*)?$/, async (route: Route) => {
     const method = route.request().method();
     if (method === 'GET') {

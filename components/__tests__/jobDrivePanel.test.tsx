@@ -71,6 +71,7 @@ function stubDriveFetch(options: {
     }
     if (url.includes('/drive-provision')) return jsonResponse(PREVIEW);
     if (url.includes('/api/drive/browse')) return jsonResponse({ items: ITEMS });
+    if (url.includes('/api/auth/google-drive/picker-token')) return jsonResponse({ accessToken: 'picker-token', apiKey: 'api-key', appId: '123' });
     return jsonResponse({});
   }));
   return requests;
@@ -133,6 +134,58 @@ describe('JobDrivePanel states', () => {
     const select = screen.getByLabelText('Google account') as HTMLSelectElement;
     expect(select.value).toBe('conn1');
     expect(screen.getByRole('option', { name: 'other@example.com' })).toBeTruthy();
+  });
+
+  it('opens Google Picker and links a folder picked at any depth', async () => {
+    const requests = stubDriveFetch({ links: [], connections: [CONNECTION] });
+    const existing = document.createElement('script');
+    existing.dataset.googlePicker = 'true';
+    document.head.appendChild(existing);
+    let pickerCallback: ((data: unknown) => void) | null = null;
+    const docsView = { setSelectFolderEnabled: () => docsView, setIncludeFolders: () => docsView, setMimeTypes: () => docsView };
+    const builder = {
+      addView: () => builder,
+      enableFeature: () => builder,
+      setOAuthToken: () => builder,
+      setDeveloperKey: () => builder,
+      setAppId: () => builder,
+      setCallback: (callback: (data: unknown) => void) => { pickerCallback = callback; return builder; },
+      build: () => ({ setVisible: () => { pickerCallback?.({ action: 'picked', docs: [{ id: 'depth-3-folder' }] }); } }),
+    };
+    const pickerWindow = window as unknown as {
+      gapi: { load: (name: string, options: { callback: () => void }) => void };
+      google: {
+        picker: {
+          PickerBuilder: new () => typeof builder;
+          DocsView: new () => typeof docsView;
+          ViewId: { FOLDERS: string };
+          Feature: { SUPPORTS_DRIVES: string };
+          Action: { PICKED: string; CANCEL: string };
+        };
+      };
+    };
+    pickerWindow.gapi = { load: (_name, options) => options.callback() };
+    pickerWindow.google = {
+      picker: {
+        PickerBuilder: function PickerBuilder() { return builder; } as unknown as new () => typeof builder,
+        DocsView: function DocsView() { return docsView; } as unknown as new () => typeof docsView,
+        ViewId: { FOLDERS: 'folders' },
+        Feature: { SUPPORTS_DRIVES: 'supports-drives' },
+        Action: { PICKED: 'picked', CANCEL: 'cancel' },
+      },
+    };
+
+    render(<JobDrivePanel jobId={JOB_ID} />);
+    await screen.findByText('No Drive folder linked');
+    fireEvent.click(screen.getByRole('button', { name: 'Link existing folder' }));
+    await waitFor(() => expect(requests.some((request) => request.url.includes('/picker-token') && request.method === 'POST')).toBe(true));
+    await waitFor(() => expect(requests.some((request) => (
+      request.url.includes('/drive-link') && request.method === 'POST'
+      && request.body.folderId === 'depth-3-folder' && request.body.connectionId === 'conn1'
+    ))).toBe(true));
+    existing.remove();
+    delete (pickerWindow as { gapi?: unknown }).gapi;
+    delete (pickerWindow as { google?: unknown }).google;
   });
 
   it('shows a quiet error with Retry when Drive links fail to load', async () => {

@@ -3,11 +3,10 @@ import { encryptToken, decryptToken } from '@/lib/calendar/tokens';
 export const GOOGLE_DRIVE_STATE_COOKIE = 'dokkit_google_drive_state';
 export const GOOGLE_DRIVE_USER_COOKIE = 'dokkit_google_drive_user';
 export const GOOGLE_DRIVE_COOKIE_PATH = '/app/api/auth/google-drive';
-// Google Drive needs the full Drive scope to read an existing folder tree
-// selected through Picker and create Job folders under it. drive.file only
-// grants access to files the app created or that the user opened directly, so
-// listing existing children returns an empty list.
-export const GOOGLE_DRIVE_SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/drive'];
+// Google Drive uses the narrow drive.file scope only. Users pick a folder in
+// Google Picker at any depth; Dokkit stores the picked folder ID as the root
+// and does not browse parent folder trees.
+export const GOOGLE_DRIVE_SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/drive.file'];
 export function createGoogleDriveState() { return randomBytes(32).toString('base64url'); }
 export function encodeGoogleDriveState(state: string) { return String(Date.now()) + '.' + state; }
 export function verifyGoogleDriveState(cookie: string | undefined, state: string | null) {

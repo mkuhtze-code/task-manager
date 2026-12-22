@@ -92,41 +92,18 @@ export async function syncConnection(
       keptCachedEvents: true,
     };
   }
-  const outcome = await runCalendarSync({
+  return runCalendarSync({
     connection,
     adapter,
     store: supabaseCalendarSyncStore,
     force: options.force,
   });
-  if (outcome.status === 'synced' && connection.provider === 'google') {
-    try {
-      const { reconcileLinkedMeetings } = await import('@/lib/calendar/meetingCalendar');
-      await reconcileLinkedMeetings(connection);
-    } catch (error) {
-      await logError('server', 'calendar:reconcile-links', error, {
-        connectionId: connection.id,
-      }, connection.user_id);
-    }
-  }
-  return outcome;
 }
 
 // Discovers and persists the account's calendars without fetching events.
 // Used right after OAuth connect so Preferences can show the calendars (with
 // the default already selected) before the first cron sync. Best-effort: a
 // failure here only delays the calendar list, never the connection.
-export async function accessTokenForConnection(
-  connection: CalendarConnectionRow
-): Promise<string> {
-  const adapter = calendarAdapterFor(connection.provider);
-  if (!adapter) throw new Error(`Unsupported calendar provider: ${connection.provider}`);
-  return resolveAccessToken({
-    connection,
-    adapter,
-    store: supabaseCalendarSyncStore,
-  });
-}
-
 export async function seedConnectionCalendars(
   connection: CalendarConnectionRow
 ): Promise<void> {

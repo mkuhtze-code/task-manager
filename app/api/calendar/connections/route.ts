@@ -4,7 +4,7 @@ import { assertCanUseFeature } from '@/lib/billing/serverEntitlements';
 import { checkRateLimit } from '@/lib/ratelimit';
 import { logError } from '@/lib/logError';
 import { decryptToken } from '@/lib/calendar/tokens';
-import { revokeGoogleToken, googleCalendarRedirectUri } from '@/lib/calendar/google/oauth';
+import { revokeGoogleToken, googleCalendarRedirectUri, hasGoogleCalendarReadOnlyScopes } from '@/lib/calendar/google/oauth';
 import {
   deleteCalendarConnectionForUser,
   getCalendarConnectionForUser,
@@ -36,6 +36,8 @@ export async function GET(req: NextRequest) {
           syncError: conn.sync_error,
           lastSyncAt: conn.last_sync_at,
         });
+        const isGoogleOAuth = conn.provider === 'google' && (conn.auth_kind || 'oauth') === 'oauth';
+        const needsReconnect = isGoogleOAuth && !hasGoogleCalendarReadOnlyScopes(conn.scopes);
         return {
           connection_id: conn.id,
           provider: conn.provider,
@@ -46,6 +48,8 @@ export async function GET(req: NextRequest) {
           sync_error: conn.sync_error,
           last_sync_at: conn.last_sync_at,
           last_attempt_at: conn.last_attempt_at || null,
+          needs_reconnect: needsReconnect,
+          reconnect_reason: needsReconnect ? 'missing_readonly_scope' : null,
           sync: summary,
           calendars: (byConnection.get(conn.id) ?? []).map((row) => ({
             id: row.id,

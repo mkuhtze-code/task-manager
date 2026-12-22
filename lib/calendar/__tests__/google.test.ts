@@ -5,7 +5,6 @@ import {
   type GoogleEvent,
 } from '@/lib/calendar/google/normalize';
 import { googleCalendarProvider } from '@/lib/calendar/google/provider';
-import { googleEventIdForMeeting } from '@/lib/calendar/meetingLogic';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -73,11 +72,6 @@ describe('Google Calendar normalising', () => {
     expect(first.dedupeKey).toBe(second.dedupeKey);
   });
 
-  it('derives a stable Google event id from a meeting id', () => {
-    const meetingId = '123e4567-e89b-12d3-a456-426614174000';
-    expect(googleEventIdForMeeting(meetingId)).toBe('123e4567e89b12d3a456426614174000');
-    expect(googleEventIdForMeeting(meetingId)).toBe(googleEventIdForMeeting(meetingId));
-  });
 });
 
 describe('Google provider', () => {
