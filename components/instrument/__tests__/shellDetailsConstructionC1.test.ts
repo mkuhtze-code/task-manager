@@ -28,13 +28,13 @@ describe('Shell + detail construction C1', () => {
     expect(chrome).toContain("import IncomingAttention from '@/components/IncomingAttention';");
     expect(components).toContain('.incoming-attention {');
     expect(components).toContain('.incoming-attention__count {');
-    expect(chrome).toContain('lens !== null');
+    expect(chrome).toContain('const hasMobileDock = Boolean(session?.user?.id);');
     expect(chrome).toContain('lensForPath');
     expect(dock).toContain('aria-current={isCurrent ? \'page\' : undefined}');
     expect(dock).toContain('aria-selected={isCurrent}');
     expect(productNav).toContain("label: 'Incoming'");
     expect(productNav).toContain("product.key === 'incoming'");
-    expect(chrome).toContain("pathname.startsWith('/incoming')");
+    expect(dock).toContain("pathname.startsWith('/incoming/')");
     expect(shell).toContain('repeat(4, minmax(0, 1fr))');
     expect(chrome).toContain('<DesktopSidebar />');
     expect(dock).not.toContain("key: 'incoming'");

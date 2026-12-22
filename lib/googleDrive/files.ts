@@ -1,6 +1,7 @@
 // Thin Google Drive v3 helpers used by the Job Drive routes.
-// Every call runs server-side with a user-scoped access token, so the
-// drive.file scope and the Picker grant remain the access boundary.
+// Every call runs server-side with a user-scoped access token. Dokkit requests
+// the full Drive scope so existing folder trees can be read and Job folders
+// can be created under the user's chosen root.
 
 export const DRIVE_FOLDER_MIME = 'application/vnd.google-apps.folder';
 

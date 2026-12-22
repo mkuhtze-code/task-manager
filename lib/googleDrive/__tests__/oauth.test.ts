@@ -17,9 +17,10 @@ describe('Google Drive OAuth', () => {
   Date.now = () => 1_601_000;
   expect(verifyGoogleDriveState(cookie, state)).toBe(false);
  });
- it('requests the narrow Drive file scope rather than full Drive access', () => {
-  expect(GOOGLE_DRIVE_SCOPES).toContain('https://www.googleapis.com/auth/drive.file');
-  expect(GOOGLE_DRIVE_SCOPES).not.toContain('https://www.googleapis.com/auth/drive');
+ it('requests the full Drive scope once so folder trees can be read and Job folders created', () => {
+  expect(GOOGLE_DRIVE_SCOPES).toContain('https://www.googleapis.com/auth/drive');
+  expect(GOOGLE_DRIVE_SCOPES).not.toContain('https://www.googleapis.com/auth/drive.file');
+  expect(GOOGLE_DRIVE_SCOPES).not.toContain('https://www.googleapis.com/auth/drive.readonly');
  });
  it('uses the app-prefixed callback route', () => {
   expect(googleDriveRedirectUri('https://dokkit.space')).toBe('https://dokkit.space/app/api/auth/google-drive/callback');

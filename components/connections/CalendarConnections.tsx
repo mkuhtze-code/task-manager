@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { authedFetch, authedGet, apiUrl } from '@/lib/authedFetch';
+import AutoSaveStatus from '@/components/AutoSaveStatus';
 
 type CalendarItem = {
   id: string;
@@ -52,6 +53,7 @@ export default function CalendarConnections() {
   const [error, setError] = useState('');
   const [feedLabel, setFeedLabel] = useState('');
   const [feedUrl, setFeedUrl] = useState('');
+  const [toggleSaved, setToggleSaved] = useState(false);
 
   const load = useCallback(async (syncFirst = false) => {
     setLoading(true);
@@ -161,11 +163,12 @@ export default function CalendarConnections() {
   async function toggleCalendar(calendar: CalendarItem) {
     setBusy(calendar.id);
     setError('');
+    setToggleSaved(false);
     try {
       const payload = await authedFetch('/api/calendar/calendars', { calendarId: calendar.id, selected: !calendar.selected });
       if (!payload?.ok) throw new Error(payload?.error || 'Could not update this calendar.');
       if (payload.syncStatus === 'error') setError(payload.syncError || 'Choice saved, but the follow-up sync failed.');
-      else setMessage('Calendar selection saved and synced.');
+      else setToggleSaved(true);
       await load(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not update this calendar.');
@@ -204,6 +207,8 @@ export default function CalendarConnections() {
         <small>Imported events block time in Today. Dokkit meetings stay yours to edit. Nothing is pushed to Google unless you choose it.</small>
       </div>
 
+      <p className="settings-help">Calendar switches save as you change them. Read-only feeds save when you choose Add read-only feed.</p>
+      <AutoSaveStatus status={toggleSaved ? 'saved' : 'idle'} error="" />
       {loading ? <p className="settings-help">Checking calendars…</p> : null}
 
       {connections.map((connection) => (
@@ -256,7 +261,7 @@ export default function CalendarConnections() {
 
       <div className="calendar-connections__feed">
         <strong>Other calendars (.ics)</strong>
-        <small>Paste the private read-only feed address from Apple, iCloud or another calendar. Dokkit reads it and never writes to it.</small>
+        <small>Paste the private read-only feed address from Apple, iCloud or another calendar. Dokkit reads it and never writes to it. This form does not save on its own.</small>
         <div className="calendar-connections__feed-grid">
           <label htmlFor="calendar-feed-label">Feed name</label>
           <input id="calendar-feed-label" value={feedLabel} maxLength={80} placeholder="e.g. iCloud family" onChange={(event) => setFeedLabel(event.target.value)} />

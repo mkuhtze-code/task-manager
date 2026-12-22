@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { apiUrl } from '@/lib/authedFetch';
 import { validateDriveFolderLayout, type DriveFolderNode } from '@/lib/jobs/googleDriveConfig';
+import { useLeaveGuard } from '@/lib/ui/leaveGuard';
 
 type Connection = { id: string; connected_email: string | null; connection_status: string; has_drive_scope?: boolean; token_stale?: boolean; needs_reconnect?: boolean; healthy?: boolean; reconnect_reason?: string | null };
 type Root = { id: string; name: string; folder_id: string; drive_id: string | null; location_kind: string; route_key: string | null; is_default: boolean; is_active: boolean };
@@ -78,6 +79,9 @@ export default function GoogleDriveWorkspaceSettings() {
   const [redirectUriPinned, setRedirectUriPinned] = useState(false);
   const [templateName, setTemplateName] = useState('Standard job');
   const [folderLayout, setFolderLayout] = useState<DriveFolderNode[]>(STARTER_LAYOUT);
+  const [templateDirty, setTemplateDirty] = useState(false);
+  const [templateSaved, setTemplateSaved] = useState(false);
+  const [templateError, setTemplateError] = useState('');
   const [ruleName, setRuleName] = useState('General jobs');
   const [ruleRoot, setRuleRoot] = useState('');
   const [ruleTemplate, setRuleTemplate] = useState('');
@@ -86,6 +90,9 @@ export default function GoogleDriveWorkspaceSettings() {
   const [matchClient, setMatchClient] = useState('');
   const [matchLocation, setMatchLocation] = useState('');
   const [matchJobTypes, setMatchJobTypes] = useState('');
+  const [ruleDirty, setRuleDirty] = useState(false);
+  const [ruleSaved, setRuleSaved] = useState(false);
+  const [ruleError, setRuleError] = useState('');
 
   const authHeaders = useCallback(async () => {
     const { data } = await supabase.auth.getSession();
@@ -193,12 +200,24 @@ export default function GoogleDriveWorkspaceSettings() {
     }
   }
 
-  async function saveTemplate() {
+  function markTemplateDirty() {
+    setTemplateDirty(true);
+    setTemplateSaved(false);
+    setTemplateError('');
+  }
+
+  function markRuleDirty() {
+    setRuleDirty(true);
+    setRuleSaved(false);
+    setRuleError('');
+  }
+
+  async function saveTemplate(): Promise<boolean> {
     const validation = validateDriveFolderLayout(folderLayout);
-    if (!validation.valid) { setMessage(validation.errors.slice(0, 3).join(' · ')); return; }
+    if (!validation.valid) { setTemplateError(validation.errors.slice(0, 3).join(' · ')); setTemplateSaved(false); return false; }
     const layout = folderLayout;
     const { data: user } = await supabase.auth.getUser();
-    if (!user.user) return;
+    if (!user.user) { setTemplateError('Sign in again before saving this layout.'); return false; }
     setBusy(true);
     const key = templateName.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
     const templateKey = key || 'job-layout';
@@ -207,11 +226,21 @@ export default function GoogleDriveWorkspaceSettings() {
       ? await supabase.from('drive_folder_templates').update({ name: templateName.trim(), folder_layout: layout, version: existing.version + 1, updated_at: new Date().toISOString() }).eq('id', existing.id)
       : await supabase.from('drive_folder_templates').insert({ user_id: user.user.id, name: templateName.trim(), template_key: templateKey, folder_layout: layout, version: 1, is_active: true });
     const error = write.error;
-    setMessage(error ? 'Could not save folder layout: ' + error.message : 'Folder layout saved.');
-    setBusy(false); await load();
+    setBusy(false);
+    if (error) {
+      // Keep the edited tree and name so the user can retry.
+      setTemplateError('Could not save folder layout: ' + error.message);
+      setTemplateSaved(false);
+      return false;
+    }
+    setTemplateDirty(false);
+    setTemplateSaved(true);
+    setTemplateError('');
+    await load();
+    return true;
   }
 
-  async function saveRule() {
+  async function saveRule(): Promise<boolean> {
     const criteria: Record<string, unknown> = {};
     if (matchJobName.trim()) criteria.jobNameIncludes = matchJobName.trim();
     if (matchClient.trim()) criteria.clientIncludes = matchClient.trim();
@@ -219,19 +248,41 @@ export default function GoogleDriveWorkspaceSettings() {
     const jobTypes = matchJobTypes.split(',').map((value) => value.trim()).filter(Boolean);
     if (jobTypes.length) criteria.jobTypeIn = Array.from(new Set(jobTypes));
     const priority = Number(rulePriority);
-    if (!ruleName.trim()) { setMessage('Give this routing rule a name.'); return; }
-    if (!Number.isInteger(priority) || priority < 0 || priority > 100000) { setMessage('Priority must be a whole number from 0 to 100000.'); return; }
-    if (!ruleRoot) { setMessage('Select a root for this routing rule.'); return; }
+    if (!ruleName.trim()) { setRuleError('Give this routing rule a name.'); setRuleSaved(false); return false; }
+    if (!Number.isInteger(priority) || priority < 0 || priority > 100000) { setRuleError('Priority must be a whole number from 0 to 100000.'); setRuleSaved(false); return false; }
+    if (!ruleRoot) { setRuleError('Select a root for this routing rule.'); setRuleSaved(false); return false; }
     const { data: user } = await supabase.auth.getUser();
-    if (!user.user) return;
+    if (!user.user) { setRuleError('Sign in again before saving this rule.'); return false; }
     setBusy(true);
     const { error } = await supabase.from('drive_routing_rules').insert({
       user_id: user.user.id, name: ruleName.trim(), priority,
       match_criteria: criteria, root_id: ruleRoot, template_id: ruleTemplate || null, is_enabled: true,
     });
-    setMessage(error ? 'Could not save routing rule: ' + error.message : 'Routing rule saved.');
-    setBusy(false); await load();
+    setBusy(false);
+    if (error) {
+      // Keep the form values so the user can retry.
+      setRuleError('Could not save routing rule: ' + error.message);
+      setRuleSaved(false);
+      return false;
+    }
+    setRuleDirty(false);
+    setRuleSaved(true);
+    setRuleError('');
+    await load();
+    return true;
   }
+
+  // Layouts and rules need an explicit Save. If the user leaves with an edited
+  // layout or rule, offer to save it first.
+  useLeaveGuard({
+    dirty: templateDirty || ruleDirty,
+    save: async () => {
+      let ok = true;
+      if (templateDirty) ok = (await saveTemplate()) && ok;
+      if (ruleDirty) ok = (await saveRule()) && ok;
+      return ok;
+    },
+  });
 
   async function disconnect(connectionId: string) {
     const headers = await authHeaders();
@@ -248,6 +299,7 @@ export default function GoogleDriveWorkspaceSettings() {
     const name = 'New folder';
     const key = makeFolderKey(name, folderKeys(folderLayout));
     setFolderLayout((current) => appendFolderNode(current, parentKey, { key, name }));
+    markTemplateDirty();
   };
 
   const renderFolderNodes = (nodes: DriveFolderNode[], depth = 0): React.ReactNode => nodes.map((node) => (
@@ -258,7 +310,10 @@ export default function GoogleDriveWorkspaceSettings() {
           aria-label={'Folder name for ' + node.key}
           value={node.name}
           maxLength={100}
-          onChange={(event) => setFolderLayout((current) => updateFolderNode(current, node.key, { name: event.target.value }))}
+          onChange={(event) => {
+            setFolderLayout((current) => updateFolderNode(current, node.key, { name: event.target.value }));
+            markTemplateDirty();
+          }}
         />
         <button type="button" disabled={depth >= 5} onClick={() => addFolder(node.key)}>Add subfolder</button>
         <button
@@ -268,6 +323,7 @@ export default function GoogleDriveWorkspaceSettings() {
           onClick={() => {
             if (!window.confirm('Remove this folder from the layout?')) return;
             setFolderLayout((current) => removeFolderNode(current, node.key));
+            markTemplateDirty();
           }}
         >Remove</button>
       </div>
@@ -322,8 +378,13 @@ export default function GoogleDriveWorkspaceSettings() {
       <div className="settings-panel">
         <div className="settings-panel-title">Folder layouts</div>
         <p className="settings-help">Define any nested folder structure. Stable keys preserve meaning when you rename display labels. Saving a layout does not create or move folders.</p>
+        <p className="settings-help">This layout does not save on its own. Choose Save layout to keep your changes.</p>
         <label className="settings-label" htmlFor="drive-template-name">Layout name</label>
-        <input id="drive-template-name" value={templateName} onChange={(event) => setTemplateName(event.target.value)} />
+        <input
+          id="drive-template-name"
+          value={templateName}
+          onChange={(event) => { setTemplateName(event.target.value); markTemplateDirty(); }}
+        />
         <div className="drive-layout-editor" aria-label="Folder layout editor">
           <div className="drive-layout-editor__toolbar">
             <span>{folderLayout.length} top-level folders · nested to 6 levels</span>
@@ -331,7 +392,11 @@ export default function GoogleDriveWorkspaceSettings() {
           </div>
           {folderLayout.length ? renderFolderNodes(folderLayout) : <p className="settings-help">This layout is empty. Add a folder to start.</p>}
         </div>
-        <button className="btn btn-steel ux-button ux-button--primary" type="button" disabled={busy || !templateName.trim()} onClick={() => void saveTemplate()}>Save new layout version</button>
+        <div className="connections-page__save-row">
+          <button className="btn btn-steel ux-button ux-button--primary" type="button" disabled={busy || !templateName.trim()} onClick={() => void saveTemplate()}>Save layout</button>
+          {templateSaved ? <small className="autosave-status" role="status">Saved</small> : null}
+        </div>
+        {templateError ? <p className="settings-error" role="alert">{templateError}</p> : null}
         <div className="drive-layout-editor__saved">
           {templates.map((template) => (
             <div className="drive-layout-editor__saved-row" key={template.id}>
@@ -340,7 +405,10 @@ export default function GoogleDriveWorkspaceSettings() {
                 if (!Array.isArray(template.folder_layout)) return;
                 setTemplateName(template.name);
                 setFolderLayout(template.folder_layout as DriveFolderNode[]);
-              }}>Edit layout</button>
+                setTemplateDirty(false);
+                setTemplateSaved(false);
+                setTemplateError('');
+              }}>Load layout</button>
             </div>
           ))}
         </div>
@@ -348,30 +416,35 @@ export default function GoogleDriveWorkspaceSettings() {
       <div className="settings-panel">
         <div className="settings-panel-title">Job folder routing</div>
         <p className="settings-help">Rules run by ascending priority. Supported criteria: jobNameIncludes, clientIncludes, locationIncludes and jobTypeIn. An explicit empty criteria object is a catch-all.</p>
+        <p className="settings-help">This rule does not save on its own. Choose Save rule to add it.</p>
         <label className="settings-label" htmlFor="drive-rule-name">Rule name</label>
-        <input id="drive-rule-name" value={ruleName} onChange={(event) => setRuleName(event.target.value)} />
+        <input id="drive-rule-name" value={ruleName} onChange={(event) => { setRuleName(event.target.value); markRuleDirty(); }} />
         <label className="settings-label" htmlFor="drive-rule-priority">Priority (lower runs first)</label>
-        <input id="drive-rule-priority" type="number" value={rulePriority} onChange={(event) => setRulePriority(event.target.value)} />
+        <input id="drive-rule-priority" type="number" value={rulePriority} onChange={(event) => { setRulePriority(event.target.value); markRuleDirty(); }} />
         <label className="settings-label" htmlFor="drive-rule-root">Root folder</label>
-        <select id="drive-rule-root" value={ruleRoot} onChange={(event) => setRuleRoot(event.target.value)}>
+        <select id="drive-rule-root" value={ruleRoot} onChange={(event) => { setRuleRoot(event.target.value); markRuleDirty(); }}>
           <option value="">Choose a root</option>{roots.map((root) => <option key={root.id} value={root.id}>{root.name}</option>)}
         </select>
         <label className="settings-label" htmlFor="drive-rule-template">Folder layout</label>
-        <select id="drive-rule-template" value={ruleTemplate} onChange={(event) => setRuleTemplate(event.target.value)}>
+        <select id="drive-rule-template" value={ruleTemplate} onChange={(event) => { setRuleTemplate(event.target.value); markRuleDirty(); }}>
           <option value="">No template</option>{templates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
         </select>
         <div className="drive-rule-builder">
           <p className="settings-help">Leave a field blank to ignore it. A rule matches only when every filled condition matches.</p>
           <label className="settings-label" htmlFor="drive-match-job">Job name contains</label>
-          <input id="drive-match-job" value={matchJobName} onChange={(event) => setMatchJobName(event.target.value)} placeholder="e.g. renovation" />
+          <input id="drive-match-job" value={matchJobName} onChange={(event) => { setMatchJobName(event.target.value); markRuleDirty(); }} placeholder="e.g. renovation" />
           <label className="settings-label" htmlFor="drive-match-client">Client contains</label>
-          <input id="drive-match-client" value={matchClient} onChange={(event) => setMatchClient(event.target.value)} placeholder="e.g. Acme" />
+          <input id="drive-match-client" value={matchClient} onChange={(event) => { setMatchClient(event.target.value); markRuleDirty(); }} placeholder="e.g. Acme" />
           <label className="settings-label" htmlFor="drive-match-location">Location contains</label>
-          <input id="drive-match-location" value={matchLocation} onChange={(event) => setMatchLocation(event.target.value)} placeholder="e.g. North Shore" />
+          <input id="drive-match-location" value={matchLocation} onChange={(event) => { setMatchLocation(event.target.value); markRuleDirty(); }} placeholder="e.g. North Shore" />
           <label className="settings-label" htmlFor="drive-match-type">Job types (comma separated)</label>
-          <input id="drive-match-type" value={matchJobTypes} onChange={(event) => setMatchJobTypes(event.target.value)} placeholder="e.g. renovation, maintenance" />
+          <input id="drive-match-type" value={matchJobTypes} onChange={(event) => { setMatchJobTypes(event.target.value); markRuleDirty(); }} placeholder="e.g. renovation, maintenance" />
         </div>
-        <button className="btn btn-ghost" type="button" disabled={busy || !ruleName.trim() || !ruleRoot} onClick={() => void saveRule()}>Add routing rule</button>
+        <div className="connections-page__save-row">
+          <button className="btn btn-steel ux-button ux-button--primary" type="button" disabled={busy || !ruleName.trim() || !ruleRoot} onClick={() => void saveRule()}>Save rule</button>
+          {ruleSaved ? <small className="autosave-status" role="status">Saved</small> : null}
+        </div>
+        {ruleError ? <p className="settings-error" role="alert">{ruleError}</p> : null}
         <div className="drive-rule-list">
           {rules.map((rule) => (
             <div className="drive-rule-list__row" key={rule.id}>

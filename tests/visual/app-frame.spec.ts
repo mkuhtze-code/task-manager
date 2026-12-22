@@ -149,6 +149,55 @@ test('phone: a queue route marks one current destination', async ({ page }) => {
   await expect(page.locator('[data-testid="surface-capture-primary"]')).toHaveCount(0);
 });
 
+test('phone: permanent dock stays on Connections and Claude/MCP with Today current', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ['/app/connections', '/app/integrations/claude']) {
+    await gotoSurface(page, path);
+    const dock = page.locator('[data-instrument-dock]');
+    await expect(dock).toBeVisible();
+    await expect(dock).toHaveAttribute('data-current-lens', 'today');
+    await expect(dock.getByRole('tab', { name: /^Today/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('.experience-mobile-frame')).toHaveClass(/experience-mobile-frame/);
+    const workspace = page.locator('.experience-mobile-frame__workspace');
+    const clearance = await workspace.evaluate((node) => Number.parseFloat(getComputedStyle(node).paddingBottom));
+    expect(clearance).toBeGreaterThanOrEqual(90);
+  }
+});
+
+test('phone landscape: permanent dock uses the compact 48px bar above content on Connections', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await gotoSurface(page, '/app/connections');
+  const dock = page.locator('[data-instrument-dock]');
+  await expect(dock).toBeVisible();
+  await expect(page.locator('.experience-mobile-frame')).toHaveClass(/is-phone-landscape/);
+  await expect(dock.getByRole('tab', { name: /^Today/ })).toHaveAttribute('aria-selected', 'true');
+  const dockBox = await dock.boundingBox();
+  expect(dockBox).not.toBeNull();
+  expect(dockBox!.height).toBeLessThanOrEqual(60);
+  expect(dockBox!.y + dockBox!.height).toBeLessThanOrEqual(390 + 1);
+  const clearance = await page
+    .locator('.experience-mobile-frame__workspace')
+    .evaluate((node) => Number.parseFloat(getComputedStyle(node).paddingBottom));
+  expect(clearance).toBeGreaterThanOrEqual(48);
+});
+
+test('phone: Connections has a working exit back and Done to Today', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoSurface(page, '/app/connections');
+  await expect(page.locator('[data-instrument-dock]')).toBeVisible();
+  const back = page.getByRole('button', { name: 'Back' });
+  await expect(back).toBeVisible();
+  await back.click();
+  await page.waitForURL((url) => url.pathname === '/app');
+
+  await gotoSurface(page, '/app/connections');
+  const done = page.getByRole('button', { name: 'Done', exact: true });
+  await done.scrollIntoViewIfNeeded();
+  await expect(done).toBeVisible();
+  await done.click();
+  await page.waitForURL((url) => url.pathname === '/app');
+});
+
 test('wide: one rail, one selected lens, reserved capture clearance', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await gotoSurface(page, '/app');

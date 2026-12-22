@@ -6493,6 +6493,13 @@ a.selected-day-item:focus-visible {
   color: var(--ink);
 }
 .connections-page .incoming-page__sender-row .btn { min-height: 44px; border-radius: 5px; }
+.connections-page .incoming-page__back { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink-muted); font: inherit; font-size: 11px; cursor: pointer; }
+.connections-page .incoming-page__sender-row--auto { grid-template-columns: minmax(0, 1fr); }
+.connections-page .autosave-status { color: var(--ink-muted); font-size: 11px; line-height: 1.4; }
+.connections-page .autosave-status--error { color: #b34d4d; }
+.connections-page .settings-error { margin: 0; color: #b34d4d; font-size: 11px; line-height: 1.45; }
+.connections-page__save-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.connections-page__done { display: flex; justify-content: flex-end; margin-top: 18px; }
 .connections-page .incoming-page__notice { margin-top: 14px; }
 @media (max-width: 640px) {
   .connections-page .incoming-page__mailbox { grid-template-columns: minmax(0, 1fr); }
@@ -8712,6 +8719,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   .connections-page__columns > .prefs-section > .prefs-section-label { grid-column: 1 / -1; }
   .connections-page__columns > .incoming-page__notice,
   .connections-page__columns > .incoming-page__error { grid-column: 1 / -1; margin-top: 0; }
+  .connections-page__done { grid-column: 1 / -1; }
 }
 
 /* Phone landscape two-pane rules (kept in the surfaces layer to preserve the five-file root CSS contract). */

@@ -45,6 +45,13 @@ const MISSING_SCOPE_ROW = {
 const DRIVE_SCOPE_ROW = {
   ...MISSING_SCOPE_ROW,
   id: 'conn-2',
+  scopes: 'openid email https://www.googleapis.com/auth/drive',
+  expires_at: '2099-01-01T00:00:00.000Z',
+};
+
+const OLD_FILE_SCOPE_ROW = {
+  ...MISSING_SCOPE_ROW,
+  id: 'conn-3',
   scopes: 'openid email https://www.googleapis.com/auth/drive.file',
   expires_at: '2099-01-01T00:00:00.000Z',
 };
@@ -84,6 +91,16 @@ describe('Google Drive status route', () => {
     expect(connection.refresh_token).toBeUndefined();
     expect(JSON.stringify(payload)).not.toContain('encrypted-refresh-secret');
     expect(connection.last_error).toBeNull();
+  });
+
+  it('flags an old drive.file connection for reconnect so folder trees can be read', async () => {
+    m.rows = [OLD_FILE_SCOPE_ROW];
+    const response = await getStatus(statusRequest());
+    expect(response.status).toBe(200);
+    const connection = (await response.json()).connections[0];
+    expect(connection.has_drive_scope).toBe(false);
+    expect(connection.needs_reconnect).toBe(true);
+    expect(connection.reconnect_reason).toBe('missing_drive_scope');
   });
 
   it('reports a healthy connection when the Drive scope is granted', async () => {

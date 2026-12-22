@@ -4,6 +4,7 @@ import { checkRateLimit } from '@/lib/ratelimit';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { getGoogleDriveAccessToken } from '@/lib/googleDrive/client';
 import { getDriveFolder, listDriveChildren, DRIVE_FOLDER_MIME } from '@/lib/googleDrive/files';
+import { describeGoogleDriveConnection, googleDriveReconnectMessage } from '@/lib/googleDrive/connectionState';
 
 export const runtime = 'nodejs';
 
@@ -38,10 +39,17 @@ export async function POST(req: NextRequest) {
   if (!connectionId) return NextResponse.json({ error: 'A Google Drive connection is required.' }, { status: 400 });
 
   const { data: connection } = await supabaseAdmin.from('google_drive_connections')
-    .select('id, connection_status').eq('id', connectionId).eq('user_id', auth.userId).maybeSingle();
+    .select('id, connection_status, scopes, expires_at, refresh_token').eq('id', connectionId).eq('user_id', auth.userId).maybeSingle();
   if (!connection) return NextResponse.json({ error: 'Google Drive connection not found.' }, { status: 404 });
-  if (connection.connection_status !== 'connected') {
-    return NextResponse.json({ error: 'Google Drive needs to be reconnected before folders can be read.' }, { status: 409 });
+  const connectionState = describeGoogleDriveConnection(connection);
+  if (!connectionState.healthy) {
+    return NextResponse.json({
+      error: connectionState.reconnect_reason === 'missing_drive_scope'
+        ? 'Google Drive needs reconnecting to grant folder access. Reconnect Google Drive, then open this root again.'
+        : googleDriveReconnectMessage(connectionState.reconnect_reason) + ' Reconnect Google Drive, then open this root again.',
+      needsReconnect: true,
+      reconnectReason: connectionState.reconnect_reason,
+    }, { status: 409 });
   }
 
   try {

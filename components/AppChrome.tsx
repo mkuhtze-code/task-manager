@@ -68,7 +68,10 @@ export default function AppChrome({
     }
   }, []);
   const isTeamsHome = pathname === '/teams';
-  const hasMobileDock = Boolean(session?.user?.id && (lens !== null || pathname.startsWith('/incoming'))) || Boolean(isTeamsHome && session?.user?.id);
+  // The phone dock is permanent on every signed-in screen, including
+  // Connections, Claude/MCP, Incoming, admin and detail routes.
+  const hasMobileDock = Boolean(session?.user?.id);
+  const mobileLens = isTeamsHome ? 'today' : lens ?? 'today';
   const [primaryAction, setPrimaryAction] = useState(() => getDesktopPrimaryAction());
 
   // On phones, Today, Meetings and Calendar have no create button in the
@@ -96,9 +99,10 @@ export default function AppChrome({
   // These pages already carry a gear menu: AppHeader on the settings pages.
   // The shell does not add a second one.
 
-  // Admin owns its own layout, top bar and sidebar. It must not be nested in
-  // the Dokkit app rail.
-  if (isAdminRoute) {
+  // Admin owns its own layout, top bar and sidebar on desktop. It must not be
+  // nested in the Dokkit app rail there. On phones it stays inside the mobile
+  // frame so the permanent bottom dock remains available.
+  if (isAdminRoute && isDesktop) {
     return <>{children}</>;
   }
 
@@ -190,12 +194,12 @@ export default function AppChrome({
         <SurfaceCapture label={captureLabel} onOpen={requestCaptureOpen} />
       ) : null}
       <AppShell
-        lens={lens ?? 'today'}
+        lens={mobileLens}
         dock={
           hasMobileDock ? (
             <SystemDock
-              lens={lens ?? 'today'}
-              settings={hasMobileDock ? mobileGear : null}
+              lens={mobileLens}
+              settings={mobileGear}
               onAdd={isPhoneLandscape && showSurfaceCapture ? requestCaptureOpen : undefined}
               addLabel={isPhoneLandscape && showSurfaceCapture ? captureLabel : undefined}
             />

@@ -12,12 +12,15 @@ type QueueResponse = { proposals?: Array<{ proposals?: Array<{ status?: string }
 export default function SystemDock({ lens, onAdd, addLabel, settings }: { lens: InstrumentLens; onAdd?: () => void; addLabel?: string; settings?: ReactNode }) {
   const pathname = usePathname() || '/';
   const router = useRouter();
-  // The path is the source of truth. On a queue route such as /incoming no
-  // lens is current, so every tab stays tappable and the Incoming action
-  // carries the selected state instead.
+  // The path is the source of truth. Lens routes keep their tab. The Incoming
+  // queue keeps every tab neutral and marks the Incoming action instead. Other
+  // utility screens (Connections, Claude/MCP, admin, account) sit under Today
+  // so the permanent dock always shows where the user is.
   const currentLens = lensForPath(pathname);
-  const onTeams = pathname === '/teams';
-  const activeKey = (onTeams ? 'teams' : currentLens ?? 'incoming') as NavSurface;
+  const onTeams = pathname === '/teams' || pathname.startsWith('/teams/');
+  const onIncomingRoute = pathname === '/incoming' || pathname.startsWith('/incoming/');
+  const utilityLens = currentLens ?? 'today';
+  const activeKey = (onTeams ? 'teams' : onIncomingRoute ? 'incoming' : utilityLens) as NavSurface;
   const { ordered, isPro, onTab } = useSurfaceNavController(activeKey);
   const { containerRef, registerTab } = useTravellingIndicator(activeKey);
   const [incomingCount, setIncomingCount] = useState(0);
@@ -71,11 +74,11 @@ export default function SystemDock({ lens, onAdd, addLabel, settings }: { lens: 
     window.addEventListener('focus', refreshIncoming);
     return () => { window.clearInterval(timer); window.removeEventListener('focus', refreshIncoming); };
   }, [refreshIncoming]);
-  const onIncoming = pathname === '/incoming' || pathname.startsWith('/incoming/');
+  const onIncoming = onIncomingRoute;
   const showIncoming = incomingCount > 0 || onIncoming;
   return (
     <nav className="ins-system-dock" aria-label="Primary navigation" data-instrument-dock data-active-lens={lens}
-      data-current-lens={onTeams ? 'teams' : currentLens ?? 'none'}
+      data-current-lens={onTeams ? 'teams' : onIncomingRoute ? 'none' : utilityLens}
       data-tab-count={ordered.length}
       data-has-primary={onAdd ? 'true' : 'false'} data-has-incoming={showIncoming ? 'true' : 'false'}>
       <div className="ins-system-dock__tabs" role="tablist" aria-orientation="horizontal" ref={containerRef}>
@@ -88,7 +91,7 @@ export default function SystemDock({ lens, onAdd, addLabel, settings }: { lens: 
             className={['ins-system-dock__tab', isCurrent ? 'is-active' : '', locked ? 'is-locked' : ''].filter(Boolean).join(' ')}
             data-lens={key} data-active={isCurrent ? 'true' : undefined} aria-selected={isCurrent}
             aria-current={isCurrent ? 'page' : undefined} aria-label={locked ? label + ' (plan)' : label}
-            onClick={() => onTab(key, path, pro)}>
+            onClick={() => void onTab(key, path, pro)}>
             <span className="ins-system-dock__icon" aria-hidden="true"><SectionGlyph surface={key} /></span>
             <span className="ins-system-dock__label">{label}</span>
           </button>;

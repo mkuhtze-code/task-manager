@@ -3,6 +3,7 @@ import { verifyUser } from '@/lib/verifyUser';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { getGoogleDriveAccessToken } from '@/lib/googleDrive/client';
 import { assertCanUseFeature } from '@/lib/billing/serverEntitlements';
+import { describeGoogleDriveConnection, googleDriveReconnectMessage } from '@/lib/googleDrive/connectionState';
 
 export const runtime = 'nodejs';
 
@@ -51,8 +52,16 @@ export async function POST(request: NextRequest) {
   const folderId = typeof body.folderId === 'string' ? body.folderId : '';
   if (!connectionId || !folderId) return NextResponse.json({ error: 'Select a connected account and Drive folder.' }, { status: 400 });
   const { data: connection } = await supabaseAdmin.from('google_drive_connections')
-    .select('id').eq('id', connectionId).eq('user_id', auth.userId).eq('connection_status', 'connected').maybeSingle();
+    .select('id, connection_status, scopes, expires_at, refresh_token').eq('id', connectionId).eq('user_id', auth.userId).maybeSingle();
   if (!connection) return NextResponse.json({ error: 'Connected Google Drive account not found.' }, { status: 404 });
+  const connectionState = describeGoogleDriveConnection(connection);
+  if (!connectionState.healthy) {
+    return NextResponse.json({
+      error: googleDriveReconnectMessage(connectionState.reconnect_reason) + ' Reconnect Google Drive, then link the folder again.',
+      needsReconnect: true,
+      reconnectReason: connectionState.reconnect_reason,
+    }, { status: 409 });
+  }
 
   try {
     const token = await getGoogleDriveAccessToken(auth.userId, connectionId);

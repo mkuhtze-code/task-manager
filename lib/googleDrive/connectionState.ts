@@ -3,11 +3,14 @@
 // scopes, so connection_status alone is not proof of Drive access.
 
 export const GOOGLE_DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+export const GOOGLE_DRIVE_READONLY_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
 export const GOOGLE_DRIVE_FULL_SCOPE = 'https://www.googleapis.com/auth/drive';
 
-// drive.file is the narrow scope Dokkit requests. The full drive scope is
-// broader and also grants folder access.
-export const GOOGLE_DRIVE_FOLDER_SCOPES = [GOOGLE_DRIVE_FILE_SCOPE, GOOGLE_DRIVE_FULL_SCOPE];
+// Dokkit requests the full Drive scope so it can read an existing root's
+// folder tree and create Job folders under it. The old drive.file scope is
+// deliberately not enough: Picker only grants the selected folder itself, so
+// listing its children returns an empty list and provisioning cannot write.
+export const GOOGLE_DRIVE_FOLDER_SCOPES = [GOOGLE_DRIVE_FULL_SCOPE];
 
 export const GOOGLE_DRIVE_RECONNECT_SCOPE_MESSAGE = 'Google Drive needs reconnecting to grant folder access.';
 export const GOOGLE_DRIVE_RECONNECT_MESSAGE = 'Google Drive needs reconnecting.';

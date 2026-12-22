@@ -5,6 +5,7 @@ import {
   isGoogleDriveTokenStale,
   GOOGLE_DRIVE_FILE_SCOPE,
   GOOGLE_DRIVE_FULL_SCOPE,
+  GOOGLE_DRIVE_READONLY_SCOPE,
   GOOGLE_DRIVE_RECONNECT_SCOPE_MESSAGE,
   googleDriveReconnectMessage,
 } from '@/lib/googleDrive/connectionState';
@@ -28,14 +29,14 @@ describe('Google Drive connection state', () => {
     expect(state.reconnect_reason).toBe('missing_drive_scope');
   });
 
-  it('accepts drive.file and the broader Drive scope', () => {
-    const fileState = describeGoogleDriveConnection({
+  it('requires the full Drive scope for folder read and provisioning', () => {
+    const fullState = describeGoogleDriveConnection({
       connection_status: 'connected',
-      scopes: 'openid email ' + GOOGLE_DRIVE_FILE_SCOPE,
+      scopes: 'openid email ' + GOOGLE_DRIVE_FULL_SCOPE,
       expires_at: FUTURE,
       refresh_token: 'encrypted-refresh',
     }, NOW);
-    expect(fileState).toEqual({
+    expect(fullState).toEqual({
       has_drive_scope: true,
       token_stale: false,
       needs_reconnect: false,
@@ -43,15 +44,30 @@ describe('Google Drive connection state', () => {
       reconnect_reason: null,
     });
     expect(hasGoogleDriveScope('openid ' + GOOGLE_DRIVE_FULL_SCOPE)).toBe(true);
-    expect(hasGoogleDriveScope(GOOGLE_DRIVE_FILE_SCOPE)).toBe(true);
+    // The old drive.file grant cannot read an existing folder tree.
+    expect(hasGoogleDriveScope('openid email ' + GOOGLE_DRIVE_FILE_SCOPE)).toBe(false);
+    // drive.readonly can read but cannot create Job folders.
+    expect(hasGoogleDriveScope('openid email ' + GOOGLE_DRIVE_READONLY_SCOPE)).toBe(false);
     expect(hasGoogleDriveScope('openid email')).toBe(false);
     expect(hasGoogleDriveScope(null)).toBe(false);
+  });
+
+  it('flags an old drive.file connection for reconnect', () => {
+    const state = describeGoogleDriveConnection({
+      connection_status: 'connected',
+      scopes: 'openid email ' + GOOGLE_DRIVE_FILE_SCOPE,
+      expires_at: FUTURE,
+      refresh_token: 'encrypted-refresh',
+    }, NOW);
+    expect(state.has_drive_scope).toBe(false);
+    expect(state.needs_reconnect).toBe(true);
+    expect(state.reconnect_reason).toBe('missing_drive_scope');
   });
 
   it('keeps a connection with a stale token usable when it can refresh', () => {
     const state = describeGoogleDriveConnection({
       connection_status: 'connected',
-      scopes: GOOGLE_DRIVE_FILE_SCOPE,
+      scopes: GOOGLE_DRIVE_FULL_SCOPE,
       expires_at: PAST,
       refresh_token: 'encrypted-refresh',
     }, NOW);
@@ -63,7 +79,7 @@ describe('Google Drive connection state', () => {
   it('flags a stale token with no refresh token for reconnect', () => {
     const state = describeGoogleDriveConnection({
       connection_status: 'connected',
-      scopes: GOOGLE_DRIVE_FILE_SCOPE,
+      scopes: GOOGLE_DRIVE_FULL_SCOPE,
       expires_at: PAST,
       refresh_token: null,
     }, NOW);
@@ -76,7 +92,7 @@ describe('Google Drive connection state', () => {
   it('flags a non-connected status as needing reconnect', () => {
     const state = describeGoogleDriveConnection({
       connection_status: 'needs_reauth',
-      scopes: GOOGLE_DRIVE_FILE_SCOPE,
+      scopes: GOOGLE_DRIVE_FULL_SCOPE,
       expires_at: FUTURE,
       refresh_token: 'encrypted-refresh',
     }, NOW);

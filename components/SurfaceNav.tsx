@@ -13,6 +13,7 @@ import { PlusIcon } from '@/components/icons';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { hasProAccess } from '@/lib/billing/planGates';
 import type { Surface } from '@/lib/thinking/types';
+import { confirmLeaveWithSave, hasUnsavedChanges } from '@/lib/ui/leaveGuard';
 /** Quiet local visit count — optional; never blocks nav. */
 function recordSurfaceVisitQuiet(surface: string) {
   if (typeof window === 'undefined') return;
@@ -156,9 +157,7 @@ export function useSurfaceNavController(
     router.push(path);
   }
 
-  function onTab(key: NavSurface, path: string, pro?: boolean) {
-    if (key === active) return;
-
+  function navigate(key: NavSurface, path: string, pro?: boolean) {
     if (key === 'teams') {
       go(path);
       return;
@@ -172,6 +171,21 @@ export function useSurfaceNavController(
     }
 
     go(path, key === 'meetings' ? undefined : (key as Surface));
+  }
+
+  function onTab(key: NavSurface, path: string, pro?: boolean) {
+    if (key === active) return;
+
+    // Keep the normal tap synchronous. Only ask about saving when a screen on
+    // the way out actually has an unsaved change.
+    if (!hasUnsavedChanges()) {
+      navigate(key, path, pro);
+      return;
+    }
+
+    void confirmLeaveWithSave().then((leave) => {
+      if (leave) navigate(key, path, pro);
+    });
   }
 
   return { ordered, isPro, onTab };
@@ -213,7 +227,7 @@ export default function SurfaceNav({
               aria-selected={isCurrent}
               aria-current={isCurrent ? 'page' : undefined}
               aria-label={locked ? `${label} (plan)` : label}
-              onClick={() => onTab(key, path, pro)}
+              onClick={() => void onTab(key, path, pro)}
             >
               <span className="experience-primary-nav__icon" aria-hidden="true">
                 <SectionGlyph surface={key} />

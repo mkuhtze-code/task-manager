@@ -32,10 +32,11 @@ describe('Instrument shell C0 contract', () => {
     expect(dock).toContain('useSurfaceNavController(activeKey)');
   });
 
-  it('mounts the shell and keeps the dock behind the authenticated boundary', () => {
+  it('mounts the shell and keeps the permanent phone dock behind the authenticated boundary', () => {
     const chrome = read('components/AppChrome.tsx');
     expect(chrome).toContain('<AppShell');
-    expect(chrome).toContain("session?.user?.id && (lens !== null || pathname.startsWith('/incoming'))");
+    expect(chrome).toContain('const hasMobileDock = Boolean(session?.user?.id);');
+    expect(chrome).toContain('isAdminRoute && isDesktop');
     expect(chrome).toContain('<SystemDock');
   });
 
