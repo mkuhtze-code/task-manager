@@ -1039,8 +1039,10 @@ export default function CalendarPage() {
       </>
     );
 
+    // A Dokkit meeting opens the same detail sheet from the day list and from
+    // its block in the timeline. Other Dokkit records keep their record link.
     const tag =
-      item.origin === 'calendar' ? (
+      item.origin === 'calendar' || item.layer === 'meetings' ? (
         <button
           key={item.key}
           type="button"

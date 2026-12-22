@@ -7,6 +7,7 @@
  */
 
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { isDoneTaskStatus } from '@/lib/surfaces/agreement';
 import { assertCompleteWorkspaceContext, loadWorkspaceContext, type WorkspaceContext } from '@/lib/context/workspaceContext';
 import { buildWaitingOn, calendarDaysBetween, WAIT_KINDS, WAIT_ROUTES, WAIT_WINDOW_SLOTS } from '@/lib/intelligence/waitingOn';
 import { buildWhatNext } from '@/lib/intelligence/dayIntelligence';
@@ -202,9 +203,6 @@ export async function loadWaitingOn(
   // The shared provider is bounded to the same 500 open tasks this loader
   // used before; a caller-supplied day context is sliced to that same budget.
   const openTasks = workspace.records.tasks.slice(0, 500) as any[];
-  const blockedTaskIds = [...new Set(allRecords
-    .filter((record) => !record.closedAt && !record.resolvedAt && record.sourceType === 'task' && !!record.sourceId)
-    .map((record) => record.sourceId as string))];
   const overrideRows = overrideResult.error ? [] : (overrideResult.data ?? []) as Array<{ kind: string; normal_days: number }>;
   const overrides: Partial<Record<WaitKind, number>> = {};
   for (const row of overrideRows) {
@@ -268,6 +266,15 @@ export async function loadWaitingOn(
       taskRows.set(row.id, row);
     }
   }
+  // A wait linked to a done task is not open. A done record never shows
+  // waiting on Today or in the day read.
+  const openRecords = allRecords.filter((record) => {
+    if (record.sourceType !== 'task' || !record.sourceId) return true;
+    return !isDoneTaskStatus(taskRows.get(record.sourceId)?.status);
+  });
+  const blockedTaskIds = [...new Set(openRecords
+    .filter((record) => !record.closedAt && !record.resolvedAt && record.sourceType === 'task' && !!record.sourceId)
+    .map((record) => record.sourceId as string))];
 
   const assignmentIds = assignmentRows.map((row) => String(row.id));
   const doneByAssignment = new Map<string, string>();
@@ -284,7 +291,7 @@ export async function loadWaitingOn(
   }
 
   const meetingIds = [
-    ...allRecords
+    ...openRecords
       .filter((record) => record.sourceType === 'meeting' && record.sourceId)
       .map((record) => record.sourceId as string),
     ...assignmentRows
@@ -326,7 +333,7 @@ export async function loadWaitingOn(
   // Job clients come from the stored Job row. No extra owner input is asked.
   const jobClientById = new Map<string, string>();
   const jobIds = new Set<string>();
-  for (const record of allRecords) {
+  for (const record of openRecords) {
     if (record.sourceType === 'job' && record.sourceId) jobIds.add(record.sourceId);
     else if (record.sourceType === 'task' && record.sourceId) {
       const jobId = taskRows.get(record.sourceId)?.job_id;
@@ -479,7 +486,7 @@ export async function loadWaitingOn(
 
   // Add resolved Job and person links for recorded waits so a close can show
   // the next task and learning can use the real person.
-  const records = allRecords.map((record) => {
+  const records = openRecords.map((record) => {
     let jobId: string | null = null;
     if (record.sourceType === 'job') jobId = record.sourceId;
     else if (record.sourceType === 'task' && record.sourceId) jobId = taskRows.get(record.sourceId)?.job_id ?? null;
@@ -499,8 +506,8 @@ export async function loadWaitingOn(
   // tagged with the resolved person when the stored row identifies one.
   const history: WaitDurationSample[] = [];
   const historyKeys = new Set<string>();
-  const recordedOfferIds = new Set(allRecords.filter((record) => record.sourceType === 'offer' && record.sourceId).map((record) => record.sourceId as string));
-  const recordedAssignmentIds = new Set(allRecords.filter((record) => record.sourceType === 'assignment' && record.sourceId).map((record) => record.sourceId as string));
+  const recordedOfferIds = new Set(openRecords.filter((record) => record.sourceType === 'offer' && record.sourceId).map((record) => record.sourceId as string));
+  const recordedAssignmentIds = new Set(openRecords.filter((record) => record.sourceType === 'assignment' && record.sourceId).map((record) => record.sourceId as string));
   const addHistory = (
     kind: WaitKind,
     openedAt: string | null | undefined,

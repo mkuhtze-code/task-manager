@@ -247,6 +247,7 @@ function taskItem(
     readOnly: false,
     href: '/today',
     location: task.location_text ?? null,
+    jobId: task.job_id ?? null,
     status: 'confirmed',
     description: null,
     minutes: 0,

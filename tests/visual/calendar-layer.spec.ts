@@ -263,8 +263,11 @@ test('phone: Calendar reads the day and the week with one counted load', async (
   // A provider row opens its details. It is still not a link to a record.
   expect(await providerRows.first().evaluate((node) => node.tagName)).toBe('BUTTON');
 
-  const meetingRow = day.locator(`a[href$="/meetings/${DOKKIT_MEETING_ID}"]`);
+  // A Dokkit meeting opens the same detail sheet from the day list as from
+  // its calendar block. It no longer jumps to the meeting record page.
+  const meetingRow = day.locator('.calendar-row[data-commitment-layer="meetings"]');
   await expect(meetingRow).toHaveCount(1);
+  expect(await meetingRow.evaluate((node) => node.tagName)).toBe('BUTTON');
   await expect(meetingRow).toContainText('Quote review — Ashworth');
   await expect(meetingRow).toContainText('1:00p–1:45p · 45m');
 
@@ -275,6 +278,15 @@ test('phone: Calendar reads the day and the week with one counted load', async (
 
   await expectNoOverflow(page);
   await expect(page).toHaveScreenshot('calendar-phone-day.png');
+
+  // The day-list meeting opens the same detail sheet as the timeline block.
+  await meetingRow.click();
+  const meetingDetail = page.getByRole('dialog', { name: 'Commitment details' });
+  await expect(meetingDetail).toContainText('Quote review — Ashworth');
+  await expect(meetingDetail.getByRole('button', { name: 'Edit meeting' })).toBeVisible();
+  await expect(meetingDetail.getByRole('button', { name: 'Delete' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close details' }).click();
+  await expect(meetingDetail).toHaveCount(0);
 
   // A phone month compresses each block to a dot, so every day still reads.
   await page.getByRole('button', { name: 'Month', exact: true }).click();

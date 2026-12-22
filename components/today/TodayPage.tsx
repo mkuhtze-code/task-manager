@@ -104,6 +104,7 @@ import { determineBase, nearestNeighborOrder, weaveGeoOrder, type Coords } from 
 import { sortTasks } from '@/lib/taskSort';
 import { authedFetch, authedGet, authedPatch, authedSend, apiUrl } from '@/lib/authedFetch';
 import { taskWaitStatusByTaskId, type WaitingOnResult } from '@/lib/intelligence/waitingOn';
+import { projectOpenWaitsForDay } from '@/lib/surfaces/agreement';
 import {
   INITIALIZED_FOR_KEY,
   DEFAULT_WORK_DAYS,
@@ -3062,8 +3063,10 @@ export function TodayPage() {
   };
 
   const currentBase = geoAware ? determineBase(now, workStart, workEnd, workDays, homeCoords, workCoords) : { coords: null, label: null };
+  // One record, one state: a task marked done never carries an open wait.
+  const effectiveWaitingOn = useMemo(() => projectOpenWaitsForDay(waitingOn, tasks), [waitingOn, tasks]);
   const waitBlockedTaskIds = new Set(
-    (waitingOn?.items ?? [])
+    (effectiveWaitingOn?.items ?? [])
       .filter((item) => item.sourceType === 'task' && !!item.sourceId)
       .map((item) => item.sourceId as string),
   );
@@ -3860,8 +3863,8 @@ export function TodayPage() {
       <div className="today-landscape-main">
       <TodayLiveShell
         landscape={isPhoneLandscape}
-        waitingOn={waitingOn}
-        taskWaits={taskWaitStatusByTaskId(waitingOn)}
+        waitingOn={effectiveWaitingOn}
+        taskWaits={taskWaitStatusByTaskId(effectiveWaitingOn)}
         commitments={activeCommitments}
         eventTravel={eventTravelByKey}
         onEditCommitment={(meetingId) => {

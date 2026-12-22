@@ -66,6 +66,9 @@ import {
 } from '@/lib/capture/commit';
 import { applyListAppendAttachment, listAppendCandidates } from '@/lib/capture/listAppend';
 import type { CaptureProposalItem } from '@/lib/capture/proposal';
+import { buildDayLens } from '@/lib/calendar/lens';
+import { projectOpenWaitsForDay, taskSurfaceState } from '@/lib/surfaces/agreement';
+import { taskWaitStatusByTaskId } from '@/lib/intelligence/waitingOn';
 
 const TODAY = '2026-12-20';
 const TOMORROW = '2026-12-21';
@@ -415,5 +418,131 @@ describe('report day dump end to end — real capture, commit and day read', () 
       expect.objectContaining({ title: 'Travel to Ellerslie', location: 'Ellerslie', estimateMins: 40 }),
     ]));
     expect(JSON.stringify(body.waitingOn)).toMatch(/revised measurements/i);
+  });
+
+  it('keeps one state per record: done never waits and a wait never looks done', async () => {
+    mocks.state.tasks.push(
+      {
+        id: 'task-open', user_id: USER, text: 'Finalise quote', status: 'pending', estimate_mins: 20,
+        logged_mins: 0, surface_date: TOMORROW, due_date: null, intended_time: null, time_role: 'act',
+        job_id: null, location_text: null, order_index: 0, created_at: '2026-12-20T00:00:00.000Z',
+      },
+      {
+        id: 'task-done', user_id: USER, text: 'Send invoice', status: 'done', estimate_mins: 20,
+        logged_mins: 20, surface_date: TOMORROW, due_date: null, intended_time: null, time_role: 'act',
+        job_id: null, location_text: null, order_index: 1, created_at: '2026-12-20T00:00:00.000Z',
+        completed_at: '2026-12-20T01:00:00.000Z',
+      },
+    );
+    mocks.state.waiting_items.push(
+      {
+        id: 'wait-open', user_id: USER, title: 'Waiting for quote', kind: 'other', waiting_on: 'James',
+        since_date: TOMORROW, source_type: 'task', source_id: 'task-open', created_at: '2026-12-20T00:00:00.000Z',
+      },
+      {
+        id: 'wait-stale', user_id: USER, title: 'Stale wait', kind: 'other', waiting_on: 'Sarah',
+        since_date: TOMORROW, source_type: 'task', source_id: 'task-done', created_at: '2026-12-20T00:00:00.000Z',
+      },
+    );
+
+    const response = await dayRead(new NextRequest(`https://dokkit.space/app/api/claude/v1/day?date=${TOMORROW}&timeZone=Pacific/Auckland`));
+    const body = await response.json();
+    expect(response.status).toBe(200);
+
+    const dayWaitIds = body.waitingOn.items.map((item: { id: string }) => item.id);
+    expect(dayWaitIds).toContain('wait-open');
+    expect(dayWaitIds).not.toContain('wait-stale');
+    expect(body.openWork.map((task: { id: string }) => task.id)).toEqual(['task-open']);
+    expect(body.openWork[0].status).not.toBe('done');
+
+    // Today uses the same projection over the same waiting read and tasks.
+    const todayWaits = projectOpenWaitsForDay(body.waitingOn, mocks.state.tasks);
+    const todayTaskWaits = taskWaitStatusByTaskId(todayWaits);
+    expect(todayTaskWaits['task-open']?.open?.id).toBe('wait-open');
+    expect(todayTaskWaits['task-done']).toBeUndefined();
+    expect(taskSurfaceState(mocks.state.tasks.find((task) => task.id === 'task-open'))).not.toBe('done');
+    expect(taskSurfaceState(mocks.state.tasks.find((task) => task.id === 'task-done'))).toBe('done');
+    expect(taskSurfaceState(mocks.state.tasks.find((task) => task.id === 'task-done'))).not.toBe('waiting');
+  });
+
+  it('reports the same task, meeting, trip stop, wait and dependency across surfaces', async () => {
+    const meetingStart = '2026-12-21T10:00:00.000Z';
+    mocks.state.tasks.push(
+      {
+        id: 'task-blocker', user_id: USER, text: 'Order materials', status: 'pending', estimate_mins: 30,
+        logged_mins: 0, surface_date: TOMORROW, due_date: null, intended_time: '09:30', time_role: 'act',
+        job_id: 'job-albany', location_text: null, order_index: 0, created_at: '2026-12-20T00:00:00.000Z',
+      },
+      {
+        id: 'task-dependent', user_id: USER, text: 'Fit materials', status: 'pending', estimate_mins: 30,
+        logged_mins: 0, surface_date: TOMORROW, due_date: null, intended_time: null, time_role: 'conditional',
+        trigger_condition: 'when materials arrive', depends_on_task_id: 'task-blocker', job_id: 'job-albany',
+        location_text: null, order_index: 1, created_at: '2026-12-20T00:00:00.000Z',
+      },
+    );
+    mocks.state.meetings.push({
+      id: 'meeting-site', user_id: USER, text: 'Client site visit', kind: 'meeting', status: 'scheduled',
+      duration_mins: 60, start_time: meetingStart, planned_date: TOMORROW, source: 'manual',
+      job_id: 'job-albany', location_text: 'Ellerslie', notes: null, updated_at: '2026-12-20T00:00:00.000Z',
+    });
+    mocks.state.activities.push({
+      id: 'stop-supplier', user_id: USER, trip_day_id: 'day-tomorrow', text: 'Pick up materials',
+      activity_type: 'stop', stop_kind: 'work', presence: 'duration', estimate_mins: 30,
+      location_text: 'Supplier', job_id: 'job-albany', status: 'pending', time_type: 'flexible', order_index: 0,
+    });
+    mocks.state.waiting_items.push({
+      id: 'wait-materials', user_id: USER, title: 'Waiting for materials confirmation', kind: 'other',
+      waiting_on: 'James', since_date: TOMORROW, source_type: 'task', source_id: 'task-blocker',
+      created_at: '2026-12-20T00:00:00.000Z',
+    });
+
+    const response = await dayRead(new NextRequest(`https://dokkit.space/app/api/claude/v1/day?date=${TOMORROW}&timeZone=Pacific/Auckland`));
+    const body = await response.json();
+    expect(response.status).toBe(200);
+
+    const dayMeeting = body.commitments.find((item: { id: string }) => item.id === 'meeting-site');
+    const dayTask = body.openWork.find((item: { id: string }) => item.id === 'task-blocker');
+    const dayDependent = body.openWork.find((item: { id: string }) => item.id === 'task-dependent');
+    const dayStop = body.travel.stops.find((item: { id: string }) => item.id === 'stop-supplier');
+    const dayWait = body.waitingOn.items.find((item: { id: string }) => item.id === 'wait-materials');
+
+    expect(dayMeeting).toMatchObject({ title: 'Client site visit', startAt: meetingStart, jobId: 'job-albany' });
+    expect(dayTask).toMatchObject({ title: 'Order materials', intendedTime: '09:30', job: { id: 'job-albany', name: 'Albany job' } });
+    expect(dayDependent).toMatchObject({
+      title: 'Fit materials', dependsOnTaskId: 'task-blocker', blockingTaskTitle: 'Order materials', blocked: true,
+      job: { id: 'job-albany', name: 'Albany job' },
+    });
+    expect(dayStop).toMatchObject({ title: 'Pick up materials', job: { id: 'job-albany', name: 'Albany job' } });
+    expect(dayWait).toMatchObject({ sourceType: 'task', sourceId: 'task-blocker', waitingOn: 'James' });
+
+    // Calendar day reads the same meeting and task fields from the same records.
+    const lens = buildDayLens({
+      date: TOMORROW,
+      meetings: mocks.state.meetings.map((meeting) => ({
+        id: meeting.id, text: meeting.text, start_time: meeting.start_time, duration_mins: meeting.duration_mins,
+        status: meeting.status, job_id: meeting.job_id, location_text: meeting.location_text,
+      })),
+      tasks: mocks.state.tasks,
+      jobs: mocks.state.jobs,
+      workStartMins: 8 * 60,
+      workEndMins: 17 * 60,
+    });
+    const calendarMeeting = lens.items.find((item) => item.recordId === 'meeting-site');
+    const calendarTask = lens.items.find((item) => item.recordId === 'task-blocker');
+    expect(calendarMeeting).toMatchObject({
+      title: 'Client site visit', jobId: 'job-albany', layer: 'meetings',
+    });
+    expect(calendarMeeting?.startAt.toISOString()).toBe(meetingStart);
+    expect(calendarTask).toMatchObject({ title: 'Order materials', jobId: 'job-albany', layer: 'tasks' });
+    expect(calendarTask?.startAt.getHours()).toBe(9);
+    expect(calendarTask?.startAt.getMinutes()).toBe(30);
+
+    // Meetings page and Today read the same stored fields and shared state rule.
+    const meetingsRow = mocks.state.meetings.find((meeting) => meeting.id === 'meeting-site');
+    expect(meetingsRow).toMatchObject({ text: 'Client site visit', job_id: 'job-albany', start_time: meetingStart, status: 'scheduled' });
+    const todayWaits = projectOpenWaitsForDay(body.waitingOn, mocks.state.tasks);
+    expect(taskWaitStatusByTaskId(todayWaits)['task-blocker']?.open?.id).toBe('wait-materials');
+    expect(taskSurfaceState(mocks.state.tasks.find((task) => task.id === 'task-dependent'))).toBe('waiting');
+    expect(taskSurfaceState(mocks.state.tasks.find((task) => task.id === 'task-blocker'))).toBe('open');
   });
 });

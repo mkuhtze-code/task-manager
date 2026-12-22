@@ -261,12 +261,17 @@ test.describe('refined calendar on a phone', () => {
     await detail.getByRole('button', { name: 'Close details' }).click();
     await expect(detail).toHaveCount(0);
 
-    // A list row for a Dokkit meeting keeps its link to the meeting record; the
-    // timeline block opens the same record as an editable detail sheet.
-    await expect(page.locator('.calendar-list .calendar-row').filter({ hasText: 'Quote review' })).toHaveAttribute(
-      'href',
-      /\/meetings\//,
-    );
+    // The day-list row and the timeline block open the same editable sheet.
+    const meetingRow = page.locator('.calendar-list .calendar-row').filter({ hasText: 'Quote review' });
+    expect(await meetingRow.evaluate((node) => node.tagName)).toBe('BUTTON');
+    await meetingRow.click();
+    await expect(detail).toBeVisible();
+    await expect(detail).toContainText('Sam, Alex');
+    await expect(detail.getByRole('link', { name: 'Ashworth roof' })).toBeVisible();
+    await expect(detail.getByRole('button', { name: 'Edit meeting' })).toBeVisible();
+    await expect(detail.getByRole('button', { name: 'Delete' })).toBeVisible();
+    await detail.getByRole('button', { name: 'Close details' }).click();
+    await expect(detail).toHaveCount(0);
     await page.locator('.calendar-stage--day .calendar-event').filter({ hasText: 'Quote review' }).click();
     await expect(detail).toBeVisible();
     await expect(detail).toContainText('Sam, Alex');
