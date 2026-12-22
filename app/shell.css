@@ -1225,6 +1225,11 @@ body[data-gear-open="true"] .surface-capture-fab {
 .jobs-drive__action{flex:0 0 auto;padding:5px 8px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--paper);color:var(--steel);cursor:pointer;font:inherit;font-size:9px;font-weight:650;text-decoration:none}
 .jobs-drive__action:hover{border-color:var(--steel)}
 .jobs-drive__action:disabled{opacity:.6;cursor:progress}
+.jobs-drive__path{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0;padding:2px 0}
+.jobs-drive__crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
+.jobs-drive__crumb-wrap{display:inline-flex;align-items:center;gap:4px;min-width:0;color:var(--ink-muted);font-size:10px}
+.jobs-drive__crumb.is-current{display:inline-flex;align-items:center;min-height:32px;padding:0 4px;color:var(--ink);font-size:10px;font-weight:700;overflow-wrap:anywhere}
+.jobs-drive__folder-open{display:inline-flex;flex:1 1 130px;align-items:center;min-width:0;text-align:left}
 /* Drive configuration visual builders */
 .drive-layout-editor,.drive-rule-builder,.drive-layout-editor__saved,.drive-rule-list{display:flex;flex-direction:column;gap:8px}
 .drive-redirect-uri{display:flex;flex-direction:column;gap:4px;min-width:0}

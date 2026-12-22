@@ -101,7 +101,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
   const loadContents = useCallback(async (link: DriveLink, folderId?: string, force = false) => {
     const target = folderId || link.drive_folder_id;
     const cached = contentsRef.current[target];
-    if (!force && (cached?.items.length || cached?.loading)) return;
+    if (!force && cached && !cached.error) return;
     const update = (next: FolderContents) => {
       contentsRef.current = { ...contentsRef.current, [target]: next };
       setContents(contentsRef.current);

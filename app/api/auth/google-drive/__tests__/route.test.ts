@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const m = vi.hoisted(() => ({
@@ -7,6 +7,8 @@ const m = vi.hoisted(() => ({
   connection: null as Record<string, unknown> | null,
   getToken: vi.fn(),
   writes: [] as Array<{ table: string; op: string }>,
+  rootRow: null as Record<string, unknown> | null,
+  singleRow: null as Record<string, unknown> | null,
 }));
 
 vi.mock('@/lib/verifyUser', () => ({ verifyUser: (...a: unknown[]) => m.verifyUser(...a) }));
@@ -17,12 +19,14 @@ vi.mock('@/lib/supabaseAdmin', () => {
     q.select = vi.fn(() => q);
     q.eq = vi.fn(() => q);
     q.order = vi.fn(() => Promise.resolve({ data: m.rows, error: null }));
-    q.maybeSingle = vi.fn(() => Promise.resolve({ data: m.connection, error: null }));
+    q.maybeSingle = vi.fn(() => Promise.resolve({ data: table === 'drive_roots' ? m.rootRow : m.connection, error: null }));
     q.upsert = vi.fn(() => {
       m.writes.push({ table, op: 'upsert' });
       return q;
     });
-    q.single = vi.fn(() => Promise.resolve({ data: null, error: null }));
+    q.single = vi.fn(() => Promise.resolve({ data: m.singleRow, error: null }));
+    q.then = (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
+      Promise.resolve({ data: null, error: null, count: 0 }).then(resolve, reject);
     return q;
   };
   return { supabaseAdmin: { from: vi.fn((table: string) => chain(table)) } };
@@ -123,7 +127,13 @@ describe('Google Drive roots route', () => {
     m.rows = [];
     m.connection = null;
     m.writes = [];
+    m.rootRow = null;
+    m.singleRow = null;
     m.getToken.mockReset();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it('asks for reconnect when the stored grant lacks Drive permission', async () => {
@@ -142,5 +152,27 @@ describe('Google Drive roots route', () => {
   it('still requires a connection and folder', async () => {
     const response = await postRoot(rootsRequest({ connectionId: 'conn-1' }));
     expect(response.status).toBe(400);
+  });
+
+  it('saves a Drive folder picked three levels deep as the root and keeps its folder id', async () => {
+    m.connection = DRIVE_SCOPE_ROW;
+    m.rootRow = null;
+    m.singleRow = {
+      id: 'root-1', name: 'Job 12', folder_id: 'nested-3', drive_id: null,
+      location_kind: 'my_drive', route_key: 'job-12', is_default: true, is_active: true,
+    };
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ id: 'nested-3', name: 'Job 12', mimeType: 'application/vnd.google-apps.folder', driveId: null }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const response = await postRoot(rootsRequest({ connectionId: 'conn-2', folderId: 'nested-3' }));
+    expect(response.status).toBe(200);
+    const payload = await response.json();
+    expect(payload.root).toMatchObject({ folder_id: 'nested-3', name: 'Job 12', location_kind: 'my_drive' });
+    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain('/files/nested-3');
+    expect(m.writes).toEqual([{ table: 'drive_roots', op: 'upsert' }]);
   });
 });

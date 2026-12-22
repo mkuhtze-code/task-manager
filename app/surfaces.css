@@ -8191,6 +8191,11 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
 .jobs-drive__folder-copy strong { font-size: 11px; }
 .jobs-drive__folder-copy small { font-size: 10px; }
 .jobs-drive__action:disabled { opacity: .55; cursor: not-allowed; }
+.jobs-drive__path { gap: 6px; }
+.jobs-drive__crumb-wrap { font-size: 11px; }
+.jobs-drive__crumb.is-current { min-height: 44px; padding: 0 6px; font-size: 11px; }
+.jobs-drive__folder-open { justify-content: flex-start; padding: 4px 10px; }
+.jobs-drive__folder-open strong { font-size: 11px; }
 
 .desk-jobs-register__search input { min-height: 44px; font-size: 12px; }
 .desk-jobs-register__filters button { min-height: 44px; }
