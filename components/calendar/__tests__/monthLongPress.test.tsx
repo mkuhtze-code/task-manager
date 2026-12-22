@@ -65,7 +65,7 @@ describe('MonthGrid chip long press', () => {
         onOpenDay={vi.fn()}
       />
     );
-    const chip = screen.getByRole('button', { name: /Order tiles/ });
+    const chip = document.querySelector('.calendar-month__chip') as HTMLButtonElement;
 
     fireEvent.click(chip);
     expect(onSelect).toHaveBeenCalledWith(item);
@@ -102,7 +102,7 @@ describe('MonthGrid chip long press', () => {
         onOpenDay={vi.fn()}
       />
     );
-    const chip = screen.getByRole('button', { name: /Riverside roof/ });
+    const chip = document.querySelector('.calendar-month__chip') as HTMLButtonElement;
 
     fireEvent.pointerDown(chip, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
     fireEvent.pointerMove(chip, { pointerId: 1, clientX: 30, clientY: 10 });

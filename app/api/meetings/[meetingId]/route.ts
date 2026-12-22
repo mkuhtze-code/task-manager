@@ -166,3 +166,31 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ me
   if (verifyError || !verified) return NextResponse.json({ error: 'The commitment save could not be verified.' }, { status: 503 });
   return NextResponse.json({ meeting: verified, alreadyApplied: false, verified: true });
 }
+
+/** Delete one owned Dokkit meeting. Shared records leave Today and Meetings too. */
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ meetingId: string }> }) {
+  const machineAuth = await authenticateClaudeRequest(req, 'meetings:manage');
+  if (machineAuth.ok) {
+    return NextResponse.json({ error: 'Use the confirmed MCP commitment workflow for machine writes.' }, { status: 403 });
+  }
+  const auth = await verifyUser(req);
+  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  const gate = await assertCanUseMeetings(auth.userId);
+  if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
+  const { meetingId } = await params;
+  if (!/^[0-9a-zA-Z-]{8,64}$/.test(meetingId)) {
+    return NextResponse.json({ error: 'meetingId is invalid.' }, { status: 400 });
+  }
+  const { data: removed, error } = await supabaseAdmin.from('meetings')
+    .delete()
+    .eq('id', meetingId)
+    .eq('user_id', auth.userId)
+    .select('id')
+    .maybeSingle();
+  if (error) {
+    console.error('[api/meetings/:id] delete', error);
+    return NextResponse.json({ error: 'Could not delete the meeting.' }, { status: 500 });
+  }
+  if (!removed) return NextResponse.json({ error: 'Meeting not found.' }, { status: 404 });
+  return NextResponse.json({ ok: true, deleted: true, id: meetingId });
+}

@@ -178,6 +178,14 @@ export type DayCommitment = CommitmentInterval & {
   durationMins: number;
   /** Provider description or meeting notes, when there is one. */
   description: string | null;
+  /** Stored provider link for an external event. */
+  externalUrl?: string | null;
+  /** People on a Dokkit meeting. */
+  people?: string[];
+  /** Linked Job on a meeting or task, when one is set. */
+  jobId?: string | null;
+  /** Dokkit meeting kind, e.g. meeting, call, event. */
+  meetingKind?: string | null;
 };
 
 export type DayCommitmentSet = {
@@ -221,6 +229,7 @@ export function buildTaggedDayCommitments(params: {
     description?: string | null;
     status?: string | null;
     trip_id?: string | null;
+    source_url?: string | null;
   }>;
   meetings?: Array<{
     id?: string;
@@ -232,6 +241,9 @@ export function buildTaggedDayCommitments(params: {
     notes?: string | null;
     status?: string | null;
     trip_id?: string | null;
+    kind?: string | null;
+    job_id?: string | null;
+    people?: string[];
   }>;
   /** Needed only for bare `HH:MM` meeting times. */
   dayStart?: Date;
@@ -274,6 +286,7 @@ export function buildTaggedDayCommitments(params: {
       status: e.status === 'tentative' ? 'tentative' : 'confirmed',
       durationMins: Math.round((end.getTime() - start.getTime()) / 60000),
       description: e.description ?? null,
+      externalUrl: e.source_url ?? null,
     });
   }
 
@@ -310,6 +323,9 @@ export function buildTaggedDayCommitments(params: {
       status: 'confirmed',
       durationMins: m.duration_mins,
       description: m.notes ?? null,
+      people: m.people ?? [],
+      jobId: m.job_id ?? null,
+      meetingKind: m.kind ?? null,
     });
   }
 

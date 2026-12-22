@@ -148,6 +148,78 @@ describe('Calendar lens — a day counts each block once', () => {
     expect(tuesday.items[0].minutes).toBe(180);
   });
 
+  it('keeps the stored provider link and per-day length for a block that crosses midnight', () => {
+    const id = 'late-call';
+    const late = {
+      id,
+      title: 'Late call',
+      start_at: at(23, 0).toISOString(),
+      end_at: new Date(2026, 2, 3, 1, 30).toISOString(),
+      all_day: false,
+      location: 'Bath',
+      status: 'confirmed',
+      source_url: 'https://calendar.google.com/calendar/event?eid=abc',
+    };
+    const monday = build([late]);
+    const tuesday = buildDayLens({
+      date: '2026-03-03',
+      events: [late],
+      workStartMins: WORK_START,
+      workEndMins: WORK_END,
+    });
+
+    expect(monday.outsideItems[0].durationMins).toBe(60);
+    expect(tuesday.outsideItems[0].durationMins).toBe(90);
+    expect(monday.outsideItems[0].externalUrl).toBe('https://calendar.google.com/calendar/event?eid=abc');
+    expect(monday.outsideItems[0].startAt.getDate()).toBe(2);
+    expect(monday.outsideItems[0].endAt.getDate()).toBe(3);
+  });
+
+  it('carries people and the linked job from a Dokkit meeting', () => {
+    const lens = build([], [
+      {
+        id: 'site-visit',
+        text: 'Site visit',
+        start_time: at(10, 0).toISOString(),
+        duration_mins: 45,
+        source: 'manual',
+        kind: 'inspection',
+        job_id: 'job-9',
+        people: ['Sam', 'Alex'],
+      },
+    ]);
+
+    expect(lens.items[0]).toMatchObject({
+      people: ['Sam', 'Alex'],
+      jobId: 'job-9',
+      meetingKind: 'inspection',
+    });
+  });
+
+  it('keeps an all-day event on each day it covers, with that day as its length', () => {
+    const allDay = {
+      id: 'two-day-closure',
+      title: 'Site closed',
+      start_at: at(0, 0).toISOString(),
+      end_at: new Date(2026, 2, 4, 0, 0).toISOString(),
+      all_day: true,
+      location: null,
+      status: 'confirmed',
+    };
+    const monday = build([allDay]);
+    const tuesday = buildDayLens({
+      date: '2026-03-03',
+      events: [allDay],
+      workStartMins: WORK_START,
+      workEndMins: WORK_END,
+    });
+
+    expect(monday.items[0].allDay).toBe(true);
+    expect(monday.items[0].durationMins).toBe(24 * 60);
+    expect(tuesday.items[0].durationMins).toBe(24 * 60);
+    expect(monday.items[0].key).not.toBe(tuesday.items[0].key);
+  });
+
   it('drops a cancelled event from both the list and the capacity', () => {
     const lens = build([event('Old site meeting', 9, 0, 10, 0, { status: 'cancelled' })]);
 

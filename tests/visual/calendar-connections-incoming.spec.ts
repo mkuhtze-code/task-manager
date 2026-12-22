@@ -802,14 +802,17 @@ for (const theme of ['light', 'dark'] as const) {
       await expectAuditRules(page, `${prefix} capture sheet`);
       await page.keyboard.press('Escape');
 
-      // Calendar error and partial states.
+      // Calendar partial states: a failed layer keeps the rest and names the gap.
       failTable = 'calendar_events';
       await gotoSurface(page, '/app/calendar');
-      await page.locator('.recalc-error').waitFor({ timeout: 5000 });
-      await expectAuditRules(page, `${prefix} calendar error`);
+      await page.locator('.calendar-clash').waitFor({ timeout: 5000 });
+      await expect(page.locator('.calendar-clash')).toContainText('External did not load');
+      await expectAuditRules(page, `${prefix} calendar partial external`);
       failTable = 'tasks';
       await gotoSurface(page, '/app/calendar');
-      await expectAuditRules(page, `${prefix} calendar partial`);
+      await page.locator('.calendar-clash').waitFor({ timeout: 5000 });
+      await expect(page.locator('.calendar-clash')).toContainText('Tasks did not load');
+      await expectAuditRules(page, `${prefix} calendar partial tasks`);
       failTable = '';
 
       // Incoming empty and error.

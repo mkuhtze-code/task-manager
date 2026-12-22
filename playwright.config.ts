@@ -143,6 +143,13 @@ export default defineConfig({
       metadata: { theme: 'dark', viewport: 'responsive' },
       use: { viewport: { width: 1440, height: 900 } },
     },
+    // Phone-first refined calendar: Day, Week, Month portrait + landscape, detail and entry sheets.
+    {
+      name: 'calendar-refined',
+      testMatch: /calendar-refined\.spec\.ts/,
+      metadata: { theme: 'light', viewport: 'responsive' },
+      use: { viewport: { width: 1440, height: 900 } },
+    },
     // Calendar sync, selection and recovery prove states too, not pixels.
     {
       name: 'calendar-sync',

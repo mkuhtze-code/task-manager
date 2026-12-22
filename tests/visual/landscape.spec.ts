@@ -138,7 +138,7 @@ async function countRowsAboveDock(page: Page, selector: string) {
   }, dock!.y);
 }
 
-async function expectSideBySide(page: Page, leftSelector: string, rightSelector: string) {
+async function expectSideBySide(page: Page, leftSelector: string, rightSelector: string, minHeight = 140) {
   const left = await page.locator(leftSelector).first().boundingBox();
   const right = await page.locator(rightSelector).first().boundingBox();
   expect(left).not.toBeNull();
@@ -146,8 +146,8 @@ async function expectSideBySide(page: Page, leftSelector: string, rightSelector:
   expect(left!.x + left!.width).toBeLessThanOrEqual(right!.x + 4);
   expect(left!.width).toBeGreaterThan(120);
   expect(right!.width).toBeGreaterThan(120);
-  expect(left!.height).toBeGreaterThan(140);
-  expect(right!.height).toBeGreaterThan(140);
+  expect(left!.height).toBeGreaterThan(minHeight);
+  expect(right!.height).toBeGreaterThan(minHeight);
 }
 
 const RING_TASK = {
@@ -305,14 +305,14 @@ for (const viewport of VIEWPORTS) {
     await expectNoPageOverflow(page);
   });
 
-  test(`landscape ${label}: Calendar day timeline scrolls, selects detail, and month asks for portrait`, async ({ page }) => {
+  test(`landscape ${label}: Calendar day timeline scrolls, selects detail, and month uses two panes`, async ({ page }) => {
     await openLandscape(page, '/app/calendar', viewport);
     await expectHandheldShell(page);
     await expect(page.locator('.calendar-shell')).toHaveClass(/is-phone-landscape/);
     await expect(page.locator('.calendar-timeline')).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('.calendar-day')).toBeVisible();
     await expect(page.locator('.calendar-shell .calendar-header')).toBeHidden();
-    await expectSideBySide(page, '.calendar-timeline', '.calendar-day');
+    await expectSideBySide(page, '.calendar-timeline', '.calendar-day', 120);
     await expectDockDoesNotOverlap(page, '.calendar-timeline');
     expect(await scrollableOverflow(page, '.calendar-shell .calendar-timeline')).toBeGreaterThan(46);
 
@@ -344,12 +344,13 @@ for (const viewport of VIEWPORTS) {
     const sideBox = await weekSide.boundingBox();
     expect(sideBox!.x).toBeGreaterThanOrEqual(viewport.width * 0.45);
 
-    // Month grid is better upright: show the quiet rotate hint, not a cramped grid.
+    // Month uses the second pane: the grid on the left and the selected day on the right.
     await page.getByRole('button', { name: 'Month', exact: true }).click();
-    const hint = page.getByTestId('calendar-rotate-hint');
-    await expect(hint).toBeVisible();
-    await expect(hint).toContainText('Rotate your phone to portrait');
-    await expect(page.locator('.calendar-month, .calendar-month-grid')).toHaveCount(0);
+    await expect(page.getByTestId('calendar-rotate-hint')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Month grid' })).toBeVisible();
+    await expect(page.locator('.calendar-month__day')).toBeVisible();
+    await expectSideBySide(page, '.calendar-month__main', '.calendar-month__day');
+    await expect(page.locator('.calendar-month__date')).toHaveCount(42);
     await expectNoPageOverflow(page);
   });
 

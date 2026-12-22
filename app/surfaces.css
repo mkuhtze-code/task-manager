@@ -11148,4 +11148,48 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-stage {
     padding-bottom: 4px;
   }
+
+  /* Landscape month: the grid on the left, the selected day on the right. */
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-stage--month {
+    overflow-y: auto;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-month {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+    border: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-month__main {
+    min-width: 0;
+    border-top: 1px solid var(--line);
+    border-left: 1px solid var(--line);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-month__day {
+    min-width: 0;
+    max-height: 100%;
+    margin-top: 0;
+    padding: 10px;
+    overflow-y: auto;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-month__cell {
+    min-height: 58px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-week-side__list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
+/* Short landscape phones: keep at least one agenda row above the 48px dock. */
+@media (orientation: landscape) and (max-height: 380px) and (min-width: 600px) {
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-day .calendar-fit {
+    display: none;
+  }
 }

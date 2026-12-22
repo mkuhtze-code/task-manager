@@ -15,7 +15,7 @@ import './calendar.css';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
-import { authedPatch } from '@/lib/authedFetch';
+import { authedPatch, authedSend } from '@/lib/authedFetch';
 import { fmtMins, parseMins, timeStringToMinutes } from '@/lib/timeFormat';
 import {
   buildNextTaskCommitments,
@@ -49,15 +49,17 @@ import {
   viewLabel,
   type CalendarView,
 } from '@/lib/calendar/grid';
-import { DayTimeline, MonthGrid, WeekGrid } from '@/components/calendar/CalendarViews';
+import { DayTimeline, MonthGrid, WeekGrid, sortCalendarList } from '@/components/calendar/CalendarViews';
 import CalendarDetail from '@/components/calendar/CalendarDetail';
+import CalendarEntrySheet from '@/components/calendar/CalendarEntrySheet';
+import { DayDial } from '@/components/today/DayDial';
+import type { DayDialData } from '@/lib/today/dayDial';
 import { useEventTravel } from '@/lib/today/useEventTravel';
 import QuickActions from '@/components/QuickActions';
 import TeamActionSheet, { teamActionLabel, type TeamActionKind } from '@/components/teams/TeamActionSheet';
 import { useTeamsNav } from '@/components/teams/TeamNavProvider';
 import LayerBar from '@/components/calendar/LayerBar';
 import ClashStrip from '@/components/calendar/ClashStrip';
-import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import {
   beginSwipeLock,
   finishCalendarSwipe,
@@ -209,6 +211,10 @@ export default function CalendarPage() {
   const [failedLayers, setFailedLayers] = useState<CalendarLayer[]>([]);
   const [workStart, setWorkStart] = useState(DEFAULT_WORK_START);
   const [workEnd, setWorkEnd] = useState(DEFAULT_WORK_END);
+  const [focusedDayKey, setFocusedDayKey] = useState(() => dateKey(new Date()));
+  const [entryOpen, setEntryOpen] = useState(false);
+  const [entryDayKey, setEntryDayKey] = useState(() => dateKey(new Date()));
+  const [ringOpen, setRingOpen] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [captureText, setCaptureText] = useState('');
   const [captureTime, setCaptureTime] = useState('');
@@ -313,20 +319,20 @@ export default function CalendarPage() {
     const [settingsResult, eventsResult, meetingsResult, tasksResult, jobsResult, nextRules] = await Promise.all([
       supabase
         .from('user_settings')
-        .select('work_start, work_end')
+        .select('work_start, work_end, timezone')
         .eq('user_id', userId)
         .maybeSingle(),
       // The lens model owns the policy: cancelled blocks drop out, and legacy
       // Outlook mirrors stay out beside the provider event that owns them.
       supabase
         .from('calendar_events')
-        .select('id, title, start_at, end_at, all_day, location, description, status, trip_id')
+        .select('id, title, start_at, end_at, all_day, location, description, status, trip_id, source_url')
         .eq('user_id', userId)
         .lt('start_at', rangeEnd)
         .gt('end_at', rangeStart),
       supabase
         .from('meetings')
-        .select('id, text, start_time, duration_mins, source, location_text, notes, status, updated_at, trip_id')
+        .select('id, text, start_time, duration_mins, source, kind, job_id, location_text, notes, status, updated_at, trip_id')
         .eq('user_id', userId)
         .gte('start_time', rangeStart)
         .lt('start_time', rangeEnd),
@@ -351,17 +357,17 @@ export default function CalendarPage() {
 
     if (request !== requestRef.current) return;
 
-    if (eventsResult.error || meetingsResult.error) {
-      console.error('[Calendar] commitments unavailable', eventsResult.error ?? meetingsResult.error);
-      setError("Calendar couldn't load — tap to retry");
-      setFetching(false);
-      setLoadedOnce(true);
-      return;
-    }
-
-    // A task or job read that fails must not read as an empty layer. Keep the
-    // meetings that did load, and name the layer the fit read cannot count.
+    // One failed layer must not blank the others. Name the layer instead, so
+    // its count is unknown rather than a false zero.
     const failed: CalendarLayer[] = [];
+    if (eventsResult.error) {
+      console.error('[Calendar] external events unavailable', eventsResult.error);
+      failed.push('external');
+    }
+    if (meetingsResult.error) {
+      console.error('[Calendar] meetings unavailable', meetingsResult.error);
+      failed.push('meetings');
+    }
     if (tasksResult.error) {
       console.error('[Calendar] tasks unavailable', tasksResult.error);
       failed.push('tasks');
@@ -371,11 +377,33 @@ export default function CalendarPage() {
       failed.push('jobs');
     }
 
-    const settings = settingsResult.data as { work_start?: string | null; work_end?: string | null } | null;
+    const settings = settingsResult.data as { work_start?: string | null; work_end?: string | null; timezone?: string | null } | null;
     if (settings?.work_start) setWorkStart(settings.work_start);
     if (settings?.work_end) setWorkEnd(settings.work_end);
-    setEvents((eventsResult.data ?? []) as CalendarLensEvent[]);
-    setMeetings((meetingsResult.data ?? []) as CalendarLensMeeting[]);
+    setEvents(failed.includes('external') ? [] : ((eventsResult.data ?? []) as CalendarLensEvent[]));
+    let loadedMeetings = failed.includes('meetings') ? [] : ((meetingsResult.data ?? []) as CalendarLensMeeting[]);
+    if (loadedMeetings.length) {
+      const ids = loadedMeetings.map((meeting) => meeting.id);
+      const { data: peopleRows, error: peopleError } = await supabase
+        .from('meeting_participants')
+        .select('meeting_id, name')
+        .eq('user_id', userId)
+        .in('meeting_id', ids);
+      if (!peopleError && Array.isArray(peopleRows)) {
+        const byMeeting = new Map<string, string[]>();
+        for (const row of peopleRows as Array<{ meeting_id?: string; name?: string }>) {
+          if (!row.meeting_id || !row.name?.trim()) continue;
+          const list = byMeeting.get(row.meeting_id) ?? [];
+          list.push(row.name.trim());
+          byMeeting.set(row.meeting_id, list);
+        }
+        loadedMeetings = loadedMeetings.map((meeting) => ({
+          ...meeting,
+          people: byMeeting.get(meeting.id) ?? meeting.people ?? [],
+        }));
+      }
+    }
+    setMeetings(loadedMeetings);
     const remoteTasks = failed.includes('tasks') ? [] : ((tasksResult.data ?? []) as CalendarLensTask[]);
     const remoteIds = new Set(remoteTasks.map((task) => task.id));
     const locallyCaptured = localTasksRef.current.filter((task) => !remoteIds.has(task.id));
@@ -435,6 +463,8 @@ export default function CalendarPage() {
   // detail panel that would otherwise describe a day no longer on screen.
   useEffect(() => {
     setSelectedKey(null);
+    setFocusedDayKey(anchorKey);
+    setRingOpen(false);
   }, [view, anchorKey]);
 
   useEffect(() => {
@@ -604,7 +634,13 @@ export default function CalendarPage() {
 
   function openDay(key: string) {
     setAnchorKey(key);
+    setFocusedDayKey(key);
     setView('day');
+  }
+
+  function openEntry(key?: string) {
+    setEntryDayKey(key ?? (view === 'month' ? focusedDayKey : anchorKey));
+    setEntryOpen(true);
   }
 
   function go(direction: -1 | 1) {
@@ -910,6 +946,62 @@ export default function CalendarPage() {
     }
   }
 
+  async function updateMeeting(
+    meetingId: string,
+    body: Record<string, unknown>,
+  ): Promise<{ ok: boolean; error?: string }> {
+    const result = await authedPatch(`/api/meetings/${meetingId}`, body);
+    if (!result?.verified || !result?.meeting) {
+      return { ok: false, error: result?.error ?? 'Could not save the meeting. Try again.' };
+    }
+    const saved = result.meeting as CalendarLensMeeting;
+    setMeetings((current) =>
+      current.map((row) => (row.id === meetingId ? { ...row, ...saved } : row)),
+    );
+    return { ok: true };
+  }
+
+  async function deleteMeeting(meetingId: string): Promise<{ ok: boolean; error?: string }> {
+    const result = await authedSend<{ ok?: boolean; error?: string }>(
+      `/api/meetings/${meetingId}`,
+      'DELETE',
+    );
+    if (!result.ok || !result.data?.ok) {
+      return { ok: false, error: result.data?.error ?? 'Could not delete the meeting. Try again.' };
+    }
+    setMeetings((current) => current.filter((row) => row.id !== meetingId));
+    if (selectedItem?.layer === 'meetings' && selectedItem.recordId === meetingId) {
+      closeDetail();
+    }
+    return { ok: true };
+  }
+
+  function addCreatedMeeting(row: Record<string, unknown>) {
+    const id = typeof row.id === 'string' ? row.id : null;
+    if (!id) {
+      void load();
+      setEntryOpen(false);
+      return;
+    }
+    const created: CalendarLensMeeting = {
+      id,
+      text: String(row.text ?? 'Meeting'),
+      start_time: (row.start_time as string | null) ?? null,
+      duration_mins: Number(row.duration_mins ?? 60),
+      source: (row.source as string | null) ?? 'manual',
+      kind: (row.kind as string | null) ?? 'meeting',
+      job_id: (row.job_id as string | null) ?? null,
+      location_text: (row.location_text as string | null) ?? null,
+      notes: (row.notes as string | null) ?? null,
+      status: (row.status as string | null) ?? 'scheduled',
+      updated_at: (row.updated_at as string | null) ?? new Date().toISOString(),
+      people: Array.isArray(row.people) ? (row.people as string[]) : [],
+    };
+    setMeetings((current) => [...current.filter((meeting) => meeting.id !== id), created]);
+    setEntryOpen(false);
+    void load();
+  }
+
   function renderRow(item: CalendarLensItem) {
     // Blocks outside the workday carry the only tag that adds information.
     // A marker or a band already says its form in the glance and context.
@@ -979,14 +1071,98 @@ export default function CalendarPage() {
 
   if (session && !loadedOnce) {
     return (
-      <div className="app-shell calendar-shell">
-        <InstrumentLoadingState label="Loading calendar" />
+      <div className="app-shell calendar-shell" data-loading="true" role="status" aria-label="Loading calendar">
+        <div className="calendar-skeleton" aria-hidden="true">
+          <span className="calendar-skeleton__title" />
+          <span className="calendar-skeleton__bar" />
+          <div className="calendar-skeleton__rail">
+            {Array.from({ length: 7 }, (_, index) => <span key={index} />)}
+          </div>
+          <div className="calendar-skeleton__stage">
+            <span /><span /><span /><span />
+          </div>
+        </div>
       </div>
     );
   }
 
   const selectedLabel = dayLabel(anchor);
   const lens = dayRow?.lens;
+  const selectedMeeting =
+    selectedItem?.layer === 'meetings'
+      ? meetings.find((meeting) => meeting.id === selectedItem.recordId) ?? null
+      : null;
+  const selectedJobName = selectedItem?.jobId
+    ? jobs.find((job) => job.id === selectedItem.jobId)?.name ?? null
+    : null;
+  const dialData: DayDialData | null = dayRow && lens
+    ? (() => {
+        const day = dayRow.day.date;
+        const nowForDial = dayRow.day.isToday
+          ? new Date()
+          : new Date(
+              day.getFullYear(),
+              day.getMonth(),
+              day.getDate(),
+              Math.floor(workStartMins / 60),
+              workStartMins % 60,
+            );
+        const blocks = dayRow.items.filter((item) => item.kind === 'block');
+        const markers = dayRow.items.filter((item) => item.kind === 'marker');
+        const dialTasks = markers
+          .filter((item) => !item.allDay)
+          .map((item) => ({
+            id: item.recordId,
+            title: item.title,
+            minutes: Math.max(1, Math.round(item.estimateMins ?? 15)),
+            startMs: item.startAt.getTime(),
+            endMs: item.startAt.getTime(),
+            intendedTime: item.startAt.toTimeString().slice(0, 5),
+          }));
+        const timed = blocks.filter((item) => !item.allDay);
+        return {
+          nowMs: nowForDial.getTime(),
+          workStart,
+          workEnd,
+          isWorkDay: lens.windowMins > 0,
+          committedMins: lens.blockedMins,
+          workdayLeftMins: lens.windowMins,
+          taskMins: dialTasks.reduce((sum, task) => sum + task.minutes, 0),
+          fixedMins: blocks.reduce((sum, item) => sum + item.minutes, 0),
+          travelMins: 0,
+          tasks: dialTasks,
+          fixedItems: blocks.map((item) => ({
+            id: item.key,
+            recordId: item.recordId,
+            title: item.title,
+            timeLabel: item.allDay ? 'All day' : `${clockLabel(item.startAt)}–${clockLabel(item.endAt)}`,
+            editable: item.layer === 'meetings' && Boolean(meetings.find((meeting) => meeting.id === item.recordId)?.updated_at),
+            allDay: item.allDay,
+          })),
+          fixedCommitments: timed.map((item) => ({
+            id: item.key,
+            title: item.title,
+            startMs: item.startAt.getTime(),
+            endMs: item.endAt.getTime(),
+            kind: item.layer === 'meetings' ? 'meeting' : 'calendar',
+            recordId: item.recordId,
+            href: item.href ?? undefined,
+            editable: item.layer === 'meetings' && Boolean(meetings.find((meeting) => meeting.id === item.recordId)?.updated_at),
+          })),
+          roomCandidates: markers.map((item) => ({
+            id: item.recordId,
+            title: item.title,
+            minutes: Math.max(1, Math.round(item.estimateMins ?? 15)),
+          })),
+          fixedNote: fit.clashes.length ? 'Overlapping fixed time counts once.' : null,
+          travelLabel: null,
+          hasRoute: false,
+        };
+      })()
+    : null;
+  const ringPercent = lens && lens.windowMins > 0
+    ? Math.min(100, Math.round((lens.blockedMins / lens.windowMins) * 100))
+    : 0;
 
   return (
     <div className={`app-shell calendar-shell${isPhoneLandscape ? ' is-phone-landscape' : ''}${selectedItem ? ' has-calendar-detail' : ''}`} data-surface-root="calendar" data-calendar-view={view}>
@@ -1036,6 +1212,9 @@ export default function CalendarPage() {
             ›
           </button>
         </div>
+        <button type="button" className="calendar-new" onClick={() => openEntry()}>
+          New
+        </button>
       </div>
 
       <LayerBar
@@ -1219,9 +1398,35 @@ export default function CalendarPage() {
             />
 
             <section className="calendar-day ins-list-section" aria-label={`Commitments on ${selectedLabel}`}>
-              <header>
-                <h2>{selectedLabel}</h2>
-                <span className="calendar-day-count">{dayVisibleInside.length}</span>
+              <header className="calendar-day__head">
+                <div className="calendar-day__heading">
+                  <h2>{selectedLabel}</h2>
+                  <span className="calendar-day-count">{dayVisibleInside.length}</span>
+                </div>
+                {lens ? (
+                  <button
+                    type="button"
+                    className="calendar-day-ring"
+                    aria-label={`Open Day ring, ${fmtMins(lens.blockedMins)} committed of ${fmtMins(lens.windowMins)}, ${fmtMins(lens.availableMins)} left`}
+                    onClick={() => setRingOpen(true)}
+                  >
+                    <svg viewBox="0 0 36 36" aria-hidden="true">
+                      <circle className="calendar-day-ring__track" cx="18" cy="18" r="14" />
+                      <circle
+                        className="calendar-day-ring__fill"
+                        cx="18"
+                        cy="18"
+                        r="14"
+                        pathLength="100"
+                        strokeDasharray={`${ringPercent} 100`}
+                      />
+                    </svg>
+                    <span>{lens.availableMins > 0 ? `${fmtMins(lens.availableMins)} left` : 'Full'}</span>
+                  </button>
+                ) : null}
+                <button type="button" className="calendar-day__add" onClick={() => openEntry(anchorKey)}>
+                  Add
+                </button>
               </header>
               <p className="calendar-read">
                 <strong>{fmtMins(lens.blockedMins)}</strong> committed ·{' '}
@@ -1255,9 +1460,14 @@ export default function CalendarPage() {
                   {dayVisibleInside.map(renderRow)}
                 </div>
               ) : (
-                <p className="calendar-empty ins-surface-state ins-surface-state--empty">
-                  No commitments on this day.
-                </p>
+                <div className="calendar-empty-state">
+                  <p className="calendar-empty ins-surface-state ins-surface-state--empty">
+                    No commitments on this day.
+                  </p>
+                  <button type="button" className="calendar-empty__add" onClick={() => openEntry(anchorKey)}>
+                    Add to this day
+                  </button>
+                </div>
               )}
             </section>
           </>
@@ -1282,23 +1492,19 @@ export default function CalendarPage() {
         ) : null}
 
         {view === 'month' ? (
-          isPhoneLandscape ? (
-            <div className="calendar-rotate-hint" data-testid="calendar-rotate-hint" role="status">
-              <strong>Month view is better upright</strong>
-              <span>Rotate your phone to portrait, or switch to Day or Week.</span>
-            </div>
-          ) : (
-            <MonthGrid
-              rows={rows}
-              selectedKey={selectedKey}
-              visible={visibleLayers}
-              onSelect={openItem}
-              onLongPress={(item) => {
-                if (teamKindForItem(item)) setQuickItem(item);
-              }}
-              onOpenDay={(day) => openDay(day.key)}
-            />
-          )
+          <MonthGrid
+            rows={rows}
+            selectedKey={selectedKey}
+            selectedDayKey={focusedDayKey}
+            visible={visibleLayers}
+            onSelect={openItem}
+            onLongPress={(item) => {
+              if (teamKindForItem(item)) setQuickItem(item);
+            }}
+            onSelectDay={(day) => setFocusedDayKey(day.key)}
+            onOpenDay={(day) => openDay(day.key)}
+            onAddDay={(key) => openEntry(key)}
+          />
         ) : null}
       </div>
 
@@ -1315,22 +1521,48 @@ export default function CalendarPage() {
 
       {isPhoneLandscape && view === 'week' && !selectedItem ? (
         <aside className="calendar-week-side" aria-label="Week summary and day detail" data-testid="calendar-week-side">
-          <p className="calendar-week-side__kicker">Week detail</p>
-          <h2>{selectedLabel}</h2>
+          <p className="calendar-week-side__kicker">Day detail</p>
+          <h2>{dayRow ? dayLabel(dayRow.day.date) : selectedLabel}</h2>
           <p className="calendar-week-side__summary">
-            <strong>{fmtMins(fit.blockedMins)}</strong> committed · {fit.commitmentCount}{' '}
-            {fit.commitmentCount === 1 ? 'commitment' : 'commitments'} · {fit.clashes.length}{' '}
-            {fit.clashes.length === 1 ? 'clash' : 'clashes'}
+            <strong>{fmtMins(dayRow?.lens.blockedMins ?? 0)}</strong> committed · {dayRow?.items.length ?? 0}{' '}
+            {(dayRow?.items.length ?? 0) === 1 ? 'item' : 'items'}
+            {(fit.clashes.length ?? 0) > 0 ? ` · ${fit.clashes.length} ${fit.clashes.length === 1 ? 'clash' : 'clashes'} this week` : ''}
           </p>
-          <div className="calendar-week-side__days" role="group" aria-label="Open a day">
+          <div className="calendar-week-side__days" role="group" aria-label="Select a day">
             {rail.map(({ date, key }) => (
-              <button key={key} type="button" onClick={() => openDay(key)} aria-label={`Open day ${dayLabel(date)}`}>
+              <button
+                key={key}
+                type="button"
+                aria-pressed={key === anchorKey}
+                onClick={() => setAnchorKey(key)}
+                aria-label={`Select day ${dayLabel(date)}`}
+              >
                 <span>{shortLabel(date)}</span>
                 <strong>{date.getDate()}</strong>
               </button>
             ))}
           </div>
-          <p className="calendar-week-side__hint">Tap an event on the left to see its details here, or open a day.</p>
+          {dayRow && dayRow.items.some((item) => visibleLayers.has(item.layer)) ? (
+            <div className="calendar-week-side__list">
+              {dayRow.items
+                .filter((item) => visibleLayers.has(item.layer))
+                .sort(sortCalendarList)
+                .map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className="calendar-week-side__item"
+                    data-layer={item.layer}
+                    onClick={() => openItem(item)}
+                  >
+                    <span>{item.kind === 'block' && !item.allDay ? clockLabel(item.startAt) : item.allDay ? 'All day' : item.kind === 'band' ? 'Job' : 'Task'}</span>
+                    {item.title}
+                  </button>
+                ))}
+            </div>
+          ) : (
+            <p className="calendar-week-side__hint">No commitments on this day. Tap an event on the left or pick another day.</p>
+          )}
         </aside>
       ) : null}
 
@@ -1338,12 +1570,61 @@ export default function CalendarPage() {
         <CalendarDetail
           item={selectedItem}
           userId={session?.user?.id}
+          meeting={selectedMeeting}
+          jobName={selectedJobName}
           eventTravel={selectedTravel}
           sameDayStopCount={detailTravelData?.events.length ?? 0}
           onLinkTrip={linkEventTrip}
+          onUpdateMeeting={updateMeeting}
+          onDeleteMeeting={deleteMeeting}
           onClose={closeDetail}
         />
       ) : null}
+
+      {ringOpen && dayRow && dialData ? (
+        <DayDial
+          open={ringOpen}
+          onClose={() => setRingOpen(false)}
+          data={dialData}
+          weekdayLabel={dayRow.day.date.toLocaleDateString('en-GB', { weekday: 'long' })}
+          dateOnlyLabel={dayRow.day.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+          onOpenTask={(taskId) => {
+            const item = dayRow.items.find((row) => row.recordId === taskId);
+            if (item) {
+              setRingOpen(false);
+              openItem(item);
+            }
+          }}
+          onOpenSegment={(segment) => {
+            if (!segment.recordId) return;
+            const item = dayRow.items.find((row) => row.recordId === segment.recordId);
+            if (item) {
+              setRingOpen(false);
+              openItem(item);
+            }
+          }}
+          onAddWork={() => {
+            setRingOpen(false);
+            openEntry(dayRow.day.key);
+          }}
+        />
+      ) : null}
+
+      <CalendarEntrySheet
+        open={entryOpen}
+        dayKey={entryDayKey}
+        dayItems={rows.flatMap((row) => row.items.filter((item) => row.day.key === entryDayKey))}
+        jobs={jobs.map((job) => ({ id: job.id, name: job.name }))}
+        onClose={() => setEntryOpen(false)}
+        onCreated={addCreatedMeeting}
+        onChooseTask={(key) => {
+          setEntryOpen(false);
+          setCaptureSurfaceDate(key);
+          setShowReminderField(true);
+          setCaptureError('');
+          setCaptureOpen(true);
+        }}
+      />
 
       {quickItem && typeof document !== 'undefined' ? (
         <QuickActions

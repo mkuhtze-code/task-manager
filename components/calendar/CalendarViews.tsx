@@ -37,6 +37,7 @@ import {
   type TimelineWindow,
 } from '@/lib/calendar/grid';
 import { LONG_PRESS_MS } from '@/lib/gestures/swipe';
+import { fmtMins } from '@/lib/timeFormat';
 
 export type CalendarRow = {
   day: CalendarDay;
@@ -692,7 +693,63 @@ export function WeekGrid({
   const hasBands = split.some((entry) => entry.bands.length > 0);
   const inClash = (item: CalendarLensItem) => clashKeys?.has(item.key) ?? false;
 
+  const windowMins = Math.max(60, workEndMins - workStartMins);
   return (
+    <>
+    <div className="calendar-week-list" role="list" aria-label="Week by day">
+      {split.map(({ row }) => {
+        const visibleItems = row.items.filter((item) => visible.has(item.layer)).sort(sortCalendarList);
+        const percent = Math.min(100, Math.round((row.blockedMins / windowMins) * 100));
+        const loadText = row.blockedMins
+          ? `${fmtMins(row.blockedMins)} booked`
+          : visibleItems.length
+            ? `${visibleItems.length} ${visibleItems.length === 1 ? 'item' : 'items'}`
+            : 'Free';
+        return (
+          <button
+            key={row.day.key}
+            type="button"
+            role="listitem"
+            className="calendar-week-list__day"
+            data-today={row.day.isToday ? 'true' : undefined}
+            data-clash={row.items.some((item) => inClash(item)) ? 'true' : undefined}
+            aria-label={`Open ${row.day.date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}, ${loadText}`}
+            onClick={() => onOpenDay(row.day)}
+          >
+            <span className="calendar-week-list__date">
+              <span className="calendar-week-list__weekday">
+                {row.day.date.toLocaleDateString('en-GB', { weekday: 'short' })}
+              </span>
+              <strong>{row.day.date.getDate()}</strong>
+            </span>
+            <span className="calendar-week-list__body">
+              <span className="calendar-week-list__top">
+                <span className="calendar-week-list__load">{loadText}</span>
+                {row.blockedMins ? <span className="calendar-week-list__left">{fmtMins(Math.max(0, windowMins - row.blockedMins))} free</span> : null}
+              </span>
+              <span className="calendar-week-list__bar" aria-hidden="true">
+                <i style={{ width: `${percent}%` }} />
+              </span>
+              {visibleItems.length ? (
+                <span className="calendar-week-list__items">
+                  {visibleItems.slice(0, 2).map((item) => (
+                    <span key={item.key} className="calendar-week-list__item" data-layer={item.layer}>
+                      <span className="calendar-week-list__time">
+                        {item.kind === 'block' && !item.allDay ? clockLabel(item.startAt) : item.allDay ? 'All day' : item.kind === 'band' ? 'Job' : 'Task'}
+                      </span>
+                      {item.title}
+                    </span>
+                  ))}
+                  {visibleItems.length > 2 ? <span className="calendar-week-list__more">+{visibleItems.length - 2} more</span> : null}
+                </span>
+              ) : (
+                <span className="calendar-week-list__empty">Nothing planned.</span>
+              )}
+            </span>
+          </button>
+        );
+      })}
+    </div>
     <section className="calendar-week" aria-label="Week timetable">
       <div className="calendar-week__scroll">
         <div className="calendar-week__inner">
@@ -823,7 +880,19 @@ export function WeekGrid({
         </div>
       </div>
     </section>
+    </>
   );
+}
+
+/** Timed blocks first on a phone list; all-day bands and markers follow. */
+export function sortCalendarList(a: CalendarLensItem, b: CalendarLensItem): number {
+  const rank = (item: CalendarLensItem) => {
+    if (item.kind === 'block' && !item.allDay) return 0;
+    if (item.kind === 'marker') return 1;
+    if (item.kind === 'block') return 2;
+    return 3;
+  };
+  return rank(a) - rank(b) || a.startAt.getTime() - b.startAt.getTime() || a.title.localeCompare(b.title);
 }
 
 // Four layers need four places before the count, not three.
@@ -875,88 +944,160 @@ function MonthChip({
 export function MonthGrid({
   rows,
   selectedKey,
+  selectedDayKey,
   visible,
   onSelect,
   onLongPress,
+  onSelectDay,
   onOpenDay,
+  onAddDay,
 }: {
   rows: CalendarRow[];
   selectedKey: string | null;
+  selectedDayKey?: string | null;
   visible: Set<CalendarLayer>;
   onSelect: (item: CalendarLensItem) => void;
   onLongPress?: (item: CalendarLensItem) => void;
+  onSelectDay?: (day: CalendarDay) => void;
   onOpenDay: (day: CalendarDay) => void;
+  onAddDay?: (dateKey: string) => void;
 }) {
   const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const selectedRow = rows.find(({ day }) => day.key === selectedDayKey) ?? rows.find(({ day }) => day.inMonth) ?? rows[0];
+  const selectedItems = selectedRow
+    ? selectedRow.items.filter((item) => visible.has(item.layer)).sort(sortCalendarList)
+    : [];
   return (
     <section className="calendar-month" aria-label="Month grid">
-      <div className="calendar-month__weekdays" aria-hidden="true">
-        {weekdays.map((weekday) => (
-          <span key={weekday}>{weekday}</span>
-        ))}
-      </div>
-      <div className="calendar-month__grid">
-        {rows.map(({ day, items }) => {
-          const ordered = items
-            .filter((item) => visible.has(item.layer))
-            .sort(
-              (a, b) =>
-                monthRank(a) - monthRank(b) ||
-                a.startAt.getTime() - b.startAt.getTime() ||
-                a.title.localeCompare(b.title)
-            );
-          const shown = ordered.slice(0, MONTH_CHIP_LIMIT);
-          const hidden = ordered.length - shown.length;
-          return (
-            <div
-              key={day.key}
-              className="calendar-month__cell"
-              data-outside={!day.inMonth ? 'true' : undefined}
-              data-today={day.isToday ? 'true' : undefined}
-              data-weekend={
-                day.date.getDay() === 0 || day.date.getDay() === 6 ? 'true' : undefined
-              }
-            >
-              <button
-                type="button"
-                className="calendar-month__date"
-                aria-label={`Open ${day.date.toLocaleDateString('en-GB', {
-                  weekday: 'long',
-                  day: 'numeric',
-                  month: 'long',
-                })}`}
-                onClick={() => onOpenDay(day)}
+      <div className="calendar-month__main">
+        <div className="calendar-month__weekdays" aria-hidden="true">
+          {weekdays.map((weekday) => (
+            <span key={weekday}>{weekday}</span>
+          ))}
+        </div>
+        <div className="calendar-month__grid">
+          {rows.map(({ day, items }) => {
+            const ordered = items
+              .filter((item) => visible.has(item.layer))
+              .sort(
+                (a, b) =>
+                  monthRank(a) - monthRank(b) ||
+                  a.startAt.getTime() - b.startAt.getTime() ||
+                  a.title.localeCompare(b.title)
+              );
+            const shown = ordered.slice(0, MONTH_CHIP_LIMIT);
+            const hidden = ordered.length - shown.length;
+            const isSelected = selectedDayKey === day.key;
+            return (
+              <div
+                key={day.key}
+                className="calendar-month__cell"
+                data-outside={!day.inMonth ? 'true' : undefined}
+                data-today={day.isToday ? 'true' : undefined}
+                data-selected={isSelected ? 'true' : undefined}
+                data-weekend={
+                  day.date.getDay() === 0 || day.date.getDay() === 6 ? 'true' : undefined
+                }
               >
-                {day.date.getDate()}
-              </button>
-              <div className="calendar-month__chips">
-                {shown.map((item) => (
-                  <MonthChip
-                    key={item.key}
-                    item={item}
-                    selected={selectedKey === item.key}
-                    onSelect={onSelect}
-                    onLongPress={onLongPress}
-                  />
-                ))}
-                {hidden > 0 ? (
-                  <button
-                    type="button"
-                    className="calendar-month__more"
-                    aria-label={`Show all ${ordered.length} commitments on ${day.date.toLocaleDateString(
-                      'en-GB',
-                      { weekday: 'long', day: 'numeric', month: 'long' }
-                    )}`}
-                    onClick={() => onOpenDay(day)}
-                  >
-                    +{hidden} more
-                  </button>
-                ) : null}
+                <button
+                  type="button"
+                  className="calendar-month__date"
+                  aria-pressed={isSelected}
+                  aria-label={`${isSelected ? 'Open' : 'Select'} ${day.date.toLocaleDateString('en-GB', {
+                    weekday: 'long',
+                    day: 'numeric',
+                    month: 'long',
+                  })}`}
+                  onClick={() => {
+                    if (isSelected) onOpenDay(day);
+                    else onSelectDay?.(day);
+                  }}
+                >
+                  {day.date.getDate()}
+                </button>
+                <div className="calendar-month__chips">
+                  {shown.map((item) => (
+                    <MonthChip
+                      key={item.key}
+                      item={item}
+                      selected={selectedKey === item.key}
+                      onSelect={onSelect}
+                      onLongPress={onLongPress}
+                    />
+                  ))}
+                  {hidden > 0 ? (
+                    <button
+                      type="button"
+                      className="calendar-month__more"
+                      aria-label={`Show all ${ordered.length} commitments on ${day.date.toLocaleDateString(
+                        'en-GB',
+                        { weekday: 'long', day: 'numeric', month: 'long' }
+                      )}`}
+                      onClick={() => {
+                        onSelectDay?.(day);
+                      }}
+                    >
+                      +{hidden} more
+                    </button>
+                  ) : null}
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
+      {selectedRow ? (
+        <aside className="calendar-month__day" aria-label={`Selected day ${selectedRow.day.key}`}>
+          <header className="calendar-month__day-head">
+            <div>
+              <p className="calendar-month__day-kicker">Selected day</p>
+              <h2>{selectedRow.day.date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })}</h2>
+            </div>
+            <button
+              type="button"
+              className="calendar-month__open"
+              onClick={() => onOpenDay(selectedRow.day)}
+            >
+              Open day
+            </button>
+          </header>
+          <p className="calendar-month__day-read">
+            {selectedRow.blockedMins ? `${fmtMins(selectedRow.blockedMins)} committed` : 'No hours booked'}
+            {selectedItems.length ? ` · ${selectedItems.length} ${selectedItems.length === 1 ? 'item' : 'items'}` : ''}
+          </p>
+          {selectedItems.length ? (
+            <div className="calendar-month__day-list">
+              {selectedItems.slice(0, 8).map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  className="calendar-month__day-item"
+                  data-layer={item.layer}
+                  data-selected={selectedKey === item.key ? 'true' : undefined}
+                  onClick={() => onSelect(item)}
+                >
+                  <span className="calendar-month__day-time">
+                    {item.kind === 'block' && !item.allDay ? clockLabel(item.startAt) : item.allDay ? 'All day' : item.kind === 'band' ? 'Job' : 'Task'}
+                  </span>
+                  <span className="calendar-month__day-title">{item.title}</span>
+                </button>
+              ))}
+              {selectedItems.length > 8 ? (
+                <button type="button" className="calendar-month__day-more" onClick={() => onOpenDay(selectedRow.day)}>
+                  +{selectedItems.length - 8} more in this day
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <p className="calendar-month__day-empty">Nothing planned. Tap Open day or add one to this day.</p>
+          )}
+          {onAddDay ? (
+            <button type="button" className="calendar-month__add" onClick={() => onAddDay(selectedRow.day.key)}>
+              Add to this day
+            </button>
+          ) : null}
+        </aside>
+      ) : null}
     </section>
   );
 }

@@ -3,46 +3,69 @@
 /**
  * One commitment, opened from any calendar view.
  *
- * Provider events are read-only, so the panel states where the block came from
- * and offers no edit. A Dokkit meeting links to its record, which is where the
- * work on it happens.
+ * Google and Outlook events stay read-only, with their stored provider link.
+ * A Dokkit meeting edits and deletes in place through the shared meeting route,
+ * so Today, Meetings and the calendar always show one record.
  */
 
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { fmtMins } from '@/lib/timeFormat';
-import type { CalendarLensItem } from '@/lib/calendar/lens';
+import type { CalendarLensItem, CalendarLensMeeting } from '@/lib/calendar/lens';
 import { TeamItemAction, teamActionLabel } from '@/components/teams/TeamActionSheet';
-import { clockLabel } from '@/lib/calendar/grid';
+import { clockLabel, dateKey } from '@/lib/calendar/grid';
 import EventTripActions from '@/components/EventTripActions';
 import { formatEventTravelLabel, type EventTravelSummary } from '@/lib/mobility/eventTravel';
 
-function when(item: CalendarLensItem): string {
-  const fullDay = item.startAt.toLocaleDateString('en-GB', {
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+function sameLocalDay(a: Date, b: Date): boolean {
+  return dateKey(a) === dateKey(b);
+}
+
+function fullDate(date: Date): string {
+  return date.toLocaleDateString('en-GB', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
   });
-  if (item.kind === 'band') return `${fullDay} · date band`;
+}
+
+function shortDay(date: Date): string {
+  return date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+function lastAllDayDate(endAt: Date): Date {
+  // All-day end dates are exclusive midnight. Show the last day the event covers.
+  const last = new Date(endAt.getTime() - 1);
+  return last.getTime() >= endAt.getTime() - ONE_DAY_MS ? last : endAt;
+}
+
+function when(item: CalendarLensItem): string {
+  if (item.kind === 'band') return `${fullDate(item.startAt)} · date band`;
   if (item.kind === 'marker') {
     return item.allDay
-      ? `${fullDay} · no time set`
-      : `${fullDay} · ${clockLabel(item.startAt)} · marker`;
+      ? `${fullDate(item.startAt)} · no time set`
+      : `${fullDate(item.startAt)} · ${clockLabel(item.startAt)} · marker`;
   }
-  if (item.allDay) return fullDay;
-  const day = item.startAt.toLocaleDateString('en-GB', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  });
-  return `${day} · ${clockLabel(item.startAt)}–${clockLabel(item.endAt)}`;
+  if (item.allDay) {
+    const last = lastAllDayDate(item.endAt);
+    if (sameLocalDay(item.startAt, last)) return `${fullDate(item.startAt)} · All day`;
+    return `All day · ${shortDay(item.startAt)} – ${shortDay(last)}`;
+  }
+  if (!sameLocalDay(item.startAt, item.endAt)) {
+    return `${shortDay(item.startAt)} ${clockLabel(item.startAt)} – ${shortDay(item.endAt)} ${clockLabel(item.endAt)}`;
+  }
+  return `${shortDay(item.startAt)} · ${clockLabel(item.startAt)}–${clockLabel(item.endAt)}`;
 }
 
 function kicker(item: CalendarLensItem): string {
-  if (item.layer === 'external') return 'External calendar · read-only';
+  if (item.layer === 'external') return 'Connected calendar · read-only';
   if (item.layer === 'tasks') return 'Task · marker';
   if (item.layer === 'jobs') return 'Job · date band';
-  return 'Dokkit meeting';
+  const kind = item.meetingKind && item.meetingKind !== 'meeting' ? ` · ${item.meetingKind}` : '';
+  return `Dokkit meeting${kind}`;
 }
 
 function glance(item: CalendarLensItem): string {
@@ -50,14 +73,10 @@ function glance(item: CalendarLensItem): string {
     const effort = item.estimateMins ? `Estimated ${fmtMins(item.estimateMins)} · ` : '';
     return `${effort}counts as a commitment, not hours`;
   }
-  if (item.kind === 'band') {
-    return 'Date band · does not block hours';
-  }
-  return `${fmtMins(item.durationMins)} long${
-    item.minutes === 0
-      ? ' · outside the workday, not counted'
-      : ` · ${fmtMins(item.minutes)} counted`
-  }`;
+  if (item.kind === 'band') return 'Date band · does not block hours';
+  const length = fmtMins(item.durationMins);
+  if (item.minutes === 0) return `${length} on this day · outside the workday, not counted`;
+  return `${length} on this day · ${fmtMins(item.minutes)} counted`;
 }
 
 function actionLabel(item: CalendarLensItem): string {
@@ -66,22 +85,149 @@ function actionLabel(item: CalendarLensItem): string {
   return 'Open meeting';
 }
 
+function safeUrl(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const match = /https?:\/\/[^\s<>"')]+/i.exec(value);
+  if (!match) return null;
+  try {
+    const url = new URL(match[0]);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+function providerLabel(url: string): string {
+  if (/calendar\.google\.com|google\.com\/calendar/i.test(url)) return 'Open in Google Calendar';
+  if (/outlook\.|office\.com|live\.com/i.test(url)) return 'Open in Outlook';
+  return 'Open in calendar';
+}
+
+function localDateValue(date: Date): string {
+  return dateKey(date);
+}
+
+function localTimeValue(date: Date): string {
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
 export default function CalendarDetail({
   item,
   userId,
+  meeting = null,
+  jobName = null,
   eventTravel = null,
   sameDayStopCount = 0,
   onLinkTrip,
+  onUpdateMeeting,
+  onDeleteMeeting,
   onClose,
 }: {
   item: CalendarLensItem;
   userId?: string;
+  meeting?: CalendarLensMeeting | null;
+  jobName?: string | null;
   eventTravel?: EventTravelSummary | null;
   sameDayStopCount?: number;
   onLinkTrip?: (tripId: string | null) => Promise<boolean>;
+  onUpdateMeeting?: (meetingId: string, body: Record<string, unknown>) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteMeeting?: (meetingId: string) => Promise<{ ok: boolean; error?: string }>;
   onClose: () => void;
 }) {
+  const editableMeeting =
+    item.layer === 'meetings' &&
+    item.kind === 'block' &&
+    Boolean(meeting?.updated_at && onUpdateMeeting && onDeleteMeeting);
+  const [editing, setEditing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [title, setTitle] = useState(item.title);
+  const [dateValue, setDateValue] = useState(localDateValue(item.startAt));
+  const [timeValue, setTimeValue] = useState(localTimeValue(item.startAt));
+  const [duration, setDuration] = useState(String(Math.max(5, Math.round(item.durationMins || 60))));
+  const [place, setPlace] = useState(item.location ?? '');
+  const [notes, setNotes] = useState(item.description ?? '');
+
+  useEffect(() => {
+    setEditing(false);
+    setConfirmDelete(false);
+    setError(null);
+    setTitle(item.title);
+    setDateValue(localDateValue(item.startAt));
+    setTimeValue(localTimeValue(item.startAt));
+    setDuration(String(Math.max(5, Math.round(item.durationMins || 60))));
+    setPlace(item.location ?? '');
+    setNotes(item.description ?? '');
+  }, [item.key, item.title, item.startAt, item.durationMins, item.location, item.description]);
+
   const travelLine = item.kind === 'block' && eventTravel ? formatEventTravelLabel(eventTravel) : null;
+  const joinUrl = safeUrl(item.description);
+  const externalUrl = item.externalUrl && safeUrl(item.externalUrl) !== null ? item.externalUrl : null;
+  const people = item.people ?? [];
+
+  async function saveEdit() {
+    if (!meeting || !onUpdateMeeting) return;
+    const cleanTitle = title.trim();
+    if (!cleanTitle) {
+      setError('Give the meeting a name.');
+      return;
+    }
+    const mins = Number(duration);
+    if (!Number.isFinite(mins) || mins < 5 || mins > 1440) {
+      setError('Duration must be between 5 and 1440 minutes.');
+      return;
+    }
+    if (!dateValue || !timeValue) {
+      setError('Choose a day and a start time.');
+      return;
+    }
+    const [year, month, day] = dateValue.split('-').map(Number);
+    const [hour, minute] = timeValue.split(':').map(Number);
+    const start = new Date(year, month - 1, day, hour, minute, 0, 0);
+    if (Number.isNaN(start.getTime())) {
+      setError('Choose a valid day and time.');
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const result = await onUpdateMeeting(meeting.id, {
+        expectedUpdatedAt: meeting.updated_at,
+        text: cleanTitle,
+        startTime: start.toISOString(),
+        durationMins: Math.round(mins),
+        locationText: place.trim() || null,
+        notes: notes.trim() || null,
+      });
+      if (!result.ok) {
+        setError(result.error ?? 'The meeting did not save. Try again.');
+        return;
+      }
+      setEditing(false);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteMeeting() {
+    if (!meeting || !onDeleteMeeting) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const result = await onDeleteMeeting(meeting.id);
+      if (!result.ok) {
+        setError(result.error ?? 'The meeting did not delete. Try again.');
+        setConfirmDelete(false);
+        return;
+      }
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <aside className="calendar-detail" role="dialog" aria-label="Commitment details" aria-modal="false">
       <div className="calendar-detail__panel">
@@ -100,57 +246,195 @@ export default function CalendarDetail({
             Close
           </button>
         </div>
-        <h2 className="calendar-detail__title">{item.title}</h2>
-        <p className="calendar-detail__when">{when(item)}</p>
-        <p className="calendar-detail__glance">{glance(item)}</p>
-        {item.location ? <p className="calendar-detail__place">{item.location}</p> : null}
-        {travelLine ? <p className="calendar-detail__travel">{travelLine}</p> : null}
-        {item.description ? <p className="calendar-detail__notes">{item.description}</p> : null}
-        {item.kind === 'block' && userId && onLinkTrip && (item.layer === 'meetings' || item.layer === 'external') ? (
-          <EventTripActions
-            userId={userId}
-            title={item.title}
-            startAt={item.startAt.toISOString()}
-            endAt={item.endAt.toISOString()}
-            tripId={item.tripId ?? null}
-            sameDayStopCount={sameDayStopCount}
-            onLinkTrip={onLinkTrip}
-          />
-        ) : null}
-        <div className="calendar-detail__actions">
-          {item.href ? (
-            <Link className="calendar-detail__action" href={item.href}>
-              {actionLabel(item)}
-            </Link>
-          ) : (
-            <span className="calendar-detail__note">
-              This block comes from a connected calendar. Changes happen there.
-            </span>
-          )}
-          {!item.readOnly && item.layer !== 'external' ? (
-            <TeamItemAction
-              item={{
-                kind:
-                  item.layer === 'tasks'
-                    ? 'task'
-                    : item.layer === 'jobs'
-                      ? 'job'
-                      : 'meeting',
-                id: item.recordId,
-                title: item.title,
-                estimateMins: item.estimateMins,
-              }}
-              label={teamActionLabel(
-                item.layer === 'tasks'
-                  ? 'task'
-                  : item.layer === 'jobs'
-                    ? 'job'
-                    : 'meeting'
-              )}
-              className="calendar-detail__action"
-            />
-          ) : null}
-        </div>
+
+        {editing && meeting ? (
+          <form
+            className="calendar-detail__form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void saveEdit();
+            }}
+          >
+            <label>
+              <span>Name</span>
+              <input value={title} onChange={(event) => setTitle(event.target.value)} autoFocus />
+            </label>
+            <div className="calendar-detail__form-row">
+              <label>
+                <span>Day</span>
+                <input type="date" value={dateValue} onChange={(event) => setDateValue(event.target.value)} />
+              </label>
+              <label>
+                <span>Start</span>
+                <input type="time" value={timeValue} onChange={(event) => setTimeValue(event.target.value)} />
+              </label>
+              <label>
+                <span>Minutes</span>
+                <input
+                  type="number"
+                  min={5}
+                  max={1440}
+                  step={5}
+                  value={duration}
+                  onChange={(event) => setDuration(event.target.value)}
+                />
+              </label>
+            </div>
+            <label>
+              <span>Place</span>
+              <input value={place} onChange={(event) => setPlace(event.target.value)} />
+            </label>
+            <label>
+              <span>Notes</span>
+              <textarea rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} />
+            </label>
+            {error ? <p className="calendar-detail__error" role="alert">{error}</p> : null}
+            <div className="calendar-detail__actions">
+              <button type="submit" className="calendar-detail__action" disabled={saving}>
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+              <button
+                type="button"
+                className="calendar-detail__action calendar-detail__action--quiet"
+                onClick={() => {
+                  setEditing(false);
+                  setError(null);
+                }}
+                disabled={saving}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        ) : (
+          <>
+            <h2 className="calendar-detail__title">{item.title}</h2>
+            <p className="calendar-detail__when">{when(item)}</p>
+            <p className="calendar-detail__glance">{glance(item)}</p>
+            {item.location ? <p className="calendar-detail__place">{item.location}</p> : null}
+            {people.length ? (
+              <p className="calendar-detail__people">
+                <strong>With:</strong> {people.join(', ')}
+              </p>
+            ) : null}
+            {jobName || item.jobId ? (
+              <p className="calendar-detail__job">
+                <strong>Job:</strong>{' '}
+                {item.jobId ? (
+                  <Link href={`/jobs/${item.jobId}`}>{jobName || 'Open linked job'}</Link>
+                ) : (
+                  jobName
+                )}
+              </p>
+            ) : null}
+            {travelLine ? <p className="calendar-detail__travel">{travelLine}</p> : null}
+            {item.description ? <p className="calendar-detail__notes">{item.description}</p> : null}
+            {joinUrl && joinUrl !== externalUrl ? (
+              <p className="calendar-detail__join">
+                <a href={joinUrl} target="_blank" rel="noreferrer">Join link</a>
+              </p>
+            ) : null}
+            {item.kind === 'block' && userId && onLinkTrip && (item.layer === 'meetings' || item.layer === 'external') ? (
+              <EventTripActions
+                userId={userId}
+                title={item.title}
+                startAt={item.startAt.toISOString()}
+                endAt={item.endAt.toISOString()}
+                tripId={item.tripId ?? null}
+                sameDayStopCount={sameDayStopCount}
+                onLinkTrip={onLinkTrip}
+              />
+            ) : null}
+            {error ? <p className="calendar-detail__error" role="alert">{error}</p> : null}
+            {confirmDelete && meeting ? (
+              <div className="calendar-detail__confirm" role="alertdialog" aria-label="Confirm delete meeting">
+                <p>Delete “{meeting.text}”? This removes it from Today, Meetings and the calendar.</p>
+                <div className="calendar-detail__actions">
+                  <button
+                    type="button"
+                    className="calendar-detail__action calendar-detail__action--danger"
+                    onClick={() => void deleteMeeting()}
+                    disabled={saving}
+                  >
+                    {saving ? 'Deleting…' : 'Delete meeting'}
+                  </button>
+                  <button
+                    type="button"
+                    className="calendar-detail__action calendar-detail__action--quiet"
+                    onClick={() => setConfirmDelete(false)}
+                    disabled={saving}
+                  >
+                    Keep it
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="calendar-detail__actions">
+                {item.href ? (
+                  <Link className="calendar-detail__action" href={item.href}>
+                    {actionLabel(item)}
+                  </Link>
+                ) : null}
+                {externalUrl ? (
+                  <a
+                    className="calendar-detail__action"
+                    href={externalUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {providerLabel(externalUrl)}
+                  </a>
+                ) : null}
+                {editableMeeting ? (
+                  <button
+                    type="button"
+                    className="calendar-detail__action calendar-detail__action--quiet"
+                    onClick={() => setEditing(true)}
+                  >
+                    Edit meeting
+                  </button>
+                ) : null}
+                {editableMeeting ? (
+                  <button
+                    type="button"
+                    className="calendar-detail__action calendar-detail__action--danger-quiet"
+                    onClick={() => setConfirmDelete(true)}
+                  >
+                    Delete
+                  </button>
+                ) : null}
+                {!item.readOnly && item.layer !== 'external' ? (
+                  <TeamItemAction
+                    item={{
+                      kind:
+                        item.layer === 'tasks'
+                          ? 'task'
+                          : item.layer === 'jobs'
+                            ? 'job'
+                            : 'meeting',
+                      id: item.recordId,
+                      title: item.title,
+                      estimateMins: item.estimateMins,
+                    }}
+                    label={teamActionLabel(
+                      item.layer === 'tasks'
+                        ? 'task'
+                        : item.layer === 'jobs'
+                          ? 'job'
+                          : 'meeting'
+                    )}
+                    className="calendar-detail__action"
+                  />
+                ) : null}
+                {!item.href && !externalUrl ? (
+                  <span className="calendar-detail__note">
+                    This block comes from a connected calendar. Changes happen there.
+                  </span>
+                ) : null}
+              </div>
+            )}
+          </>
+        )}
       </div>
     </aside>
   );

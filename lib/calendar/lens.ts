@@ -27,6 +27,7 @@ export type CalendarLensEvent = {
   description?: string | null;
   status?: string | null;
   trip_id?: string | null;
+  source_url?: string | null;
 };
 
 export type CalendarLensMeeting = {
@@ -39,6 +40,9 @@ export type CalendarLensMeeting = {
   notes?: string | null;
   status?: string | null;
   trip_id?: string | null;
+  kind?: string | null;
+  job_id?: string | null;
+  people?: string[];
   /** Version stamp the revision endpoint checks before it saves. */
   updated_at?: string | null;
 };
@@ -87,6 +91,14 @@ export type CalendarLensItem = {
   location: string | null;
   /** Linked Trip id when the owner added this event to a trip. */
   tripId?: string | null;
+  /** Stored provider link for an external event. */
+  externalUrl?: string | null;
+  /** People on a Dokkit meeting. */
+  people?: string[];
+  /** Linked Job id when one is set. */
+  jobId?: string | null;
+  /** Dokkit meeting kind, e.g. meeting, call, event. */
+  meetingKind?: string | null;
   status: 'confirmed' | 'tentative';
   /** Provider description or meeting notes, when there is one. */
   description: string | null;
@@ -150,8 +162,17 @@ function toLensItem(
   commitment: DayCommitment,
   windowStart: Date,
   windowEnd: Date,
-  date: string
+  date: string,
+  dayStart: Date,
+  dayEnd: Date
 ): CalendarLensItem {
+  // The block may run over midnight or across days. This copy belongs to one
+  // day, so its length is the part that falls on this day.
+  const clippedStart = Math.max(commitment.start.getTime(), dayStart.getTime());
+  const clippedEnd = Math.min(commitment.end.getTime(), dayEnd.getTime());
+  const dayMins = commitment.allDay
+    ? Math.max(0, Math.round((dayEnd.getTime() - dayStart.getTime()) / 60000))
+    : Math.max(0, Math.round((clippedEnd - clippedStart) / 60000));
   return {
     // A multi-day block appears on more than one day. The day is part of the
     // key, so opening the Wednesday copy describes Wednesday, not Monday.
@@ -168,10 +189,14 @@ function toLensItem(
     href: commitment.href,
     location: commitment.location,
     tripId: commitment.tripId ?? null,
+    externalUrl: commitment.externalUrl ?? null,
+    people: commitment.people ?? [],
+    jobId: commitment.jobId ?? null,
+    meetingKind: commitment.meetingKind ?? null,
     status: commitment.status,
     description: commitment.description,
     minutes: overlapMinutes(commitment.start, commitment.end, windowStart, windowEnd),
-    durationMins: commitment.durationMins,
+    durationMins: dayMins,
     estimateMins: null,
   };
 }
@@ -304,7 +329,7 @@ export function buildDayLens(input: {
   const items: CalendarLensItem[] = [];
   const outsideItems: CalendarLensItem[] = [];
   for (const commitment of set.commitments) {
-    const item = toLensItem(commitment, windowStart, windowEnd, input.date);
+    const item = toLensItem(commitment, windowStart, windowEnd, input.date, dayStart, dayEnd);
     (item.minutes > 0 ? items : outsideItems).push(item);
   }
   // Markers and bands are commitments without counted hours. They belong in
