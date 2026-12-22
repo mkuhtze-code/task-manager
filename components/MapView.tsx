@@ -244,8 +244,9 @@ function MapView(props: {
         setLoading(false);
       })
       .catch((err) => {
+        console.error('Could not load the map', err);
         if (!cancelled) {
-          setError(err.message || 'Could not load the map');
+          setError('Could not load the map. Check your connection and try again.');
           setLoading(false);
         }
       });
@@ -316,7 +317,7 @@ function MapView(props: {
       polylinesRef.current = [];
       setHitPoints([]);
 
-      setError('Nothing with a location to show yet.');
+      setError('No stops with a location yet. Add an address to a task or meeting to see it on the map.');
       return;
     }
 

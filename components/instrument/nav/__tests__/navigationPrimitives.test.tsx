@@ -32,10 +32,11 @@ describe('Instrument navigation primitives', () => {
     expect(page).not.toContain('aria-label="Back to travel"');
     expect(page).not.toContain("router.push('/travel')");
   });
-  it('migrates Account and Analytics utility exits to Done', () => {
+  it('migrates Account and Analytics utility exits to explicit close or Done labels', () => {
     const account = readFileSync('app/account/page.tsx', 'utf8');
     const analytics = readFileSync('app/analytics/page.tsx', 'utf8');
     expect(account).toContain('utilityDoneHref="/"');
+    expect(account).toContain('utilityDoneLabel="Close"');
     expect(account).not.toContain('backHref="/"');
     expect(analytics).toContain('<UtilityDone href="/" />');
     expect(analytics).not.toContain('aria-label="Back"');

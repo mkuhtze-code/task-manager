@@ -381,7 +381,7 @@ test('mocked sync: a selection changes what the day counts', async ({ page }) =>
 
   await birthdayRow.click();
   await expect(birthdayRow).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('Calendar selection saved and synced.')).toBeVisible();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   expect(backend.state.selectionCalls).toBe(1);
   expect(backend.events.find((event) => event.id === 'birthday-event')?.status).toBe(
     'confirmed'
@@ -418,15 +418,12 @@ test('recovery: a failed sync keeps the saved choice and the next sync repairs i
   // The selection is saved; the sync fails beside it.
   await calendarRow(page, /Birthdays/).click();
   await expect(
-    page.getByText(
-      'Calendar selection was saved, but syncing changes failed. Try again shortly.',
-      { exact: true }
-    )
+    page.getByText('Saved, but sync failed. Try again shortly.', { exact: true })
   ).toBeVisible();
   await expect(calendarRow(page, /Birthdays/)).toHaveAttribute('aria-pressed', 'true');
   const status = page.locator('.calendar-connections__item');
   await expect(status).toContainText('Last sync failed');
-  await expect(status).toContainText('Calendar view failed with 503');
+  await expect(status).toContainText('Google Calendar could not be reached. Try Sync now.');
   await expect(page.getByRole('button', { name: 'Sync now' })).toBeVisible();
 
   // A retry that also fails says so and keeps the failure stated.
@@ -443,7 +440,7 @@ test('recovery: a failed sync keeps the saved choice and the next sync repairs i
   backend.state.syncNowFails = false;
   await page.getByRole('button', { name: 'Sync now' }).click();
   await expect(
-    page.getByText('Calendars synced. Selected commitments are included in Today.')
+    page.getByText('Synced. Selected commitments are included in Today.')
   ).toBeVisible();
   await expect(status).toContainText('Synced');
   expect(backend.state.syncCalls).toBe(2);
@@ -496,7 +493,7 @@ test('web push stays behind mocks and reports an honest state', async ({ page })
   // pretending the device is registered.
   await expect(
     page.getByText(
-      'Push is not configured (Firebase web config / VAPID key missing on the server build).'
+      'Notifications are not set up yet. Ask support to finish setup.'
     )
   ).toBeVisible();
   expect(externalRequests).toEqual([]);

@@ -2033,7 +2033,7 @@ export function TodayPage() {
           }
         } else {
           console.error(error);
-          alert(error.message);
+          alert('Could not save this task. Check your connection and try again.');
           return null;
         }
         }
@@ -2285,7 +2285,7 @@ export function TodayPage() {
               .eq('id', u.taskId);
             if (error) {
               console.error(error);
-              alert('Could not update a task: ' + error.message);
+              alert('Could not update a task. Check your connection and try again.');
               return;
             }
           }
@@ -2317,7 +2317,7 @@ export function TodayPage() {
               .eq('id', u.taskId);
             if (error) {
               console.error(error);
-              alert('Could not update a task: ' + error.message);
+              alert('Could not update a task. Check your connection and try again.');
               return;
             }
           }
@@ -2367,7 +2367,7 @@ export function TodayPage() {
               .eq('id', u.taskId);
             if (error) {
               console.error(error);
-              alert('Could not update a task: ' + error.message);
+              alert('Could not update a task. Check your connection and try again.');
               return;
             }
           }
@@ -3518,7 +3518,7 @@ export function TodayPage() {
       if (minutes > 0) dialTaskTimes.set(task.id, timing);
       return {
         id: task.id,
-        title: task.text.trim() || 'Untitled task',
+        title: task.text.trim() || 'Unnamed task',
         minutes,
         inferred: plan ? !plan.durationKnown : undefined,
         startMs: timing.startMs,
@@ -3532,7 +3532,7 @@ export function TodayPage() {
     .filter((task) => task.status !== 'done' && isWaitingForTrigger(task))
     .map((task) => ({
       id: task.id,
-      title: task.text.trim() || 'Untitled task',
+      title: task.text.trim() || 'Unnamed task',
       blockedBy: task.depends_on_task_id
         ? tasks.find((candidate) => candidate.id === task.depends_on_task_id)?.text.trim() || null
         : null,
@@ -3545,7 +3545,7 @@ export function TodayPage() {
       const plan = liveDayPlan.byId[task.id];
       return {
         id: task.id,
-        title: task.text.trim() || 'Untitled task',
+        title: task.text.trim() || 'Unnamed task',
         minutes,
         inferred: plan ? !plan.durationKnown : undefined,
       };

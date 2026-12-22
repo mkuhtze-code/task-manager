@@ -58,11 +58,12 @@ export default function JobFilesPanel(props: {
         .order('captured_at', { ascending: false }),
     ]);
 
-    if (foldersRes.error) setError(foldersRes.error.message);
-    else setFolders((foldersRes.data as JobFolder[]) || []);
-
-    if (filesRes.error) setError(filesRes.error.message);
-    else setFiles((filesRes.data as JobMedia[]) || []);
+    if (foldersRes.error || filesRes.error) {
+      console.error('Job files load failed', foldersRes.error || filesRes.error);
+      setError('Could not load the files for this job. Check your connection and try again.');
+    }
+    if (!foldersRes.error) setFolders((foldersRes.data as JobFolder[]) || []);
+    if (!filesRes.error) setFiles((filesRes.data as JobMedia[]) || []);
 
     setLoading(false);
   }, [jobId, userId]);
@@ -95,7 +96,8 @@ export default function JobFilesPanel(props: {
       .single();
     setSaving(false);
     if (err || !data) {
-      setError(err?.message || 'Could not create folder');
+      console.error('Folder create failed', err);
+      setError('Could not create that folder. Check the name and try again.');
       return;
     }
     setFolders((prev) => [...prev, data as JobFolder].sort((a, b) => a.name.localeCompare(b.name)));
@@ -113,7 +115,8 @@ export default function JobFilesPanel(props: {
       .eq('id', folder.id)
       .eq('user_id', userId);
     if (err) {
-      setError(err.message);
+      console.error('Folder delete failed', err);
+      setError('Could not delete that folder. Try again.');
       return;
     }
     setFolders((prev) => prev.filter((f) => f.id !== folder.id));
@@ -159,8 +162,9 @@ export default function JobFilesPanel(props: {
       .single();
 
     if (insErr || !row) {
-      const msg = insErr?.message || 'Could not save file';
-      setError(isQuotaErrorMessage(msg) ? STORAGE_FULL_MESSAGE : msg);
+      console.error('File save failed', insErr);
+      const msg = insErr?.message || '';
+      setError(isQuotaErrorMessage(msg) ? STORAGE_FULL_MESSAGE : 'Could not save this file. Try again.');
       setSaving(false);
       return;
     }
@@ -186,7 +190,8 @@ export default function JobFilesPanel(props: {
       .eq('id', m.id)
       .eq('user_id', userId);
     if (delErr) {
-      setError(delErr.message);
+      console.error('File remove failed', delErr);
+      setError('Could not remove this file. Try again.');
       return;
     }
     if (m.local_uri) void deleteMediaBlob(m.local_uri);
@@ -299,7 +304,7 @@ export default function JobFilesPanel(props: {
                 disabled={saving || !newFolderName.trim()}
                 onClick={() => void createFolder()}
               >
-                Create
+                {saving ? 'Saving…' : 'Create'}
               </button>
               <button type="button" className="meeting-pill" onClick={() => setNewFolderOpen(false)}>
                 Cancel
@@ -416,10 +421,10 @@ export default function JobFilesPanel(props: {
           {!loading && visibleFiles.length === 0 && (
             <p className="ins-detail-empty">
               {activeFolderId && activeFolderId !== UNFILED
-                ? 'This folder is empty — upload a file here.'
+                ? 'This folder has no files yet. Upload a file here.'
                 : isDesktop
-                  ? 'No files yet — drop a file or use Upload.'
-                  : 'No files yet — add a photo or document for this job.'}
+                  ? 'No files in this job yet. Drop a file here or use Upload file.'
+                  : 'No files in this job yet. Add a photo or document.'}
             </p>
           )}
 

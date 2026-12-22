@@ -10,6 +10,13 @@ import './team.css';
 
 type TeamResponse = { team?: TeamDetail; error?: string };
 
+function plainError(raw: unknown, fallback: string): string {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  if (!text) return fallback;
+  if (/supabase|postgres|pgrst|row-level|jwt|stack|trace|violates|duplicate key|permission denied|\{|\}|<html/i.test(text)) return fallback;
+  return text;
+}
+
 export default function TeamPage() {
   const params = useParams<{ teamId: string }>();
   const teamId = params.teamId;
@@ -25,7 +32,7 @@ export default function TeamPage() {
       .then((res) => {
         if (cancelled) return;
         if (!res.ok) {
-          setError(res.data.error || 'Could not load this team.');
+          setError(plainError(res.data.error, 'Could not load this team. Go back to Account and try again.'));
           return;
         }
         setTeam(res.data.team ?? null);

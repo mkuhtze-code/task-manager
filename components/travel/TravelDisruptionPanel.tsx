@@ -29,6 +29,34 @@ const KINDS = [
   ['closure','Closure'], ['weather','Weather'], ['other','Other'],
 ] as const;
 
+const KIND_LABELS: Record<string, string> = Object.fromEntries(KINDS);
+const DISRUPTION_STATUS_LABELS: Record<string, string> = {
+  open: 'Open', acknowledged: 'Acknowledged', resolved: 'Resolved', dismissed: 'Dismissed',
+};
+const EVIDENCE_STATUS_LABELS: Record<string, string> = {
+  unverified: 'Not verified', documented: 'Document attached',
+  provider_verified: 'Confirmed by provider', disputed: 'Disputed', stale: 'Needs checking',
+};
+const IMPACT_STATUS_LABELS: Record<string, string> = {
+  route_unverified: 'Route not verified', conflict: 'Conflict', tight: 'Tight timing',
+  unknown: 'Not checked', feasible: 'Fits', at_risk: 'At risk', missed: 'Missed', on_time: 'On time',
+};
+
+function plainLabel(value: string | null | undefined, labels: Record<string, string>, fallback: string): string {
+  if (!value) return fallback;
+  return labels[value] ?? fallback;
+}
+
+function formatObservedAt(value: string, timeZone: string): string {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return 'Time not recorded';
+  try {
+    return new Intl.DateTimeFormat('en-NZ', { timeZone, dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  } catch {
+    return 'Time not recorded';
+  }
+}
+
 function localInputValue(value: string | null | undefined, timeZone: string): string {
   if (!value) return '';
   const date = new Date(value);
@@ -92,10 +120,11 @@ export default function TravelDisruptionPanel({
     try {
       const response = await fetch(`/api/travel/${encodeURIComponent(tripId)}/disruptions`);
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Could not load disruption history.');
+      if (!response.ok) throw new Error('Could not load disruption history.');
       setItems(result.disruptions ?? []);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load disruption history.');
+      console.error('Could not load disruption history', cause);
+      setError('Could not load disruption history. Check your connection and try again.');
     } finally { setLoading(false); }
   }, [tripId]);
 
@@ -107,18 +136,20 @@ export default function TravelDisruptionPanel({
   }
 
   async function updateStatus(item: Disruption, status: 'acknowledged' | 'resolved' | 'dismissed') {
-    setUpdatingId(item.id); setError(''); setMessage('');
+    setUpdatingId(item.id); setError(''); setMessage('Saving…');
     try {
       const response = await fetch(`/api/travel/${encodeURIComponent(tripId)}/disruptions`, {
         method: 'PATCH', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ disruptionId: item.id, expectedUpdatedAt: item.updated_at, status, confirmed: true }),
       });
       const result = await response.json();
-      if (!response.ok || !result.disruption) throw new Error(result.error || 'Disruption review status could not be updated.');
+      if (!response.ok || !result.disruption) throw new Error('Disruption review status could not be updated.');
       setItems((previous) => previous.map((entry) => entry.id === item.id ? result.disruption : entry));
-      setMessage(`Disruption marked ${status}.`);
+      setMessage(`Disruption marked ${plainLabel(status, DISRUPTION_STATUS_LABELS, 'updated').toLowerCase()}.`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Disruption review status could not be updated.');
+      console.error('Could not update disruption status', cause);
+      setMessage('');
+      setError('Could not update this disruption. Check your connection and try again.');
     } finally { setUpdatingId(null); }
   }
 
@@ -141,12 +172,13 @@ export default function TravelDisruptionPanel({
         }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Disruption could not be recorded.');
+      if (!response.ok) throw new Error('Disruption could not be recorded.');
       setItems((previous) => [result.disruption, ...previous.filter((item) => item.id !== result.disruption.id)]);
       setReporting(false);
       setMessage('Disruption recorded. The itinerary has not been changed.');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Disruption could not be recorded.');
+      console.error('Could not record disruption', cause);
+      setError('Could not record this disruption. Check your connection and try again.');
     } finally { setSaving(false); }
   }
 
@@ -198,17 +230,17 @@ export default function TravelDisruptionPanel({
         </div>
       ) : null}
       {loading ? <p style={{ fontSize: 12, color: 'var(--ink-muted)' }}>Loading disruption history…</p> : items.length === 0 ? (
-        <p style={{ fontSize: 12, color: 'var(--ink-muted)', marginBottom: 0 }}>No disruptions recorded for this Trip.</p>
+        <p style={{ fontSize: 12, color: 'var(--ink-muted)', marginBottom: 0 }}>No disruptions have been recorded for this trip. Use Report disruption above if a delay, closure or change affects it.</p>
       ) : (
         <div style={{ display: 'grid', gap: 9, marginTop: 12 }}>
           {items.map((item) => (
             <article key={item.id} style={{ borderTop: '1px solid var(--line)', paddingTop: 9 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                 <strong style={{ fontSize: 13 }}>{item.title}</strong>
-                <span style={{ fontSize: 10, textTransform: 'uppercase', color: 'var(--ink-muted)' }}>{item.impact_snapshot?.status?.replaceAll('_', ' ') ?? item.status}</span>
+                <span style={{ fontSize: 10, textTransform: 'uppercase', color: 'var(--ink-muted)' }}>{plainLabel(item.impact_snapshot?.status ?? item.status, IMPACT_STATUS_LABELS, 'Status not checked')}</span>
               </div>
               <div style={{ fontSize: 11, color: 'var(--ink-muted)', marginTop: 3 }}>
-                {item.kind.replaceAll('_', ' ')} · {item.evidence_status.replaceAll('_', ' ')} · {new Intl.DateTimeFormat('en-NZ', { timeZone, dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.observed_at))} · {item.status.replaceAll('_', ' ')}
+                {plainLabel(item.kind, KIND_LABELS, 'Other change')} · {plainLabel(item.evidence_status, EVIDENCE_STATUS_LABELS, 'Not verified')} · {formatObservedAt(item.observed_at, timeZone)} · {plainLabel(item.status, DISRUPTION_STATUS_LABELS, 'Status not set')}
               </div>
               {item.impact_snapshot?.explanation ? <p style={{ fontSize: 12, margin: '6px 0 0' }}>{item.impact_snapshot.explanation}</p> : null}
               {item.impact_snapshot?.nextFixedActivityTitle ? <p style={{ fontSize: 11, margin: '4px 0 0', color: 'var(--ink-muted)' }}>Next fixed stop: {item.impact_snapshot.nextFixedActivityTitle}</p> : null}

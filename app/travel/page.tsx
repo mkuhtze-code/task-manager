@@ -302,7 +302,8 @@ export default function TravelHome() {
 
     setSaving(false);
     if (daysError) {
-      alert(daysError.message);
+      console.error('Could not save trip days', daysError);
+      alert('The trip was not saved because its days could not be created. Check your connection and try again.');
       return;
     }
 
@@ -317,7 +318,8 @@ export default function TravelHome() {
   async function deleteTrip(id: string, e?: React.MouseEvent) {
     e?.stopPropagation();
     e?.preventDefault();
-    if (!confirm('Delete this trip and everything planned in it?')) return;
+    const tripName = trips.find((trip) => trip.id === id)?.name?.trim() || 'this unnamed trip';
+    if (!confirm(`Delete the trip "${tripName}" and everything planned in it? This cannot be undone.`)) return;
     await supabase.from('trips').delete().eq('id', id);
     setTrips((prev) => prev.filter((t) => t.id !== id));
   }

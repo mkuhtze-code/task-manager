@@ -84,7 +84,7 @@ export function useAutoSave<T>({
       savingRef.current = false;
       if (mountedRef.current) {
         setStatus('error');
-        setError(cause instanceof Error && cause.message ? cause.message : 'Could not save. Your change is kept here.');
+        setError(cause instanceof Error && cause.message ? cause.message : 'Could not save. Your change is still here. Try again.');
       }
       return false;
     }

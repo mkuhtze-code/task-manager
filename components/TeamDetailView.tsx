@@ -19,6 +19,12 @@ function roleText(member: TeamMemberDetail): string {
   return member.role === 'admin' ? 'Admin' : 'Member';
 }
 
+function activityDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Date not recorded';
+  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
 function nameText(person: {
   displayName: string | null;
   email: string | null;
@@ -398,7 +404,7 @@ export default function TeamDetailView({
                   className="team-activity-time"
                   dateTime={entry.createdAt}
                 >
-                  {entry.createdAt.slice(0, 10)}
+                  {activityDate(entry.createdAt)}
                 </time>
               </li>
             ))}

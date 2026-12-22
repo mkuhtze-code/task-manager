@@ -649,7 +649,7 @@ export async function GET(request: NextRequest) {
       confidence: 'medium' as const,
       scope: 'day' as const,
       subjectId: typeof disruption.activityId === 'string' ? disruption.activityId : null,
-      summary: 'Active travel disruption: ' + String(disruption.title ?? 'Untitled disruption'),
+      summary: 'Active travel disruption: ' + String(disruption.title ?? 'Unnamed disruption'),
       refs: [String(disruption.id)],
     })),
   });

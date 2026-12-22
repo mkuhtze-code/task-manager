@@ -603,7 +603,7 @@ test('calendar connections: toggles, feed validation, confirmations and error', 
   const family = section.getByRole('button', { name: /Family/ });
   await expect(family).toHaveAttribute('aria-pressed', 'false');
   await family.click();
-  await expect(section.getByRole('status')).toContainText('Calendar selection saved and synced.');
+  await expect(section.getByRole('status')).toContainText('Saved');
 
   const addFeed = section.getByRole('button', { name: 'Add read-only feed' });
   await expect(addFeed).toBeDisabled();
@@ -611,7 +611,7 @@ test('calendar connections: toggles, feed validation, confirmations and error', 
   await section.getByLabel('Feed address (HTTPS)').fill('https://example.com/family.ics');
   await expect(addFeed).toBeEnabled();
   await addFeed.click();
-  await expect(section.getByRole('status')).toContainText('Calendar feed added.');
+  await expect(section.getByRole('status')).toContainText('Saved');
 
   page.once('dialog', (prompt) => void prompt.dismiss());
   await section.getByRole('button', { name: 'Disconnect' }).click();

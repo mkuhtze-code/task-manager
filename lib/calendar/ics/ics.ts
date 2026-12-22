@@ -197,7 +197,7 @@ function eventFromBlock(block: IcsProperty[], zone: string): ParsedVevent | null
     .flatMap((p) => p.value.split(',').map((v) => parseIcsDate(v.trim(), p.params, zone)?.date).filter((d): d is Date => Boolean(d)));
   return {
     uid: get('UID')?.value?.trim() || `${start.date.toISOString()}-${get('SUMMARY')?.value ?? 'event'}`,
-    summary: unescapeText(get('SUMMARY')?.value?.trim() || '(Untitled event)'),
+    summary: unescapeText(get('SUMMARY')?.value?.trim() || 'Unnamed event'),
     description: get('DESCRIPTION') ? unescapeText(get('DESCRIPTION')!.value) : null,
     location: get('LOCATION') ? unescapeText(get('LOCATION')!.value) : null,
     start,

@@ -15,7 +15,6 @@ type Props = {
 type State = {
   hasError: boolean;
   errorId: string | null;
-  errorMessage: string | null;
 };
 
 function makeErrorId(): string {
@@ -35,14 +34,12 @@ export default class ErrorBoundary extends Component<
   state: State = {
     hasError: false,
     errorId: null,
-    errorMessage: null,
   };
 
-  static getDerivedStateFromError(error: Error): State {
+  static getDerivedStateFromError(_error: Error): State {
     return {
       hasError: true,
       errorId: makeErrorId(),
-      errorMessage: error?.message ? String(error.message).slice(0, 240) : null,
     };
   }
 
@@ -138,20 +135,14 @@ export default class ErrorBoundary extends Component<
           </h1>
 
           <p className="error-boundary-text">
-            Dokkit hit a problem while
-            rendering this screen. Your
-            saved work is not deliberately
-            affected by this error.
+            Dokkit could not show this screen. Your saved work is still safe.
+            Reload Dokkit to try again. If it still fails, go to Today and open the
+            screen again.
           </p>
 
           {this.state.errorId && (
             <p className="error-boundary-id">
               Reference: {this.state.errorId}
-            {this.state.errorMessage ? (
-              <span style={{ display: 'block', marginTop: 8, opacity: 0.75, fontSize: 12, wordBreak: 'break-word' }}>
-                {this.state.errorMessage}
-              </span>
-            ) : null}
             </p>
           )}
 

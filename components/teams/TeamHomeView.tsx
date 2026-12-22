@@ -21,10 +21,17 @@ import type { TaskOfferView } from '@/lib/teams/taskOffers';
 type DashboardResponse = TeamHome & { error?: string };
 type ReportResponse = { report?: WorkReportView; error?: string };
 
+function plainError(raw: unknown, fallback: string): string {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  if (!text) return fallback;
+  if (/supabase|postgres|pgrst|row-level|jwt|stack|trace|violates|duplicate key|permission denied|\{|\}|<html/i.test(text)) return fallback;
+  return text;
+}
+
 function shortDate(value: string | null): string | null {
   if (!value) return null;
   const date = new Date(value.length === 10 ? `${value}T00:00:00` : value);
-  if (Number.isNaN(date.getTime())) return value;
+  if (Number.isNaN(date.getTime())) return null;
   return new Intl.DateTimeFormat('en-GB', {
     weekday: 'short',
     day: 'numeric',
@@ -165,7 +172,7 @@ function TeamBoardView({ board }: { board: TeamBoard }) {
           What the team is on
         </h2>
         {openWork.length === 0 && trackedOffers.length === 0 ? (
-          <p className="teams-home__empty">No open work yet.</p>
+          <p className="teams-home__empty">No open work yet. Give a task, job or meeting from Today, Jobs or Meetings.</p>
         ) : (
           <ul className="teams-home__list">
             {openWork.map((work) => {
@@ -203,7 +210,7 @@ function TeamBoardView({ board }: { board: TeamBoard }) {
                           {latest.note ? ` — ${latest.note}` : ''}
                         </p>
                       ) : (
-                        <p>No report yet.</p>
+                        <p>No report yet. The teammate can send one from their Teams page.</p>
                       )}
                     </div>
                   </details>
@@ -264,7 +271,7 @@ function TeamBoardView({ board }: { board: TeamBoard }) {
                 <span className="teams-home__member-role">{roleText(member.role)}</span>
               </span>
               <span className="teams-home__member-work">
-                {items.length > 0 ? items.join(', ') : 'No open work.'}
+                {items.length > 0 ? items.join(', ') : 'No open work. Give this teammate a task, job or meeting.'}
               </span>
             </li>
           ))}
@@ -276,7 +283,7 @@ function TeamBoardView({ board }: { board: TeamBoard }) {
           What is due
         </h2>
         {dueWork.length === 0 ? (
-          <p className="teams-home__empty">No dates set.</p>
+          <p className="teams-home__empty">No due dates set. Add a day to a job or meeting so it shows here.</p>
         ) : (
           <ul className="teams-home__list">
             {dueWork.map((work) => (
@@ -299,7 +306,7 @@ function TeamBoardView({ board }: { board: TeamBoard }) {
           What has come back
         </h2>
         {board.reports.length === 0 ? (
-          <p className="teams-home__empty">Nothing has come back yet.</p>
+          <p className="teams-home__empty">No reports have come back yet. Teammates send them from their Teams page.</p>
         ) : (
           <ul className="teams-home__list">
             {board.reports.map((report) => (
@@ -385,7 +392,7 @@ function MemberReportForm({
         { status, note: note.trim(), photoPath }
       );
       if (!res.ok || !res.data.report) {
-        setError(res.data.error || 'Could not send the report.');
+        setError(plainError(res.data.error, 'Could not send the report. Try again.'));
         return;
       }
       onSaved(res.data.report);
@@ -493,7 +500,7 @@ function MemberWorkCard({
         { status: 'done', note: '', photoPath: null }
       );
       if (!res.ok || !res.data.report) {
-        setError(res.data.error || 'Could not mark this done.');
+        setError(plainError(res.data.error, 'Could not mark this done. Try again.'));
         return;
       }
       onReportSaved(res.data.report);
@@ -591,19 +598,19 @@ function MemberOfferView({
   offer: MemberOffer;
   onResponded: (offer: MemberOffer, action: 'accept' | 'decline') => Promise<void>;
 }) {
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<'accept' | 'decline' | null>(null);
   const [error, setError] = useState('');
 
   async function respond(action: 'accept' | 'decline') {
-    if (busy) return;
-    setBusy(true);
+    if (busyAction) return;
+    setBusyAction(action);
     setError('');
     try {
       await onResponded(offer, action);
     } catch {
-      setError('Could not answer this task offer.');
+      setError('Could not answer this task offer. Try again.');
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
 
@@ -630,18 +637,18 @@ function MemberOfferView({
         <button
           type="button"
           className="btn btn-steel"
-          disabled={busy}
+          disabled={busyAction !== null}
           onClick={() => void respond('accept')}
         >
-          Accept
+          {busyAction === 'accept' ? 'Accepting…' : 'Accept'}
         </button>
         <button
           type="button"
           className="btn"
-          disabled={busy}
+          disabled={busyAction !== null}
           onClick={() => void respond('decline')}
         >
-          Decline
+          {busyAction === 'decline' ? 'Declining…' : 'Decline'}
         </button>
       </div>
     </li>
@@ -686,7 +693,7 @@ function MemberHomeView({
       'POST',
       { action }
     );
-    if (!res.ok) throw new Error(res.data.error || 'Could not answer.');
+    if (!res.ok) throw new Error(plainError(res.data.error, 'Could not answer this task offer. Try again.'));
     setHome((current) => {
       if (!current?.myWork) return current;
       return {
@@ -727,7 +734,7 @@ function MemberHomeView({
           Jobs and meetings for you
         </h2>
         {openAssignments.length === 0 ? (
-          <p className="teams-home__empty">No team work for you yet.</p>
+          <p className="teams-home__empty">No team work for you yet. Your team manager can give you a job or meeting.</p>
         ) : (
           <ul className="teams-home__list">
             {openAssignments.map((assignment) => (
@@ -748,7 +755,7 @@ function MemberHomeView({
           Your reports
         </h2>
         {work.reports.length === 0 ? (
-          <p className="teams-home__empty">No reports yet.</p>
+          <p className="teams-home__empty">No reports yet. Tap Report back on a job or meeting to send one.</p>
         ) : (
           <ul className="teams-home__list">
             {work.reports.map((report) => (
@@ -787,7 +794,7 @@ export default function TeamHomeView() {
     try {
       const res = await authedGet<DashboardResponse>('/api/teams/dashboard');
       if (!res.ok) {
-        setError(res.data.error || 'Could not load your teams.');
+        setError(plainError(res.data.error, 'Could not load your teams. Try again.'));
         return;
       }
       setHome(res.data);

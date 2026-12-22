@@ -58,28 +58,38 @@ function PreferenceSwitch({
   label,
   checked,
   onChange,
+  onLabel,
+  offLabel,
+  description,
   disabled = false,
 }: {
   label: string;
   checked: boolean;
   onChange: () => void;
+  onLabel: string;
+  offLabel: string;
+  description?: string;
   disabled?: boolean;
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      className="settings-check-row prefs-switch-row"
-      onClick={onChange}
-      disabled={disabled}
-    >
-      <span className="settings-check-label">{label}</span>
-      <span className="prefs-switch-state" aria-hidden="true">{checked ? 'On' : 'Off'}</span>
-      <span className="prefs-switch" aria-hidden="true">
-        <span className="prefs-switch-thumb" />
-      </span>
-    </button>
+    <div className="prefs-switch-item">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={`${label}: ${checked ? onLabel : offLabel}`}
+        className="settings-check-row prefs-switch-row"
+        onClick={onChange}
+        disabled={disabled}
+      >
+        <span className="settings-check-label">{label}</span>
+        <span className="prefs-switch-state" aria-hidden="true">{checked ? onLabel : offLabel}</span>
+        <span className="prefs-switch" aria-hidden="true">
+          <span className="prefs-switch-thumb" />
+        </span>
+      </button>
+      {description ? <p className="settings-hint">{description}</p> : null}
+    </div>
   );
 }
 
@@ -110,7 +120,9 @@ export default function Preferences() {
   const [notificationStyle, setNotificationStyle] = useState<'default' | 'silent'>('default');
   const [notifStatus, setNotifStatus] = useState('');
   const [savedMsg, setSavedMsg] = useState('');
+  const [workSaving, setWorkSaving] = useState(false);
   const [themeMsg, setThemeMsg] = useState('');
+  const [exportPrefsSaving, setExportPrefsSaving] = useState(false);
   const [setupLines, setSetupLines] = useState<string[]>([]);
 
   const [theme, setTheme] = useState<Theme>(() => {
@@ -262,8 +274,11 @@ export default function Preferences() {
       .select(['user_id', ...fields].join(', '))
       .single();
 
-    if (error) return error.message;
-    if (!data) return 'The database did not confirm the saved preferences.';
+    if (error) {
+      console.error('Could not save preferences', error);
+      return 'Could not save. Check your connection and try again.';
+    }
+    if (!data) return 'Could not confirm the save. Check your connection and try again.';
 
     const stableJson = (value: unknown): string => {
       if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
@@ -279,7 +294,10 @@ export default function Preferences() {
       const matches = typeof expected === 'number'
         ? Number(actual) === expected
         : stableJson(actual) === stableJson(expected);
-      if (!matches) return `Saved preferences could not be verified (${key}). Please try again.`;
+      if (!matches) {
+        console.error('Preference save did not match', key);
+        return 'Could not confirm the save. Check your connection and try again.';
+      }
     }
     return null;
   }
@@ -303,7 +321,7 @@ export default function Preferences() {
       });
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setCalendarListMsg(payload?.error || 'Could not load calendars. Refresh and try again.');
+        setCalendarListMsg('Could not load calendars. Refresh and try again.');
         return;
       }
       if (Array.isArray(payload?.connections)) {
@@ -332,7 +350,7 @@ export default function Preferences() {
       });
       const payload = await res.json();
       if (!res.ok || !payload?.ok) {
-        setCalendarListMsg(payload?.error || 'Could not update calendars — try again.');
+        setCalendarListMsg('Could not update calendars. Try again.');
         return;
       }
       setCalendarConnectionsState((prev) =>
@@ -345,7 +363,7 @@ export default function Preferences() {
       );
       if (payload.syncStatus === 'error') {
         const message =
-          payload.syncError || 'Calendar selection was saved, but syncing changes failed. Try again shortly.';
+          'Calendar choice saved, but syncing changes failed. Try again shortly.';
         setCalendarListMsg(message);
         setCalendarConnection((prev) =>
           prev ? { ...prev, sync_status: 'error', sync_error: message } : prev
@@ -372,7 +390,7 @@ export default function Preferences() {
         window.location.assign(payload.url);
         return;
       }
-      setCalendarMessage(payload?.error || 'Could not start connecting your calendar. Please try again.');
+      setCalendarMessage('Could not start connecting your calendar. Please try again.');
       setConnecting(false);
     } catch {
       setCalendarMessage('Could not start connecting your calendar. Please try again.');
@@ -395,7 +413,7 @@ export default function Preferences() {
       });
       const payload = await res.json().catch(() => ({}));
       if (!res.ok || !payload?.ok) {
-        setCalendarMessage(payload?.error || 'Could not disconnect the calendar. Try again.');
+        setCalendarMessage('Could not disconnect the calendar. Try again.');
         return;
       }
       setCalendarConnection(null);
@@ -423,7 +441,7 @@ export default function Preferences() {
       });
       const payload = await res.json().catch(() => ({}));
       if (!res.ok || !payload?.ok) {
-        setCalendarMessage(payload?.error || 'Could not sync the calendar. Try again shortly.');
+        setCalendarMessage('Could not sync the calendar. Try again shortly.');
         setCalendarConnection((prev) =>
           prev ? { ...prev, sync_status: 'error' } : prev
         );
@@ -461,15 +479,18 @@ export default function Preferences() {
       workDays: [...workDays],
       workLocationPreferences: { ...workLocationPreferences },
     };
+    setWorkSaving(true);
+    setSavedMsg('Saving…');
     const error = await persistUserSettings({
       work_start: nextWorkHours.workStart,
       work_end: nextWorkHours.workEnd,
       work_days: nextWorkHours.workDays,
       work_location_preferences: workLocationPreferences,
     });
+    setWorkSaving(false);
 
     if (error) {
-      setSavedMsg('Could not save: ' + error);
+      setSavedMsg(error);
       setTimeout(() => setSavedMsg(''), 4000);
       return;
     }
@@ -479,22 +500,23 @@ export default function Preferences() {
     window.dispatchEvent(new CustomEvent('dokkit:work-hours-changed', {
       detail: nextWorkHours,
     }));
-    setSavedMsg('Work hours saved and applied.');
+    setSavedMsg('Saved');
     setTimeout(() => setSavedMsg(''), 2500);
   }
 
   async function saveSortMode(mode: SortMode) {
     const previous = sortMode;
     setSortMode(mode);
+    setSortSavedMsg('Saving…');
     const error = await persistUserSettings({ sort_mode: mode });
     if (error) {
       setSortMode(previous);
-      setSortSavedMsg('Could not save: ' + error);
+      setSortSavedMsg(error);
       setTimeout(() => setSortSavedMsg(''), 4000);
       return;
     }
-    setSortSavedMsg('Saved.');
-    setTimeout(() => setSortSavedMsg(''), 1500);
+    setSortSavedMsg('Saved');
+    setTimeout(() => setSortSavedMsg(''), 2500);
   }
 
   async function saveTodayFitEodPolicy(policy: SequentialFitEodPolicy) {
@@ -504,52 +526,62 @@ export default function Preferences() {
     const error = await persistUserSettings({ today_fit_eod_policy: policy });
     if (error) {
       setTodayFitEodPolicy(previous);
-      setTodayFitSavedMsg('Could not save this setting. Try again.');
+      setTodayFitSavedMsg(error);
+      setTimeout(() => setTodayFitSavedMsg(''), 4000);
       return;
     }
     window.dispatchEvent(new CustomEvent('dokkit:today-fit-policy-changed', { detail: policy }));
-    setTodayFitSavedMsg('Saved.');
+    setTodayFitSavedMsg('Saved');
     setTimeout(() => setTodayFitSavedMsg(''), 2500);
   }
 
   async function saveNotificationStyle(style: 'default' | 'silent') {
     const previous = notificationStyle;
     setNotificationStyle(style);
+    setNotifStatus('Saving…');
     const error = await persistUserSettings({ notification_style: style });
     if (error) {
       setNotificationStyle(previous);
-      setNotifStatus('Could not save notification setting: ' + error);
+      setNotifStatus(error);
       setTimeout(() => setNotifStatus(''), 4000);
+      return;
     }
+    setNotifStatus('Saved');
+    setTimeout(() => setNotifStatus(''), 2500);
   }
 
   async function saveTheme(next: Theme) {
     const previous = theme;
     setTheme(next);
     applyTheme(next);
+    setThemeMsg('Saving…');
     const error = await persistUserSettings({ theme: next });
     if (error) {
       setTheme(previous);
       applyTheme(previous);
-      setThemeMsg('Could not save theme: ' + error);
+      setThemeMsg(error);
       setTimeout(() => setThemeMsg(''), 4000);
       return;
     }
-    setThemeMsg('');
+    setThemeMsg('Saved');
+    setTimeout(() => setThemeMsg(''), 2500);
   }
 
   async function saveExportPrefs(next: MeetingExportPreferences) {
     const previous = exportPrefs;
     setExportPrefs(next);
+    setExportPrefsSaving(true);
+    setExportPrefsMsg('Saving…');
     const error = await persistUserSettings({ meeting_export_prefs: next });
+    setExportPrefsSaving(false);
     if (error) {
       setExportPrefs(previous);
-      setExportPrefsMsg('Could not save: ' + error);
+      setExportPrefsMsg(error);
       setTimeout(() => setExportPrefsMsg(''), 4000);
       return;
     }
-    setExportPrefsMsg('Saved.');
-    setTimeout(() => setExportPrefsMsg(''), 1500);
+    setExportPrefsMsg('Saved');
+    setTimeout(() => setExportPrefsMsg(''), 2500);
   }
 
   function toggleExportPref(key: keyof MeetingExportPreferences) {
@@ -559,6 +591,7 @@ export default function Preferences() {
 
   async function saveHomeWork() {
     setPlacesSaving(true);
+    setPlacesSavedMsg('Saving…');
     const error = await persistUserSettings({
       home_location_text: homeLocation || null,
       home_lat: homeCoords?.lat ?? null,
@@ -568,8 +601,8 @@ export default function Preferences() {
       work_lng: workCoords?.lng ?? null,
     });
     setPlacesSaving(false);
-    setPlacesSavedMsg(error ? 'Could not save: ' + error : 'Saved.');
-    setTimeout(() => setPlacesSavedMsg(''), 2000);
+    setPlacesSavedMsg(error || 'Saved');
+    setTimeout(() => setPlacesSavedMsg(''), error ? 4000 : 2500);
   }
 
   async function enableNotifications() {
@@ -665,26 +698,22 @@ export default function Preferences() {
           'permission-denied':
             'Permission was not granted. Allow notifications for this site in browser settings.',
           'firebase-not-configured':
-            'Push is not configured (Firebase web config / VAPID key missing on the server build).',
+            'Notifications are not set up yet. Ask support to finish setup.',
           'service-worker-unavailable':
             'Service worker failed to start. Refresh and try again.',
           unsupported: 'Push is not supported in this browser.',
           'token-unavailable':
             'Could not get a push token. Try again, or check that notifications are allowed.',
-          'api-error': result.error || 'Could not register this device.',
+          'api-error': 'Could not register this device. Try again.',
         };
-        setNotifStatus(
-          hints[result.reason] ||
-            result.error ||
-            result.reason ||
-            'Could not enable notifications.'
-        );
+        setNotifStatus(hints[result.reason] || 'Could not enable notifications. Try again.');
         return;
       }
 
       setNotifStatus('Notifications enabled.');
-    } catch (e: any) {
-      setNotifStatus('Something went wrong: ' + (e?.message || String(e)));
+    } catch (e: unknown) {
+      console.error('Could not enable notifications', e);
+      setNotifStatus('Could not turn on notifications. Check your browser settings and try again.');
     }
   }
 
@@ -699,8 +728,8 @@ export default function Preferences() {
         },
         body: JSON.stringify({}),
       });
-      const data = await res.json().catch(() => ({} as { error?: string }));
-      setNotifStatus(res.ok ? 'Test notification sent — check your phone.' : 'Couldn’t send the test notification: ' + (data.error || 'unknown error'));
+      await res.json().catch(() => ({}));
+      setNotifStatus(res.ok ? 'Test notification sent. Check your phone.' : 'Couldn’t send the test notification. Check your connection and try again.');
     } catch {
       setNotifStatus('Couldn’t send the test notification. Check your connection and try again.');
     }
@@ -718,7 +747,7 @@ export default function Preferences() {
   if (!session) {
     return (
       <div className="app-shell">
-        <AppHeader title="Preferences" utilityDoneHref="/" />
+        <AppHeader title="Preferences" utilityDoneHref="/" utilityDoneLabel="Close" />
         <p className="settings-help prefs-signin">Sign in on the main page first.</p>
       </div>
     );
@@ -726,7 +755,7 @@ export default function Preferences() {
 
   return (
     <div className="app-shell prefs-page">
-      <AppHeader title="Preferences" utilityDoneHref="/" />
+      <AppHeader title="Preferences" utilityDoneHref="/" utilityDoneLabel="Close" />
 
       <div className="prefs-body">
         <header className="prefs-hero">
@@ -739,6 +768,10 @@ export default function Preferences() {
               Account
             </Link>
             .
+          </p>
+          <p className="settings-help">
+            Close returns to Today. Work hours and Home &amp; work save only when you choose Save.
+            Other settings save when you change them. If a save fails, the setting returns to its last saved value.
           </p>
         </header>
 
@@ -789,7 +822,7 @@ export default function Preferences() {
             </button>
           ))}
         </div>
-        {themeMsg && <div className="settings-status" role="alert">{themeMsg}</div>}
+        {themeMsg && <div className="settings-status" role={/^Could/.test(themeMsg) ? 'alert' : 'status'}>{themeMsg}</div>}
       </div>
         </div>
 
@@ -838,8 +871,10 @@ export default function Preferences() {
         </div>
 
         <div className="settings-row">
-          <button className="btn btn-ghost" onClick={saveWorkHours}>Save</button>
-          {savedMsg && <span className="settings-saved">{savedMsg}</span>}
+          <button className="btn btn-ghost" onClick={() => void saveWorkHours()} disabled={workSaving}>
+            {workSaving ? 'Saving…' : 'Save work hours'}
+          </button>
+          {savedMsg && <span className="settings-saved" role={/^Could|^Please/.test(savedMsg) ? 'alert' : 'status'}>{savedMsg}</span>}
         </div>
       </div>
 
@@ -872,10 +907,10 @@ export default function Preferences() {
         />
 
         <div className="settings-row">
-          <button className="btn btn-ghost" onClick={saveHomeWork} disabled={placesSaving}>
-            {placesSaving ? 'Saving…' : 'Save'}
+          <button className="btn btn-ghost" onClick={() => void saveHomeWork()} disabled={placesSaving}>
+            {placesSaving ? 'Saving…' : 'Save home and work'}
           </button>
-          {placesSavedMsg && <span className="settings-saved">{placesSavedMsg}</span>}
+          {placesSavedMsg && <span className="settings-saved" role={/^Could/.test(placesSavedMsg) ? 'alert' : 'status'}>{placesSavedMsg}</span>}
         </div>
       </div>
         </div>
@@ -906,7 +941,7 @@ export default function Preferences() {
             </button>
           ))}
         </div>
-        {sortSavedMsg && <span className="settings-saved">{sortSavedMsg}</span>}
+        {sortSavedMsg && <span className="settings-saved" role={/^Could/.test(sortSavedMsg) ? 'alert' : 'status'}>{sortSavedMsg}</span>}
       </div>
 
       <div className="settings-panel">
@@ -939,7 +974,7 @@ export default function Preferences() {
             </button>
           ))}
         </div>
-        {todayFitSavedMsg && <span className="settings-saved" role="status">{todayFitSavedMsg}</span>}
+        {todayFitSavedMsg && <span className="settings-saved" role={/^Could/.test(todayFitSavedMsg) ? 'alert' : 'status'}>{todayFitSavedMsg}</span>}
       </div>
         </div>
 
@@ -979,18 +1014,22 @@ export default function Preferences() {
         <span className="settings-label">Include by default</span>
         <div className="settings-check-list prefs-switch-list">
           {([
-            { key: 'includeParticipants', label: 'Participants' },
-            { key: 'includeObservations', label: 'Observations' },
-            { key: 'includeDecisions', label: 'Decisions' },
-            { key: 'includeActions', label: 'Actions' },
-            { key: 'includeNotes', label: 'Notes (raw capture)' },
-            { key: 'includePhotos', label: 'Photos' },
-            { key: 'includeAudio', label: 'Voice notes' },
-          ] as { key: keyof MeetingExportPreferences; label: string }[]).map((row) => (
+            { key: 'includeParticipants', label: 'Participants', desc: 'Names and attendance go in the export.' },
+            { key: 'includeObservations', label: 'Observations', desc: 'Notes and photos captured during the meeting.' },
+            { key: 'includeDecisions', label: 'Decisions', desc: 'What the meeting agreed.' },
+            { key: 'includeActions', label: 'Actions', desc: 'Follow-up tasks from the meeting.' },
+            { key: 'includeNotes', label: 'Notes (raw capture)', desc: 'The original captured words.' },
+            { key: 'includePhotos', label: 'Photos', desc: 'Meeting photos stored with the record.' },
+            { key: 'includeAudio', label: 'Voice notes', desc: 'Recorded audio, with or without a transcript.' },
+          ] as { key: keyof MeetingExportPreferences; label: string; desc: string }[]).map((row) => (
             <PreferenceSwitch
               key={row.key}
               label={row.label}
+              onLabel="In exports"
+              offLabel="Not in exports"
+              description={row.desc}
               checked={Boolean(exportPrefs[row.key])}
+              disabled={exportPrefsSaving}
               onChange={() => toggleExportPref(row.key)}
             />
           ))}
@@ -998,14 +1037,14 @@ export default function Preferences() {
 
         <span className="settings-label">Transcripts</span>
         <PreferenceSwitch
-          label="Write transcripts of voice notes"
+          label="Transcribe voice notes in exports"
+          onLabel="Transcript included"
+          offLabel="Transcript left out"
+          description="No transcription service is connected yet. Voice notes still export without a transcript."
           checked={Boolean(exportPrefs.transcribe)}
+          disabled={exportPrefsSaving}
           onChange={() => toggleExportPref('transcribe')}
         />
-        <p className="settings-hint">
-          No transcription provider is set up yet — transcripts come with the export once one is connected.
-          Voice notes always export with or without a transcript.
-        </p>
 
         <span className="settings-label">PDF photo quality</span>
         <div className="segmented">
@@ -1025,7 +1064,7 @@ export default function Preferences() {
         </div>
         <p className="settings-hint">Photos in the record are re-encoded for the PDF. The evidence package always keeps your originals untouched.</p>
 
-        {exportPrefsMsg && <span className="settings-saved">{exportPrefsMsg}</span>}
+        {exportPrefsMsg && <span className="settings-saved" role={/^Could/.test(exportPrefsMsg) ? 'alert' : 'status'}>{exportPrefsMsg}</span>}
             </div>
           )}
         </div>
@@ -1068,7 +1107,7 @@ export default function Preferences() {
         </div>
 
         <div className="settings-row">
-          <span className="settings-label">Style</span>
+          <span className="settings-label">Notification style</span>
           <div className="segmented" style={{ maxWidth: 160 }}>
             <button
               className={notificationStyle === 'default' ? 'segmented-btn active' : 'segmented-btn'}
@@ -1085,7 +1124,7 @@ export default function Preferences() {
           </div>
         </div>
 
-        {notifStatus && <div className="settings-status">{notifStatus}</div>}
+        {notifStatus && <div className="settings-status" role={/^Could|^Permission|^Notifications are not|^Service workers|^Something/.test(notifStatus) ? 'alert' : 'status'}>{notifStatus}</div>}
 
         <div className="settings-info-note">
           <InfoIcon />

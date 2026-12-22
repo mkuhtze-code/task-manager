@@ -105,9 +105,10 @@ export default function LayerBar({
               >
                 <Glyph layer={layer} />
                 <span className="calendar-layer__label">{LAYER_META[layer].label}</span>
-                {layer === 'external' ? (
-                  <span className="calendar-layer__form">read-only</span>
-                ) : null}
+                <span className="calendar-layer__form">
+                  {missing ? 'Not loaded' : isDrawn ? 'Shown' : 'Hidden'}
+                  {layer === 'external' ? ' · read-only' : ''}
+                </span>
                 <span className="calendar-layer__count">{missing ? '—' : count}</span>
               </button>
             );
@@ -120,7 +121,7 @@ export default function LayerBar({
             onClick={onAll}
             disabled={allOn}
           >
-            All on
+            Show all layers
           </button>
           <button
             type="button"
@@ -128,7 +129,7 @@ export default function LayerBar({
             aria-pressed={soloLayer !== null}
             onClick={onSolo}
           >
-            Solo
+            Solo one layer
           </button>
         </div>
       </div>

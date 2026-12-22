@@ -33,7 +33,7 @@ describe('normalizeMicrosoftCalendar', () => {
     const calendar = normalizeMicrosoftCalendar(
       raw({ name: null, color: null, owner: null })
     );
-    expect(calendar.name).toBe('(Untitled calendar)');
+    expect(calendar.name).toBe('Unnamed calendar');
     expect(calendar.isDefault).toBe(false);
   });
 

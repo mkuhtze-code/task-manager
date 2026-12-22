@@ -9,7 +9,7 @@ export type LeaveGuard = {
 
 const guards = new Set<LeaveGuard>();
 
-export const LEAVE_SAVE_PROMPT = 'You have unsaved changes. Save before leaving? Choose Cancel to stay on this page.';
+export const LEAVE_SAVE_PROMPT = 'Save before leaving? Choose OK to save and leave, or Cancel to stay on this page.';
 
 export function registerLeaveGuard(guard: LeaveGuard): () => void {
   guards.add(guard);

@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
 
   if (error) {
     await logError('server', 'send-test-notification', error, {}, auth.userId);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Could not send the test notification. Try again.' }, { status: 500 });
   }
 
   if (!subs || subs.length === 0) {
@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
     const hint =
       staleRemoved > 0
         ? 'That subscription was stale and has been removed — go to Preferences and tap "Enable notifications" again to reconnect.'
-        : 'Check the Error Log for details.';
+        : 'Open Preferences and tap Enable notifications again, then try sending a test.';
     return NextResponse.json({ error: `All deliveries failed. ${hint}` }, { status: 502 });
   }
 

@@ -112,6 +112,36 @@ type PendingCaptureBatch = {
   completed?: boolean;
 };
 
+function plainCaptureError(error: unknown, fallback: string): string {
+  const text = error instanceof Error ? error.message.trim() : typeof error === 'string' ? error.trim() : '';
+  if (!text) return fallback;
+  if (/supabase|postgres|pgrst|row-level|jwt|stack|trace|violates|duplicate key|permission denied|relation |column |syntax error|invalid input|schema|database|request failed|fetch failed|econn|\{|\}|<html|\b[45]\d\d\b/i.test(text)) return fallback;
+  return text;
+}
+
+function captureTimeRoleLabel(role: string | null | undefined): string {
+  const labels: Record<string, string> = {
+    act: 'Action',
+    deadline: 'Deadline',
+    fixed: 'Fixed time',
+    surface: 'Planned day',
+    event: 'On the day',
+    reminder: 'Reminder',
+    unknown: 'No fixed time',
+  };
+  return role ? (labels[role] || 'Timing set') : 'No fixed time';
+}
+
+function formatCaptureDay(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const dayMatch = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const date = dayMatch
+    ? new Date(Number(dayMatch[1]), Number(dayMatch[2]) - 1, Number(dayMatch[3]))
+    : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
 function proposalPlaceCandidate(proposal: Pick<CaptureProposal, 'summary' | 'entityLinks'>): string | null {
   return proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? null;
 }
@@ -686,7 +716,7 @@ async function confirmSavePlace() {
   try {
     draft = validateSavedPlaceDraft({ name: savePlaceName, keywords: savePlaceKeywords.split(','), note: savePlaceNote });
   } catch (error) {
-    setSavePlaceMessage(error instanceof Error ? error.message : 'Enter a place name.');
+    setSavePlaceMessage(plainCaptureError(error, 'Enter a place name.'));
     return;
   }
   setSavePlaceBusy(true);
@@ -711,7 +741,7 @@ async function confirmSavePlace() {
   }
   setSavedPlaces((current) => [data as SavedPlace, ...current]);
   setSavePlaceOpen(false);
-  setSavePlaceMessage('Place saved.');
+  setSavePlaceMessage('Saved. This place is ready to reuse.');
 }
 
 function buildSpeechContext() {
@@ -1560,7 +1590,7 @@ async function tryDock(options: { reviewOnly?: boolean } = {}) {
     setCollectionFeedback(dock.message || 'No task proposal was created.');
   } catch (error) {
     console.error('capture proposal commit', error);
-    setCollectionFeedback(error instanceof Error ? error.message : 'Could not complete this capture.');
+    setCollectionFeedback('Could not complete this capture. Your text is kept; try again.');
   } finally {
     dockBusyRef.current = false;
     setDockBusy(false);
@@ -1719,7 +1749,7 @@ onClick={(e) => e.stopPropagation()}
                       }}
                     />
                     <span className="capture-proposal-origin">DETERMINISTIC BASE</span>
-                    <span> · Role: {proposal.timeRole ?? 'unknown'}</span>
+                    <span> · Role: {captureTimeRoleLabel(proposal.timeRole)}</span>
                     {proposal.legacyFields?.geminiSuggested === true && geminiSuggestions.length === 0 ? <span> · Earlier Gemini advice — inspect fields</span> : null}
                     {proposal.operation === 'update' && proposal.existingTaskId ? <span> · Updates existing task</span> : null}
                     {proposal.subtaskParentTaskId && proposal.subtaskParentName ? <span> · Subtask of: {proposal.subtaskParentName}</span> : null}
@@ -1739,10 +1769,10 @@ onClick={(e) => e.stopPropagation()}
                       }}>Save as a place?</button>
                     ) : null}
                     {review.temporalRaw ? <span> · Time phrase: {review.temporalRaw}</span> : null}
-                    {proposal.surfaceDate || proposal.dueDate ? <span> · {proposal.surfaceDate ?? proposal.dueDate}</span> : null}
+                    {formatCaptureDay(proposal.surfaceDate ?? proposal.dueDate) ? <span> · {formatCaptureDay(proposal.surfaceDate ?? proposal.dueDate)}</span> : null}
                     {proposal.status === 'created' ? <span> · Created</span> : null}
                     {proposal.status === 'excluded' ? <span> · Needs individual review</span> : null}
-                    {proposal.status === 'failed' ? <span role="alert"> · {proposal.error || 'Failed; select to retry'}</span> : null}
+                    {proposal.status === 'failed' ? <span role="alert"> · {plainCaptureError(proposal.error, 'Could not add this action. Check the details and try again.')}</span> : null}
                     </header>
                     {proposal.subtaskParentTaskId && proposal.subtaskParentName ? (
                       <p className="settings-help capture-proposal-parent" data-testid="capture-subtask-parent">
@@ -1822,7 +1852,7 @@ onClick={(e) => e.stopPropagation()}
                     )}
                     </div>
                     <label className="capture-proposal-info">Notes / Info<textarea aria-label={`Notes for ${proposal.summary || 'capture'}`} rows={2} value={proposal.info ?? ''} disabled={proposal.status === 'created'} placeholder="What this task needs to remember…" onChange={(event) => { const info = event.target.value; setPendingCaptureBatch((current) => current ? ({ ...current, proposals: current.proposals.map((item) => item.proposalId === proposal.proposalId ? { ...item, info } : item) }) : current); }} /></label>
-                    {proposal.status !== 'created' && !proposal.blocked ? <footer className="capture-review-item__footer"><div className="capture-proposal-actions"><label>Second action<input type="text" aria-label={`Second action from ${proposal.summary}`} placeholder="Enter another action to split out" value={splitDrafts[proposal.proposalId] ?? ''} onChange={(e)=>setSplitDrafts((c)=>({...c,[proposal.proposalId]:e.target.value}))} /></label><button type="button" className="btn btn-ghost" disabled={!splitDrafts[proposal.proposalId]?.trim()} onClick={()=>{const second=splitDrafts[proposal.proposalId]?.trim();if(!second)return;const splitItem:CaptureProposalItem={...proposal,proposalId:`${proposal.proposalId}-split-${createBatchTaskId()}`,operation:'create',summary:second,sourceText:second,existingTaskId:null,subtaskParentTaskId:null,subtaskParentName:null,idempotencyTaskId:createBatchTaskId(),createdTaskId:null,status:'pending',selected:true,error:null};setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.flatMap((p)=>p.proposalId===proposal.proposalId?[p,splitItem]:[p])}):c);setSplitDrafts((c)=>({...c,[proposal.proposalId]:''}));}}>Split action</button><button type="button" className="btn btn-danger" onClick={()=>{if(!window.confirm('Remove this proposed action from the review?'))return;setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.filter((p)=>p.proposalId!==proposal.proposalId)}):c);}}>Remove</button></div></footer> : null}
+                    {proposal.status !== 'created' && !proposal.blocked ? <footer className="capture-review-item__footer"><div className="capture-proposal-actions"><label>Second action<input type="text" aria-label={`Second action from ${proposal.summary}`} placeholder="Enter another action to split out" value={splitDrafts[proposal.proposalId] ?? ''} onChange={(e)=>setSplitDrafts((c)=>({...c,[proposal.proposalId]:e.target.value}))} /></label><button type="button" className="btn btn-ghost" disabled={!splitDrafts[proposal.proposalId]?.trim()} onClick={()=>{const second=splitDrafts[proposal.proposalId]?.trim();if(!second)return;const splitItem:CaptureProposalItem={...proposal,proposalId:`${proposal.proposalId}-split-${createBatchTaskId()}`,operation:'create',summary:second,sourceText:second,existingTaskId:null,subtaskParentTaskId:null,subtaskParentName:null,idempotencyTaskId:createBatchTaskId(),createdTaskId:null,status:'pending',selected:true,error:null};setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.flatMap((p)=>p.proposalId===proposal.proposalId?[p,splitItem]:[p])}):c);setSplitDrafts((c)=>({...c,[proposal.proposalId]:''}));}}>Split action</button><button type="button" className="btn btn-danger" onClick={()=>{const actionName=(proposal.summary || review.objectText || 'this action').trim();if(!window.confirm(`Remove proposed action "${actionName}" from the review?`))return;setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.filter((p)=>p.proposalId!==proposal.proposalId)}):c);}}>Remove</button></div></footer> : null}
                   </div>
                 </div>
               </article></li>

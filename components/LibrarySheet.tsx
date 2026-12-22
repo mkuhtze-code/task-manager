@@ -53,6 +53,9 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   // The prediction text picked in the places-only flow, needed by the
@@ -64,12 +67,19 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
   }, [tripId]);
 
   async function loadItems() {
-    const { data } = await supabase
+    setLoadError('');
+    const { data, error: loadFailure } = await supabase
       .from('trip_library_items')
       .select('*')
       .eq('trip_id', tripId)
       .order('created_at', { ascending: true });
-    setItems(data || []);
+    if (loadFailure) {
+      console.error('Library load failed', loadFailure);
+      setLoadError('Could not load this library. Check your connection and try again.');
+    } else {
+      setItems(data || []);
+    }
+    setLoading(false);
   }
 
   function resetForm() {
@@ -80,8 +90,14 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
     setError('');
   }
 
+  function showList() {
+    setNotice('');
+    setMode('list');
+  }
+
   function openAdd() {
     resetForm();
+    setNotice('');
     setMode('add');
   }
 
@@ -89,11 +105,13 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
     setLocation('');
     setCoords(null);
     setError('');
+    setNotice('');
     placesNameRef.current = '';
     setMode('places');
   }
 
   function openEdit(item: LibraryItem) {
+    setNotice('');
     setEditing(item);
     setName(item.name);
     setLocation(item.location_text || '');
@@ -106,6 +124,7 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
   function openSchedule(item: LibraryItem) {
     setScheduling(item);
     setError('');
+    setNotice('');
     setMode('schedule');
   }
 
@@ -137,34 +156,40 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
       : await supabase.from('trip_library_items').insert({ trip_id: tripId, user_id: user?.id, ...payload });
     setSaving(false);
     if (result.error) {
-      setError(result.error.message);
+      console.error('Library save failed', result.error);
+      setError('Could not save this library item. Try again.');
       return;
     }
     setEditing(null);
     resetForm();
+    setNotice('Saved');
     setMode('list');
     await loadItems();
   }
 
   async function savePlacesItem(nameText: string, address: string, lat: number | null, lng: number | null) {
+    setSaving(true);
     const { data: { user } } = await supabase.auth.getUser();
     const { error } = await supabase.from('trip_library_items').insert({
       trip_id: tripId,
       user_id: user?.id,
-      name: nameText.trim() || location.trim() || 'Untitled place',
+      name: nameText.trim() || location.trim() || 'Unnamed place',
       location_text: address || null,
       lat,
       lng,
       notes: null,
     });
+    setSaving(false);
     if (error) {
-      setError(error.message);
+      console.error('Library place save failed', error);
+      setError('Could not save this place. Try again.');
       return;
     }
     placesNameRef.current = '';
     setLocation('');
     setCoords(null);
     setError('');
+    setNotice('Saved');
     setMode('list');
     await loadItems();
   }
@@ -174,11 +199,13 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
     if (!confirm(`Delete "${editing.name}" from the library? It can't be undone.`)) return;
     const { error } = await supabase.from('trip_library_items').delete().eq('id', editing.id);
     if (error) {
-      alert('Could not delete: ' + error.message);
+      console.error('Library delete failed', error);
+      setError('Could not delete this library item. Try again.');
       return;
     }
     setEditing(null);
     resetForm();
+    setNotice('Deleted');
     setMode('list');
     await loadItems();
   }
@@ -269,7 +296,7 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
       <button type="button" className="btn btn-steel" onClick={saveItem} disabled={saving}>
         {saving ? 'Saving…' : editing ? 'Save' : 'Save to library'}
       </button>
-      <button type="button" className="btn-text ux-button ux-button--quiet" onClick={() => { setEditing(null); setMode('list'); }}>Cancel</button>
+      <button type="button" className="btn-text ux-button ux-button--quiet" onClick={() => { setEditing(null); showList(); }}>Cancel</button>
     </>
   );
 
@@ -283,8 +310,16 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
               <SheetDismiss onDismiss={onClose} label="Close" />
             </div>
             <p className="settings-help">Ideas for {tripName}.</p>
+            {notice ? <p className="settings-status" role="status">{notice}</p> : null}
 
-            {items.length === 0 ? (
+            {loading ? (
+              <p className="settings-help" role="status">Loading library…</p>
+            ) : loadError ? (
+              <div role="alert">
+                <p className="settings-status">{loadError}</p>
+                <button type="button" className="btn btn-ghost" onClick={() => void loadItems()}>Retry</button>
+              </div>
+            ) : items.length === 0 ? (
               <div className="empty-state">
                 <div className="empty-state-title">Save places and things you might want to do on this trip.</div>
                 <div className="empty-state-sub">
@@ -336,8 +371,9 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
                 savePlacesItem(placesNameRef.current, result.formattedAddress, result.lat, result.lng)
               }
             />
+            {saving ? <p role="status" style={{ fontSize: 12, margin: 0 }}>Saving…</p> : null}
             {error && <p role="alert" style={{ color: 'var(--danger)', fontSize: 12, margin: 0 }}>{error}</p>}
-            <button type="button" className="btn-text ux-button ux-button--quiet" onClick={() => setMode('list')}>Cancel</button>
+            <button type="button" className="btn-text ux-button ux-button--quiet" onClick={() => showList()} disabled={saving}>Cancel</button>
           </>
         )}
 
@@ -385,8 +421,9 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
                 );
               })}
             </div>
+            {saving ? <p role="status" style={{ fontSize: 12, margin: 0 }}>Saving…</p> : null}
             {error && <p role="alert" style={{ color: 'var(--danger)', fontSize: 12, margin: 0 }}>{error}</p>}
-            <button type="button" className="btn-text ux-button ux-button--quiet" onClick={() => setMode('list')} disabled={saving}>Cancel</button>
+            <button type="button" className="btn-text ux-button ux-button--quiet" onClick={() => showList()} disabled={saving}>Cancel</button>
           </>
         )}
       </div>

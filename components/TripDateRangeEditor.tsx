@@ -32,7 +32,8 @@ export default function TripDateRangeEditor({ startDate, endDate, saving, onCanc
         try {
           await onSave(start, end);
         } catch (err) {
-          setError(err instanceof Error ? err.message : 'Could not save trip dates.');
+          console.error('[trip dates] save failed', err);
+          setError('Could not save trip dates. Try again.');
         }
       }}
       style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'end', gap: 10, padding: 12, border: '1px solid var(--line)', borderRadius: 'var(--radius-md)', background: 'var(--paper)' }}

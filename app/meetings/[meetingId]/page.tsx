@@ -1072,7 +1072,7 @@ export default function MeetingDetail() {
                   estimateSize={52}
                   renderItem={(item) => (
                     <Link key={item.id} href={`/meetings/${item.id}`} className="desk-meeting-navigator__item">
-                      <strong>{item.text || 'Untitled meeting'}</strong>
+                      <strong>{item.text || 'Unnamed meeting'}</strong>
                       <small>{fmtMeetingWindow(item.start_time, item.duration_mins)}</small>
                     </Link>
                   )}

@@ -39,6 +39,33 @@ import {
   uploadTravelVaultFile,
 } from '@/lib/travel/travelVaultStorage';
 
+const BOOKING_STATUS_LABELS: Record<string, string> = {
+  unconfirmed: 'Not confirmed',
+  held: 'Held',
+  confirmed: 'Confirmed',
+  changed: 'Changed',
+  cancelled: 'Cancelled',
+  completed: 'Completed',
+};
+
+const EVIDENCE_STATUS_LABELS: Record<string, string> = {
+  unverified: 'Not verified',
+  documented: 'Document attached',
+  provider_verified: 'Confirmed by provider',
+  disputed: 'Disputed',
+  stale: 'Needs checking',
+};
+
+function bookingStatusLabel(status: string | null | undefined): string {
+  if (!status) return 'Not confirmed';
+  return BOOKING_STATUS_LABELS[status] ?? 'Status not set';
+}
+
+function evidenceStatusLabel(status: string | null | undefined): string {
+  if (!status) return 'Not verified';
+  return EVIDENCE_STATUS_LABELS[status] ?? 'Not verified';
+}
+
 type Props = {
   tripId: string;
   tripName: string;
@@ -100,7 +127,8 @@ export default function TravelVaultSheet({
       .eq('trip_id', tripId)
       .order('created_at', { ascending: false });
     if (err) {
-      setError(err.message);
+      console.error('Could not load travel vault documents', err);
+      setError('Could not load this trip vault. Check your connection and try again.');
       setDocs([]);
     } else {
       setError('');
@@ -198,8 +226,9 @@ export default function TravelVaultSheet({
       .eq('trip_id', tripId)
       .eq('doc_type', docType);
     if (docsLookupError) {
+      console.error('Could not check existing vault evidence', docsLookupError);
       setSaving(false);
-      setError(`Could not check existing vault evidence: ${docsLookupError.message}`);
+      setError('Could not check existing vault evidence. Check your connection and try again.');
       return;
     }
     const existingDoc = ((existingDocs || []) as Array<{
@@ -233,8 +262,9 @@ export default function TravelVaultSheet({
           .in('trip_day_id', tripDays.map((day) => day.id))
       : { data: [], error: null };
     if (activitiesLookupError) {
+      console.error('Could not check existing itinerary links', activitiesLookupError);
       setSaving(false);
-      setError(`Could not check existing itinerary links: ${activitiesLookupError.message}`);
+      setError('Could not check existing itinerary links. Check your connection and try again.');
       return;
     }
     const existingActs = (tripActivities || []) as Array<{
@@ -294,8 +324,9 @@ export default function TravelVaultSheet({
           ? await supabase.from('activities').update(activityPayload).eq('id', existingFlight.id).select('id').single()
           : await supabase.from('activities').insert({ ...activityPayload, user_id: userId }).select('id').single();
         if (actErr || !actRow) {
+          console.error('Could not add flight to itinerary', actErr);
           setSaving(false);
-          setError(`Vault save blocked: could not add flight to itinerary — ${actErr?.message || 'unknown error'}`);
+          setError('Could not add the flight to the itinerary. Nothing was saved. Try again.');
           return;
         }
         activityId = (actRow as { id: string }).id;
@@ -330,8 +361,9 @@ export default function TravelVaultSheet({
           ? await supabase.from('activities').update(stayPayload).eq('id', existingStay.id).select('id').single()
           : await supabase.from('activities').insert({ ...stayPayload, user_id: userId }).select('id').single();
         if (actErr || !actRow) {
+          console.error('Could not add stay to itinerary', actErr);
           setSaving(false);
-          setError(`Vault save blocked: could not add stay stop — ${actErr?.message || 'unknown error'}`);
+          setError('Could not add the stay to the itinerary. Nothing was saved. Try again.');
           return;
         }
         activityId = (actRow as { id: string }).id;
@@ -346,8 +378,9 @@ export default function TravelVaultSheet({
     if (file) {
       const up = await uploadTravelVaultFile(supabase, { userId, tripId, file });
       if (!up.ok) {
+        console.error('Could not upload travel vault file', up.error);
         setSaving(false);
-        setError(up.error);
+        setError('Could not upload that file. Check your connection and try again.');
         return;
       }
       storagePath = up.storagePath;
@@ -382,8 +415,9 @@ export default function TravelVaultSheet({
 
     setSaving(false);
     if (err) {
+      console.error('Could not save travel vault document', err);
       if (storagePath) await removeTravelVaultFile(supabase, storagePath);
-      setError(err.message);
+      setError('Could not save this travel document. Check your connection and try again.');
       return;
     }
     if (existingDoc?.storage_path && storagePath && existingDoc.storage_path !== storagePath) {
@@ -399,7 +433,10 @@ export default function TravelVaultSheet({
       if (isLastDay && formStart) dayPatch.departure_time = formStart;
       if (Object.keys(dayPatch).length) {
         const { error: anchorError } = await supabase.from('trip_days').update(dayPatch).eq('id', matchedDay.id);
-        if (anchorError) setError(`Flight saved, but day window could not be updated: ${anchorError.message}`);
+        if (anchorError) {
+          console.error('Flight saved but day window could not be updated', anchorError);
+          setError('Flight saved, but the day time could not be updated. Open the day and check its start or end time.');
+        }
       }
     }
 
@@ -422,7 +459,10 @@ export default function TravelVaultSheet({
   async function updateBookingStatus(doc: TravelDocument, nextStatus: TravelBookingStatus) {
     const currentStatus = doc.booking_status ?? 'unconfirmed';
     const transition = validateTravelBookingTransition(currentStatus, nextStatus);
-    if (!transition.ok) { setError(transition.reason); return; }
+    if (!transition.ok) {
+      setError(`This booking cannot move from ${bookingStatusLabel(currentStatus)} to ${bookingStatusLabel(nextStatus)}. Choose another status.`);
+      return;
+    }
     if (currentStatus === nextStatus) return;
     setStatusUpdatingId(doc.id); setError('');
     const response = await fetch(`/api/travel/records/${encodeURIComponent(doc.id)}/lifecycle`, {
@@ -431,7 +471,11 @@ export default function TravelVaultSheet({
     });
     const result = await response.json();
     setStatusUpdatingId(null);
-    if (!response.ok || !result.record) { setError(result.error || 'Travel record could not be updated.'); return; }
+    if (!response.ok || !result.record) {
+      console.error('Could not update travel record status', result);
+      setError('Could not update the booking status. Check your connection and try again.');
+      return;
+    }
     setDocs((previous) => previous.map((item) => item.id === doc.id ? result.record as TravelDocument : item));
     setStatusMsg('Booking status updated. Itinerary timing was not changed.');
   }
@@ -443,7 +487,8 @@ export default function TravelVaultSheet({
     setError('');
     const result = await signedUrlForTravelVaultFile(supabase, doc.storage_path);
     if ('error' in result) {
-      setError(result.error);
+      console.error('Could not open travel vault attachment', result.error);
+      setError('Could not open that file. Try again in a moment.');
       return;
     }
     const opened = window.open(result.url, '_blank', 'noopener,noreferrer');
@@ -808,7 +853,7 @@ export default function TravelVaultSheet({
                     style={{ flex: 1 }}
                   >
                     <div style={{ fontSize: 11, color: 'var(--ink-muted)', marginBottom: 2 }}>
-                      {docTypeLabel(d.doc_type)} · {travelRecordKindLabel(d.record_kind)}{['flight','accommodation','ground_transport','reservation','activity'].includes(d.record_kind ?? 'other') ? ` · ${(d.booking_status ?? 'unconfirmed').replace('_', ' ')}` : ''}
+                      {docTypeLabel(d.doc_type)} · {travelRecordKindLabel(d.record_kind)}{['flight','accommodation','ground_transport','reservation','activity'].includes(d.record_kind ?? 'other') ? ` · ${bookingStatusLabel(d.booking_status)}` : ''}
                       {d.reference_code ? ` · ${d.reference_code}` : ''}
                       {d.activity_id ? ' · on itinerary' : ''}
                       {d.storage_path ? ' · file' : ''}
@@ -861,11 +906,11 @@ export default function TravelVaultSheet({
                       <label className="field-label">Booking status
                         <select className="field-input" value={d.booking_status ?? 'unconfirmed'} disabled={statusUpdatingId === d.id}
                           onChange={(event) => updateBookingStatus(d, event.target.value as TravelBookingStatus)}>
-                          {TRAVEL_BOOKING_STATUSES.filter((status) => validateTravelBookingTransition(d.booking_status ?? 'unconfirmed', status).ok).map((status) => <option key={status} value={status}>{status.replace('_', ' ')}</option>)}
+                          {TRAVEL_BOOKING_STATUSES.filter((status) => validateTravelBookingTransition(d.booking_status ?? 'unconfirmed', status).ok).map((status) => <option key={status} value={status}>{bookingStatusLabel(status)}</option>)}
                         </select>
                       </label>
                       <div><div className="field-label">Evidence</div><div style={{ fontSize: 13, paddingTop: 8, color: 'var(--ink-muted)' }}>
-                        {(d.evidence_status ?? (d.storage_path ? 'documented' : 'unverified')).replace('_', ' ')}
+                        {evidenceStatusLabel(d.evidence_status ?? (d.storage_path ? 'documented' : 'unverified'))}
                       </div></div>
                     </div>
                     ) : null}

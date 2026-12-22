@@ -185,7 +185,7 @@ test('phone: Connections has a working exit back and Done to Today', async ({ pa
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoSurface(page, '/app/connections');
   await expect(page.locator('[data-instrument-dock]')).toBeVisible();
-  const back = page.getByRole('button', { name: 'Back' });
+  const back = page.getByRole('button', { name: 'Back', exact: true });
   await expect(back).toBeVisible();
   await back.click();
   await page.waitForURL((url) => url.pathname === '/app');

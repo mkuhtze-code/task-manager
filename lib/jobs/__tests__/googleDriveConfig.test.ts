@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildDriveProvisionPlan,
+  driveFolderDisplayName,
+  driveRootDisplayName,
+  isPlaceholderDriveFolderName,
   listDriveProvisionFolders,
   resolveDriveRoute,
   sanitizeDriveFolderName,
@@ -41,8 +44,22 @@ describe('Google Drive folder layout validation', () => {
   });
   it('sanitises folder names that Drive rejects', () => {
     expect(sanitizeDriveFolderName('  12 Smith St / Unit 4  ')).toBe('12 Smith St Unit 4');
-    expect(sanitizeDriveFolderName('..')).toBe('Untitled job');
-    expect(sanitizeDriveFolderName('')).toBe('Untitled job');
+    expect(sanitizeDriveFolderName('..')).toBe('Unnamed job');
+    expect(sanitizeDriveFolderName('')).toBe('Unnamed job');
+  });
+  it('hides Google placeholder folder names without changing real names', () => {
+    expect(driveFolderDisplayName('')).toBe('Google Drive folder');
+    expect(driveFolderDisplayName('   ')).toBe('Google Drive folder');
+    expect(driveFolderDisplayName('untitled')).toBe('Google Drive folder');
+    expect(driveFolderDisplayName('Untitled Folder')).toBe('Google Drive folder');
+    expect(driveFolderDisplayName('untitled folder 2')).toBe('Google Drive folder');
+    expect(driveFolderDisplayName('Untitled Folder 12')).toBe('Google Drive folder');
+    expect(driveFolderDisplayName('untitled folder copy')).toBe('Google Drive folder');
+    expect(driveFolderDisplayName('Bramble Close jobs')).toBe('Bramble Close jobs');
+    expect(isPlaceholderDriveFolderName('Roofing')).toBe(false);
+    expect(driveRootDisplayName('untitled folder 2', 'my_drive')).toBe('Google Drive folder · My Drive');
+    expect(driveRootDisplayName('untitled folder 2', 'shared_drive')).toBe('Google Drive folder · Shared Drive');
+    expect(driveRootDisplayName('Job folders', 'my_drive')).toBe('Job folders');
   });
   it('orders provisioned folders parents first with their path', () => {
     const folders = listDriveProvisionFolders([

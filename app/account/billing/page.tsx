@@ -18,23 +18,41 @@ import {
 
 function formatPeriodEnd(iso: string | null): string | null {
   if (!iso) return null;
-  try {
-    return new Date(iso).toLocaleDateString(undefined, {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    });
-  } catch {
-    return null;
-  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
 }
 
 function formatInvoiceDate(unix: number): string {
-  return new Date(unix * 1000).toLocaleDateString(undefined, {
+  const date = new Date(unix * 1000);
+  if (Number.isNaN(date.getTime())) return 'Date not available';
+  return date.toLocaleDateString(undefined, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
   });
+}
+
+function plainBillingStatus(status: string | null | undefined): string {
+  switch ((status ?? '').toLowerCase()) {
+    case 'active': return 'Active';
+    case 'trialing': return 'Free trial';
+    case 'past_due': return 'Payment past due';
+    case 'canceled':
+    case 'cancelled': return 'Cancelled';
+    case 'unpaid': return 'Unpaid';
+    case 'incomplete': return 'Payment incomplete';
+    case 'incomplete_expired': return 'Payment expired';
+    case 'paused': return 'Paused';
+    case 'inactive': return 'Inactive';
+    case 'none': return 'No paid plan';
+    case 'free': return 'Free plan';
+    default: return 'Not available';
+  }
 }
 
 function formatMoney(amount: number, currency: string): string {
@@ -57,7 +75,7 @@ function BillingPageInner() {
       ? featureParam
       : null;
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'checkout' | 'portal' | null>(null);
   const [error, setError] = useState('');
   const [summary, setSummary] = useState<BillingSummary | null>(null);
   const [invoices, setInvoices] = useState<BillingInvoiceRow[]>([]);
@@ -78,7 +96,8 @@ function BillingPageInner() {
       ),
     ]);
     if (!sumRes.ok) {
-      setError(sumRes.data?.error || 'Could not load billing details');
+      console.error('Could not load billing summary', sumRes.data);
+      setError('Could not load your plan details. Refresh the page and try again.');
       setSummary(null);
     } else {
       setSummary(sumRes.data as BillingSummary);
@@ -87,8 +106,9 @@ function BillingPageInner() {
       setInvoices(invRes.data.invoices || []);
       setInvoicesError('');
     } else {
+      console.error('Could not load invoices', invRes.data);
       setInvoices([]);
-      setInvoicesError(invRes.data?.error || 'Could not load invoices');
+      setInvoicesError('Could not load your invoices. Refresh the page and try again.');
     }
     setLoading(false);
   }, [router]);
@@ -98,7 +118,7 @@ function BillingPageInner() {
   }, [load]);
 
   async function startCheckout() {
-    setBusy(true);
+    setBusy('checkout');
     setError('');
     try {
       const json = await authedFetch('/api/billing/checkout', {});
@@ -114,16 +134,18 @@ function BillingPageInner() {
           return;
         }
       }
-      setError(json.error || 'Could not start checkout');
+      console.error('Could not start checkout', json);
+      setError('Could not start checkout. Try again in a moment.');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not start checkout');
+      console.error('Could not start checkout', e);
+      setError('Could not start checkout. Check your connection and try again.');
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   async function openPortal() {
-    setBusy(true);
+    setBusy('portal');
     setError('');
     try {
       const json = await authedFetch('/api/billing/portal', {});
@@ -131,11 +153,13 @@ function BillingPageInner() {
         window.location.href = json.url as string;
         return;
       }
-      setError(json.error || 'Could not open billing portal');
+      console.error('Could not open billing portal', json);
+      setError('Could not open the billing portal. Try again in a moment.');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not open billing portal');
+      console.error('Could not open billing portal', e);
+      setError('Could not open the billing portal. Check your connection and try again.');
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
@@ -218,9 +242,9 @@ function BillingPageInner() {
       <section className="account-card" aria-labelledby="plan-heading">
         <p className="account-card-kicker">Current plan</p>
         <h2 id="plan-heading" className="account-card-title">
-          {s?.planName ?? '—'}
+          {s?.planName ?? 'Plan details not available'}
         </h2>
-        <p className="account-muted">{s?.planSummary}</p>
+        <p className="account-muted">{s?.planSummary ?? 'Refresh the page to try again.'}</p>
 
         <dl className="account-dl">
           <div>
@@ -228,7 +252,7 @@ function BillingPageInner() {
             <dd>
               {s?.tier === 'trusted_tester'
                 ? 'Trusted tester'
-                : s?.subscriptionStatus || s?.billingStatus || 'none'}
+                : plainBillingStatus(s?.subscriptionStatus || s?.billingStatus)}
               {s?.cancelAtPeriodEnd ? ' · ends after this period' : ''}
               {s?.billingStatus === 'past_due' ? ' · payment needs attention' : ''}
             </dd>
@@ -255,20 +279,20 @@ function BillingPageInner() {
             <button
               type="button"
               className="btn btn-steel"
-              disabled={busy || !s?.stripeConfigured}
+              disabled={Boolean(busy) || !s?.stripeConfigured}
               onClick={() => void startCheckout()}
             >
-              {busy ? 'Working…' : 'Upgrade to Dokkit'}
+              {busy === 'checkout' ? 'Opening checkout…' : 'Upgrade to Dokkit'}
             </button>
           )}
           {showPortal && (
             <button
               type="button"
               className="btn btn-ghost"
-              disabled={busy}
+              disabled={Boolean(busy)}
               onClick={() => void openPortal()}
             >
-              Manage billing
+              {busy === 'portal' ? 'Opening billing…' : 'Manage billing'}
             </button>
           )}
           {s?.tier === 'trusted_tester' && (
@@ -306,10 +330,10 @@ function BillingPageInner() {
             <button
               type="button"
               className="btn btn-ghost"
-              disabled={busy}
+              disabled={Boolean(busy)}
               onClick={() => void openPortal()}
             >
-              Update payment method
+              {busy === 'portal' ? 'Opening billing…' : 'Update payment method'}
             </button>
           </div>
         )}
@@ -352,7 +376,7 @@ function BillingPageInner() {
           </p>
         )}
         {!invoicesError && invoices.length === 0 && (
-          <p className="account-muted">No invoices yet.</p>
+          <p className="account-muted">No invoices yet. Invoices appear here after a paid Dokkit subscription.</p>
         )}
         {invoices.length > 0 && (
           <ul className="account-invoice-list">

@@ -33,6 +33,7 @@ const KIND_LABEL: Record<LearnedLexiconKind, string> = {
 
 export default function LearnedCapturePanel({ userId }: { userId: string | null }) {
   const [version, setVersion] = useState(0);
+  const [status, setStatus] = useState('');
   const [timePhrases, setTimePhrases] = useState<LearnedTimePhrase[]>([]);
 
   useEffect(() => {
@@ -52,6 +53,7 @@ export default function LearnedCapturePanel({ userId }: { userId: string | null 
     saveSpeechLanguageModel(next);
     void syncSpeechLearnedRules(next);
     setVersion((value) => value + 1);
+    setStatus(`Removed the learned rule for "${spoken}". Future captures will stop using it.`);
   }
 
   function removeTime(phrase: string) {
@@ -60,6 +62,7 @@ export default function LearnedCapturePanel({ userId }: { userId: string | null 
     const next = removeTimePhrase(timePhrases, phrase);
     setTimePhrases(next);
     saveLearnedTimePhrases(userId, next);
+    setStatus(`Removed the learned time "${phrase}". Future captures will stop using it.`);
   }
 
   const total = rules.length + timePhrases.length;
@@ -111,6 +114,7 @@ export default function LearnedCapturePanel({ userId }: { userId: string | null 
           ))}
         </ul>
       )}
+      {status ? <p className="settings-status" role="status">{status}</p> : null}
     </section>
   );
 }

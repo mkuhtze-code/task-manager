@@ -59,6 +59,51 @@ type ProposalBatch = {
 };
 type JobOption = { id: string; name: string };
 
+const SOURCE_LABELS: Record<string, string> = {
+  email: 'Email',
+  imap: 'Email',
+  claude: 'Claude',
+  mcp: 'Claude / MCP',
+  api: 'Connected app',
+  manual: 'Added by hand',
+};
+const BATCH_STATUS_LABELS: Record<string, string> = {
+  needs_review: 'Needs review',
+  approved: 'Approved',
+  committed: 'Added to Dokkit',
+  partially_committed: 'Partly added',
+  expired: 'Expired',
+  cancelled: 'Cancelled',
+};
+const TIME_ROLE_LABELS: Record<string, string> = {
+  deadline: 'Deadline',
+  fixed: 'Fixed time',
+  surface: 'Planned day',
+  event: 'On the day',
+  act: 'Action',
+  reminder: 'Reminder',
+  unknown: 'No fixed time',
+};
+const TRIAGE_LABELS: Record<string, string> = {
+  sender_commitment: 'The sender made a commitment',
+  completed_update: 'Completed update',
+  question: 'Question',
+  information: 'Information only',
+  unclear: 'Needs review',
+};
+
+function plainError(raw: unknown, fallback: string): string {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  if (!text) return fallback;
+  if (/supabase|postgres|pgrst|row-level|jwt|stack|trace|violates|duplicate key|permission denied|\{|\}|<html/i.test(text)) return fallback;
+  return text;
+}
+
+function enumLabel(value: string | null | undefined, labels: Record<string, string>, fallback: string): string {
+  if (!value) return fallback;
+  return labels[value] || fallback;
+}
+
 function AttachmentList({ attachments }: { attachments?: InboundAttachment[] }) {
   if (!attachments?.length) return null;
   return (
@@ -79,10 +124,16 @@ function AttachmentList({ attachments }: { attachments?: InboundAttachment[] }) 
   );
 }
 
-function formatReceived(value?: string | null) {
+function formatReceived(value?: string | null): string {
   if (!value) return '';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
+}
+
+function formatDay(value?: string | null): string {
+  if (!value) return '';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString();
 }
 
 function EmailOverview({ email }: { email: EmailRecord }) {
@@ -108,7 +159,7 @@ function EmailOverview({ email }: { email: EmailRecord }) {
         </details>
       ) : null}
       <AttachmentList attachments={email.attachments} />
-      {email.error ? <small>Attachment processing note: {email.error}</small> : null}
+      {email.error ? <small>An attachment could not be read. The email itself is kept for review.</small> : null}
     </div>
   );
 }
@@ -175,11 +226,11 @@ function ProposalEditor({
         expectedUpdatedAt: batch.updated_at,
         changes,
       });
-      if (!result?.revised) throw new Error(result?.error || 'Could not save this capture edit.');
+      if (!result?.revised) throw new Error(plainError(result?.error, 'Could not save this capture edit. Try again.'));
       setOpen(false);
       await onSaved();
     } catch (cause) {
-      onError(cause instanceof Error ? cause.message : 'Could not save this capture edit.');
+      onError(plainError(cause instanceof Error ? cause.message : '', 'Could not save this capture edit. Try again.'));
     } finally {
       setSaving(false);
     }
@@ -255,7 +306,7 @@ export default function IncomingWorkspace() {
       informationalEmails?: EmailRecord[];
       error?: string;
     }>('/api/incoming/proposals');
-    if (!result.ok) throw new Error(result.data.error || 'Could not load incoming work.');
+    if (!result.ok) throw new Error(plainError(result.data.error, 'Could not load incoming work. Refresh and try again.'));
     setBatches(result.data.proposals ?? []);
     setInformationalEmails(result.data.informationalEmails ?? []);
   }, []);
@@ -264,7 +315,7 @@ export default function IncomingWorkspace() {
     setLoading(true);
     setError('');
     try { await loadBatches(); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not load incoming work.'); }
+    catch (cause) { setError(plainError(cause instanceof Error ? cause.message : '', 'Could not load incoming work. Refresh and try again.')); }
     finally { setLoading(false); }
   }, [loadBatches]);
 
@@ -303,18 +354,18 @@ export default function IncomingWorkspace() {
     setBatchErrors((current) => ({ ...current, [batch.id]: '' }));
     try {
       const approval = await authedFetch('/api/incoming/proposals/' + batch.id + '/approve', { selectedProposalIds: selectedIds });
-      if (!approval?.approved) throw new Error(approval?.error || 'Approval could not be recorded.');
+      if (!approval?.approved) throw new Error(plainError(approval?.error, 'Approval could not be recorded. Try again.'));
       const result = await authedFetch('/api/incoming/proposals/' + batch.id + '/commit', { confirmed: true });
       if (result?.status === 'committed') {
         setNotice('Approved work has been added to Dokkit.');
       } else if (result?.status === 'partially_committed') {
         setNotice(result.committed > 0 ? 'Some work was added. The remaining items still need review or can be deselected.' : 'Nothing was added. The selected proposals need clarification; deselect any you do not want to add.');
       } else {
-        throw new Error(result?.error || 'The approved work could not be committed.');
+        throw new Error(plainError(result?.error, 'The approved work could not be added. Check the items and try again.'));
       }
       await loadBatches();
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : 'Could not complete this incoming batch.';
+      const message = plainError(cause instanceof Error ? cause.message : '', 'Could not add this incoming work. Try again.');
       setBatchErrors((current) => ({ ...current, [batch.id]: message }));
       await loadBatches().catch(() => undefined);
     } finally {
@@ -348,10 +399,10 @@ export default function IncomingWorkspace() {
               return (
                 <article className="incoming-page__item" key={batch.id}>
                   <div className="incoming-page__item-top">
-                    <span className="incoming-page__source">{batch.source} · {proposals.length} {proposals.length === 1 ? 'proposal' : 'proposals'}</span>
-                    <span className="incoming-page__status">{batch.status.replace('_', ' ')}</span>
+                    <span className="incoming-page__source">{enumLabel(batch.source, SOURCE_LABELS, 'Connected tool')} · {proposals.length} {proposals.length === 1 ? 'proposal' : 'proposals'}</span>
+                    <span className="incoming-page__status">{enumLabel(batch.status, BATCH_STATUS_LABELS, 'Needs review')}</span>
                   </div>
-                  <time dateTime={batch.created_at}>{new Date(batch.created_at).toLocaleString()}</time>
+                  {formatReceived(batch.created_at) ? <time dateTime={batch.created_at}>{formatReceived(batch.created_at)}</time> : null}
                   {batch.email ? <EmailOverview email={batch.email} /> : <p className="incoming-page__raw">{batch.raw_text}</p>}
                   <ul className="incoming-page__proposals">
                     {proposals.map((item) => (
@@ -364,23 +415,23 @@ export default function IncomingWorkspace() {
                             onChange={(event) => toggleProposal(batch, item.proposalId, event.target.checked)}
                             aria-label={`Include ${item.summary || 'proposal'} in Dokkit`}
                           />
-                          <span>{item.summary || 'Unlabelled proposal'}</span>
+                          <span>{item.summary || 'Proposal without a title'}</span>
                         </label>
                         {item.jobName ? <small>{item.jobName}</small> : null}
                         {item.surfaceDate ? <small>{item.surfaceDate}</small> : null}
                         {item.dueDate ? <small>Due {item.dueDate}</small> : null}
                         {item.intendedTime ? <small>{item.intendedTime}</small> : null}
-                        {item.timeRole && item.timeRole !== 'unknown' ? <small>{item.timeRole}</small> : null}
+                        {item.timeRole && item.timeRole !== 'unknown' ? <small>{enumLabel(item.timeRole, TIME_ROLE_LABELS, 'Timing set')}</small> : null}
                         {item.locationText ? <small>{item.locationText}</small> : null}
                         {item.info ? <p className="incoming-page__proposal-info"><strong>Notes / Info</strong>{item.info}</p> : null}
-                        {item.legacyFields?.emailTriage ? <small data-email-intent={item.legacyFields.emailTriage.intent}>{item.legacyFields.emailTriage.intent?.replace(/_/g, ' ') || 'Email context'}{item.legacyFields.emailTriage.explanation ? ' · ' + item.legacyFields.emailTriage.explanation : ''}</small> : null}
+                        {item.legacyFields?.emailTriage ? <small data-email-intent={item.legacyFields.emailTriage.intent}>{enumLabel(item.legacyFields.emailTriage.intent, TRIAGE_LABELS, 'Email context')}{item.legacyFields.emailTriage.explanation ? ' · ' + item.legacyFields.emailTriage.explanation : ''}</small> : null}
                         {item.blocked ? <small>{item.blockReason || 'Needs clarification'}</small> : null}
                         <ProposalEditor
                           batch={batch}
                           item={item}
                           jobs={jobs}
                           onSaved={async () => {
-                            setNotice('Capture changes saved. Review the edited capture before adding it.');
+                            setNotice('Saved. Review the edited capture before adding it.');
                             await loadBatches();
                           }}
                           onError={(message) => setBatchErrors((current) => ({ ...current, [batch.id]: message }))}
@@ -390,7 +441,7 @@ export default function IncomingWorkspace() {
                   </ul>
                   {batchErrors[batch.id] ? <p className="incoming-page__error" role="alert">{batchErrors[batch.id]}</p> : null}
                   <div className="incoming-page__item-footer">
-                    <span className="incoming-page__count">{actionable.length} selected · {proposals.filter((item) => item.blocked && item.selected !== false).length} need clarification · Expires {new Date(batch.expires_at).toLocaleDateString()}</span>
+                    <span className="incoming-page__count">{actionable.length} selected · {proposals.filter((item) => item.blocked && item.selected !== false).length} need clarification · {formatDay(batch.expires_at) ? `Expires ${formatDay(batch.expires_at)}` : 'No expiry date'}</span>
                     <button type="button" className="btn btn-steel" disabled={!!busyId || selectedIds.length === 0 || batch.status === 'expired' || batch.status === 'cancelled'} onClick={() => void approveAndCommit(batch)}>
                       {busyId === batch.id ? 'Adding approved work…' : batch.status === 'approved' ? 'Add approved work to Dokkit' : 'Approve & add to Dokkit'}
                     </button>
@@ -427,11 +478,11 @@ export default function IncomingWorkspace() {
                     <p className="incoming-page__raw">No readable email body was supplied. The sender and subject are retained as message evidence.</p>
                   </>
                 )}
-                {!email.body_text && email.error ? <small>Attachment processing note: {email.error}</small> : null}
+                {!email.body_text && email.error ? <small>An attachment could not be read. The email itself is kept for review.</small> : null}
               </article>
             ))}
           </div>
-        ) : <p className="incoming-page__empty">Non-actionable emails will appear here rather than being discarded.</p>}
+        ) : <p className="incoming-page__empty">No information-only emails yet. Forward or send email to your Dokkit address from Connections, and it will appear here.</p>}
       </section>
 
       {notice ? <p className="incoming-page__notice" role="status">{notice}</p> : null}

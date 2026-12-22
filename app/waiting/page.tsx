@@ -19,6 +19,13 @@ const FOLLOW_UP_LABELS: Record<FollowUpKind, string> = {
   task: 'Task',
 };
 
+function plainError(raw: unknown, fallback: string): string {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  if (!text) return fallback;
+  if (/supabase|postgres|pgrst|row-level|jwt|stack|trace|violates|duplicate key|permission denied|\{|\}|<html/i.test(text)) return fallback;
+  return text;
+}
+
 const dayCount = (days: number) => days === 1 ? '1 day' : `${days} days`;
 
 function recentTimingText(timing: {
@@ -127,6 +134,7 @@ export default function WaitingPage() {
   const [followUpDefault, setFollowUpDefault] = useState<'' | FollowUpKind>('');
   const [note, setNote] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [timingDrafts, setTimingDrafts] = useState<Record<string, string>>({});
   const [timingBusy, setTimingBusy] = useState<string | null>(null);
@@ -139,7 +147,7 @@ export default function WaitingPage() {
   const load = useCallback(async () => {
     const result = await authedGet<{ waitingOn?: WaitingOnResult; error?: string }>('/api/waits');
     if (!result.ok || !result.data.waitingOn) {
-      setError(result.data.error || 'Could not read waits.');
+      setError(plainError(result.data.error, 'Could not load waits. Try again.'));
       setLoading(false);
       return;
     }
@@ -181,7 +189,7 @@ export default function WaitingPage() {
     });
     setSaving(false);
     if (!result.ok) {
-      setError(result.data.error || 'Could not save this wait.');
+      setError(plainError(result.data.error, 'Could not save this wait. Try again.'));
       return;
     }
     setTitle('');
@@ -201,11 +209,13 @@ export default function WaitingPage() {
   async function markDone(item: WaitingItem) {
     if (!item.recorded) return;
     setBusyId(item.id);
+    setBusyAction('done');
     setError(null);
     const result = await authedSend<{ error?: string }>(`/api/waits/${encodeURIComponent(item.id)}`, 'PATCH', { resolved: true });
     setBusyId(null);
+    setBusyAction(null);
     if (!result.ok) {
-      setError(result.data.error || 'Could not close this wait.');
+      setError(plainError(result.data.error, 'Could not close this wait. Try again.'));
       return;
     }
     await load();
@@ -214,11 +224,13 @@ export default function WaitingPage() {
   async function recordQuoteOutcome(item: WaitingItem, outcome: 'accepted' | 'declined') {
     if (!item.recorded) return;
     setBusyId(item.id);
+    setBusyAction(outcome);
     setError(null);
     const result = await authedSend<{ error?: string }>(`/api/waits/${encodeURIComponent(item.id)}`, 'PATCH', { outcome, confirmed: true });
     setBusyId(null);
+    setBusyAction(null);
     if (!result.ok) {
-      setError(result.data.error || 'Could not record the quote outcome.');
+      setError(plainError(result.data.error, 'Could not record the quote outcome. Try again.'));
       return;
     }
     await load();
@@ -226,6 +238,7 @@ export default function WaitingPage() {
 
   async function addTask(item: WaitingItem) {
     setBusyId(item.id);
+    setBusyAction('task');
     setError(null);
     const result = await authedSend<{ error?: string; task?: { id: string } }>(
       `/api/waits/${encodeURIComponent(item.id)}/confirm-follow-up`,
@@ -233,8 +246,9 @@ export default function WaitingPage() {
       { confirmed: true },
     );
     setBusyId(null);
+    setBusyAction(null);
     if (!result.ok) {
-      setError(result.data.error || 'Could not add the follow-up task.');
+      setError(plainError(result.data.error, 'Could not add the follow-up task. Try again.'));
       return;
     }
     setNotice('Follow-up task added.');
@@ -260,7 +274,7 @@ export default function WaitingPage() {
     });
     setTimingBusy(null);
     if (!result.ok) {
-      setError(result.data.error || 'Could not save this time.');
+      setError(plainError(result.data.error, 'Could not save this time. Try again.'));
       return;
     }
     setTimingDrafts((current) => ({ ...current, [kind]: '' }));
@@ -290,7 +304,7 @@ export default function WaitingPage() {
     });
     setTimingBusy(null);
     if (!result.ok) {
-      setError(result.data.error || 'Could not save this time.');
+      setError(plainError(result.data.error, 'Could not save this time. Try again.'));
       return;
     }
     setTimingDrafts((current) => ({ ...current, [draftKey]: '' }));
@@ -320,7 +334,7 @@ export default function WaitingPage() {
     });
     setRouteBusy(null);
     if (!result.ok) {
-      setError(result.data.error || 'Could not save this route.');
+      setError(plainError(result.data.error, 'Could not save this route. Try again.'));
       return;
     }
     setRouteDrafts((current) => ({ ...current, [draftKey]: '' }));
@@ -353,7 +367,7 @@ export default function WaitingPage() {
     });
     setWindowBusy(null);
     if (!result.ok) {
-      setError(result.data.error || 'Could not save this window.');
+      setError(plainError(result.data.error, 'Could not save this window. Try again.'));
       return;
     }
     setWindowWeekdayDrafts((current) => ({ ...current, [draftKey]: '' }));
@@ -404,7 +418,7 @@ export default function WaitingPage() {
         </p>
       </header>
 
-      {!authReady || loading ? <p>Loading waits…</p> : null}
+      {!authReady || loading ? <p role="status">Loading waits…</p> : null}
 
       {authReady && !session ? <p>Sign in to see what is waiting.</p> : null}
 
@@ -424,7 +438,7 @@ export default function WaitingPage() {
           <section aria-label="Open waits" style={{ marginBottom: 28 }}>
             <p style={{ fontWeight: 600, margin: '0 0 12px' }}>{data.line}</p>
             {data.items.length === 0 ? (
-              <p style={{ margin: 0, opacity: 0.8 }}>Nothing is waiting on anyone.</p>
+              <p style={{ margin: 0, opacity: 0.8 }}>No waits are open. Record a wait below when you are waiting on a quote, email, task or answer.</p>
             ) : (
               <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 12 }}>
                 {data.items.map((item) => (
@@ -454,7 +468,7 @@ export default function WaitingPage() {
                         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                           {item.followUp.kind === 'task' ? (
                             <button type="button" onClick={() => void addTask(item)} disabled={busyId === item.id}>
-                              {busyId === item.id ? 'Adding…' : 'Add task'}
+                              {busyId === item.id && busyAction === 'task' ? 'Adding…' : 'Add task'}
                             </button>
                           ) : (
                             <button type="button" onClick={() => void copyDraft(item)}>
@@ -476,11 +490,11 @@ export default function WaitingPage() {
                       )}
                       {item.recorded && item.kind === 'quote' ? (
                         <>
-                          <button type="button" onClick={() => void recordQuoteOutcome(item, 'accepted')} disabled={busyId === item.id}>
-                            Quote accepted
+                            <button type="button" onClick={() => void recordQuoteOutcome(item, 'accepted')} disabled={busyId === item.id}>
+                            {busyId === item.id && busyAction === 'accepted' ? 'Saving…' : 'Quote accepted'}
                           </button>
                           <button type="button" onClick={() => void recordQuoteOutcome(item, 'declined')} disabled={busyId === item.id}>
-                            Quote declined
+                            {busyId === item.id && busyAction === 'declined' ? 'Saving…' : 'Quote declined'}
                           </button>
                         </>
                       ) : null}

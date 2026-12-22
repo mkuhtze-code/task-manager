@@ -70,13 +70,14 @@ export default function ChangePassword() {
 
     const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
     if (updateError) {
-      setError(updateError.message);
+      console.error('Could not update password', updateError);
+      setError('Could not update your password. Check your current password and try again.');
       setLoading(false);
       return;
     }
 
     setMessage(
-      hasPassword ? 'Password updated.' : 'Password set — you can now sign in with email and password too.'
+      hasPassword ? 'Saved. Password updated.' : 'Saved. Password set. You can now sign in with email and password too.'
     );
     setHasPassword(true);
     setCurrentPassword('');
@@ -127,7 +128,7 @@ export default function ChangePassword() {
         <form onSubmit={handleSubmit} className="account-form">
           {hasPassword && (
             <label className="account-field">
-              <span>Current Password</span>
+              <span>Current password</span>
               <input
                 type="password"
                 value={currentPassword}
@@ -140,7 +141,7 @@ export default function ChangePassword() {
           )}
 
           <label className="account-field">
-            <span>New Password</span>
+            <span>New password</span>
             <input
               type="password"
               value={newPassword}
@@ -152,7 +153,7 @@ export default function ChangePassword() {
           </label>
 
           <label className="account-field">
-            <span>Confirm Password</span>
+            <span>Confirm password</span>
             <input
               type="password"
               value={confirmPassword}

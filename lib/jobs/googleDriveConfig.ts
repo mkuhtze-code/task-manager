@@ -60,10 +60,45 @@ export interface DriveProvisionPlan {
   jobFolderName: string;
   folders: DriveProvisionFolder[];
 }
+/** Google's default "Untitled folder" names are placeholders, not useful labels. */
+export function isPlaceholderDriveFolderName(raw: string | null | undefined): boolean {
+  const cleaned = (raw ?? '').trim().toLocaleLowerCase();
+  if (!cleaned) return true;
+  return /^untitled(?:\b.*)?$/.test(cleaned);
+}
+
+/** Display-only name for a Google folder. Stored Google names stay unchanged. */
+export function driveFolderDisplayName(
+  raw: string | null | undefined,
+  fallback: string = 'Google Drive folder',
+): string {
+  const cleaned = (raw ?? '').replace(/\s+/g, ' ').trim();
+  return isPlaceholderDriveFolderName(cleaned) ? fallback : cleaned;
+}
+
+/** Display-only name for a Drive root, with drive context when the name is a placeholder. */
+export function driveRootDisplayName(
+  raw: string | null | undefined,
+  locationKind?: string | null,
+): string {
+  const name = driveFolderDisplayName(raw);
+  if (name !== 'Google Drive folder') return name;
+  if (locationKind === 'shared_drive') return 'Google Drive folder · Shared Drive';
+  if (locationKind === 'my_drive') return 'Google Drive folder · My Drive';
+  return name;
+}
+
+/** Turns network errors into a plain sentence while keeping plain server guidance. */
+export function driveActionErrorMessage(cause: unknown, fallback: string): string {
+  const message = cause instanceof Error ? cause.message.trim() : '';
+  if (!message || /^(failed to fetch|networkerror|load failed|network request failed)/i.test(message)) return fallback;
+  return message;
+}
+
 /** Drive rejects these characters in folder names; blank or dotted names are unsafe. */
 export function sanitizeDriveFolderName(raw: string | null | undefined): string {
   const cleaned = (raw ?? '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120).trim();
-  if (!cleaned || cleaned === '.' || cleaned === '..') return 'Untitled job';
+  if (!cleaned || cleaned === '.' || cleaned === '..') return 'Unnamed job';
   return cleaned;
 }
 /** Parents precede their children so a provider can create the tree in order. */

@@ -48,19 +48,19 @@ const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'S
 /** Show a stored YYYY-MM-DD date as "17 Dec 2026". */
 function formatSheetDate(value: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return value;
+  if (!match) return 'No date';
   const month = SHORT_MONTHS[Number(match[2]) - 1];
-  if (!month) return value;
+  if (!month) return 'No date';
   return `${Number(match[3])} ${month} ${match[1]}`;
 }
 
 /** Show an input HH:MM time as "2 pm" or "2:30 pm". */
 function formatSheetTime(value: string): string {
   const match = /^(\d{1,2}):(\d{2})/.exec(value);
-  if (!match) return value;
+  if (!match) return 'No fixed time';
   const hours = Number(match[1]);
   const minutes = Number(match[2]);
-  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return value;
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return 'No fixed time';
   const suffix = hours >= 12 ? 'pm' : 'am';
   const hour12 = hours % 12 === 0 ? 12 : hours % 12;
   return minutes === 0 ? `${hour12} ${suffix}` : `${hour12}:${String(minutes).padStart(2, '0')} ${suffix}`;

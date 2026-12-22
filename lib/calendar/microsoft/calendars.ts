@@ -17,7 +17,7 @@ export function normalizeMicrosoftCalendar(
   const name = raw.name?.trim();
   return {
     providerCalendarId: raw.id,
-    name: name && name.length > 0 ? name : '(Untitled calendar)',
+    name: name && name.length > 0 ? name : 'Unnamed calendar',
     isDefault: raw.isDefaultCalendar === true,
   };
 }

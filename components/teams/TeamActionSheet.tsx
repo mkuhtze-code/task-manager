@@ -34,6 +34,13 @@ function actionVerb(kind: TeamActionKind): string {
 
 type TeamDetailResponse = { team?: TeamDetail; error?: string };
 
+function plainError(raw: unknown, fallback: string): string {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  if (!text) return fallback;
+  if (/supabase|postgres|pgrst|row-level|jwt|stack|trace|violates|duplicate key|permission denied|\{|\}|<html/i.test(text)) return fallback;
+  return text;
+}
+
 /**
  * The team actions sheet: pick a managed team, pick a teammate, then send a
  * task offer or give a job/meeting. It uses the existing team work and task
@@ -73,7 +80,7 @@ export default function TeamActionSheet({
       .then((res) => {
         if (cancelled) return;
         if (!res.ok || !res.data.team) {
-          setError(res.data.error || 'Could not load the team.');
+          setError(plainError(res.data.error, 'Could not load the team. Close this sheet and try again.'));
           return;
         }
         setMembers(res.data.team.members.filter((member) => !member.isViewer));
@@ -122,7 +129,7 @@ export default function TeamActionSheet({
           }
         );
         if (!res.ok) {
-          setError(res.data.error || 'Could not send the task.');
+          setError(plainError(res.data.error, 'Could not send the task. Try again.'));
           return;
         }
         if (item.id && typeof window !== 'undefined') {
@@ -142,7 +149,7 @@ export default function TeamActionSheet({
           { kind: item.kind, targetUserId: memberId, itemId: item.id }
         );
         if (!res.ok) {
-          setError(res.data.error || 'Could not give the work.');
+          setError(plainError(res.data.error, 'Could not give the work. Try again.'));
           return;
         }
         const message =

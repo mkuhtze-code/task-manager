@@ -17,6 +17,42 @@ type IntegrationKey = {
   revoked_at: string | null;
 };
 
+function plainClaudeError(error: unknown, fallback: string): string {
+  const text = error instanceof Error ? error.message.trim() : typeof error === 'string' ? error.trim() : '';
+  if (!text) return fallback;
+  if (/supabase|postgres|pgrst|row-level|jwt|stack|trace|violates|duplicate key|permission denied|\{|\}|<html|\b[45]\d\d\b/i.test(text)) return fallback;
+  return text;
+}
+
+function formatClaudeDate(value: string | null, withTime = false): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return withTime ? date.toLocaleString() : date.toLocaleDateString();
+}
+
+const SCOPE_LABELS: Record<string, string> = {
+  read: 'Read access',
+  write: 'Write access',
+  'today:read': 'View Today',
+  'tasks:read': 'View tasks',
+  'tasks:manage': 'Manage tasks',
+  'tasks:delete': 'Delete tasks',
+  'jobs:read': 'View jobs',
+  'jobs:manage': 'Manage jobs',
+  'meetings:read': 'View meetings',
+  'meetings:manage': 'Manage meetings',
+  'travel:read': 'View travel',
+  'travel:manage': 'Manage travel',
+  'inbox:read': 'View Incoming',
+  'inbox:manage': 'Manage Incoming',
+};
+
+function scopeLabels(scopes: string[]): string {
+  const labels = Array.from(new Set(scopes.map((scope) => SCOPE_LABELS[scope] || 'Dokkit access')));
+  return labels.length ? labels.join(', ') : 'No access listed';
+}
+
 export function ClaudeIntegrationSettings() {
   const [keys, setKeys] = useState<IntegrationKey[]>([]);
   const [name, setName] = useState('Claude');
@@ -24,6 +60,7 @@ export function ClaudeIntegrationSettings() {
   const [issuedToken, setIssuedToken] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<'' | 'create' | 'revoke' | 'grant'>('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [oauthGrants, setOauthGrants] = useState<OAuthGrant[]>([]);
@@ -36,10 +73,10 @@ export function ClaudeIntegrationSettings() {
     setError('');
     try {
       const result = await authedGet<{ keys?: IntegrationKey[]; error?: string }>('/api/integrations/claude/keys');
-      if (!result.ok) setError(result.data.error || 'Could not load Claude access.');
+      if (!result.ok) setError(plainClaudeError(result.data.error, 'Could not load Claude access. Refresh and try again.'));
       else setKeys(result.data.keys ?? []);
     } catch {
-      setError('Could not load Claude access.');
+      setError('Could not load Claude access. Refresh and try again.');
     } finally {
       setLoading(false);
     }
@@ -52,12 +89,12 @@ export function ClaudeIntegrationSettings() {
     setOauthError('');
     try {
       const oauthApi = (supabase.auth as any).oauth;
-      if (!oauthApi?.getUserGrants) throw new Error('OAuth grant management is not available in the current Supabase client.');
+      if (!oauthApi?.getUserGrants) throw new Error('Could not load authorised assistants. Refresh and try again.');
       const { data, error } = await oauthApi.getUserGrants();
       if (error) throw error;
       setOauthGrants(Array.isArray(data) ? data : []);
     } catch (error) {
-      setOauthError(error instanceof Error ? error.message : 'Could not load authorised assistants.');
+      setOauthError(plainClaudeError(error, 'Could not load authorised assistants. Refresh and try again.'));
     } finally {
       setOauthLoading(false);
     }
@@ -65,20 +102,23 @@ export function ClaudeIntegrationSettings() {
 
   useEffect(() => { void loadKeys(); void loadOAuthGrants(); }, [loadKeys, loadOAuthGrants]);
 
-  async function revokeOAuthGrant(clientId: string) {
-    if (busy || !window.confirm('Revoke this assistant’s access to Dokkit? Its active sessions and refresh tokens will be invalidated.')) return;
+  async function revokeOAuthGrant(clientId: string, clientName?: string) {
+    const assistantName = clientName?.trim() || 'this assistant';
+    if (busy || !window.confirm(`Revoke ${assistantName}'s access to Dokkit? Its active sessions and refresh tokens will stop working.`)) return;
     setBusy(true);
+    setBusyAction('grant');
     setOauthError('');
     try {
       const oauthApi = (supabase.auth as any).oauth;
       const { error } = await oauthApi.revokeGrant(clientId);
       if (error) throw error;
-      setNotice('Assistant access revoked.');
+      setNotice(`${assistantName} access revoked.`);
       await loadOAuthGrants();
     } catch (error) {
-      setOauthError(error instanceof Error ? error.message : 'Could not revoke this assistant.');
+      setOauthError(plainClaudeError(error, `Could not revoke ${assistantName}. Try again.`));
     } finally {
       setBusy(false);
+      setBusyAction('');
     }
   }
 
@@ -86,29 +126,33 @@ export function ClaudeIntegrationSettings() {
     event.preventDefault();
     if (busy || !name.trim()) return;
     setBusy(true);
+    setBusyAction('create');
     setError('');
     setNotice('');
     setIssuedToken('');
     try {
       const result = await authedFetch('/api/integrations/claude/keys', { name: name.trim(), expiresInDays });
       if (!result?.token) {
-        setError(result?.error || 'Could not create an integration key.');
+        setError(plainClaudeError(result?.error, 'Could not create an integration key. Try again.'));
         return;
       }
       setIssuedToken(result.token);
       setNotice('Key created. Copy it now; Dokkit will not show it again.');
       await loadKeys();
     } catch {
-      setError('Could not create an integration key.');
+      setError('Could not create an integration key. Try again.');
     } finally {
       setBusy(false);
+      setBusyAction('');
     }
   }
 
-  async function revokeKey(id: string) {
+  async function revokeKey(id: string, keyName: string) {
     if (busy) return;
+    if (!window.confirm(`Revoke integration key "${keyName}"? This cannot be undone.`)) return;
     setConfirmRevokeId('');
     setBusy(true);
+    setBusyAction('revoke');
     setError('');
     try {
       const { data } = await supabase.auth.getSession();
@@ -121,15 +165,16 @@ export function ClaudeIntegrationSettings() {
         body: JSON.stringify({ id }),
       });
       const result = await response.json();
-      if (!response.ok) setError(result.error || 'Could not revoke this key.');
+      if (!response.ok) setError(plainClaudeError(result.error, `Could not revoke "${keyName}". Try again.`));
       else {
-        setNotice('Integration key revoked.');
+        setNotice(`Integration key "${keyName}" revoked.`);
         setKeys((current) => current.map((key) => key.id === id ? { ...key, revoked_at: new Date().toISOString() } : key));
       }
     } catch {
-      setError('Could not revoke this key.');
+      setError(`Could not revoke "${keyName}". Try again.`);
     } finally {
       setBusy(false);
+      setBusyAction('');
     }
   }
 
@@ -163,7 +208,7 @@ export function ClaudeIntegrationSettings() {
           <label>Expires in<select value={expiresInDays} onChange={(event) => setExpiresInDays(Number(event.target.value))}>
             <option value={30}>30 days</option><option value={90}>90 days</option><option value={180}>180 days</option><option value={365}>365 days</option>
           </select></label>
-          <button className="btn btn-steel" type="submit" disabled={busy || !name.trim()}>{busy ? 'Creating…' : 'Create Claude key'}</button>
+          <button className="btn btn-steel" type="submit" disabled={busy || !name.trim()}>{busy && busyAction === 'create' ? 'Creating…' : 'Create Claude key'}</button>
         </form>
         {issuedToken ? (
           <div className="claude-settings-page__token" role="status">
@@ -178,16 +223,17 @@ export function ClaudeIntegrationSettings() {
       <section className="claude-settings-page__panel">
         <div className="claude-settings-page__panel-heading">
           <div><span>02 / ACTIVE CONNECTIONS</span><h2>Integration keys</h2></div>
-          <button type="button" className="btn btn-secondary" onClick={() => void loadKeys()} disabled={loading}>Refresh</button>
+          <button type="button" className="btn btn-secondary" onClick={() => void loadKeys()} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh'}</button>
         </div>
         {loading ? <p>Loading keys…</p> : keys.length ? (
           <div className="claude-settings-page__keys">
             {keys.map((key) => (
               <article key={key.id} className="claude-settings-page__key" data-revoked={!!key.revoked_at}>
-                <div><strong>{key.name}</strong><small>Created {new Date(key.created_at).toLocaleDateString()} · {key.scopes.join(', ')}</small><small>{key.last_used_at ? 'Last used ' + new Date(key.last_used_at).toLocaleString() : 'Not used yet'} · Expires {key.expires_at ? new Date(key.expires_at).toLocaleDateString() : 'Never'}</small></div>
+                <div><strong>{key.name}</strong><small>Created {formatClaudeDate(key.created_at) ?? 'date unknown'} · {scopeLabels(key.scopes)}</small><small>{formatClaudeDate(key.last_used_at, true) ? 'Last used ' + formatClaudeDate(key.last_used_at, true) : 'Not used yet'} · Expires {key.expires_at ? formatClaudeDate(key.expires_at) ?? 'date unknown' : 'Never'}</small></div>
                 {key.revoked_at ? <span>Revoked</span> : confirmRevokeId === key.id ? (
                   <div className="claude-settings-page__key-actions">
-                    <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void revokeKey(key.id)}>Confirm revoke</button>
+                    <span>Revoke key “{key.name}”? Active sessions will stop.</span>
+                    <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void revokeKey(key.id, key.name)}>{busy && busyAction === 'revoke' ? 'Revoking…' : 'Confirm revoke'}</button>
                     <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setConfirmRevokeId('')}>Cancel</button>
                   </div>
                 ) : (
@@ -196,7 +242,7 @@ export function ClaudeIntegrationSettings() {
               </article>
             ))}
           </div>
-        ) : <p>No Claude keys yet.</p>}
+        ) : <p>No Claude keys yet. Choose Create Claude key above to make one.</p>}
       </section>
 
 

@@ -90,7 +90,7 @@ describe('Jobs Drive register folder listing', () => {
     render(<JobsDriveRegister />);
     fireEvent.click(await screen.findByRole('button', { name: /Main root/ }));
 
-    expect(await screen.findByText('Pick that folder in the picker to add it as a root.')).toBeTruthy();
+    expect(await screen.findByText('No folders show here. Pick a folder at any depth in the Google Picker to add it as a root.')).toBeTruthy();
     expect(screen.queryByText('No subfolders in this root.')).toBeNull();
     expect(screen.queryByRole('button', { name: /Up/ })).toBeNull();
   });

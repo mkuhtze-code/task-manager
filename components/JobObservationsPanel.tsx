@@ -62,7 +62,8 @@ export default function JobObservationsPanel(props: {
 
     if (requestId !== requestRef.current) return;
     if (mErr) {
-      setError(mErr.message);
+      console.error('[job observations] meetings load failed', mErr.message);
+      setError('Could not load job observations. Try again.');
       setLoading(false);
       return;
     }
@@ -97,7 +98,8 @@ export default function JobObservationsPanel(props: {
 
     if (requestId !== requestRef.current) return;
     if (oErr) {
-      setError(oErr.message);
+      console.error('[job observations] observations load failed', oErr.message);
+      setError('Could not load job observations. Try again.');
       setLoading(false);
       return;
     }
@@ -122,7 +124,8 @@ export default function JobObservationsPanel(props: {
 
       if (requestId !== requestRef.current) return;
       if (mediaError) {
-        setError(mediaError.message);
+        console.error('[job observations] media load failed', mediaError.message);
+        setError('Could not load job observations. Try again.');
         setLoading(false);
         return;
       }
@@ -232,7 +235,7 @@ export default function JobObservationsPanel(props: {
           {loading && <InstrumentLoadingState label="Loading job observations" rows={2} />}
 
           {!loading && !error && items.length === 0 && (
-            <p className="ins-detail-empty">Nothing captured in meetings on this job yet.</p>
+            <p className="ins-detail-empty">No observations saved from meetings on this job yet. Open a meeting and add a note to see it here.</p>
           )}
 
           {!loading && items.length > 0 && (

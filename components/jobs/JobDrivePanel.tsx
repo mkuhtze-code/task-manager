@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import { apiUrl } from '@/lib/authedFetch';
+import { driveActionErrorMessage, driveFolderDisplayName, driveRootDisplayName } from '@/lib/jobs/googleDriveConfig';
 
 type DriveLink = {
   id: string;
@@ -126,7 +127,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
       if (!response.ok) throw new Error(data.error || 'This folder could not be read.');
       update({ loading: false, error: '', items: (data.items || []) as DriveItem[] });
     } catch (cause) {
-      update({ loading: false, error: cause instanceof Error ? cause.message : 'This folder could not be read.', items: [] });
+      update({ loading: false, error: driveActionErrorMessage(cause, 'This folder could not be read. Try again.'), items: [] });
     }
   }, [authHeaders]);
 
@@ -159,7 +160,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
       return next;
     } catch (cause) {
       setPreview(null);
-      setPreviewError(cause instanceof Error ? cause.message : 'Folder settings could not be loaded.');
+      setPreviewError(driveActionErrorMessage(cause, 'Folder settings could not be loaded. Try again.'));
       return null;
     } finally {
       setPreviewLoading(false);
@@ -182,7 +183,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
       contentsRef.current = {};
       setContents({});
       setTrails(
-        Object.fromEntries(nextLinks.map((link) => [link.id, [{ id: link.drive_folder_id, name: link.folder_name }]]))
+        Object.fromEntries(nextLinks.map((link) => [link.id, [{ id: link.drive_folder_id, name: driveFolderDisplayName(link.folder_name) }]]))
       );
       setSelectedConnection((current) => current && nextConnections.some((item) => item.id === current && item.connection_status === 'connected')
         ? current
@@ -191,7 +192,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
       await loadPreview();
     } catch (cause) {
       setLoadFailed(true);
-      setError(cause instanceof Error ? cause.message : 'Drive links could not be loaded.');
+      setError(driveActionErrorMessage(cause, 'Drive links could not be loaded. Try again.'));
       setPreview(null);
     } finally {
       setLoading(false);
@@ -213,7 +214,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
       setCreating(false);
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The folder could not be linked.');
+      setError(driveActionErrorMessage(cause, 'The folder could not be linked. Try again.'));
     } finally {
       setBusy(false);
     }
@@ -254,7 +255,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
         }).build();
       picker.setVisible(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not open Google Picker.');
+      setError(driveActionErrorMessage(cause, 'Could not open Google Picker. Check your connection and try again.'));
       setBusy(false);
     }
   }
@@ -262,7 +263,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
   async function provision() {
     if (!provisionRoot) { setError('Choose a Drive root for this Job.'); return; }
     const target = preview?.roots.find((root) => root.id === provisionRoot);
-    if (!window.confirm('Create this Job folder in ' + (target?.name || 'the selected root') + '?\n\nExisting folders with the same names are reused. Nothing is moved or deleted.')) return;
+    if (!window.confirm('Create this Job folder in ' + (target ? driveRootDisplayName(target.name, target.location_kind) : 'the selected root') + '?\n\nExisting folders with the same names are reused. Nothing is moved or deleted.')) return;
     const headers = await authHeaders();
     if (!headers) { setError('Sign in again before creating the Job folder.'); return; }
     setBusy(true); setError(''); setNotice('');
@@ -280,14 +281,16 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
       setEditingPlan(false);
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The Job folder could not be created.');
+      setError(driveActionErrorMessage(cause, 'The Job folder could not be created. Try again.'));
     } finally {
       setBusy(false);
     }
   }
 
-  async function unlink(linkId: string) {
-    if (!window.confirm('Remove this link from the Job? The Google Drive folder and its files will remain untouched.')) return;
+  async function unlink(link: DriveLink) {
+    const linkName = driveFolderDisplayName(link.folder_name);
+    if (!window.confirm(`Remove the link to "${linkName}" from this Job? The Google Drive folder and its files will remain untouched.`)) return;
+    const linkId = link.id;
     const headers = await authHeaders();
     if (!headers) return;
     setBusy(true); setError(''); setNotice('');
@@ -300,7 +303,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
       setNotice('Job link removed. The Drive folder was not changed.');
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not remove the link.');
+      setError(driveActionErrorMessage(cause, 'Could not remove the link. Try again.'));
     } finally {
       setBusy(false);
     }
@@ -313,7 +316,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
   }
 
   function openFolder(link: DriveLink, trail: Crumb[], folder: DriveItem) {
-    const next = [...trail, { id: folder.id, name: folder.name }];
+    const next = [...trail, { id: folder.id, name: driveFolderDisplayName(folder.name) }];
     setTrails((current) => ({ ...current, [link.id]: next }));
     void loadContents(link, folder.id);
   }
@@ -387,8 +390,8 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
             preview.roots.length ? (
               <>
                 <div className="job-drive-panel__summary">
-                  <p><span>Folder</span><strong>{preview.jobFolderName}</strong></p>
-                  <p><span>In</span><strong>{selectedRoot?.name || preview.root?.name || 'Choose a root'}</strong></p>
+                  <p><span>Folder</span><strong>{driveFolderDisplayName(preview.jobFolderName, 'Job folder')}</strong></p>
+                  <p><span>In</span><strong>{selectedRoot ? driveRootDisplayName(selectedRoot.name, selectedRoot.location_kind) : preview.root ? driveRootDisplayName(preview.root.name, preview.root.location_kind) : 'Choose a root'}</strong></p>
                   <p><span>Layout</span><strong>{selectedTemplate ? `${selectedTemplate.name} · v${selectedTemplate.version}` : 'Job folder only'}</strong></p>
                   <button
                     type="button"
@@ -405,7 +408,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
                     <select id={'job-drive-root-' + jobId} value={provisionRoot} onChange={(event) => { setProvisionRoot(event.target.value); setNotice(''); }}>
                       <option value="">Choose a root</option>
                       {preview.roots.map((root) => (
-                        <option key={root.id} value={root.id}>{root.name} · {root.location_kind === 'shared_drive' ? 'Shared Drive' : 'My Drive'}</option>
+                        <option key={root.id} value={root.id}>{driveRootDisplayName(root.name, root.location_kind)}</option>
                       ))}
                     </select>
                     <label htmlFor={'job-drive-template-' + jobId}>Folder layout</label>
@@ -447,7 +450,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
             ) : (
               <>
                 <p className="job-drive-panel__muted">
-                  No Drive root is saved. <Link href="/connections#prefs-drive">Add a root in Connections</Link>.
+                  No Drive root is saved yet. Pick any folder in Google Drive, at any depth, in <Link href="/connections#prefs-drive">Connections</Link> first.
                 </p>
                 <div className="job-drive-panel__actions">
                   <button type="button" className="job-drive-panel__action" onClick={() => setCreating(false)}>Back</button>
@@ -467,7 +470,8 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
       {!loading && !loadFailed && !creating && links.length ? (
         <div className="job-drive-panel__links">
           {links.map((link) => {
-            const trail = trails[link.id] || [{ id: link.drive_folder_id, name: link.folder_name }];
+            const linkName = driveFolderDisplayName(link.folder_name);
+            const trail = trails[link.id] || [{ id: link.drive_folder_id, name: linkName }];
             const current = trail[trail.length - 1];
             const folder = contents[current.id];
             const items = folder?.items ?? [];
@@ -478,7 +482,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
               <div className="job-drive-panel__linked" key={link.id}>
                 <div className="job-drive-panel__linked-head">
                   <div className="job-drive-panel__linked-title">
-                    <strong>{link.folder_name}</strong>
+                    <strong>{linkName}</strong>
                     <small>{link.drive_id ? 'Shared Drive' : 'My Drive'} · {verifiedLabel(link.last_verified_at)}</small>
                   </div>
                   <a
@@ -504,7 +508,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
                     </div>
                   </div>
                   {trail.length > 1 ? (
-                    <nav className="job-drive-panel__crumbs" aria-label={'Folder path inside ' + link.folder_name}>
+                    <nav className="job-drive-panel__crumbs" aria-label={'Folder path inside ' + linkName}>
                       {trail.map((crumb, index) => {
                         const last = index === trail.length - 1;
                         return last ? (
@@ -528,17 +532,18 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
                       {ordered.slice(0, MAX_VISIBLE_ITEMS).map((item) => {
                         const isFolder = item.mimeType === FOLDER_MIME;
                         const modified = modifiedLabel(item.modifiedTime);
+                        const itemName = driveFolderDisplayName(item.name, isFolder ? 'Google Drive folder' : 'Google Drive file');
                         return (
                           <li key={item.id} className="job-drive-panel__item">
                             <span className="job-drive-panel__item-mark" aria-hidden="true">{isFolder ? '▸' : '·'}</span>
                             <span className="job-drive-panel__item-copy">
                               {isFolder ? (
-                                <button type="button" className="job-drive-panel__item-open" aria-label={'Open folder ' + item.name} onClick={() => openFolder(link, trail, item)}>
-                                  {item.name}
+                                <button type="button" className="job-drive-panel__item-open" aria-label={'Open folder ' + itemName} onClick={() => openFolder(link, trail, item)}>
+                                  {itemName}
                                 </button>
                               ) : item.webViewLink ? (
-                                <a href={item.webViewLink} target="_blank" rel="noreferrer">{item.name}</a>
-                              ) : <strong>{item.name}</strong>}
+                                <a href={item.webViewLink} target="_blank" rel="noreferrer">{itemName}</a>
+                              ) : <strong>{itemName}</strong>}
                               <small>{isFolder ? 'Folder' : formatBytes(item.size) || 'File'}{modified ? ' · ' + modified : ''}</small>
                             </span>
                             {isFolder || item.webViewLink ? (
@@ -547,8 +552,8 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
                                 href={isFolder ? driveFolderUrl(item.id) : item.webViewLink!}
                                 target="_blank"
                                 rel="noreferrer"
-                                title={'Open ' + item.name + ' in Google Drive'}
-                                aria-label={'Open ' + item.name + ' in Google Drive'}
+                                title={'Open ' + itemName + ' in Google Drive'}
+                                aria-label={'Open ' + itemName + ' in Google Drive'}
                               >↗</a>
                             ) : null}
                           </li>
@@ -567,8 +572,9 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
                     {accountPicker}
                     {connected.length ? (
                       <>
+                        <p className="job-drive-panel__muted">Pick any folder in Google Drive, at any depth. Pick a different folder any time.</p>
                         <button type="button" className="job-drive-panel__action" disabled={busy} onClick={() => void openPicker()}>
-                          {busy ? 'Working…' : 'Link a different folder'}
+                          {busy ? 'Opening Google…' : 'Link a different folder'}
                         </button>
                         <button
                           type="button"
@@ -584,7 +590,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
                       type="button"
                       className="job-drive-panel__action job-drive-panel__action--danger"
                       disabled={busy}
-                      onClick={() => void unlink(link.id)}
+                      onClick={() => void unlink(link)}
                     >
                       Unlink
                     </button>
@@ -598,12 +604,12 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
 
       {!loading && !loadFailed && !creating && !links.length ? (
         <div className="job-drive-panel__empty">
-          <p className="job-drive-panel__muted">This Job has no Drive folder yet.</p>
+          <p className="job-drive-panel__muted">This Job has no Drive folder yet. Pick any folder in Google Drive, at any depth, or create this Job&apos;s folder.</p>
           {accountPicker}
           {connected.length ? (
             <div className="job-drive-panel__actions">
               <button type="button" className="job-drive-panel__action is-primary" disabled={busy || !selectedConnection} onClick={() => void openPicker()}>
-                {busy ? 'Working…' : 'Link existing folder'}
+                {busy ? 'Opening Google…' : 'Link existing folder'}
               </button>
               <button
                 type="button"

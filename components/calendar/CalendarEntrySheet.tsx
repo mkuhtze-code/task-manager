@@ -23,6 +23,13 @@ const KIND_OPTIONS = [
   { value: 'call', label: 'Call' },
 ];
 
+function plainEntryError(error: unknown, fallback: string): string {
+  const text = error instanceof Error ? error.message.trim() : typeof error === 'string' ? error.trim() : '';
+  if (!text) return fallback;
+  if (/supabase|postgres|pgrst|row-level|jwt|stack|trace|violates|duplicate key|permission denied|\{|\}|<html|\b[45]\d\d\b/i.test(text)) return fallback;
+  return text;
+}
+
 function timeValueToMins(value: string): number {
   const [hour, minute] = value.split(':').map(Number);
   if (!Number.isFinite(hour) || !Number.isFinite(minute)) return 9 * 60;
@@ -174,7 +181,7 @@ export default function CalendarEntrySheet({
           .filter(Boolean),
       });
       if (!result.ok) {
-        setError(result.data.error ?? 'Could not save the meeting. Try again.');
+        setError(plainEntryError(result.data.error, 'Could not save the meeting. Check the details and try again.'));
         setConflicts((result.data.overlaps ?? []).map((item) => item.title ?? 'Meeting'));
         return;
       }

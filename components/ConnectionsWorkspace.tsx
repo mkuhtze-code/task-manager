@@ -13,6 +13,13 @@ import { confirmLeaveWithSave, useLeaveGuard } from '@/lib/ui/leaveGuard';
 
 type Mailbox = { address: string; local_part?: string; allow_from?: string[] | null; created_at: string } | null;
 
+/** Never put a raw server, database or JSON message on screen. */
+function plainError(cause: unknown, fallback: string): string {
+  const text = cause instanceof Error ? cause.message.trim() : '';
+  if (!text || text.length > 140 || /[{}\[\]]|\bError:|PGRST|JWT|SQL|failed to|\b[45]\d\d\b/i.test(text)) return fallback;
+  return /[.!?]$/.test(text) ? text : text + '.';
+}
+
 export default function ConnectionsWorkspace() {
   const router = useRouter();
   const [mailbox, setMailbox] = useState<Mailbox>(null);
@@ -27,12 +34,12 @@ export default function ConnectionsWorkspace() {
     setLoading(true);
     try {
       const result = await authedGet<{ mailbox?: Mailbox; error?: string }>('/api/integrations/email/mailbox');
-      if (!result.ok) throw new Error(result.data.error || 'Could not load the inbound address.');
+      if (!result.ok) throw new Error(plainError(new Error(result.data.error || ''), 'Could not load the inbound address. Refresh and try again.'));
       setMailbox(result.data.mailbox ?? null);
       setMailFrom((result.data.mailbox?.allow_from ?? []).join(', '));
       setMailboxAlias(result.data.mailbox?.local_part ?? result.data.mailbox?.address?.split('@')[0] ?? '');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load the inbound address.');
+      setError(plainError(cause, 'Could not load the inbound address. Refresh and try again.'));
     } finally { setLoading(false); }
   }, []);
 
@@ -46,7 +53,7 @@ export default function ConnectionsWorkspace() {
       body: JSON.stringify(body),
     });
     const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result?.error || 'Could not save this change.');
+    if (!response.ok) throw new Error(plainError(new Error(result?.error || ''), 'Could not save this change. Try again.'));
     return result;
   }
 
@@ -56,16 +63,21 @@ export default function ConnectionsWorkspace() {
   const saveAlias = useCallback(async (value: string) => {
     const trimmed = value.trim();
     if (!trimmed) throw new Error('Enter an address name first.');
-    const result = await patchMailbox({ localPart: trimmed });
-    if (!result?.address) throw new Error('Could not update the inbound address.');
-    const localPart = String(result.address).split('@')[0];
-    setMailbox((current) => current ? { ...current, address: result.address, local_part: localPart } : current);
+    let result: { address?: string };
+    try { result = await patchMailbox({ localPart: trimmed }); }
+    catch (cause) { throw new Error(plainError(cause, 'Could not save the address name. Try again.')); }
+    const address = result?.address;
+    if (!address) throw new Error('Could not save the address name. Try again.');
+    const localPart = String(address).split('@')[0];
+    setMailbox((current) => current ? { ...current, address, local_part: localPart } : current);
     setMailboxAlias(localPart);
   }, []);
 
   const saveAllowFrom = useCallback(async (value: string) => {
     const allowFrom = value.trim() ? value.split(',').map((item) => item.trim()).filter(Boolean) : null;
-    const result = await patchMailbox({ allowFrom });
+    let result: { allowFrom?: unknown };
+    try { result = await patchMailbox({ allowFrom }); }
+    catch (cause) { throw new Error(plainError(cause, 'Could not save accepted senders. Try again.')); }
     const next = Array.isArray(result?.allowFrom) ? result.allowFrom as string[] : allowFrom;
     setMailbox((current) => current ? { ...current, allow_from: next } : current);
     setMailFrom((next ?? []).join(', '));
@@ -107,26 +119,26 @@ export default function ConnectionsWorkspace() {
     setBusy(true); setError(''); setNotice('');
     try {
       const result = await authedFetch('/api/integrations/email/mailbox', mailboxAlias.trim() ? { localPart: mailboxAlias.trim() } : {});
-      if (!result?.address) throw new Error(result?.error || 'Could not create the inbound address.');
+      if (!result?.address) throw new Error(plainError(new Error(result?.error || ''), 'Could not create the inbound address. Try again.'));
       setMailbox({ address: result.address, local_part: result.address.split('@')[0], allow_from: null, created_at: new Date().toISOString() });
       setMailboxAlias(result.address.split('@')[0]);
       setMailFrom('');
       setNotice('Your Dokkit inbound address is ready.');
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not create the inbound address.'); }
+    } catch (cause) { setError(plainError(cause, 'Could not create the inbound address. Try again.')); }
     finally { setBusy(false); }
   }
 
   async function rotateMailbox() {
-    if (!window.confirm('Rotate this address? The old address will stop accepting email.')) return;
+    if (!window.confirm(`Rotate ${mailbox?.address ?? 'this inbound address'}? The old address will stop accepting email.`)) return;
     setBusy(true); setError(''); setNotice('');
     try {
       const result = await authedFetch('/api/integrations/email/mailbox/rotate', {});
-      if (!result?.address) throw new Error(result?.error || 'Could not rotate the inbound address.');
+      if (!result?.address) throw new Error(plainError(new Error(result?.error || ''), 'Could not rotate the inbound address. Try again.'));
       setMailbox((current) => current ? { ...current, address: result.address, local_part: result.address.split('@')[0], allow_from: null, created_at: new Date().toISOString() } : current);
       setMailboxAlias(result.address.split('@')[0]);
       setMailFrom('');
       setNotice('Inbound address rotated. The previous address is no longer active.');
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not rotate the inbound address.'); }
+    } catch (cause) { setError(plainError(cause, 'Could not rotate the inbound address. Try again.')); }
     finally { setBusy(false); }
   }
 
@@ -146,6 +158,7 @@ export default function ConnectionsWorkspace() {
           <span className="incoming-page__eyebrow">DOKKIT SYSTEM · CONNECTED SERVICES</span>
           <h1 id="connections-title">Connections</h1>
           <p>Manage the services that can send information into Dokkit. Connected services can stage proposals; you retain control over what is added.</p>
+          <p className="settings-help" style={{ margin: '8px 0 0' }}>Back saves your changes, then goes back. Done saves your changes, then returns to Today.</p>
         </div>
       </header>
       <div className="connections-page__columns">
@@ -199,6 +212,7 @@ export default function ConnectionsWorkspace() {
       {error ? <p className="incoming-page__error" role="alert">{error}</p> : null}
       </div>
       <div className="connections-page__done">
+        <span className="settings-help" style={{ marginRight: 12 }}>Done saves changes and returns to Today.</span>
         <button type="button" className="btn btn-steel ux-button ux-button--primary" onClick={() => void exitToToday()}>Done</button>
       </div>
     </section>

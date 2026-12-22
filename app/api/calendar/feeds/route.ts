@@ -47,6 +47,10 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Could not add that calendar feed.';
     await logError('server', 'calendar:feeds', new Error(message.slice(0, 200)), { stage: 'add-feed' }, auth.userId);
-    return NextResponse.json({ error: message }, { status: 400 });
+    // Keep provider status codes and raw errors in the log, not on screen.
+    const plain = /[{}\[\]]|\bError:|PGRST|JWT|SQL|returned an error|\b[45]\d\d\b|failed/i.test(message)
+      ? 'The calendar feed could not be loaded. Check the address and sharing settings, then try again.'
+      : message;
+    return NextResponse.json({ error: plain }, { status: 400 });
   }
 }

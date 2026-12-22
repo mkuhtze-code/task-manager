@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import { apiUrl } from '@/lib/authedFetch';
+import { driveActionErrorMessage, driveFolderDisplayName, driveRootDisplayName } from '@/lib/jobs/googleDriveConfig';
 
 type Connection = { id: string; connected_email: string | null; connection_status: string; has_drive_scope?: boolean; token_stale?: boolean; needs_reconnect?: boolean; healthy?: boolean; reconnect_reason?: string | null };
 type Root = { id: string; name: string; connection_id: string; folder_id: string; location_kind: string };
@@ -13,7 +14,7 @@ type DriveItem = { id: string; name: string; mimeType: string; modifiedTime: str
 type FolderState = { loading: boolean; error: string; items: DriveItem[] };
 
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
-const EMPTY_LISTING_MESSAGE = 'Pick that folder in the picker to add it as a root.';
+const EMPTY_LISTING_MESSAGE = 'No folders show here. Pick a folder at any depth in the Google Picker to add it as a root.';
 
 /**
  * Google Drive on the Jobs portfolio.
@@ -100,7 +101,7 @@ export default function JobsDriveRegister() {
     } catch (cause) {
       updateFolder(root.id, {
         loading: false,
-        error: cause instanceof Error ? cause.message : 'This folder could not be read.',
+        error: driveActionErrorMessage(cause, 'This folder could not be read. Try again.'),
         items: [],
       });
     }
@@ -129,7 +130,8 @@ export default function JobsDriveRegister() {
       .select('id').single();
     if (createError || !created) {
       setBusyFolder('');
-      setError(createError?.message || 'The Job could not be created.');
+      if (createError) console.error('Create Job from Drive failed:', createError);
+      setError('The Job could not be created. Try again.');
       return;
     }
     const headers = await authHeaders();
@@ -161,7 +163,7 @@ export default function JobsDriveRegister() {
       if (!response.ok || !data.url) throw new Error(data.error || 'Could not start Google Drive connection.');
       window.location.assign(data.url);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not start Google Drive connection.');
+      setError(driveActionErrorMessage(cause, 'Could not start Google Drive connection. Check your connection and try again.'));
       setReconnecting(false);
     }
   }
@@ -181,7 +183,7 @@ export default function JobsDriveRegister() {
             ? connected.length + (connected.length === 1 ? ' account connected' : ' accounts connected') + ' · ' + (roots.length ? roots.length + (roots.length === 1 ? ' root' : ' roots') : 'no Drive root saved')
             : reconnectConnections.length
               ? 'Google Drive needs reconnecting'
-              : 'No Google account connected'}
+              : 'Connect Google Drive to see folders here'}
         </span>
       </div>
       {connected.length ? (
@@ -224,19 +226,20 @@ export default function JobsDriveRegister() {
       {roots.map((root) => {
         const isOpen = openRoot === root.id;
         const state = folders[root.id];
+        const rootName = driveRootDisplayName(root.name, root.location_kind);
         return (
           <div className="jobs-drive__root" key={root.id}>
             <button type="button" className="jobs-drive__root-button" aria-expanded={isOpen} onClick={() => toggleRoot(root)}>
               <span className="jobs-drive__root-mark" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
               <span className="jobs-drive__root-copy">
-                <strong>{root.name}</strong>
+                <strong>{rootName}</strong>
                 <small>{root.location_kind === 'shared_drive' ? 'Shared Drive' : 'My Drive'}</small>
               </span>
             </button>
             {isOpen ? (
               <div className="jobs-drive__folders">
                 <div className="jobs-drive__path">
-                  <span className="jobs-drive__crumb is-current" aria-current="true">{root.name}</span>
+                  <span className="jobs-drive__crumb is-current" aria-current="true">{rootName}</span>
                   <a
                     className="jobs-drive__action"
                     href={'https://drive.google.com/drive/folders/' + encodeURIComponent(root.folder_id || root.id)}
@@ -253,10 +256,11 @@ export default function JobsDriveRegister() {
                 ) : null}
                 {state?.items.map((folder) => {
                   const link = linkedByFolder.get(folder.id);
+                  const folderName = driveFolderDisplayName(folder.name);
                   return (
                     <div className="jobs-drive__folder" key={folder.id}>
                       <span className="jobs-drive__folder-copy">
-                        <strong>{folder.name}</strong>
+                        <strong>{folderName}</strong>
                         <small>{link ? 'Linked to ' + (jobNames[link.job_id] || 'a Job') : 'Not linked to a Job'}</small>
                       </span>
                       <span className="jobs-drive__folder-actions">
@@ -265,8 +269,8 @@ export default function JobsDriveRegister() {
                           href={'https://drive.google.com/drive/folders/' + encodeURIComponent(folder.id)}
                           target="_blank"
                           rel="noreferrer"
-                          title={'Open ' + folder.name + ' in Google Drive'}
-                          aria-label={'Open ' + folder.name + ' in Google Drive'}
+                          title={'Open ' + folderName + ' in Google Drive'}
+                          aria-label={'Open ' + folderName + ' in Google Drive'}
                         >↗</a>
                         {link ? (
                           <Link className="jobs-drive__action" href={'/jobs/' + link.job_id + '?tab=drive'}>Open Job</Link>

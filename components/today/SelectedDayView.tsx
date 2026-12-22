@@ -56,6 +56,17 @@ function clockLabel(value: string | null | undefined): string | null {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
+function tripDateRange(start: string, end: string): string {
+  const fmt = (value: string) => {
+    if (!value) return '';
+    const date = new Date(value.length <= 10 ? value + 'T12:00:00' : value);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  };
+  const range = [fmt(start), fmt(end)].filter(Boolean).join(' – ');
+  return range || 'Dates not set';
+}
+
 function timeOfDay(value: string | null | undefined): string | null {
   if (!value) return null;
   return taskMinute(value) == null ? clockLabel(value) : value;
@@ -437,7 +448,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
         ...jobs.filter((job) => job.scheduled_date === date || datedJobIds.has(job.id)).map((job) => ({
           id: `job-${job.id}`, title: job.name, kind: 'Job', detail: job.client, href: `/jobs/${job.id}`,
         })),
-        ...trips.filter((trip) => trip.start_date <= date && trip.end_date >= date).map((trip) => ({ id: `trip-${trip.id}`, title: trip.name || 'Trip', kind: 'Travel', detail: `${trip.start_date} – ${trip.end_date}`, href: `/travel/${trip.id}` })),
+        ...trips.filter((trip) => trip.start_date <= date && trip.end_date >= date).map((trip) => ({ id: `trip-${trip.id}`, title: trip.name || 'Trip', kind: 'Travel', detail: tripDateRange(trip.start_date, trip.end_date), href: `/travel/${trip.id}` })),
       ];
       if (contextItems.length) groups.push({ id: 'context', label: 'Connected work', items: contextItems });
       const count = groups.reduce((sum, group) => sum + group.items.length, 0);

@@ -24,6 +24,18 @@ type ContactItem = {
   user_last_read_at: string | null;
 };
 
+function formatContactTime(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
+}
+
+function plainError(raw: unknown, fallback: string): string {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  if (!text) return fallback;
+  if (/supabase|postgres|pgrst|row-level|jwt|stack|trace|violates|duplicate key|permission denied|\{|\}|<html/i.test(text)) return fallback;
+  return text;
+}
+
 function hasUnreadAdminReply(item: ContactItem, replies: Reply[]): boolean {
   const lastRead = item.user_last_read_at
     ? new Date(item.user_last_read_at).getTime()
@@ -56,6 +68,7 @@ export default function ContactPage() {
   const [replySending, setReplySending] = useState<Record<string, boolean>>(
     {}
   );
+  const [replyErrors, setReplyErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -123,6 +136,7 @@ export default function ContactPage() {
     const text = (replyDraft[feedbackId] || '').trim();
     if (!text || !session) return;
     setReplySending((prev) => ({ ...prev, [feedbackId]: true }));
+    setReplyErrors((prev) => ({ ...prev, [feedbackId]: '' }));
     const { data, error: replyError } = await supabase
       .from('feedback_replies')
       .insert({
@@ -134,7 +148,11 @@ export default function ContactPage() {
       .select('*')
       .single();
     setReplySending((prev) => ({ ...prev, [feedbackId]: false }));
-    if (replyError || !data) return;
+    if (replyError || !data) {
+      console.error('[contact] reply failed', replyError?.message);
+      setReplyErrors((prev) => ({ ...prev, [feedbackId]: 'Could not send your reply. Try again.' }));
+      return;
+    }
     setRepliesById((prev) => ({
       ...prev,
       [feedbackId]: [...(prev[feedbackId] || []), data as Reply],
@@ -178,11 +196,7 @@ export default function ContactPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(
-          typeof data.error === 'string'
-            ? data.error
-            : 'Could not send. Email support@dokkit.space.'
-        );
+        setError(plainError(data.error, 'Could not send your message. Try again, or email support@dokkit.space.'));
         setLoading(false);
         return;
       }
@@ -191,7 +205,7 @@ export default function ContactPage() {
       if (session && !anonymous) loadThreads();
       setTimeout(() => setSent(false), 4000);
     } catch {
-      setError('Could not send. Email support@dokkit.space.');
+      setError('Could not send your message. Try again, or email support@dokkit.space.');
     }
     setLoading(false);
   }
@@ -220,7 +234,7 @@ export default function ContactPage() {
             <h2 className="contact-panel__title" id="contact-composer-title">
               New message
             </h2>
-            <p className="contact-panel__note">{loading ? 'Sending' : 'Compose'}</p>
+            <p className="contact-panel__note" role={loading ? 'status' : undefined}>{loading ? 'Sending…' : 'Compose'}</p>
           </div>
 
           {sent ? (
@@ -338,7 +352,7 @@ export default function ContactPage() {
                         {item.message.length > 120 ? '…' : ''}
                       </span>
                       <span className="contact-thread__meta">
-                        {new Date(item.created_at).toLocaleString()}
+                        {formatContactTime(item.created_at)}
                         {unread ? (
                           <span className="contact-thread__unread">Reply</span>
                         ) : null}
@@ -386,6 +400,7 @@ export default function ContactPage() {
                           >
                             {replySending[item.id] ? 'Sending…' : 'Reply'}
                           </button>
+                          {replyErrors[item.id] ? <p className="contact-error" role="alert">{replyErrors[item.id]}</p> : null}
                         </div>
                       </div>
                     )}

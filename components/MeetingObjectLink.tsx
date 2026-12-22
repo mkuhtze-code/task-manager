@@ -91,7 +91,17 @@ export default function MeetingObjectLink({
     pressure === 'soon' ? 'soon' :
     pressure === 'done' ? 'past' : 'upcoming';
   const stateLabel = phase === 'past' ? 'past' : pressureState;
-  const kindLabel = meeting.kind && meeting.kind !== 'meeting' ? meeting.kind.replace('_', ' ') : null;
+  const kindLabels: Record<string, string> = {
+    appointment: 'Appointment',
+    meeting: 'Meeting',
+    call: 'Call',
+    inspection: 'Inspection',
+    event: 'Event',
+    booking: 'Booking',
+    other: 'Other',
+  };
+  const kindLabel = meeting.kind && meeting.kind !== 'meeting' ? (kindLabels[meeting.kind] ?? 'Other') : null;
+  const displayTitle = meeting.text || 'Unnamed meeting';
   const accessibleState = closeReason
     ? ', ' + closeReason
     : openActionCount > 0
@@ -121,20 +131,20 @@ export default function MeetingObjectLink({
           event.preventDefault();
           onSelect(meeting);
         } : undefined}
-        ariaLabel={meeting.text + ', ' + stateLabel + ', ' + timeWindow + accessibleState}
+        ariaLabel={displayTitle + ', ' + stateLabel + ', ' + timeWindow + accessibleState}
         className={'meeting-row surface-object pressure-' + pressure}
         objectType="meeting"
         entityId={meeting.id}
         state={stateLabel}
         leading={<span className="meeting-row__marker" aria-hidden="true" />}
-        identity={meeting.text}
+        identity={displayTitle}
         glance={<span title={relativeLine || timeWindow}>{[relativeLine || timeWindow, closeReason ?? (openActionCount > 0 ? openActionCount + ' open' : null)].filter(Boolean).join(' · ')}</span>}
         context={[jobName, meeting.location_text].filter(Boolean).join(' · ') || null}
         trailing={<span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>{kindLabel ? <span className="meeting-source-tag">{kindLabel}</span> : null}{meeting.source === 'outlook' ? <span className="meeting-source-tag" title="Outlook calendar" aria-label="From Outlook">Outlook</span> : null}</span>}
       />
       {quickOpen && typeof document !== 'undefined' ? (
         <QuickActions
-          title={meeting.text}
+          title={displayTitle}
           eyebrow="MEETING QUICK ACTIONS"
           actions={[
             {
@@ -161,7 +171,7 @@ export default function MeetingObjectLink({
       ) : null}
       {teamOpen && typeof document !== 'undefined' ? (
         <TeamActionSheet
-          item={{ kind: 'meeting', id: meeting.id, title: meeting.text }}
+          item={{ kind: 'meeting', id: meeting.id, title: displayTitle }}
           onClose={() => setTeamOpen(false)}
         />
       ) : null}

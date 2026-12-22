@@ -125,12 +125,7 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
       );
       setTasks(tasksRef.current);
       if (sortMode === 'geo_aware') void recalcRoute();
-      const msg = String((error as { message?: string }).message || error);
-      alert(
-        /requires_visit|PGRST204|schema cache/i.test(msg)
-          ? 'Travel preference needs the requires_visit column. Run 20260930_task_requires_visit.sql in Supabase, then try again.'
-          : 'Could not save travel preference: ' + msg
-      );
+      alert('Could not save the travel preference. Check your connection and try again.');
     }
   }
 
@@ -143,7 +138,7 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
       const { error } = await supabase.from('tasks').update({ info }).eq('id', id);
       if (error) {
         console.error(error);
-        alert('Could not save the information: ' + error.message);
+        alert('Could not save the information. Check your connection and try again.');
         return;
       }
     }
@@ -158,7 +153,7 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
       const { error } = await supabase.from('tasks').update({ job_id: jobId }).eq('id', id);
       if (error) {
         console.error(error);
-        alert('Could not move the task: ' + error.message);
+        alert('Could not move the task. Check your connection and try again.');
         return;
       }
     }
@@ -171,7 +166,7 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
       const { error } = await supabase.from('tasks').update({ due_today }).eq('id', id);
       if (error) {
         console.error(error);
-        alert('Could not update the task: ' + error.message);
+        alert('Could not update the task. Check your connection and try again.');
         return;
       }
     }
@@ -194,7 +189,7 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
       const { error } = await supabase.from('tasks').update(patch).eq('id', id);
       if (error) {
         console.error(error);
-        alert('Could not start the task: ' + error.message);
+        alert('Could not start the task. Check your connection and try again.');
         return;
       }
     }
@@ -230,7 +225,7 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
       const { error } = await supabase.from('tasks').update(patch).eq('id', id);
       if (error) {
         console.error(error);
-        alert('Could not stop the task: ' + error.message);
+        alert('Could not stop the task. Check your connection and try again.');
         return false;
       }
     }
@@ -295,7 +290,7 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
       const { error } = await supabase.from('tasks').update(completionPatch).eq('id', id);
       if (error) {
         console.error(error);
-        alert('Could not complete the task: ' + error.message);
+        alert('Could not complete the task. Check your connection and try again.');
         return false;
       }
     }
@@ -360,7 +355,7 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
       const { error } = await supabase.from('tasks').delete().eq('id', id);
       if (error) {
         console.error(error);
-        alert('Could not delete the task: ' + error.message);
+        alert('Could not delete the task. Check your connection and try again.');
         return;
       }
     }
@@ -383,7 +378,7 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
       .single();
     if (error) {
       console.error(error);
-      alert('Could not add the subtask: ' + error.message);
+      alert('Could not add the subtask. Check your connection and try again.');
       return;
     }
     if (data) {
@@ -397,7 +392,7 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
     const { error } = await supabase.from('subtasks').update({ done: !current }).eq('id', subtaskId);
     if (error) {
       console.error(error);
-      alert('Could not update the subtask: ' + error.message);
+      alert('Could not update the subtask. Check your connection and try again.');
       return;
     }
     setSubtasksByTask((prev) => ({
@@ -410,7 +405,7 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
     const { error } = await supabase.from('subtasks').delete().eq('id', subtaskId);
     if (error) {
       console.error(error);
-      alert('Could not delete the subtask: ' + error.message);
+      alert('Could not delete the subtask. Check your connection and try again.');
       return;
     }
     setSubtasksByTask((prev) => ({

@@ -32,6 +32,24 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: 'data', label: 'Data' },
 ];
 
+function plainBillingStatus(status: string | null | undefined): string {
+  switch ((status ?? '').toLowerCase()) {
+    case 'active': return 'Active';
+    case 'trialing': return 'Free trial';
+    case 'past_due': return 'Payment past due';
+    case 'canceled':
+    case 'cancelled': return 'Cancelled';
+    case 'unpaid': return 'Unpaid';
+    case 'incomplete': return 'Payment incomplete';
+    case 'incomplete_expired': return 'Payment expired';
+    case 'paused': return 'Paused';
+    case 'inactive': return 'Inactive';
+    case 'none': return 'No paid plan';
+    case 'free': return 'Free plan';
+    default: return 'Not available';
+  }
+}
+
 export default function AccountPage() {
   const router = useRouter();
   const { session, authReady } = useAuth();
@@ -41,6 +59,7 @@ export default function AccountPage() {
 
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
+  const [exportNotice, setExportNotice] = useState('');
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
@@ -131,6 +150,7 @@ export default function AccountPage() {
     if (!session) return;
     setExporting(true);
     setExportError('');
+    setExportNotice('');
     try {
       const userId = session.user.id;
       const [tasksRes, subtasksRes, meetingsRes, settingsRes] = await Promise.all([
@@ -158,9 +178,10 @@ export default function AccountPage() {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
+      setExportNotice('Export downloaded. Check your downloads folder.');
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : 'unknown error';
-      setExportError('Could not export data: ' + msg);
+      console.error('Could not export account data', e);
+      setExportError('Could not export your data. Check your connection and try again.');
     } finally {
       setExporting(false);
     }
@@ -173,17 +194,24 @@ export default function AccountPage() {
     }
     setDeleting(true);
     setDeleteError('');
-    const res = await fetch(apiUrl('/api/account/delete-account'), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${session.access_token}`,
-      },
-      body: JSON.stringify({}),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setDeleteError(data.error || 'Could not delete account.');
+    try {
+      const res = await fetch(apiUrl('/api/account/delete-account'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({}),
+      });
+      await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setDeleteError('Could not delete your account. Try again, or email support@dokkit.space.');
+        setDeleting(false);
+        return;
+      }
+    } catch (error) {
+      console.error('Could not delete account', error);
+      setDeleteError('Could not delete your account. Check your connection and try again.');
       setDeleting(false);
       return;
     }
@@ -238,8 +266,9 @@ export default function AccountPage() {
     (session.user.identities || []).map((i: { provider: string }) => i.provider);
   const hasPassword = providers.includes('email');
   const signInMethod = providers.includes('google') ? 'Google' : 'Email & password';
-  const memberSince = session.user.created_at
-    ? new Date(session.user.created_at).toLocaleDateString(undefined, {
+  const createdAtDate = session.user.created_at ? new Date(session.user.created_at) : null;
+  const memberSince = createdAtDate && !Number.isNaN(createdAtDate.getTime())
+    ? createdAtDate.toLocaleDateString(undefined, {
         month: 'long',
         year: 'numeric',
       })
@@ -254,7 +283,7 @@ export default function AccountPage() {
 
   return (
     <div className="app-shell account-portal">
-      <AppHeader title="Account" utilityDoneHref="/" />
+      <AppHeader title="Account" utilityDoneHref="/" utilityDoneLabel="Close" />
 
       <div className="account-layout">
         <header className="account-hero">
@@ -263,6 +292,9 @@ export default function AccountPage() {
           <p className="account-hero__read">
             Your profile, plan, teams, storage and data live here. Every change is
             made on this device and saved to your account.
+          </p>
+          <p className="account-muted">
+            Close returns to Today. Account changes save as you make them. Deleting your account asks you to confirm first.
           </p>
           <div className="account-hero__meta">
             <span>{planLabel} plan</span>
@@ -339,7 +371,7 @@ export default function AccountPage() {
           {section === 'plan' && (
             <section className="account-card">
               <p className="account-card-kicker">Plan &amp; billing</p>
-              {billingLoading && <p className="account-muted">Loading…</p>}
+              {billingLoading && <p className="account-muted">Loading plan details…</p>}
               {!billingLoading && billingSummary && (
                 <>
                   <h2 className="account-card-title">{billingSummary.planName}</h2>
@@ -348,9 +380,10 @@ export default function AccountPage() {
                     <div>
                       <dt>Status</dt>
                       <dd>
-                        {billingSummary.subscriptionStatus ||
-                          billingSummary.billingStatus ||
-                          '—'}
+                        {plainBillingStatus(
+                          billingSummary.subscriptionStatus ||
+                          billingSummary.billingStatus
+                        )}
                       </dd>
                     </div>
                     {billingSummary.priceDisplay && (
@@ -386,7 +419,7 @@ export default function AccountPage() {
                 </>
               )}
               {!billingLoading && !billingSummary && (
-                <p className="account-muted">Plan: {planLabel}</p>
+                <p className="account-muted">Plan: {planLabel}. Billing details did not load. Open billing to try again.</p>
               )}
               <div className="account-actions">
                 <Link href="/account/billing" className="btn btn-steel ux-button ux-button--primary">
@@ -452,7 +485,7 @@ export default function AccountPage() {
                   </p>
                 </>
               ) : (
-                <p className="account-muted">Storage details unavailable.</p>
+                <p className="account-muted">Storage details are not available yet. Refresh the page to try again.</p>
               )}
             </section>
           )}
@@ -475,6 +508,11 @@ export default function AccountPage() {
                     {exporting ? 'Exporting…' : 'Export my data'}
                   </button>
                 </div>
+                {exportNotice && (
+                  <p className="account-notice" role="status">
+                    {exportNotice}
+                  </p>
+                )}
                 {exportError && (
                   <p className="account-alert" role="alert">
                     {exportError}
@@ -501,9 +539,9 @@ export default function AccountPage() {
               </section>
 
               <section className="account-card account-card-danger">
-                <h2 className="account-card-heading">Delete account</h2>
+                <h2 className="account-card-heading">Delete your Dokkit account</h2>
                 <p className="account-muted">
-                  Permanently deletes your account and associated data. Active Dokkit
+                  Permanently deletes your Dokkit account and associated data. Active Dokkit
                   subscriptions are cancelled so you are not charged after deletion. This
                   cannot be undone.
                 </p>
@@ -518,7 +556,7 @@ export default function AccountPage() {
                 ) : (
                   <div className="account-delete-confirm">
                     <label className="settings-label" htmlFor="delete-confirm">
-                      Type DELETE to confirm
+                      Type DELETE to confirm you want to delete your Dokkit account
                     </label>
                     <input
                       id="delete-confirm"
@@ -534,7 +572,7 @@ export default function AccountPage() {
                         disabled={deleting}
                         onClick={() => void handleDeleteAccount()}
                       >
-                        {deleting ? 'Deleting…' : 'Delete permanently'}
+                        {deleting ? 'Deleting…' : 'Delete my account permanently'}
                       </button>
                       <button
                         type="button"
@@ -548,6 +586,7 @@ export default function AccountPage() {
                         Cancel
                       </button>
                     </div>
+                    <p className="account-muted">Cancel keeps your account and closes this confirmation.</p>
                     {deleteError && (
                       <p className="account-alert" role="alert">
                         {deleteError}

@@ -943,9 +943,9 @@ for (const theme of ['light', 'dark'] as const) {
       await page.locator('h1', { hasText: 'Calendar' }).waitFor();
       await page.locator('button.calendar-layer', { hasText: 'Tasks' }).click();
       await expectAuditRules(page, `${prefix} calendar layer hidden`);
-      await page.locator('button.calendar-layers__action', { hasText: 'Solo' }).click();
+      await page.locator('button.calendar-layers__action', { hasText: 'Solo one layer' }).click();
       await expectAuditRules(page, `${prefix} calendar layer solo`);
-      await page.locator('button.calendar-layers__action', { hasText: 'All on' }).click();
+      await page.locator('button.calendar-layers__action', { hasText: 'Show all layers' }).click();
 
       // Calendar move notice.
       const meetingBlock = page.locator('button.calendar-event', { hasText: 'Quote review' }).first();

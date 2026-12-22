@@ -88,7 +88,7 @@ export async function POST(req: NextRequest) {
   const selected = body?.selected;
   if (typeof calendarId !== 'string' || typeof selected !== 'boolean') {
     return NextResponse.json(
-      { error: 'calendarId (string) and selected (boolean) are required' },
+      {       error: 'Choose a calendar and whether it should show in Today.' },
       { status: 400 }
     );
   }

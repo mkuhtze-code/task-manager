@@ -107,6 +107,21 @@ function inScope(iso: string | null, scope: Scope, now: number): boolean {
   return Number.isFinite(t) && t >= now - DAYS_60;
 }
 
+const MODEL_MATURITY_LABELS: Record<string, string> = {
+  cold: 'Just starting',
+  warming: 'Learning',
+  forming: 'Taking shape',
+  stable: 'Steady',
+  drifting: 'Needs review',
+  uncertain: 'Low confidence',
+};
+const LEARNING_PHASE_LABELS: Record<string, string> = {
+  prior: 'Starting out',
+  early: 'Early learning',
+  forming: 'Still forming',
+  established: 'Well established',
+};
+
 function shortDate(iso: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -1368,10 +1383,10 @@ export default function Analytics() {
                 <h2 className="pk-panel-title">Model state</h2>
                 <div className="pk-state-hero">
                   <strong>
-                    {runtime.personalModel?.state.maturity ?? 'cold'}
+                    {MODEL_MATURITY_LABELS[runtime.personalModel?.state.maturity ?? 'cold'] ?? 'Learning'}
                   </strong>
                   <span>
-                    {runtime.personalModel?.state.learningPhase ?? 'prior'} phase
+                    {LEARNING_PHASE_LABELS[runtime.personalModel?.state.learningPhase ?? 'prior'] ?? 'Starting out'}
                   </span>
                 </div>
                 <dl className="pk-state">

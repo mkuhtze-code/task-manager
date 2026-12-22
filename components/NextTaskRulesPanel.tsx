@@ -17,6 +17,7 @@ export default function NextTaskRulesPanel({ userId }: { userId: string | null }
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<'reverse' | 'remove' | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -39,7 +40,8 @@ export default function NextTaskRulesPanel({ userId }: { userId: string | null }
   async function reverseRule(rule: NextTaskRule) {
     if (!userId || busyId) return;
     setBusyId(rule.id);
-    setStatus('');
+    setBusyAction('reverse');
+    setStatus('Saving…');
     const { data, error } = await supabase
       .from('next_task_rules')
       .update({
@@ -54,8 +56,9 @@ export default function NextTaskRulesPanel({ userId }: { userId: string | null }
       .select('id, user_id, before_task_id, after_task_id, before_label, after_label, evidence_count, created_at, updated_at')
       .maybeSingle();
     setBusyId(null);
+    setBusyAction(null);
     if (error || !data) {
-      setStatus('Could not reverse that order. The earlier rule was kept.');
+      setStatus('Could not reverse that order. The earlier rule was kept. Try again.');
       return;
     }
     const saved = data as NextTaskRule;
@@ -67,15 +70,17 @@ export default function NextTaskRulesPanel({ userId }: { userId: string | null }
     if (!userId || busyId) return;
     if (!window.confirm(`Remove the order rule "${rule.before_label}" before "${rule.after_label}"? Dokkit will stop using it.`)) return;
     setBusyId(rule.id);
-    setStatus('');
+    setBusyAction('remove');
+    setStatus('Removing…');
     const { error } = await supabase
       .from('next_task_rules')
       .delete()
       .eq('id', rule.id)
       .eq('user_id', userId);
     setBusyId(null);
+    setBusyAction(null);
     if (error) {
-      setStatus('Could not remove that rule. It is still in use.');
+      setStatus('Could not remove that rule. It is still in use. Try again.');
       return;
     }
     setRules((current) => current.filter((item) => item.id !== rule.id));
@@ -116,7 +121,7 @@ export default function NextTaskRulesPanel({ userId }: { userId: string | null }
                   aria-label={`Reverse order rule ${rule.before_label} before ${rule.after_label}`}
                   onClick={() => void reverseRule(rule)}
                 >
-                  Reverse
+                  {busyId === rule.id && busyAction === 'reverse' ? 'Reversing…' : 'Reverse'}
                 </button>{' '}
                 <button
                   type="button"
@@ -125,14 +130,14 @@ export default function NextTaskRulesPanel({ userId }: { userId: string | null }
                   aria-label={`Remove order rule ${rule.before_label} before ${rule.after_label}`}
                   onClick={() => void removeRule(rule)}
                 >
-                  <TrashIcon size={14} /> Remove
+                  <TrashIcon size={14} /> {busyId === rule.id && busyAction === 'remove' ? 'Removing…' : 'Remove'}
                 </button>
               </span>
             </li>
           ))}
         </ul>
       )}
-      {status ? <p className="settings-status" role="status">{status}</p> : null}
+      {status ? <p className="settings-status" role={/^Could/.test(status) ? 'alert' : 'status'}>{status}</p> : null}
     </section>
   );
 }

@@ -33,6 +33,31 @@ type ProposalRecord = {
   source: string;
 };
 
+const TIME_ROLE_LABELS: Record<string, string> = {
+  act: 'Action',
+  event: 'Event',
+  deadline: 'Deadline',
+  arrival: 'Arrival',
+  conditional: 'Conditional',
+  unknown: 'Timing not set',
+};
+const OPERATION_LABELS: Record<string, string> = {
+  create: 'Create',
+  update: 'Update',
+  delete: 'Delete',
+  remove: 'Remove',
+  complete: 'Complete',
+};
+const STATUS_SENTENCES: Record<string, string> = {
+  expired: 'This proposal has expired and can no longer be committed.',
+  cancelled: 'This proposal was cancelled and can no longer be committed.',
+};
+function proposalExpiry(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Expiry time not recorded';
+  return date.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
 export function ClaudeProposalReview({ proposalId }: { proposalId: string }) {
   const [record, setRecord] = useState<ProposalRecord | null>(null);
   const [loading, setLoading] = useState(true);
@@ -90,7 +115,7 @@ export function ClaudeProposalReview({ proposalId }: { proposalId: string }) {
         {record.proposals.map((item) => (
           <article className="claude-review-page__item" key={item.proposalId} data-blocked={!!item.blocked}>
             <div className="claude-review-page__item-heading">
-              <span>{item.operation.toUpperCase()} · {item.timeRole || 'WORK'}</span>
+              <span>{(OPERATION_LABELS[item.operation] ?? 'Change').toUpperCase()} · {item.timeRole ? (TIME_ROLE_LABELS[item.timeRole] ?? 'Timing not set').toUpperCase() : 'TIMING NOT SET'}</span>
               {item.blocked ? <strong>Needs clarification</strong> : <strong>Proposed</strong>}
             </div>
             <h2>{item.summary}</h2>
@@ -119,9 +144,9 @@ export function ClaudeProposalReview({ proposalId }: { proposalId: string }) {
       ) : record.status === 'committed' ? (
         <p className="claude-review-page__state" role="status">Committed to your Dokkit ledger.</p>
       ) : (
-        <p className="claude-review-page__state" role="status">This proposal is {record.status} and can no longer be committed.</p>
+        <p className="claude-review-page__state" role="status">{STATUS_SENTENCES[record.status] ?? 'This proposal can no longer be committed.'}</p>
       )}
-      <p className="claude-review-page__expiry">Expires {new Date(record.expires_at).toLocaleString()}</p>
+      <p className="claude-review-page__expiry">Expires {proposalExpiry(record.expires_at)}</p>
     </section>
   );
 }

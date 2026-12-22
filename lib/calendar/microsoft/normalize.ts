@@ -51,7 +51,7 @@ export function normalizeMicrosoftEvent(
     provider: PROVIDER,
     providerAccountId,
     calendarId,
-    title: raw.subject || '(Untitled event)',
+    title: raw.subject || 'Unnamed event',
     start: start.toISOString(),
     end: end.toISOString(),
     allDay: isAllDay,

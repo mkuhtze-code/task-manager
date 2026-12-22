@@ -26,7 +26,24 @@ function providerName(connection: Connection): string {
   if (connection.provider === 'google') return 'Google Calendar';
   if (connection.provider === 'ics') return connection.label || 'Calendar feed';
   if (connection.provider === 'microsoft') return 'Outlook Calendar';
-  return connection.provider;
+  return 'Calendar connection';
+}
+
+/** Keep server, database and provider codes off the screen. */
+function plainError(cause: unknown, fallback: string): string {
+  const text = cause instanceof Error ? cause.message.trim() : '';
+  if (!text || text.length > 140 || /[{}\[\]]|\bError:|PGRST|JWT|SQL|failed to|\b[45]\d\d\b/i.test(text)) return fallback;
+  return /[.!?]$/.test(text) ? text : text + '.';
+}
+
+/** A provider failure is useful as a next step, not as a status code. */
+function plainSyncDetail(detail: string | null): string | null {
+  if (!detail) return null;
+  if (/reconnect|scope|expired|refused access/i.test(detail)) return 'Reconnect Google Calendar to grant read-only access.';
+  if (/[{}\[\]]|\bError:|PGRST|JWT|SQL|\b[45]\d\d\b|failed|unavailable|timeout|error/i.test(detail) || detail.length > 160) {
+    return 'Google Calendar could not be reached. Try Sync now.';
+  }
+  return detail;
 }
 
 export default function CalendarConnections() {
@@ -48,13 +65,13 @@ export default function CalendarConnections() {
         if (!syncResult?.ok) syncError = syncResult?.error || 'Calendar sync did not complete. Your connection is saved; try again shortly.';
       }
       const result = await authedGet<{ connections?: Connection[]; google?: { configured: boolean; redirectUri: string }; error?: string }>('/api/calendar/connections');
-      if (!result.ok) throw new Error(result.data.error || 'Could not load calendar connections.');
+      if (!result.ok) throw new Error(plainError(new Error(result.data.error || ''), 'Could not load calendar connections. Refresh and try again.'));
       setConnections(result.data.connections || []);
       setGoogle(result.data.google || null);
       if (syncError) setError(syncError);
-      else if (syncFirst) setMessage('Calendars synced. Selected commitments are included in Today.');
+      else if (syncFirst) setMessage('Synced. Selected commitments are included in Today.');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load calendar connections.');
+      setError(plainError(cause, 'Could not load calendar connections. Refresh and try again.'));
     } finally {
       setLoading(false);
     }
@@ -66,8 +83,8 @@ export default function CalendarConnections() {
     if (result) {
       const messages: Record<string, string> = {
         connected: 'Google Calendar connected and synced. Events now block time in Today.',
-        connected_sync_error: 'Google Calendar connected, but the first sync did not finish. Use Sync now to try again.',
-        denied: 'Google authorisation was cancelled. Nothing was connected.',
+        connected_sync_error: 'Google Calendar connected, but the first sync did not finish. Tap Sync now to try again.',
+        denied: 'Google sign-in was cancelled. Nothing was connected.',
         invalid_state: 'That connection link expired or was invalid. Try again.',
         plan_required: 'Calendar connections are available on the Dokkit plan.',
         error: 'Google Calendar could not be connected. Try again.',
@@ -90,9 +107,9 @@ export default function CalendarConnections() {
         window.location.assign(payload.url);
         return;
       }
-      throw new Error(payload?.error || 'Could not start Google Calendar connection.');
+      throw new Error(plainError(new Error(payload?.error || ''), 'Could not start Google Calendar connection. Try again.'));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not start Google Calendar connection.');
+      setError(plainError(cause, 'Could not start Google Calendar connection. Try again.'));
       setBusy('');
     }
   }
@@ -107,13 +124,13 @@ export default function CalendarConnections() {
     setMessage('');
     try {
       const payload = await authedFetch('/api/calendar/feeds', { label: feedLabel.trim(), url: feedUrl.trim() });
-      if (!payload?.ok) throw new Error(payload?.error || 'Could not add that calendar feed.');
+      if (!payload?.ok) throw new Error(plainError(new Error(payload?.error || ''), 'Could not add that calendar feed. Check the address and sharing settings, then try again.'));
       setFeedLabel('');
       setFeedUrl('');
-      setMessage(payload.warning || 'Calendar feed added. Its events now block time in Today.');
+      setMessage(payload.warning ? 'Saved, but the first sync did not finish. Tap Sync now to try again.' : 'Saved');
       await load(false);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not add that calendar feed.');
+      setError(plainError(cause, 'Could not add that calendar feed. Check the address and sharing settings, then try again.'));
     } finally {
       setBusy('');
     }
@@ -132,11 +149,11 @@ export default function CalendarConnections() {
         headers: { Authorization: 'Bearer ' + (session.session?.access_token ?? '') },
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok || !payload?.ok) throw new Error(payload?.error || 'Could not disconnect this calendar.');
-      setMessage(payload.warning ? `${payload.message} ${payload.warning}` : payload.message);
+      if (!response.ok || !payload?.ok) throw new Error(plainError(new Error(payload?.error || ''), 'Could not disconnect this calendar. Try again.'));
+      setMessage(payload.warning ? 'Calendar disconnected. Dokkit meetings and events already in the calendar were kept. ' + payload.warning : 'Calendar disconnected. Dokkit meetings and events already in the calendar were kept.');
       await load(false);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not disconnect this calendar.');
+      setError(plainError(cause, 'Could not disconnect this calendar. Try again.'));
     } finally {
       setBusy('');
     }
@@ -148,12 +165,12 @@ export default function CalendarConnections() {
     setMessage('');
     try {
       const payload = await authedFetch('/api/calendar/calendars', { calendarId: calendar.id, selected: !calendar.selected });
-      if (!payload?.ok) throw new Error(payload?.error || 'Could not update this calendar.');
-      if (payload.syncStatus === 'error') setError(payload.syncError || 'Choice saved, but the follow-up sync failed.');
-      else setMessage('Calendar selection saved and synced.');
+      if (!payload?.ok) throw new Error(plainError(new Error(payload?.error || ''), 'Could not update this calendar. Try again.'));
+      if (payload.syncStatus === 'error') setError('Saved, but sync failed. Try again shortly.');
+      else setMessage('Saved');
       await load(false);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not update this calendar.');
+      setError(plainError(cause, 'Could not update this calendar. Try again.'));
     } finally {
       setBusy('');
     }
@@ -170,7 +187,11 @@ export default function CalendarConnections() {
       </div>
 
       <p className="settings-help">Calendar switches save as you change them. Read-only feeds save when you choose Add read-only feed.</p>
+      <div className="calendar-connections__list" style={{ minHeight: 64 }} aria-busy={loading}>
       {loading ? <p className="settings-help">Checking calendars…</p> : null}
+      {!loading && connections.length === 0 ? (
+        <p className="settings-help">No calendars connected yet. Connect Google Calendar or add a read-only .ics feed below.</p>
+      ) : null}
 
       {connections.map((connection) => (
         <div className="calendar-connections__item" key={connection.connection_id}>
@@ -180,7 +201,7 @@ export default function CalendarConnections() {
               <small>
                 {connection.connected_email || (connection.auth_kind === 'feed' ? 'Read-only feed' : 'Connected account')}
                 {' · '}{connection.sync.label}
-                {connection.sync.detail ? ` — ${connection.sync.detail}` : ''}
+                {plainSyncDetail(connection.sync.detail) ? ` — ${plainSyncDetail(connection.sync.detail)}` : ''}
               </small>
             </div>
             <button type="button" className="btn btn-danger" disabled={busy === connection.connection_id} onClick={() => void disconnect(connection)}>
@@ -198,17 +219,19 @@ export default function CalendarConnections() {
                   type="button"
                   className={`calendar-connections__toggle${calendar.selected ? ' is-on' : ''}`}
                   aria-pressed={calendar.selected}
+                  aria-label={`${calendar.name}${calendar.is_default ? ' (default)' : ''}: ${calendar.selected ? 'shown in Today' : 'hidden from Today'}`}
                   disabled={busy === calendar.id}
                   onClick={() => void toggleCalendar(calendar)}
                 >
                   <span>{calendar.name}{calendar.is_default ? ' (default)' : ''}</span>
-                  <span>{calendar.selected ? 'In Today' : 'Not included'}</span>
+                  <span>{busy === calendar.id ? 'Saving…' : calendar.selected ? 'Shown in Today' : 'Hidden from Today'}</span>
                 </button>
               ))}
             </div>
           ) : null}
         </div>
       ))}
+      </div>
 
       <div className="calendar-connections__row calendar-connections__actions">
         <div>

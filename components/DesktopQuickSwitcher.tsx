@@ -46,7 +46,18 @@ function formatMeetingStart(startTime: string | null): string | null {
   const parsed = new Date(startTime);
   if (!Number.isNaN(parsed.getTime())) return parsed.toLocaleDateString();
   const clock = /^(\d{1,2}:\d{2})/.exec(startTime.trim());
-  return clock ? clock[1] : startTime;
+  return clock ? clock[1] : null;
+}
+
+function formatTripDate(value: string | null): string | null {
+  if (!value) return null;
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (dateOnly) {
+    const date = new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
+    if (!Number.isNaN(date.getTime())) return date.toLocaleDateString();
+  }
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toLocaleDateString();
 }
 
 const DESTINATIONS: Destination[] = [
@@ -186,11 +197,11 @@ export default function DesktopQuickSwitcher() {
       ]);
       if (!current) return;
 
-      const failed = Boolean(jobs.error && meetings.error && trips.error);
+      const failed = Boolean(jobs.error || meetings.error || trips.error);
       setRecordSearchFailed(failed);
       setRecordResults([
         ...(jobs.data ?? []).map((job) => ({
-          label: job.name || 'Untitled Job',
+          label: job.name?.trim() || 'Unnamed job',
           description: 'Job',
           path: `/jobs/${job.id}`,
           group: 'Records' as const,
@@ -198,7 +209,7 @@ export default function DesktopQuickSwitcher() {
           glyph: 'J',
         })),
         ...(meetings.data ?? []).map((meeting) => ({
-          label: meeting.text || 'Untitled meeting',
+          label: meeting.text?.trim() || 'Unnamed meeting',
           description: [formatMeetingStart(meeting.start_time), meeting.location_text].filter(Boolean).join(' · ') || 'Meeting',
           path: `/meetings/${meeting.id}`,
           group: 'Records' as const,
@@ -206,8 +217,8 @@ export default function DesktopQuickSwitcher() {
           glyph: 'M',
         })),
         ...(trips.data ?? []).map((trip) => ({
-          label: trip.name || 'Untitled trip',
-          description: [trip.start_date, trip.end_date].filter(Boolean).join(' – ') || 'Trip',
+          label: trip.name?.trim() || 'Unnamed trip',
+          description: [formatTripDate(trip.start_date), formatTripDate(trip.end_date)].filter(Boolean).join(' – ') || 'Trip',
           path: `/travel/${trip.id}`,
           group: 'Records' as const,
           kind: 'Trip' as const,
@@ -400,6 +411,9 @@ export default function DesktopQuickSwitcher() {
                 );
               })}
               {searchingRecords ? <div className="desk-quick-switcher__empty">Searching Jobs, Meetings and Trips…</div> : null}
+              {recordSearchFailed && results.length && !searchingRecords ? (
+                <div className="desk-quick-switcher__empty">Some records could not be searched. Try again.</div>
+              ) : null}
               {!results.length && !searchingRecords ? (
                 <div className="desk-quick-switcher__empty">{recordSearchFailed ? 'Record search is unavailable. Try again.' : 'No actions, destinations or records match this search.'}</div>
               ) : null}

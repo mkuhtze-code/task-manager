@@ -61,7 +61,7 @@ test.describe('theming', () => {
 
     await page.locator('.segmented-btn').filter({ hasText: 'Dark' }).click();
     await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark');
-    await expect(page.locator('.settings-status[role="alert"]')).toContainText(/could not save theme/i, { timeout: 5_000 });
+    await expect(page.locator('.settings-status[role="alert"]')).toContainText(/could not save\. check your connection/i, { timeout: 5_000 });
   });
 });
 
@@ -273,11 +273,11 @@ test.describe('settings gear phone', () => {
 });
 
 test.describe('preferences controls phone', () => {
-  test('shows Done as a button and switches with clear on and off states', async ({ page }) => {
+  test('shows Close as a button and switches with clear subject states', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await gotoSurface(page, '/app/preferences');
 
-    const done = page.getByRole('link', { name: 'Done' });
+    const done = page.getByRole('link', { name: 'Close', exact: true });
     await expect(done).toBeVisible();
     const doneBox = await done.boundingBox();
     expect(doneBox!.height).toBeGreaterThanOrEqual(44);
@@ -292,7 +292,7 @@ test.describe('preferences controls phone', () => {
     await expect(page.getByText('Export defaults')).toBeVisible({ timeout: 10_000 });
     const firstSwitch = page.getByRole('switch').first();
     const before = await firstSwitch.getAttribute('aria-checked');
-    await expect(firstSwitch.locator('.prefs-switch-state')).toHaveText(before === 'true' ? 'On' : 'Off');
+    await expect(firstSwitch.locator('.prefs-switch-state')).toHaveText(before === 'true' ? 'In exports' : 'Not in exports');
     const track = firstSwitch.locator('.prefs-switch');
     const trackBox = await track.boundingBox();
     expect(trackBox!.width).toBeGreaterThanOrEqual(44);
@@ -300,7 +300,7 @@ test.describe('preferences controls phone', () => {
 
     await firstSwitch.click();
     await expect(firstSwitch).toHaveAttribute('aria-checked', before === 'true' ? 'false' : 'true');
-    await expect(firstSwitch.locator('.prefs-switch-state')).toHaveText(before === 'true' ? 'Off' : 'On');
+    await expect(firstSwitch.locator('.prefs-switch-state')).toHaveText(before === 'true' ? 'Not in exports' : 'In exports');
 
     const day = page.getByRole('button', { name: 'Monday' });
     const dayBox = await day.boundingBox();

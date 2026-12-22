@@ -41,6 +41,10 @@ function Check({ on, label }: { on: boolean; label: string }) {
   );
 }
 
+function includedLabel(on: boolean): string {
+  return on ? 'Included' : 'Left out';
+}
+
 export default function MeetingExportReview(props: Props) {
   const { state, content, transcriptProviderAvailable, onChange, onCancel, onGenerate, generating } = props;
   const dialogRef = useDialogA11y(onCancel);
@@ -141,7 +145,7 @@ export default function MeetingExportReview(props: Props) {
               <Check on={state.participants} label="Participants" />
               <span className="export-select-label">Participants</span>
               <span className="export-select-meta">
-                {content.participants.length === 0 ? 'none' : `${content.participants.length}`}
+                {includedLabel(state.participants)} · {content.participants.length === 0 ? 'none' : `${content.participants.length}`}
               </span>
             </button>
           </div>
@@ -150,7 +154,7 @@ export default function MeetingExportReview(props: Props) {
             <button className="export-select-row" onClick={() => toggleSection('notes')} aria-pressed={state.notes}>
               <Check on={state.notes} label="Notes" />
               <span className="export-select-label">Notes (raw capture)</span>
-              <span className="export-select-meta">{content.meeting.notes?.trim() ? 'included' : 'none'}</span>
+              <span className="export-select-meta">{includedLabel(state.notes)} · {content.meeting.notes?.trim() ? 'text present' : 'none'}</span>
             </button>
           </div>
 
@@ -159,7 +163,7 @@ export default function MeetingExportReview(props: Props) {
               <Check on={state.observationsOn} label="Observations" />
               <span className="export-select-label">Observations</span>
               <span className="export-select-meta">
-                {content.observations.length === 0 ? 'none recorded' : `${content.observations.length}`}
+                {includedLabel(state.observationsOn)} · {content.observations.length === 0 ? 'none recorded' : `${content.observations.length}`}
               </span>
             </button>
             {state.observationsOn &&
@@ -170,6 +174,7 @@ export default function MeetingExportReview(props: Props) {
                     <button className="export-select-row export-select-row--sub" onClick={() => toggleObservation(obs.id)} aria-pressed={obs.selected}>
                       <Check on={obs.selected} label="Observation" />
                       <span className="export-select-label export-select-label--wrap">{obs.text || 'Photo / voice only'}</span>
+                      <span className="export-select-meta">{includedLabel(obs.selected)}</span>
                     </button>
                     {obs.selected && (photos > 0 || audio > 0) && (
                       <div className="export-media-chips">
@@ -179,7 +184,7 @@ export default function MeetingExportReview(props: Props) {
                             onClick={() => toggleMediaType(obs.id, 'photo')}
                             aria-pressed={obs.media.filter((m) => m.mediaType === 'photo').every((m) => m.selected)}
                           >
-                            {photos} photo{photos === 1 ? '' : 's'}
+                            {photos} photo{photos === 1 ? '' : 's'} · {includedLabel(obs.media.filter((m) => m.mediaType === 'photo').every((m) => m.selected))}
                           </button>
                         )}
                         {audio > 0 && (
@@ -188,7 +193,7 @@ export default function MeetingExportReview(props: Props) {
                             onClick={() => toggleMediaType(obs.id, 'audio')}
                             aria-pressed={obs.media.filter((m) => m.mediaType === 'audio').every((m) => m.selected)}
                           >
-                            {audio} voice note{audio === 1 ? '' : 's'}
+                            {audio} voice note{audio === 1 ? '' : 's'} · {includedLabel(obs.media.filter((m) => m.mediaType === 'audio').every((m) => m.selected))}
                           </button>
                         )}
                       </div>
@@ -203,7 +208,7 @@ export default function MeetingExportReview(props: Props) {
               <Check on={state.decisionsOn} label="Decisions" />
               <span className="export-select-label">Decisions</span>
               <span className="export-select-meta">
-                {content.decisions.length === 0 ? 'none recorded' : `${content.decisions.length}`}
+                {includedLabel(state.decisionsOn)} · {content.decisions.length === 0 ? 'none recorded' : `${content.decisions.length}`}
               </span>
             </button>
             {state.decisionsOn &&
@@ -212,6 +217,7 @@ export default function MeetingExportReview(props: Props) {
                   <button className="export-select-row export-select-row--sub" onClick={() => toggleItem('decisions', d)} aria-pressed={d.selected}>
                     <Check on={d.selected} label="Decision" />
                     <span className="export-select-label export-select-label--wrap">{d.text}</span>
+                    <span className="export-select-meta">{includedLabel(d.selected)}</span>
                   </button>
                 </div>
               ))}
@@ -222,7 +228,7 @@ export default function MeetingExportReview(props: Props) {
               <Check on={state.actionsOn} label="Actions" />
               <span className="export-select-label">Actions</span>
               <span className="export-select-meta">
-                {content.actions.length === 0 ? 'none recorded' : `${content.actions.length}`}
+                {includedLabel(state.actionsOn)} · {content.actions.length === 0 ? 'none recorded' : `${content.actions.length}`}
               </span>
             </button>
             {state.actionsOn &&
@@ -231,6 +237,7 @@ export default function MeetingExportReview(props: Props) {
                   <button className="export-select-row export-select-row--sub" onClick={() => toggleItem('actions', a)} aria-pressed={a.selected}>
                     <Check on={a.selected} label="Action" />
                     <span className="export-select-label export-select-label--wrap">{a.text}</span>
+                    <span className="export-select-meta">{includedLabel(a.selected)}</span>
                   </button>
                 </div>
               ))}
@@ -241,7 +248,7 @@ export default function MeetingExportReview(props: Props) {
           <button className="export-select-row" onClick={() => onChange({ ...state, transcribe: !state.transcribe })} aria-pressed={state.transcribe} disabled={!hasAudio}>
             <Check on={hasAudio && state.transcribe} label="Transcribe voice notes" />
             <span className="export-select-label">Transcripts of voice notes</span>
-            <span className="export-select-meta">{hasAudio ? (state.transcribe ? 'on' : 'off') : 'no audio'}</span>
+            <span className="export-select-meta">{hasAudio ? includedLabel(state.transcribe) : 'No audio to transcribe'}</span>
           </button>
           <p className="settings-hint">
             {transcriptProviderAvailable
@@ -270,7 +277,7 @@ export default function MeetingExportReview(props: Props) {
 
         <div className="export-review-actions">
           <div className="export-review-summary">
-            {summaryBits.length > 0 ? `Includes ${summaryBits.join(' · ')}` : 'Nothing selected yet'}
+            {summaryBits.length > 0 ? `Includes ${summaryBits.join(' · ')}` : 'Nothing selected yet. Choose at least one section above.'}
           </div>
           <div className="export-review-buttons">
             <button className="btn btn-ghost" onClick={onCancel} disabled={generating}>

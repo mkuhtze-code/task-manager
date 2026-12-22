@@ -69,6 +69,16 @@ function fmtBytes(n: number): string {
   return `${Math.round(n / 1e3)} KB`;
 }
 
+const EXPORT_TYPE_LABELS: Record<string, string> = {
+  pdf: 'PDF',
+  evidence_package: 'Evidence package',
+  both: 'PDF and evidence package',
+};
+
+function fmtExportType(value: string | null | undefined): string {
+  return value ? (EXPORT_TYPE_LABELS[value] ?? 'Export') : '';
+}
+
 function fmtExportTime(iso: string): string {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return '';
@@ -423,7 +433,7 @@ export default function MeetingExport(props: Props) {
                 <div key={r.id} className="export-history-row">
                   {r.status === 'successful' ? (
                     <span>
-                      Exported{r.status === 'successful' ? ' · ' + r.export_type.replace('_', ' ') : ''} · {fmtExportTime(r.created_at)}
+                      Exported{r.status === 'successful' && r.export_type ? ' · ' + fmtExportType(r.export_type) : ''} · {fmtExportTime(r.created_at)}
                       {r.file_size ? <span className="export-history-size"> · {fmtBytes(r.file_size)}</span> : null}
                     </span>
                   ) : (

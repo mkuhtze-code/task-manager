@@ -29,7 +29,7 @@ export function normalizeGoogleCalendars(raw: GoogleCalendarListEntry[]): Discov
     .filter((entry) => entry.id && !entry.deleted)
     .map((entry) => ({
       providerCalendarId: entry.id as string,
-      name: entry.summaryOverride?.trim() || entry.summary?.trim() || '(Untitled calendar)',
+      name: entry.summaryOverride?.trim() || entry.summary?.trim() || 'Unnamed calendar',
       isDefault: entry.primary === true,
     }));
 }
@@ -85,7 +85,7 @@ export function normalizeGoogleEvent(
     provider: 'google',
     providerAccountId,
     calendarId,
-    title: raw.summary?.trim() || '(Untitled event)',
+    title: raw.summary?.trim() || 'Unnamed event',
     start: start.toISOString(),
     end: end.toISOString(),
     allDay,

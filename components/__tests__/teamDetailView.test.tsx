@@ -318,7 +318,7 @@ describe('TeamDetailView', () => {
     expect(
       screen.getByText('Owner Name invited riley@test.local as a member.')
     ).toBeTruthy();
-    expect(screen.getByText('2026-12-12')).toBeTruthy();
+    expect(screen.getByText('Dec 12, 2026')).toBeTruthy();
   });
 
   it('hides pending invites from a plain member', () => {

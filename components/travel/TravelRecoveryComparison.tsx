@@ -35,7 +35,14 @@ function tripLocalInputToIso(value: string, timeZone: string): string | null {
   return null;
 }
 
-const statusLabel = (status: string) => status.replaceAll('_', ' ');
+const OPTION_STATUS_LABELS: Record<string, string> = {
+  feasible: 'Fits', fits: 'Fits', tight: 'Tight timing', conflict: 'Conflict',
+  route_unverified: 'Route not verified', unknown: 'Not checked', missed: 'Missed', at_risk: 'At risk',
+};
+
+function statusLabel(status: string): string {
+  return OPTION_STATUS_LABELS[status] ?? 'Status not checked';
+}
 
 export default function TravelRecoveryComparison({
   tripId, disruptionId, timeZone,
@@ -68,10 +75,11 @@ export default function TravelRecoveryComparison({
         body: JSON.stringify({ disruptionId, options }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Recovery options could not be compared.');
+      if (!response.ok) throw new Error('Recovery options could not be compared.');
       setAssessment(result);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Recovery options could not be compared.');
+      console.error('Could not compare recovery options', cause);
+      setError('Could not compare these recovery options. Check the times and try again.');
     } finally { setLoading(false); }
   }
 

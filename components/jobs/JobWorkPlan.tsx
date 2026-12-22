@@ -54,8 +54,8 @@ export default function JobWorkPlan(props: JobWorkPlanProps) {
   if (tasks.length === 0) {
     return (
       <div className="empty-state ins-detail-empty">
-        <div className="empty-state-title">Nothing here yet.</div>
-        <div className="empty-state-sub">Add a task to start the job — it will show up on Today when it is due.</div>
+        <div className="empty-state-title">No tasks on this job yet.</div>
+        <div className="empty-state-sub">Add the first task for this job. It will show on Today when it is due.</div>
         <button className="btn btn-steel" onClick={onAddTask}>Add a task</button>
       </div>
     );

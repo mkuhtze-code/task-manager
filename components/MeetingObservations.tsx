@@ -145,7 +145,7 @@ export default function MeetingObservations(props: {
 
       {count === 0 && !capturing && (
         <p className="meeting-empty ins-detail-empty">
-          Notes, photos, and what was said. Use Log, or + Note here.
+          No notes, photos or voice notes saved yet. Use Log, or + Note here, to add one.
         </p>
       )}
 

@@ -18,6 +18,14 @@ type Payload = {
   error?: string;
 };
 
+const PLAN_STATUS_LABELS: Record<string, string> = {
+  ready: 'Route ready', tight: 'Tight timing', conflict: 'Conflict', unverifiable: 'Route not verified',
+};
+
+function planStatusLabel(status: string): string {
+  return PLAN_STATUS_LABELS[status] ?? 'Route status not checked';
+}
+
 function PlanSummary({ label, plan, timeZone, geometry, pinnedStopIds, onMove, savingOrder }: {
   label: string; plan: Plan; timeZone: string; geometry?: { encodedPolyline: string; mapImageDataUrl?: string | null } | null;
   pinnedStopIds: string[]; onMove: (id: string, direction: -1 | 1) => void; savingOrder: boolean;
@@ -25,7 +33,7 @@ function PlanSummary({ label, plan, timeZone, geometry, pinnedStopIds, onMove, s
   const orderableStops = plan.stops.filter((item) => item.arrivalAt && !item.stop.fixedStartAt && /^(task|meeting|job):/.test(item.stop.id));
   return <div className="daily-mobility-mode">
     <div className="daily-mobility-mode-head"><strong>{label}</strong><span>{plan.totalDriveMins == null ? 'Route incomplete' : `${plan.totalDriveMins} min driving`}</span></div>
-    <div className="daily-mobility-mode-status">{plan.status.replace('_', ' ')}</div>
+    <div className="daily-mobility-mode-status">{planStatusLabel(plan.status)}</div>
     <DailyMobilityMap encodedPolyline={geometry?.encodedPolyline} mapImageDataUrl={geometry?.mapImageDataUrl} stops={plan.stops.filter((item) => item.arrivalAt).map((item) => ({ id: item.stop.id, label: item.stop.label, lat: item.stop.lat ?? null, lng: item.stop.lng ?? null }))} label={label} />
     {plan.stops.length > 0 && <ol className="daily-mobility-stop-list">{plan.stops.map((item) => <li key={item.stop.id}>
       <strong>{item.stop.label}{pinnedStopIds.includes(item.stop.id) ? ' · Pinned' : ''}</strong>
@@ -35,6 +43,7 @@ function PlanSummary({ label, plan, timeZone, geometry, pinnedStopIds, onMove, s
       {orderableStops.some((candidate) => candidate.stop.id === item.stop.id) && <div className="daily-mobility-order-actions">
         <button type="button" aria-label={`Move ${item.stop.label} earlier`} disabled={savingOrder || orderableStops.findIndex((candidate) => candidate.stop.id === item.stop.id) === 0} onClick={() => onMove(item.stop.id, -1)}>↑</button>
         <button type="button" aria-label={`Move ${item.stop.label} later`} disabled={savingOrder || orderableStops.findIndex((candidate) => candidate.stop.id === item.stop.id) === orderableStops.length - 1} onClick={() => onMove(item.stop.id, 1)}>↓</button>
+        {savingOrder ? <span role="status" style={{ fontSize: 11 }}>Saving order…</span> : null}
       </div>}
     </li>)}</ol>}
     {plan.notes.length > 0 && <p>{plan.notes.join(' ')}</p>}
@@ -54,7 +63,7 @@ export default function DailyMobilityPanel({ date, variant = 'panel' }: { date: 
     setLoading(true); setError('');
     try {
       const result = await authedGet<Payload>(`/api/mobility/day-assessment?date=${encodeURIComponent(date)}&includeMap=1`);
-      if (!result.ok) { setError(result.data.error || 'Daily mobility could not be assessed.'); setPayload(null); }
+      if (!result.ok) { setError('Daily mobility could not be assessed. Check your connection and try again.'); setPayload(null); }
       else { setPayload(result.data); setPinnedStopIds(result.data.pinnedStopIds || []); }
     } catch { setError('Daily mobility could not be assessed. Check your connection and try again.'); setPayload(null); }
     finally { setLoading(false); }
@@ -70,7 +79,7 @@ export default function DailyMobilityPanel({ date, variant = 'panel' }: { date: 
     setSavingOrder(true); setError('');
     try {
       const result = await authedFetch('/api/mobility/route-order', { date, stopIds: ids });
-      if (!result?.ok) { setError(result?.error || 'The route order was not saved.'); return; }
+      if (!result?.ok) { setError('The route order was not saved. Try again.'); return; }
       setPinnedStopIds(ids); await assess();
     } catch { setError('The route order could not be saved. Check your connection and try again.'); }
     finally { setSavingOrder(false); }
@@ -79,7 +88,7 @@ export default function DailyMobilityPanel({ date, variant = 'panel' }: { date: 
     setSavingLocation(true); setError('');
     try {
       const result = await authedFetch('/api/mobility/day-assessment', { date, workLocation });
-      if (!result?.ok) { setError(result?.error || 'The daily work-location intention was not saved.'); return; }
+      if (!result?.ok) { setError('The daily work location was not saved. Try again.'); return; }
       await assess();
     } catch { setError('The daily work-location intention could not be saved. Check your connection and try again.'); }
     finally { setSavingLocation(false); }
@@ -109,6 +118,7 @@ export default function DailyMobilityPanel({ date, variant = 'panel' }: { date: 
           <button type="button" onClick={() => void setDailyWorkLocation('office')} disabled={savingLocation || (payload.workLocation?.intended === 'office' && payload.workLocation?.override === 'office')}>Work from Office today</button>
           <button type="button" className="quiet" onClick={() => void setDailyWorkLocation(null)} disabled={savingLocation || payload.workLocation.override === null}>Use weekday default</button>
           <button type="button" className="quiet" onClick={() => void setDailyWorkLocation('flexible')} disabled={savingLocation || payload.workLocation.override === 'flexible'}>No default today</button>
+          {savingLocation ? <span role="status" style={{ fontSize: 11 }}>Saving work location…</span> : null}
         </div>
       </div>}
       <div className="daily-mobility-modes">

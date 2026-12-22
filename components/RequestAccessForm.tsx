@@ -22,13 +22,14 @@ export default function RequestAccessForm() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Something went wrong.');
+        console.error('Request access failed', data);
+        setError('Could not send your request. Check your name and email, then try again.');
         setStatus('error');
         return;
       }
       setStatus('sent');
     } catch {
-      setError('Something went wrong. Please try again.');
+      setError('Could not send your request. Check your connection and try again.');
       setStatus('error');
     }
   }

@@ -43,11 +43,11 @@ function lastAllDayDate(endAt: Date): Date {
 }
 
 function when(item: CalendarLensItem): string {
-  if (item.kind === 'band') return `${fullDate(item.startAt)} · date band`;
+  if (item.kind === 'band') return `${fullDate(item.startAt)} · date range`;
   if (item.kind === 'marker') {
     return item.allDay
       ? `${fullDate(item.startAt)} · no time set`
-      : `${fullDate(item.startAt)} · ${clockLabel(item.startAt)} · marker`;
+      : `${fullDate(item.startAt)} · ${clockLabel(item.startAt)}`;
   }
   if (item.allDay) {
     const last = lastAllDayDate(item.endAt);
@@ -60,11 +60,24 @@ function when(item: CalendarLensItem): string {
   return `${shortDay(item.startAt)} · ${clockLabel(item.startAt)}–${clockLabel(item.endAt)}`;
 }
 
+function meetingKindLabel(kind: string): string {
+  const labels: Record<string, string> = {
+    appointment: 'Appointment',
+    meeting: 'Meeting',
+    call: 'Call',
+    inspection: 'Site visit',
+    event: 'Event',
+    booking: 'Booking',
+    other: 'Commitment',
+  };
+  return labels[kind] || 'Commitment';
+}
+
 function kicker(item: CalendarLensItem): string {
   if (item.layer === 'external') return 'Connected calendar · read-only';
-  if (item.layer === 'tasks') return 'Task · marker';
-  if (item.layer === 'jobs') return 'Job · date band';
-  const kind = item.meetingKind && item.meetingKind !== 'meeting' ? ` · ${item.meetingKind}` : '';
+  if (item.layer === 'tasks') return 'Task · date';
+  if (item.layer === 'jobs') return 'Job · date range';
+  const kind = item.meetingKind && item.meetingKind !== 'meeting' ? ` · ${meetingKindLabel(item.meetingKind)}` : '';
   return `Dokkit meeting${kind}`;
 }
 
@@ -73,7 +86,7 @@ function glance(item: CalendarLensItem): string {
     const effort = item.estimateMins ? `Estimated ${fmtMins(item.estimateMins)} · ` : '';
     return `${effort}counts as a commitment, not hours`;
   }
-  if (item.kind === 'band') return 'Date band · does not block hours';
+  if (item.kind === 'band') return 'Date range · does not block hours';
   const length = fmtMins(item.durationMins);
   if (item.minutes === 0) return `${length} on this day · outside the workday, not counted`;
   return `${length} on this day · ${fmtMins(item.minutes)} counted`;
@@ -142,6 +155,7 @@ export default function CalendarDetail({
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState(item.title);
   const [dateValue, setDateValue] = useState(localDateValue(item.startAt));
@@ -153,6 +167,7 @@ export default function CalendarDetail({
   useEffect(() => {
     setEditing(false);
     setConfirmDelete(false);
+    setSavedNotice(false);
     setError(null);
     setTitle(item.title);
     setDateValue(localDateValue(item.startAt));
@@ -202,10 +217,12 @@ export default function CalendarDetail({
         notes: notes.trim() || null,
       });
       if (!result.ok) {
-        setError(result.error ?? 'The meeting did not save. Try again.');
+        setError(result.error ?? 'Could not save this meeting. Try again.');
         return;
       }
       setEditing(false);
+      setSavedNotice(true);
+      window.setTimeout(() => setSavedNotice(false), 2500);
     } finally {
       setSaving(false);
     }
@@ -218,7 +235,7 @@ export default function CalendarDetail({
     try {
       const result = await onDeleteMeeting(meeting.id);
       if (!result.ok) {
-        setError(result.error ?? 'The meeting did not delete. Try again.');
+        setError(result.error ?? 'Could not delete this meeting. Try again.');
         setConfirmDelete(false);
         return;
       }
@@ -309,6 +326,7 @@ export default function CalendarDetail({
         ) : (
           <>
             <h2 className="calendar-detail__title">{item.title}</h2>
+            {savedNotice ? <p className="settings-saved" role="status">Saved</p> : null}
             <p className="calendar-detail__when">{when(item)}</p>
             <p className="calendar-detail__glance">{glance(item)}</p>
             {item.location ? <p className="calendar-detail__place">{item.location}</p> : null}

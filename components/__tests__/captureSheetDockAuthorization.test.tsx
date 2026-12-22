@@ -688,7 +688,7 @@ describe('Capture Dock UI authorization boundary', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
 
     expect(await screen.findByRole('group', { name: 'Review actions to create or update' })).toBeTruthy();
-    expect(screen.getAllByText(/Role: act/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Role: Action/).length).toBeGreaterThan(0);
     expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add selected to Today (2)' }));

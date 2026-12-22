@@ -7,6 +7,12 @@ import LocationAutocomplete from '@/components/LocationAutocomplete';
 import { TrashIcon } from '@/components/icons';
 
 type LocationKind = 'project' | 'supplier' | 'depot' | 'other';
+const KIND_LABEL: Record<LocationKind, string> = {
+  project: 'Project site',
+  supplier: 'Supplier',
+  depot: 'Depot',
+  other: 'Other',
+};
 
 export default function SavedPlacesPanel({ userId }: { userId: string | null }) {
   const [places, setPlaces] = useState<SavedPlace[]>([]);
@@ -74,7 +80,7 @@ export default function SavedPlacesPanel({ userId }: { userId: string | null }) 
       : await supabase.from('saved_places').insert({ ...payload, user_id: userId });
     setBusy(false);
     if (result.error) { setMessage('Place could not be saved. Check that its name is unique, then retry.'); return; }
-    resetForm(); setMessage('Place saved.'); await load();
+    resetForm(); setMessage('Saved'); await load();
   }
 
   async function deletePlace(place: SavedPlace) {
@@ -94,11 +100,11 @@ export default function SavedPlacesPanel({ userId }: { userId: string | null }) 
     <section className="settings-panel" aria-labelledby="saved-places-title">
       <div className="settings-panel-title" id="saved-places-title">Saved Places</div>
       <p className="settings-help">Reusable destinations for project sites, suppliers and regular stops. Coordinates are stored only after you select and confirm a place.</p>
-      {message && <p className="settings-status" role="status">{message}</p>}
+      {message && <p className="settings-status" role={/^Could/.test(message) ? 'alert' : 'status'}>{message}</p>}
       {!userId ? <p className="settings-help">Sign in to manage saved places.</p> : loading ? (
         <p className="settings-help">Loading saved places…</p>
       ) : places.length === 0 && !formOpen ? (
-        <p className="settings-help">No saved destinations yet.</p>
+        <p className="settings-help">No saved destinations yet. Choose Add destination to save a regular site, supplier or depot.</p>
       ) : (
         <ul className="settings-check-list">
           {places.map((place) => (
@@ -106,7 +112,7 @@ export default function SavedPlacesPanel({ userId }: { userId: string | null }) 
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, width: '100%' }}>
                 <div style={{ minWidth: 0 }}>
                   <strong>{place.name}</strong>
-                  <p className="settings-hint">{(place.location_kind ?? 'other').replace('_', ' ')} · {place.lat != null && place.lng != null ? 'Located' : 'Address not confirmed'}</p>
+                  <p className="settings-hint">{KIND_LABEL[place.location_kind ?? 'other'] ?? KIND_LABEL.other} · {place.lat != null && place.lng != null ? 'Located' : 'Address not confirmed'}</p>
                   {place.location_text && <p className="settings-hint">{place.location_text}</p>}
                   {place.keywords.length > 0 && <p className="settings-hint">Keywords: {place.keywords.join(', ')}</p>}
                   {place.note && <p className="settings-hint">{place.note}</p>}
@@ -142,7 +148,7 @@ export default function SavedPlacesPanel({ userId }: { userId: string | null }) 
           <textarea id="saved-place-note" value={note} onChange={(event) => setNote(event.target.value)} rows={2} />
           <div className="settings-row">
             <button className="btn btn-steel" onClick={() => void savePlace()} disabled={busy}>{busy ? 'Saving…' : 'Save destination'}</button>
-            <button className="btn btn-ghost" onClick={resetForm} disabled={busy}>Cancel</button>
+            <button className="btn btn-ghost" onClick={resetForm} disabled={busy}>Discard changes</button>
           </div>
         </div>
       )}

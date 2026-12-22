@@ -6,6 +6,13 @@ import { supabase } from '@/lib/supabaseClient';
 import { dateStrFromIso, type ActiveTripSummary } from '@/lib/travelContext';
 import PillReveal from '@/components/PillReveal';
 
+function tripDate(value: string | null | undefined): string {
+  if (!value) return '';
+  const date = new Date(value.length <= 10 ? value + 'T12:00:00' : value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+
 /**
  * If this meeting falls inside a planned trip, surface the link so the user
  * does not have to reconstruct "I'm away that week" from memory.
@@ -44,8 +51,10 @@ export default function MeetingTripPill(props: {
     <PillReveal label="On this trip" align="start">
       <div className="job-meetings-popover">
         <p className="job-meetings-popover-empty" style={{ marginBottom: 8 }}>
-          This meeting falls during <strong>{trip.name}</strong> (
-          {trip.start_date} – {trip.end_date}).
+          This meeting falls during <strong>{trip.name}</strong>{
+          tripDate(trip.start_date) || tripDate(trip.end_date)
+            ? ` (${[tripDate(trip.start_date), tripDate(trip.end_date)].filter(Boolean).join(' – ')})`
+            : ''}.
         </p>
         <DesktopContextLink
           href={`/travel/${trip.id}`}

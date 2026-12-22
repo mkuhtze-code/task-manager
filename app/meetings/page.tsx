@@ -38,6 +38,19 @@ import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAsse
 import SurfaceTransitionPanel from '@/components/transitions/SurfaceTransitionPanel';
 import { useTransitionImpactReview } from '@/hooks/useTransitionImpactReview';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
+
+const MEETING_KIND_LABELS: Record<string, string> = {
+  appointment: 'Appointment',
+  meeting: 'Meeting',
+  call: 'Call',
+  inspection: 'Inspection',
+  event: 'Event',
+  booking: 'Booking',
+  other: 'Other',
+};
+function meetingKindLabel(kind: string | null | undefined): string {
+  return MEETING_KIND_LABELS[kind ?? 'meeting'] ?? 'Meeting';
+}
 import { DesktopWorkspaceSlot } from '@/components/DesktopWorkspace';
 import MeetingsLandscapeDetail from '@/components/meetings/MeetingsLandscapeDetail';
 import { usePhoneLandscape } from '@/hooks/usePhoneLandscape';
@@ -507,9 +520,9 @@ export default function MeetingsHome() {
                   estimateSize={50}
                   renderItem={(meeting) => {
                     const row = surface.rows[meeting.id];
-                    return <Link key={meeting.id} href={`/meetings/${meeting.id}`} className="desk-meetings-register__item"><span className="desk-meetings-register__item-copy"><strong>{meeting.text || 'Untitled meeting'}</strong><small>{fmtMeetingWindow(meeting.start_time, meeting.duration_mins)}{jobName(meeting.job_id) ? ` · ${jobName(meeting.job_id)}` : ''}</small></span><span className="desk-meetings-register__item-meta">{row?.openActionCount ? `${row.openActionCount} open` : (meeting.kind ?? 'meeting').replace('_', ' ')}</span></Link>;
+                    return <Link key={meeting.id} href={`/meetings/${meeting.id}`} className="desk-meetings-register__item"><span className="desk-meetings-register__item-copy"><strong>{meeting.text || 'Unnamed meeting'}</strong><small>{fmtMeetingWindow(meeting.start_time, meeting.duration_mins)}{jobName(meeting.job_id) ? ` · ${jobName(meeting.job_id)}` : ''}</small></span><span className="desk-meetings-register__item-meta">{row?.openActionCount ? `${row.openActionCount} open` : meetingKindLabel(meeting.kind)}</span></Link>;
                   }}
-                /> : <p className="desk-meetings-register__empty">No matching meetings.</p>}
+                /> : <p className="desk-meetings-register__empty">No meetings match this view. Clear the search or change the filter.</p>}
               </nav>
             </aside>
           </DesktopWorkspaceSlot>
@@ -518,7 +531,7 @@ export default function MeetingsHome() {
               <header className="desk-meetings-overview__heading"><span>MEETING INTELLIGENCE</span><strong>Follow-through</strong></header>
               <div className="desk-meetings-overview__metrics"><div><strong>{surface.live.length}</strong><span>In progress</span></div><div><strong>{surface.today.length}</strong><span>Today</span></div><div><strong>{surface.upcoming.length + surface.flexible.length}</strong><span>Ahead / unscheduled</span></div><div><strong>{surface.openLoopCount}</strong><span>Open actions</span></div></div>
               <section className="desk-meetings-overview__section"><h2>Time committed today</h2><strong>{fmtDur(surface.todayLoadMins) || 'None'}</strong><p>Fixed meeting time currently on the day</p></section>
-              <section className="desk-meetings-overview__section"><h2>Next conversation</h2>{surface.next ? <Link href={`/meetings/${surface.next.id}`}>{surface.next.text || 'Untitled meeting'}<small>{surface.nextRelative || fmtMeetingWindow(surface.next.start_time, surface.next.duration_mins)}</small></Link> : <p>No upcoming conversation is recorded.</p>}</section>
+              <section className="desk-meetings-overview__section"><h2>Next conversation</h2>{surface.next ? <Link href={`/meetings/${surface.next.id}`}>{surface.next.text || 'Unnamed meeting'}<small>{surface.nextRelative || fmtMeetingWindow(surface.next.start_time, surface.next.duration_mins)}</small></Link> : <p>No upcoming conversation yet. Add a meeting to see it here.</p>}</section>
               <section className="desk-meetings-overview__section"><h2>Open loops</h2><p>{surface.openLoopCount ? `${surface.openLoopCount} actions have not yet been placed into the task ledger.` : 'No unpromoted meeting actions.'}</p></section>
               <SurfaceTransitionPanel assessment={transitionContext.assessment} loading={transitionContext.loading} error={transitionContext.error} day={transitionDay} surface="meetings" />
             </aside>
@@ -543,7 +556,7 @@ export default function MeetingsHome() {
           </div>
           <div className="meeting-pulse__cell">
             <span className="meeting-pulse__label">Next</span>
-            <strong className="meeting-pulse__value meeting-pulse__value--text">{surface.next ? surface.next.text || 'Untitled meeting' : 'Nothing ahead'}</strong>
+            <strong className="meeting-pulse__value meeting-pulse__value--text">{surface.next ? surface.next.text || 'Unnamed meeting' : 'No meeting ahead'}</strong>
             <small className="meeting-pulse__note">{surface.next ? surface.nextRelative || fmtMeetingWindow(surface.next.start_time, surface.next.duration_mins) : 'No conversation scheduled'}</small>
           </div>
         </section>

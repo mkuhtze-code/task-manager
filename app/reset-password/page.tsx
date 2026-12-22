@@ -73,7 +73,13 @@ export default function ResetPassword() {
     setLoading(false);
 
     if (updateError) {
-      setError(updateError.message);
+      console.error('Password update failed:', updateError);
+      const detail = `${updateError.code ?? ''} ${updateError.message ?? ''}`;
+      setError(
+        /weak_password|too weak|password should be|known to be|easy to guess/i.test(detail)
+          ? 'Password is too weak. Use a longer password with letters and numbers.'
+          : 'Could not update your password. Check your connection and try again.'
+      );
       return;
     }
 

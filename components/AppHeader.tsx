@@ -11,6 +11,7 @@ export default function AppHeader({
   dateLabel,
   backHref,
   utilityDoneHref,
+  utilityDoneLabel,
   upHref,
   upLabel,
 }: {
@@ -18,6 +19,7 @@ export default function AppHeader({
   dateLabel?: string;
   backHref?: string;
   utilityDoneHref?: string;
+  utilityDoneLabel?: string;
   upHref?: string;
   upLabel?: string;
 }) {
@@ -25,7 +27,7 @@ export default function AppHeader({
     <div className="app-header">
       <div className="app-header-left">
         {utilityDoneHref ? (
-          <UtilityDone href={utilityDoneHref} />
+          <UtilityDone href={utilityDoneHref} label={utilityDoneLabel ?? 'Done'} />
         ) : upHref && upLabel ? (
           <UpLink href={upHref} label={upLabel} />
         ) : backHref ? (

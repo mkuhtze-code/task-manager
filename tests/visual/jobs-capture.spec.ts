@@ -611,7 +611,7 @@ for (const theme of ['light', 'dark'] as const) {
           jobs: [...((REST_FIXTURES.jobs as Array<Record<string, unknown>>) ?? []), EMPTY_JOB],
         });
         await openJobDetail(page, JOB_EMPTY);
-        await expect(page.getByText('Nothing here yet.')).toBeVisible({ timeout: 10000 });
+        await expect(page.getByText('No tasks on this job yet.')).toBeVisible({ timeout: 10000 });
         await expectAuditRules(page, `${theme} ${vp.name} job detail empty`);
 
         // Missing job error.

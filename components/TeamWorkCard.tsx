@@ -46,7 +46,9 @@ function detailText(work: WorkAssignmentView): string {
     return progressText(work.progress);
   }
   if (!work.startsAt) return 'No time set';
-  return `Starts ${work.startsAt.slice(0, 16).replace('T', ' ')}`;
+  const date = new Date(work.startsAt);
+  if (Number.isNaN(date.getTime())) return 'Start time not set';
+  return `Starts ${date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} at ${date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
 }
 
 /**

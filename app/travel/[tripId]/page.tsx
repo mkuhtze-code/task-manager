@@ -892,7 +892,7 @@ export default function TripDayView() {
           startDate, endDate, confirmOrphans: true, confirmedPlanKey: confirmationKey,
         });
       }
-      if (result?.error) throw new Error(result.error);
+      if (result?.error) throw new Error('Could not save the new trip dates. Check your connection and try again.');
       setDateRangeOpen(false);
       await loadTrip();
       const dayIds = Array.isArray(result?.recalculateDayIds) ? result.recalculateDayIds as string[] : [];
@@ -918,7 +918,7 @@ export default function TripDayView() {
     try {
       const json = await authedFetch('/api/travel/calculate-day', { trip_day_id: dayId });
       if (json.error) {
-        setRecalcError(json.error);
+        setRecalcError('Could not recalculate this day. Try again in a moment.');
       } else {
         nearbyCacheRef.current = {};
       }
@@ -1406,13 +1406,17 @@ export default function TripDayView() {
 
     const { error } = await supabase.from('activities').delete().eq('id', id);
     if (error) {
-      alert('Could not delete the stop: ' + error.message);
+      console.error('Could not delete trip stop', error);
+      alert('Could not delete this stop. Check your connection and try again.');
       return;
     }
     setActivities((prev) => prev.filter((a) => a.id !== id));
     if (selectedDay && Object.keys(clearAnchorPatch).length) {
       const { error: anchorError } = await supabase.from('trip_days').update(clearAnchorPatch).eq('id', selectedDay.id);
-      if (anchorError) alert('Flight deleted, but the day anchor could not be cleared: ' + anchorError.message);
+      if (anchorError) {
+        console.error('Could not clear trip day anchor after flight delete', anchorError);
+        alert('The flight was deleted, but the day time could not be cleared. Open the day and check its start or end time.');
+      }
       else await refreshSelectedDay();
     }
     recalculateDay();
@@ -1531,8 +1535,9 @@ export default function TripDayView() {
     if (!session) return;
     const { error } = await supabase.from('user_settings').update({ travel_sort_mode: mode }).eq('user_id', session.user.id);
     if (error) {
+      console.error('Could not save travel sort preference', error);
       setTravelSortMode(previous);
-      alert('Could not save the order preference: ' + error.message);
+      alert('Could not save the stop order. Check your connection and try again.');
     }
   }
 

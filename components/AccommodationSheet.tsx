@@ -21,7 +21,8 @@ type Accommodation = {
 
 function fmtDate(dateStr: string): string {
   const [y, m, d] = dateStr.split('-').map((n) => parseInt(n, 10));
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const date = new Date(y, m - 1, d);
+  return Number.isNaN(date.getTime()) ? 'Date not set' : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
 function fmtClock(timeStr: string | null): string {
@@ -29,6 +30,7 @@ function fmtClock(timeStr: string | null): string {
   const [hStr, mStr] = timeStr.split(':');
   let h = parseInt(hStr, 10);
   const m = parseInt(mStr, 10);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return '';
   const ampm = h >= 12 ? 'p' : 'a';
   h = h % 12;
   if (h === 0) h = 12;
@@ -95,6 +97,7 @@ export default function AccommodationSheet(props: {
   const [departureTime, setDepartureTime] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState('');
   const [timesOpen, setTimesOpen] = useState(false);
 
   useEffect(() => {
@@ -111,20 +114,21 @@ export default function AccommodationSheet(props: {
   }
 
   async function saveStay() {
+    setNotice('');
     if (location.trim().length === 0) {
-      setError('Add a location');
+      setError('Add a hotel or accommodation before saving.');
       return;
     }
     if (!checkIn || !checkOut) {
-      setError('Pick check-in and check-out dates');
+      setError('Pick a check-in date and a check-out date.');
       return;
     }
     if (checkOut < checkIn) {
-      setError('Check-out is before check-in');
+      setError('Check-out must be on or after check-in.');
       return;
     }
     if (checkIn < tripStartDate || checkOut > tripEndDate) {
-      setError('Dates must fall within the trip');
+      setError('Keep the stay dates inside the trip dates.');
       return;
     }
     setError('');
@@ -149,7 +153,8 @@ export default function AccommodationSheet(props: {
 
     setSaving(false);
     if (insertError || !stay) {
-      setError(insertError?.message || 'Could not save');
+      console.error('[accommodation] save failed', insertError?.message);
+      setError('Could not save this stay. Try again.');
       return;
     }
 
@@ -162,13 +167,22 @@ export default function AccommodationSheet(props: {
     setDepartureTime('');
     setAdding(false);
     await loadStays();
+    setNotice('Stay saved.');
     onSynced();
   }
 
-  async function deleteStay(id: string) {
-    if (!confirm('Remove this stay from the trip?')) return;
-    await supabase.from('accommodations').delete().eq('id', id);
+  async function deleteStay(stay: Accommodation) {
+    if (!confirm(`Remove the stay at “${stay.location_text}” from this trip?`)) return;
+    setError('');
+    setNotice('');
+    const { error: deleteError } = await supabase.from('accommodations').delete().eq('id', stay.id);
+    if (deleteError) {
+      console.error('[accommodation] delete failed', deleteError.message);
+      setError('Could not remove this stay. Try again.');
+      return;
+    }
     await loadStays();
+    setNotice('Stay removed.');
     onSynced();
   }
 
@@ -180,8 +194,9 @@ export default function AccommodationSheet(props: {
           <SheetDismiss onDismiss={onClose} label="Close" />
         </div>
 
+        {notice ? <p className="settings-saved" role="status">{notice}</p> : null}
         {stays.length === 0 && !adding && (
-          <p className="settings-help">No accommodation added yet.</p>
+          <p className="settings-help">No stay added yet. Tap Add accommodation to save a hotel or base for this trip.</p>
         )}
 
         <div className="stay-list">
@@ -195,7 +210,7 @@ export default function AccommodationSheet(props: {
                   {fmtDate(s.check_out_date)}{s.departure_time ? ` at ${fmtClock(s.departure_time)}` : ''}
                 </div>
               </div>
-              <button type="button" className="icon-btn stay-row__remove" onClick={() => void deleteStay(s.id)} aria-label="Remove stay"><TrashIcon /></button>
+              <button type="button" className="icon-btn stay-row__remove" onClick={() => void deleteStay(s)} aria-label={`Remove stay at ${s.location_text}`}><TrashIcon /></button>
             </div>
           ))}
         </div>
@@ -285,7 +300,7 @@ export default function AccommodationSheet(props: {
             <button className="btn btn-steel" onClick={saveStay} disabled={saving}>
               {saving ? 'Saving…' : 'Save stay'}
             </button>
-            <button className="btn-text" onClick={() => setAdding(false)}>Cancel</button>
+            <button className="btn-text" onClick={() => { setAdding(false); setError(''); }}>Cancel</button>
           </>
         ) : (
           <button

@@ -74,7 +74,8 @@ export default function OAuthConsentPage() {
         ? await oauth.approveAuthorization(authorizationId)
         : await oauth.denyAuthorization(authorizationId);
       if (result.error) {
-        setError(result.error.message || 'Dokkit could not complete this authorization.');
+        console.error('Authorization failed:', result.error);
+        setError('Dokkit could not complete this authorization. Go back and try again.');
         setBusy(false);
         return;
       }

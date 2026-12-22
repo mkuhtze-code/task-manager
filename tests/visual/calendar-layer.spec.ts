@@ -702,7 +702,7 @@ test('layers: hidden Tasks leaves the Week drawing but keeps the clash and count
   await expect(page).toHaveScreenshot('calendar-layers-week-hidden.png');
 
   // All on again: the Week gets the task diamond back, and the job band stays.
-  await page.getByRole('button', { name: 'All on', exact: true }).click();
+  await page.getByRole('button', { name: 'Show all layers', exact: true }).click();
   await expect(page.locator('.calendar-marker')).toHaveCount(1);
   await expect(page.locator('.calendar-week__band')).toContainText('Delivery · Gate 3');
   await expect(page).toHaveScreenshot('calendar-layers-week.png');
@@ -716,7 +716,7 @@ test('layers: hidden Tasks leaves the Week drawing but keeps the clash and count
   await page.getByRole('button', { name: 'Week', exact: true }).click();
 
   // Solo isolates one layer for reading. The fit read still counts all four.
-  await page.getByRole('button', { name: 'Solo', exact: true }).click();
+  await page.getByRole('button', { name: 'Solo one layer', exact: true }).click();
   await expect(page.locator('.calendar-layers__note')).toContainText(
     'Solo on: only Tasks is drawn'
   );
@@ -731,7 +731,7 @@ test('layers: hidden Tasks leaves the Week drawing but keeps the clash and count
   await expect(page.locator('.calendar-marker')).toHaveCount(0);
   await expect(page.locator('.calendar-event')).toHaveCount(1);
 
-  await page.getByRole('button', { name: 'Solo', exact: true }).click();
+  await page.getByRole('button', { name: 'Solo one layer', exact: true }).click();
   await expect(page.locator('.calendar-marker')).toHaveCount(1);
   await expect(page.locator('.calendar-event')).toHaveCount(2);
   await expect(page.locator('.calendar-week__band')).toHaveCount(1);

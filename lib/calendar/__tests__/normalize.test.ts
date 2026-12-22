@@ -87,7 +87,7 @@ describe('normalizeMicrosoftEvent', () => {
 
   it('provides sensible defaults for missing display fields', () => {
     const event = normalizeMicrosoftEvent(raw({ subject: null, location: null }), 'a', 'UTC');
-    expect(event.title).toBe('(Untitled event)');
+    expect(event.title).toBe('Unnamed event');
     expect(event.location).toBeNull();
     expect(event.description).toBeNull();
   });
