@@ -4201,7 +4201,7 @@ export function TodayPage() {
               plannedDate,
               jobId: meeting.jobId,
               locationText: meeting.locationText,
-              notes: null,
+              notes: meeting.info ?? null,
               details: meeting.about ? { brief: meeting.about } : {},
               participants: meeting.person ? [meeting.person] : [],
             });
@@ -4229,6 +4229,45 @@ export function TodayPage() {
             refreshDayModel();
             return row.id;
           }}
+          updateMeeting={async (meeting) => {
+            if (!session?.user?.id) throw new Error('Sign in to update a meeting.');
+            const existing = todayMeetings.find((item) => item.id === meeting.meetingId);
+            if (!existing?.updated_at) throw new Error('The saved meeting could not be loaded. Nothing was duplicated.');
+            const dayOnly = Boolean(meeting.date && !meeting.time);
+            const result = await authedPatch(`/api/meetings/${meeting.meetingId}`, {
+              expectedUpdatedAt: existing.updated_at,
+              text: meeting.text,
+              kind: meeting.kind,
+              durationMins: meeting.estimateMins ?? existing.duration_mins ?? 30,
+              startTime: dayOnly ? null : localMeetingStartIso(meeting.date, meeting.time),
+              plannedDate: dayOnly ? meeting.date : null,
+              jobId: meeting.jobId,
+              locationText: meeting.locationText,
+              ...(meeting.about ? { details: { brief: meeting.about } } : {}),
+            });
+            const saved = result?.meeting as Meeting | undefined;
+            if (!result?.verified || !saved?.id) throw new Error(result?.error || 'Could not update this meeting.');
+            setMeetings((current) => current.map((item) => item.id === saved.id ? saved : item));
+            refreshDayModel();
+            return saved.id;
+          }}
+          createTripStop={async (stop) => {
+            if (!session?.user?.id) throw new Error('Sign in to save a trip stop.');
+            const result = await authedFetch('/api/trip-stops', {
+              requestId: stop.idempotencyTaskId ?? stop.proposalId,
+              text: stop.text,
+              origin: stop.origin,
+              destination: stop.destination,
+              date: stop.date ?? captureSurfaceDate ?? todayStr,
+              jobId: stop.jobId,
+              estimateMins: stop.estimateMins,
+              note: stop.note,
+              forMeetingId: stop.forMeetingId,
+            });
+            if (!result?.id) throw new Error(result?.error || 'Could not save this trip stop.');
+            refreshDayModel();
+            return String(result.id);
+          }}
           createWait={async (wait) => {
             if (!session?.user?.id) throw new Error('Sign in to save a wait.');
             const result = await authedFetch('/api/waits', {
@@ -4255,6 +4294,10 @@ export function TodayPage() {
               id: m.id,
               text: m.text,
               startAt: m.start_time,
+              durationMins: m.duration_mins,
+              jobId: m.job_id ?? null,
+              locationText: m.location_text ?? null,
+              status: m.status ?? null,
             })),
             ...calendarEvents
               .filter((e) => {

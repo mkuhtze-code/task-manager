@@ -43,6 +43,23 @@ export type CaptureMeetingCreate = {
   estimateMins?: number | null;
   originalInput: string;
   idempotencyTaskId?: string;
+  expectedUpdatedAt?: string;
+  info?: string | null;
+};
+
+export type CaptureTripStopCreate = {
+  proposalId: string;
+  text: string;
+  origin: string | null;
+  destination: string | null;
+  date: string | null;
+  locationText: string | null;
+  jobId: string | null;
+  estimateMins: number | null;
+  note: string | null;
+  forMeetingId: string | null;
+  originalInput: string;
+  idempotencyTaskId?: string;
 };
 
 export type CaptureWaitCreate = {
@@ -74,6 +91,10 @@ export type CaptureCommitInput = {
   write: (overrides: CaptureCommitOverrides) => string | null | void | Promise<string | null | void>;
   /** Meeting proposals use the same meeting record API as the Meetings surface. */
   createMeeting?: (meeting: CaptureMeetingCreate) => Promise<string | null | void>;
+  /** A correction updates the saved meeting instead of creating a copy. */
+  updateMeeting?: (meeting: CaptureMeetingCreate & { meetingId: string }) => Promise<string | null | void>;
+  /** Trip stops use the existing itinerary activities writer. */
+  createTripStop?: (stop: CaptureTripStopCreate) => Promise<string | null | void>;
   /** Outstanding-information waits use the same waiting_items API as Waiting. */
   createWait?: (wait: CaptureWaitCreate) => Promise<string | null | void>;
   context?: {
@@ -248,7 +269,7 @@ export async function commitCaptureProposals(
     if (proposal.waiting) {
       const wait = proposal.waiting;
       const blocksTaskId = wait.blocksProposalId
-        ? createdTaskIdByProposalId.get(wait.blocksProposalId) ?? null
+        ? createdTaskIdByProposalId.get(wait.blocksProposalId) ?? proposals.find((item) => item.proposalId === wait.blocksProposalId)?.existingTaskId ?? null
         : null;
       try {
         const waitId = await input.createWait!({
@@ -292,7 +313,7 @@ export async function commitCaptureProposals(
       const idempotencyTaskId = proposal.idempotencyTaskId ?? createId();
       proposal.idempotencyTaskId = idempotencyTaskId;
       try {
-        const meetingId = await input.createMeeting!({
+        const meetingPayload: CaptureMeetingCreate = {
           proposalId: proposal.proposalId,
           text: proposal.summary.trim(),
           kind: proposal.meetingKind,
@@ -305,7 +326,19 @@ export async function commitCaptureProposals(
           estimateMins: proposal.estimateMins ?? null,
           originalInput: input.rawText,
           idempotencyTaskId,
-        });
+          info: proposal.info ?? null,
+        };
+        if (proposal.existingMeetingId) {
+          if (!input.updateMeeting) throw new Error('This surface cannot update the saved meeting yet. Nothing was duplicated.');
+          const updatedId = await input.updateMeeting({ ...meetingPayload, meetingId: proposal.existingMeetingId });
+          if (!updatedId) throw new Error('The meeting update was not confirmed. This proposal remains available to retry.');
+          proposal.status = 'created';
+          proposal.createdTaskId = null;
+          proposal.error = null;
+          results.push({ proposalId: proposal.proposalId, status: 'created', taskId: null, meetingId: String(updatedId), idempotencyTaskId });
+          continue;
+        }
+        const meetingId = await input.createMeeting!(meetingPayload);
         if (!meetingId) throw new Error('The meeting save was not confirmed. This proposal remains available to retry.');
         proposal.status = 'created';
         proposal.createdTaskId = null;
@@ -321,6 +354,38 @@ export async function commitCaptureProposals(
     }
     if (proposal.operation === 'update' && !proposal.existingTaskId) {
       proposal.operation = 'create';
+    }
+    if (proposal.actKind === 'trip_stop' && input.createTripStop) {
+      const idempotencyTaskId = proposal.idempotencyTaskId ?? createId();
+      proposal.idempotencyTaskId = idempotencyTaskId;
+      try {
+        const stopId = await input.createTripStop({
+          proposalId: proposal.proposalId,
+          text: proposal.summary.trim(),
+          origin: proposal.travelRequirement?.origin ?? null,
+          destination: proposal.travelRequirement?.destination ?? proposal.locationText ?? null,
+          date: proposal.surfaceDate ?? proposal.dueDate ?? null,
+          locationText: proposal.locationText ?? proposal.travelRequirement?.origin ?? null,
+          jobId: proposal.jobId ?? null,
+          estimateMins: proposal.estimateMins ?? proposal.travelRequirement?.durationMins ?? null,
+          note: proposal.info ?? null,
+          forMeetingId: proposal.existingMeetingId ?? null,
+          originalInput: input.rawText,
+          idempotencyTaskId,
+        });
+        if (!stopId) throw new Error('The trip stop save was not confirmed. This proposal remains available to retry.');
+        proposal.status = 'created';
+        proposal.createdTaskId = null;
+        proposal.error = null;
+        results.push({ proposalId: proposal.proposalId, status: 'created', taskId: null, idempotencyTaskId });
+        continue;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Could not save this trip stop.';
+        proposal.status = 'failed';
+        proposal.error = message;
+        results.push({ proposalId: proposal.proposalId, status: 'failed', idempotencyTaskId, error: message });
+        continue;
+      }
     }
     // A matched "add X to Y list" attaches the item as a subtask of task Y.
     if (proposal.subtaskParentTaskId) {
@@ -374,9 +439,9 @@ export async function commitCaptureProposals(
     proposal.idempotencyTaskId = idempotencyTaskId;
     try {
       const dependsOnProposalId = proposal.dependsOnProposalId ?? null;
-      const dependsOnTaskId = dependsOnProposalId
+      const dependsOnTaskId = proposal.dependsOnTaskId ?? (dependsOnProposalId
         ? createdTaskIdByProposalId.get(dependsOnProposalId) ?? null
-        : null;
+        : null);
       const taskId = await input.write(
         overridesFor(
           input.rawText,

@@ -361,6 +361,12 @@ describe('server workspace context provider', () => {
         { id: savedPlace.id, name: savedPlace.name, keywords: savedPlace.keywords },
         { id: job.id, name: job.location_text },
       ],
+      meetings: [],
+      activities: [],
+      people: [
+        { id: 'client:acme', name: 'Acme', aliases: [job.name] },
+      ],
+      timeZone: 'UTC',
     });
   });
 

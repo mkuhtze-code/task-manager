@@ -70,6 +70,7 @@ import {
   type CaptureProposalItem,
 } from '@/lib/capture/proposal';
 import { interpretCapture } from '@/lib/capture/interpret';
+import { reconcileCaptureReview } from '@/lib/capture/reconcileReview';
 import { ensureCaptureKept } from '@/lib/capture/draftFallback';
 import { loadCapturePeople, peopleLexicon, type CapturePerson } from '@/lib/capture/people';
 import { jobAliasCandidate, learnNameAlias } from '@/lib/capture/learnedAliases';
@@ -86,7 +87,7 @@ import { buildCaptureSpeechCorrectionMap, promoteAcceptedCaptureCorrections, typ
 import { loadSpeechLanguageModel, saveSpeechLanguageModel } from '@/lib/speech/speechModelStore';
 import { learnAcceptedTokenCorrections } from '@/lib/speech/learning';
 import { syncSpeechLearnedRules } from '@/lib/speech/learnedRuleSync';
-import { commitCaptureProposals, type CaptureCommitOverrides, type CaptureMeetingCreate, type CaptureWaitCreate } from '@/lib/capture/commit';
+import { commitCaptureProposals, type CaptureCommitOverrides, type CaptureMeetingCreate, type CaptureTripStopCreate, type CaptureWaitCreate } from '@/lib/capture/commit';
 import { commitmentKindLabel } from '@/lib/commitments/project';
 import type { CommitmentKind } from '@/lib/meetingTypes';
 import { applyListAppendAttachment, listAppendCandidates } from '@/lib/capture/listAppend';
@@ -355,14 +356,18 @@ addTaskWithOverrides: (o: CaptureCommitOverrides) => void | Promise<string | nul
   createMeeting?: (meeting: CaptureMeetingCreate) => Promise<string | null>;
   /** Waiting proposals save through the same waiting_items API as Waiting. */
   createWait?: (wait: CaptureWaitCreate) => Promise<string | null>;
+  /** Trip stops save through the existing itinerary activities writer. */
+  createTripStop?: (stop: CaptureTripStopCreate) => Promise<string | null>;
+  /** A correction updates a saved meeting instead of making a copy. */
+  updateMeeting?: (meeting: CaptureMeetingCreate & { meetingId: string }) => Promise<string | null>;
 /** Whether this surface's writer can update an already-resolved task. */
 supportsCaptureUpdates?: boolean;
 graphTasks?: CaptureGraphTask[];
 graphCurrentJobId?: string | null;
 /** Remaining capacity today (mins) for engine planning. */
 remainingMinsToday?: number | null;
-/** Timed meetings / calendar for ANSWER feasibility. */
-dockMeetings?: Array<{ id: string; text: string; startAt?: string | null }>;
+/** Timed meetings / calendar for ANSWER feasibility and correction matching. */
+dockMeetings?: Array<{ id: string; text: string; startAt?: string | null; durationMins?: number | null; jobId?: string | null; locationText?: string | null; status?: string | null }>;
 /** Route travel minutes for capacity reasoning. */
 travelMins?: number | null;
 /** Optional on-site visit duration for feasibility questions. */
@@ -412,6 +417,8 @@ listTasks = [],
   addTaskWithOverrides,
   createMeeting,
   createWait,
+  createTripStop,
+  updateMeeting,
 
 supportsCaptureUpdates = false,
 graphTasks = [],
@@ -477,7 +484,28 @@ const [captureSchedule, setCaptureSchedule] = useState<CaptureSchedule | null>(n
 const [learnedTimePhrases, setLearnedTimePhrases] = useState<LearnedTimePhrase[]>(
   () => loadLearnedTimePhrases(userId ?? 'anon')
 );
-const captureGraphContext = useMemo(() => ({ tasks: graphTasks, jobs: jobs.map((job) => ({ id: job.id, name: job.name, client: job.client ?? null, codes: jobCodesFromName(job.name), aliases: entityMemory.aliases.filter((alias) => alias.entityId === job.id && alias.entityType === 'job').map((alias) => alias.alias) })), places: savedPlaces.map((place) => ({ id: place.id, name: place.name, keywords: place.keywords ?? [] })), currentJobId: graphCurrentJobId ?? captureJobId }), [graphTasks, jobs, savedPlaces, graphCurrentJobId, captureJobId, entityMemory.aliases]);
+const captureGraphContext = useMemo(() => ({
+  tasks: graphTasks,
+  jobs: jobs.map((job) => ({
+    id: job.id,
+    name: job.name,
+    client: job.client ?? null,
+    codes: jobCodesFromName(job.name),
+    aliases: entityMemory.aliases.filter((alias) => alias.entityId === job.id && alias.entityType === 'job').map((alias) => alias.alias),
+  })),
+  places: savedPlaces.map((place) => ({ id: place.id, name: place.name, keywords: place.keywords ?? [] })),
+  meetings: dockMeetings.map((meeting) => ({
+    id: meeting.id,
+    text: meeting.text,
+    startAt: meeting.startAt ?? null,
+    durationMins: meeting.durationMins ?? null,
+    jobId: meeting.jobId ?? null,
+    locationText: meeting.locationText ?? null,
+    status: meeting.status ?? null,
+  })),
+  people: capturePeople.map((person) => ({ id: person.id, name: person.name, aliases: person.aliases ?? [] })),
+  currentJobId: graphCurrentJobId ?? captureJobId,
+}), [graphTasks, jobs, savedPlaces, dockMeetings, capturePeople, graphCurrentJobId, captureJobId, entityMemory.aliases]);
 const captureSpeechLexicon = useMemo(() => [
   ...captureGraphContext.jobs.flatMap((job) => [job.name, ...(job.aliases ?? []), ...(job.client ? [job.client] : [])]),
   ...captureGraphContext.places.flatMap((place) => [place.name, ...(place.keywords ?? [])]),
@@ -1105,6 +1133,8 @@ async function executeReviewedCaptureBatch(batchOverride?: PendingCaptureBatch) 
     transcription,
     write: (overrides) => addTaskWithOverrides(overrides),
     createMeeting,
+    updateMeeting,
+    createTripStop,
     createWait,
     appendSubtask: listOps
       ? async (parentTaskId, text) => {
@@ -1447,9 +1477,13 @@ async function tryDock(options: { reviewOnly?: boolean } = {}) {
     // place/job links and a blocked sibling are card-level facts, not reasons
     // to stop the entire dump before it reaches the review workspace.
     if (keptReviewableCount > 0) {
-      const reviewedProposals = resolveCaptureProposals({
-        rawText: line, proposals: keptProposals, context: captureGraphContext,
-      });
+      const reviewedProposals = reconcileCaptureReview({
+        proposals: resolveCaptureProposals({
+          rawText: line, proposals: keptProposals, context: captureGraphContext,
+        }),
+        snapshot: contextSnapshot,
+        day: captureSurfaceDate,
+      }).proposals;
       const reviewedRows = reviewedProposals.map((proposal) => {
         const contextualProposal = {
           ...proposal,

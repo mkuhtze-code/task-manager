@@ -86,15 +86,33 @@ function validLearnedEvidence(rows: unknown): LearnedLexiconEvidence[] {
 export async function loadServerCaptureContext(
   userId: string,
 ): Promise<{ context: ServerCaptureContext; error: string | null }> {
+  const lookahead = () => loadWorkspaceContext({
+    userId,
+    scope: 'lookahead',
+    includeSavedPlaces: true,
+    includeFuture: true,
+    horizonDays: 14,
+    maxTasks: 1000,
+    maxJobs: 1000,
+    maxMeetings: 1000,
+    maxTrips: 200,
+    maxTripDays: 500,
+    maxActivities: 1000,
+    orderTasks: false,
+  });
+  const base = () => loadWorkspaceContext({
+    userId,
+    scope: 'base',
+    timeZone: 'Pacific/Auckland',
+    includeSavedPlaces: true,
+    orderTasks: false,
+  });
+  const workspaceRead = lookahead()
+    .catch(() => base())
+    .then((workspace) => ({ workspace, error: null as unknown }))
+    .catch((error: unknown) => ({ workspace: null, error }));
   const [workspaceResult, corrections, learned] = await Promise.all([
-    loadWorkspaceContext({
-      userId,
-      scope: 'base',
-      includeSavedPlaces: true,
-      maxTasks: 1000,
-      maxJobs: 1000,
-      orderTasks: false,
-    }).then((workspace) => ({ workspace, error: null as unknown })).catch((error: unknown) => ({ workspace: null, error })),
+    workspaceRead,
     supabaseAdmin.from('capture_speech_dictionary')
       .select('source_token,target_token').eq('user_id', userId),
     supabaseAdmin.from('capture_learned_rules')

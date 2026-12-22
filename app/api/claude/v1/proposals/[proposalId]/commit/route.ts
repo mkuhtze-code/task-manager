@@ -54,14 +54,31 @@ type Context = { params: Promise<{ proposalId: string }> };
 
 async function loadGraph(userId: string): Promise<CaptureGraphContext | null> {
   try {
-    const workspace = await loadWorkspaceContext({
-      userId,
-      scope: 'base',
-      includeSavedPlaces: true,
-      maxTasks: 1000,
-      maxJobs: 1000,
-      orderTasks: false,
-    });
+    let workspace;
+    try {
+      workspace = await loadWorkspaceContext({
+        userId,
+        scope: 'lookahead',
+        includeSavedPlaces: true,
+        includeFuture: true,
+        horizonDays: 14,
+        maxTasks: 1000,
+        maxJobs: 1000,
+        maxMeetings: 1000,
+        maxTrips: 200,
+        maxTripDays: 500,
+        maxActivities: 1000,
+        orderTasks: false,
+      });
+    } catch {
+      workspace = await loadWorkspaceContext({
+        userId,
+        scope: 'base',
+        timeZone: 'Pacific/Auckland',
+        includeSavedPlaces: true,
+        orderTasks: false,
+      });
+    }
     assertCompleteWorkspaceContext(workspace, ['tasks', 'jobs']);
     return captureGraphFromWorkspaceContext(workspace);
   } catch (error) {
