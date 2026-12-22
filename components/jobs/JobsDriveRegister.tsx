@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import { apiUrl } from '@/lib/authedFetch';
 
-type Connection = { id: string; connected_email: string | null; connection_status: string };
+type Connection = { id: string; connected_email: string | null; connection_status: string; has_drive_scope?: boolean; token_stale?: boolean; needs_reconnect?: boolean; healthy?: boolean; reconnect_reason?: string | null };
 type Root = { id: string; name: string; connection_id: string; location_kind: string };
 type DriveLink = { id: string; job_id: string; drive_folder_id: string; folder_name: string };
 type DriveItem = { id: string; name: string; mimeType: string; modifiedTime: string | null };
@@ -32,6 +32,7 @@ export default function JobsDriveRegister() {
   const [busyFolder, setBusyFolder] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [reconnecting, setReconnecting] = useState(false);
 
   const authHeaders = useCallback(async () => {
     const { data } = await supabase.auth.getSession();
@@ -129,8 +130,27 @@ export default function JobsDriveRegister() {
     router.push('/jobs/' + created.id + '?tab=drive');
   }
 
-  const connected = connections.filter((connection) => connection.connection_status === 'connected');
+  async function reconnectDrive() {
+    setError('');
+    const headers = await authHeaders();
+    if (!headers) { setError('Sign in again before reconnecting Google Drive.'); return; }
+    setReconnecting(true);
+    try {
+      const response = await fetch(apiUrl('/api/auth/google-drive/connect'), { method: 'POST', headers });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.url) throw new Error(data.error || 'Could not start Google Drive connection.');
+      window.location.assign(data.url);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not start Google Drive connection.');
+      setReconnecting(false);
+    }
+  }
+
+  const needsReconnect = (connection: Connection) => connection.needs_reconnect === true || connection.has_drive_scope === false || connection.healthy === false;
+  const reconnectConnections = connections.filter(needsReconnect);
+  const connected = connections.filter((connection) => connection.connection_status === 'connected' && !needsReconnect(connection));
   const linkedByFolder = new Map(links.map((link) => [link.drive_folder_id, link]));
+  const reconnectMissingScope = reconnectConnections.some((connection) => connection.reconnect_reason === 'missing_drive_scope' || connection.has_drive_scope === false);
 
   return (
     <section className="jobs-drive" aria-label="Google Drive">
@@ -138,8 +158,10 @@ export default function JobsDriveRegister() {
         <strong>Google Drive</strong>
         <span>
           {connected.length
-            ? connected.length + (connected.length === 1 ? ' account connected' : ' accounts connected') + ' · ' + roots.length + (roots.length === 1 ? ' root' : ' roots')
-            : 'No Google account connected'}
+            ? connected.length + (connected.length === 1 ? ' account connected' : ' accounts connected') + ' · ' + (roots.length ? roots.length + (roots.length === 1 ? ' root' : ' roots') : 'no Drive root saved')
+            : reconnectConnections.length
+              ? 'Google Drive needs reconnecting'
+              : 'No Google account connected'}
         </span>
       </div>
       {connected.length ? (
@@ -156,13 +178,24 @@ export default function JobsDriveRegister() {
       {loading ? <p className="jobs-drive__muted">Reading Drive configuration…</p> : null}
       {error ? <p className="jobs-drive__error" role="alert">{error}</p> : null}
 
-      {!loading && !connected.length ? (
+      {!loading && reconnectConnections.length ? (
+        <div className="jobs-drive__reconnect">
+          <p className="jobs-drive__error" role="alert">
+            {reconnectMissingScope ? 'Google Drive needs reconnecting to grant folder access.' : 'Google Drive needs reconnecting.'}
+          </p>
+          <button type="button" className="jobs-drive__action" disabled={reconnecting} onClick={() => void reconnectDrive()}>
+            {reconnecting ? 'Opening Google…' : 'Reconnect Google Drive'}
+          </button>
+        </div>
+      ) : null}
+
+      {!loading && !connected.length && !reconnectConnections.length ? (
         <p className="jobs-drive__muted">
           Connect Google Drive to see live folders here. <Link href="/connections#prefs-drive">Open Connections</Link>
         </p>
       ) : null}
 
-      {!loading && connected.length && !roots.length ? (
+      {!loading && (connected.length || reconnectConnections.length) && !roots.length ? (
         <p className="jobs-drive__muted">
           No Drive root is saved yet. <Link href="/connections#prefs-drive">Choose a root folder</Link>
         </p>
