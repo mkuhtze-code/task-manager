@@ -557,8 +557,9 @@ for (const theme of ['light', 'dark'] as const) {
         expect(folderMessage.toLowerCase(), `${theme} ${vp.name} delete folder confirmation`).toContain('delete');
         await expect(page.getByRole('button', { name: 'Delete folder Plans' })).toBeVisible();
 
-        // Drive: danger Unlink with confirmation.
+        // Drive: danger Unlink with confirmation (inside Folder options).
         await openDrive(page, vp.width);
+        await page.locator('.job-drive-panel__options summary').first().click();
         const unlink = page.locator('.job-drive-panel__action--danger').first();
         expect(await unlink.evaluate((el) => getComputedStyle(el).color), `${theme} ${vp.name} unlink danger`).toBe(danger);
         let unlinkMessage = '';

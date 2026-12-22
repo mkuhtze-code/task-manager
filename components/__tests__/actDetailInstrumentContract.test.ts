@@ -110,6 +110,7 @@ describe('Act C1 shared drill-in chrome', () => {
 
   it('does not collapse Job supporting-data failures into successful empty states', () => {
     expect(jobs).toContain('loadWarnings.length > 0');
+    expect(jobs).toContain('<JobSupportNotice');
     expect(jobWorkspace).toContain("warnings.push(\"Linked meetings couldn't load\")");
     expect(jobWorkspace).toContain("warnings.push(\"Some task subtasks couldn't load\")");
     expect(jobSiteDays).toContain('if (activityError)');

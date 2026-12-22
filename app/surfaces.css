@@ -8390,6 +8390,25 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
 .job-drive-panel__provision label,
 .job-drive-panel__connect label { font-size: 11px; }
 
+/* Quiet Job supporting-data notice and simplified Job Drive tab */
+.job-support-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 6px 0; color: var(--ink-muted); font-size: 11px; line-height: 1.4; }
+.job-support-line span { min-width: 0; overflow-wrap: anywhere; }
+.job-support-line__retry { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--steel); font: inherit; font-size: 11px; font-weight: 650; text-decoration: underline; cursor: pointer; }
+.job-support-line__retry:focus-visible { outline: 2px solid var(--steel); outline-offset: 2px; }
+.job-drive-panel__state { font-size: 12px; }
+.job-drive-panel__hint,
+.job-drive-panel__linked-title small,
+.job-drive-panel__options > summary { font-size: 11px; }
+.job-drive-panel__summary > p { font-size: 11px; }
+.job-drive-panel__state,
+.job-drive-panel__hint { overflow-wrap: anywhere; }
+.job-drive-panel__options > summary { min-height: 44px; }
+.job-drive-panel__fields select,
+.job-drive-panel__account select { min-height: 44px; padding: 0 8px; font-size: 11px; }
+.job-drive-panel__fields label,
+.job-drive-panel__account label { font-size: 11px; }
+.job-drive-panel__create-head strong { font-size: 13px; }
+
 .desk-job-navigator__job { min-height: 44px; }
 .desk-job-navigator__sections a,
 .desk-job-navigator__sections button { min-height: 44px; }

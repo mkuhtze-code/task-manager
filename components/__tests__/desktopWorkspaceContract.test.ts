@@ -124,7 +124,7 @@ describe('desktop workspace foundation', () => {
     expect(portfolio).toContain('region="navigator"');
     expect(portfolio).toContain('region="inspector"');
     const drivePanel = readFileSync('components/jobs/JobDrivePanel.tsx', 'utf8');
-    expect(drivePanel).toContain('Link existing Drive folder');
+    expect(drivePanel).toContain('Link existing folder');
     expect(drivePanel).toContain('drive.google.com/drive/folders/');
     const driveApi = readFileSync('app/api/jobs/[jobId]/drive-link/route.ts', 'utf8');
     expect(driveApi).toContain('verifyUser(request)');

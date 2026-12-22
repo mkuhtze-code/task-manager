@@ -82,10 +82,28 @@ export async function loadJobWorkspace(
       }
     }
 
+    let aliasesData: any[] | null = aliasesResult.data as any[] | null;
+    let aliasesError = aliasesResult.error;
+    if (aliasesError) {
+      // Older live databases may not have the newer entity_aliases columns.
+      // Retry with only the columns recognition needs so Job name memory
+      // still works instead of failing the whole supporting read.
+      const fallback = await supabase
+        .from('entity_aliases')
+        .select('alias, entity_type, entity_id')
+        .eq('user_id', userId);
+      if (fallback.error) {
+        console.warn('[job-workspace] entity_aliases could not load', aliasesError.message, fallback.error.message);
+      } else {
+        aliasesData = fallback.data as any[] | null;
+        aliasesError = null;
+      }
+    }
+
     if (meetingsResult.error) warnings.push("Linked meetings couldn't load");
     if (historyResult.error) warnings.push("Task history couldn't load; duration context may be incomplete");
     if (eventsResult.error) warnings.push("Recent activity context couldn't load");
-    if (aliasesResult.error) warnings.push("Saved Job name recognition couldn't load");
+    if (aliasesError) warnings.push("Saved Job name recognition couldn't load");
 
     const history: HistoricalTask[] = (historyResult.data || []).map((row: any) => ({
       text: row.text,
@@ -99,7 +117,7 @@ export async function loadJobWorkspace(
       completed_at: row.completed_at,
     }));
 
-    const entityAliases: EntityAliasMemory[] = (aliasesResult.data || [])
+    const entityAliases: EntityAliasMemory[] = (aliasesData || [])
       .filter((row: any) => row.active !== false)
       .map((row: any) => ({
         alias: row.alias,

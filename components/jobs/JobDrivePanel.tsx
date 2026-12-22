@@ -84,12 +84,17 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
   /** Breadcrumb trail keyed by Job link ID. The first crumb is the linked folder. */
   const [trails, setTrails] = useState<Record<string, Crumb[]>>({});
   const [preview, setPreview] = useState<ProvisionPreview | null>(null);
+  const [previewError, setPreviewError] = useState('');
+  const [previewLoading, setPreviewLoading] = useState(false);
   const [provisionRoot, setProvisionRoot] = useState('');
   const [provisionTemplate, setProvisionTemplate] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [editingPlan, setEditingPlan] = useState(false);
 
   const authHeaders = useCallback(async () => {
     const { data } = await supabase.auth.getSession();
@@ -129,28 +134,43 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
   // instead of silently falling back to the routed template.
   const loadPreview = useCallback(async (rootId?: string, templateId?: string) => {
     const headers = await authHeaders();
-    if (!headers) { setLoading(false); return null; }
-    const search = new URLSearchParams();
-    if (rootId) search.set('rootId', rootId);
-    if (templateId !== undefined) search.set('templateId', templateId);
-    const query = search.toString();
-    const response = await fetch(
-      apiUrl('/api/jobs/' + encodeURIComponent(jobId) + '/drive-provision') + (query ? '?' + query : ''),
-      { headers },
-    );
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) { setPreview(null); return null; }
-    const next = data as ProvisionPreview;
-    setPreview(next);
-    setProvisionRoot(next.root?.id ?? '');
-    setProvisionTemplate(next.template?.id ?? '');
-    return next;
+    if (!headers) { setPreviewLoading(false); return null; }
+    setPreviewLoading(true);
+    setPreviewError('');
+    try {
+      const search = new URLSearchParams();
+      if (rootId) search.set('rootId', rootId);
+      if (templateId !== undefined) search.set('templateId', templateId);
+      const query = search.toString();
+      const response = await fetch(
+        apiUrl('/api/jobs/' + encodeURIComponent(jobId) + '/drive-provision') + (query ? '?' + query : ''),
+        { headers },
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setPreview(null);
+        setPreviewError(data.error || 'Folder settings could not be loaded.');
+        return null;
+      }
+      const next = data as ProvisionPreview;
+      setPreview(next);
+      setProvisionRoot(next.root?.id ?? '');
+      setProvisionTemplate(next.template?.id ?? '');
+      return next;
+    } catch (cause) {
+      setPreview(null);
+      setPreviewError(cause instanceof Error ? cause.message : 'Folder settings could not be loaded.');
+      return null;
+    } finally {
+      setPreviewLoading(false);
+    }
   }, [authHeaders, jobId]);
 
   const load = useCallback(async () => {
     setError('');
+    setLoadFailed(false);
     const headers = await authHeaders();
-    if (!headers) { setLoading(false); setError('Sign in again to use Google Drive with this Job.'); return; }
+    if (!headers) { setLoading(false); setLoadFailed(true); setError('Sign in again to use Google Drive with this Job.'); return; }
     try {
       const response = await fetch(apiUrl('/api/jobs/' + encodeURIComponent(jobId) + '/drive-link'), { headers });
       const data = await response.json().catch(() => ({}));
@@ -164,13 +184,15 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
       setTrails(
         Object.fromEntries(nextLinks.map((link) => [link.id, [{ id: link.drive_folder_id, name: link.folder_name }]]))
       );
-      setSelectedConnection((current) => current && nextConnections.some((item) => item.id === current)
+      setSelectedConnection((current) => current && nextConnections.some((item) => item.id === current && item.connection_status === 'connected')
         ? current
         : nextConnections.find((item) => item.connection_status === 'connected')?.id || '');
       nextLinks.forEach((link) => { void loadContents(link, link.drive_folder_id, true); });
       await loadPreview();
     } catch (cause) {
+      setLoadFailed(true);
       setError(cause instanceof Error ? cause.message : 'Drive links could not be loaded.');
+      setPreview(null);
     } finally {
       setLoading(false);
     }
@@ -188,6 +210,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'The folder could not be linked.');
       setNotice('Drive folder linked to this Job.');
+      setCreating(false);
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The folder could not be linked.');
@@ -253,6 +276,8 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
       const created = Array.isArray(data.createdFolders) ? data.createdFolders.length : 0;
       const reused = Array.isArray(data.reusedFolders) ? data.reusedFolders.length : 0;
       setNotice('Drive folder ready. ' + created + ' created, ' + reused + ' reused.');
+      setCreating(false);
+      setEditingPlan(false);
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The Job folder could not be created.');
@@ -299,18 +324,147 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
   }
 
   const connected = connections.filter((connection) => connection.connection_status === 'connected');
+  const showAccountPicker = connected.length > 1;
+  const selectedRoot = preview?.roots.find((root) => root.id === provisionRoot) || null;
+  const selectedTemplate = preview?.templates.find((template) => template.id === provisionTemplate) || null;
   const planCount = preview?.folders.length ?? 0;
+  const planLabel = preview?.folders
+    .map((folder) => (folder.path.length ? folder.path.join('/') + '/' + folder.name : folder.name))
+    .join(', ');
+
+  const accountPicker = showAccountPicker ? (
+    <div className="job-drive-panel__account">
+      <label htmlFor={'job-drive-account-' + jobId}>Google account</label>
+      <select id={'job-drive-account-' + jobId} value={selectedConnection} onChange={(event) => setSelectedConnection(event.target.value)}>
+        {connected.map((connection) => (
+          <option key={connection.id} value={connection.id}>
+            {connection.connected_email || 'Google account'}
+          </option>
+        ))}
+      </select>
+    </div>
+  ) : null;
 
   return (
     <section className="job-drive-panel" aria-label="Google Drive folders">
-      <div className="job-drive-panel__intro">
-        <strong>Google Drive</strong>
-        <span>Link a live folder or create this Job&apos;s folder from your saved layout. Open a folder to browse it here. Dokkit never moves or deletes Drive files.</span>
-      </div>
+      {!loading ? (
+        <p className="job-drive-panel__state" role="status">
+          {links.length ? 'Drive folder linked' : 'No Drive folder linked'}
+        </p>
+      ) : null}
 
-      {loading ? <p className="job-drive-panel__muted">Loading Drive links…</p> : null}
+      {loading ? <p className="job-drive-panel__muted">Loading Drive…</p> : null}
 
-      {!loading && links.length ? (
+      {!loading && loadFailed && !links.length ? (
+        <div className="job-drive-panel__error-row" role="alert">
+          <span>{error || 'Drive links could not be loaded.'}</span>
+          <button type="button" className="job-drive-panel__action" onClick={() => void load()}>Retry</button>
+        </div>
+      ) : null}
+
+      {!loading && !loadFailed && creating ? (
+        <div className="job-drive-panel__create">
+          <div className="job-drive-panel__create-head">
+            <strong>{links.length ? 'Create a new Job folder' : "Create this Job's folder"}</strong>
+          </div>
+
+          {previewLoading && !preview ? <p className="job-drive-panel__muted">Loading folder settings…</p> : null}
+
+          {previewError && !preview ? (
+            <div className="job-drive-panel__error-row" role="alert">
+              <span>{previewError}</span>
+              <button
+                type="button"
+                className="job-drive-panel__action"
+                onClick={() => void loadPreview(provisionRoot || undefined, provisionTemplate)}
+              >
+                Retry
+              </button>
+            </div>
+          ) : null}
+
+          {preview ? (
+            preview.roots.length ? (
+              <>
+                <div className="job-drive-panel__summary">
+                  <p><span>Folder</span><strong>{preview.jobFolderName}</strong></p>
+                  <p><span>In</span><strong>{selectedRoot?.name || preview.root?.name || 'Choose a root'}</strong></p>
+                  <p><span>Layout</span><strong>{selectedTemplate ? `${selectedTemplate.name} · v${selectedTemplate.version}` : 'Job folder only'}</strong></p>
+                  <button
+                    type="button"
+                    className="job-drive-panel__action job-drive-panel__change"
+                    onClick={() => setEditingPlan((value) => !value)}
+                  >
+                    {editingPlan ? 'Done' : 'Change'}
+                  </button>
+                </div>
+
+                {editingPlan ? (
+                  <div className="job-drive-panel__fields">
+                    <label htmlFor={'job-drive-root-' + jobId}>Drive root</label>
+                    <select id={'job-drive-root-' + jobId} value={provisionRoot} onChange={(event) => { setProvisionRoot(event.target.value); setNotice(''); }}>
+                      <option value="">Choose a root</option>
+                      {preview.roots.map((root) => (
+                        <option key={root.id} value={root.id}>{root.name} · {root.location_kind === 'shared_drive' ? 'Shared Drive' : 'My Drive'}</option>
+                      ))}
+                    </select>
+                    <label htmlFor={'job-drive-template-' + jobId}>Folder layout</label>
+                    <select id={'job-drive-template-' + jobId} value={provisionTemplate} onChange={(event) => void chooseTemplate(event.target.value)}>
+                      <option value="">Job folder only</option>
+                      {preview.templates.map((template) => (
+                        <option key={template.id} value={template.id}>{template.name} · v{template.version}</option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
+
+                <p className="job-drive-panel__muted">
+                  {planCount ? 'Folders: ' + planLabel : 'Only the Job folder will be created.'}
+                </p>
+                {!preview.validation.valid ? (
+                  <p className="job-drive-panel__error" role="alert">{preview.validation.errors.slice(0, 2).join(' · ')}</p>
+                ) : null}
+
+                <div className="job-drive-panel__actions">
+                  <button
+                    type="button"
+                    className="job-drive-panel__action is-primary"
+                    disabled={busy || !provisionRoot || !preview.validation.valid}
+                    onClick={() => void provision()}
+                  >
+                    {busy ? 'Working…' : links.length ? 'Create and replace link' : 'Create Job folder'}
+                  </button>
+                  <button
+                    type="button"
+                    className="job-drive-panel__action"
+                    disabled={busy}
+                    onClick={() => { setCreating(false); setEditingPlan(false); }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="job-drive-panel__muted">
+                  No Drive root is saved. <Link href="/connections#prefs-drive">Add a root in Connections</Link>.
+                </p>
+                <div className="job-drive-panel__actions">
+                  <button type="button" className="job-drive-panel__action" onClick={() => setCreating(false)}>Back</button>
+                </div>
+              </>
+            )
+          ) : null}
+
+          {!preview && !previewError && !previewLoading ? (
+            <div className="job-drive-panel__actions">
+              <button type="button" className="job-drive-panel__action" onClick={() => setCreating(false)}>Back</button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {!loading && !loadFailed && !creating && links.length ? (
         <div className="job-drive-panel__links">
           {links.map((link) => {
             const trail = trails[link.id] || [{ id: link.drive_folder_id, name: link.folder_name }];
@@ -321,22 +475,21 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
             const files = items.filter((item) => item.mimeType !== FOLDER_MIME);
             const ordered = [...folders, ...files];
             return (
-              <div className="job-drive-panel__link" key={link.id}>
-                <div className="job-drive-panel__folder-mark" aria-hidden="true">↗</div>
-                <div className="job-drive-panel__link-copy">
-                  <strong>{link.folder_name}</strong>
-                  <span>
-                    {connections.find((connection) => connection.id === link.connection_id)?.connected_email || 'Google Drive'}
-                    {' · '}
-                    {link.drive_id ? 'Shared Drive' : 'My Drive'}
-                    {' · '}
-                    {link.link_mode === 'provisioned' ? 'Created by Dokkit' : 'Existing folder'}
-                    {' · '}
-                    {verifiedLabel(link.last_verified_at)}
-                  </span>
-                  <a href={driveFolderUrl(link.drive_folder_id)} target="_blank" rel="noreferrer">Open folder in Drive</a>
+              <div className="job-drive-panel__linked" key={link.id}>
+                <div className="job-drive-panel__linked-head">
+                  <div className="job-drive-panel__linked-title">
+                    <strong>{link.folder_name}</strong>
+                    <small>{link.drive_id ? 'Shared Drive' : 'My Drive'} · {verifiedLabel(link.last_verified_at)}</small>
+                  </div>
+                  <a
+                    className="job-drive-panel__action is-primary"
+                    href={driveFolderUrl(current.id)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open in Drive
+                  </a>
                 </div>
-                <button type="button" className="job-drive-panel__action job-drive-panel__action--danger" disabled={busy} onClick={() => void unlink(link.id)}>Unlink</button>
 
                 <div className="job-drive-panel__contents">
                   <div className="job-drive-panel__contents-head">
@@ -345,7 +498,6 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
                       {trail.length > 1 ? (
                         <button type="button" onClick={() => jumpTo(link, trail.slice(0, trail.length - 1))}>Back</button>
                       ) : null}
-                      <a href={driveFolderUrl(current.id)} target="_blank" rel="noreferrer">Open in Drive</a>
                       <button type="button" disabled={busy || folder?.loading} onClick={() => void loadContents(link, current.id, true)}>
                         {folder?.loading ? 'Reading…' : 'Refresh'}
                       </button>
@@ -366,7 +518,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
                       })}
                     </nav>
                   ) : null}
-                  {folder?.error ? <p className="job-drive-panel__message" role="alert">{folder.error}</p> : null}
+                  {folder?.error ? <p className="job-drive-panel__error" role="alert">{folder.error}</p> : null}
                   {!folder ? <p className="job-drive-panel__muted">Reading this folder…</p> : null}
                   {folder && !folder.loading && !folder.error && !ordered.length ? (
                     <p className="job-drive-panel__muted">This folder is empty.</p>
@@ -408,89 +560,69 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
                     <p className="job-drive-panel__muted">{ordered.length - MAX_VISIBLE_ITEMS} more items. Open the folder in Drive to see all.</p>
                   ) : null}
                 </div>
+
+                <details className="job-drive-panel__options">
+                  <summary>Folder options</summary>
+                  <div className="job-drive-panel__options-body">
+                    {accountPicker}
+                    {connected.length ? (
+                      <>
+                        <button type="button" className="job-drive-panel__action" disabled={busy} onClick={() => void openPicker()}>
+                          {busy ? 'Working…' : 'Link a different folder'}
+                        </button>
+                        <button
+                          type="button"
+                          className="job-drive-panel__action"
+                          disabled={busy}
+                          onClick={() => { setCreating(true); setEditingPlan(false); setError(''); setNotice(''); }}
+                        >
+                          Create a new Job folder
+                        </button>
+                      </>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="job-drive-panel__action job-drive-panel__action--danger"
+                      disabled={busy}
+                      onClick={() => void unlink(link.id)}
+                    >
+                      Unlink
+                    </button>
+                  </div>
+                </details>
               </div>
             );
           })}
         </div>
       ) : null}
 
-      {!loading && !links.length ? (
-        <p className="job-drive-panel__muted">No Drive folder is linked to this Job. Link an existing folder or create one from your layout.</p>
-      ) : null}
-
-      {connections.length ? (
-        <div className="job-drive-panel__connect">
-          <label htmlFor={'job-drive-account-' + jobId}>Google account</label>
-          <select id={'job-drive-account-' + jobId} value={selectedConnection} onChange={(event) => setSelectedConnection(event.target.value)}>
-            {connections.map((connection) => (
-              <option key={connection.id} value={connection.id} disabled={connection.connection_status !== 'connected'}>
-                {connection.connected_email || 'Google account'} · {connection.connection_status}
-              </option>
-            ))}
-          </select>
-          <button type="button" className="job-drive-panel__action is-primary" disabled={busy || !selectedConnection} onClick={() => void openPicker()}>
-            {busy ? 'Working…' : 'Link existing Drive folder'}
-          </button>
-        </div>
-      ) : !loading ? (
-        <Link className="job-drive-panel__settings-link" href="/connections#prefs-drive">Connect Google Drive in Connections</Link>
-      ) : null}
-
-      {!loading && connected.length && preview ? (
-        <div className="job-drive-panel__provision">
-          <div className="job-drive-panel__provision-head">
-            <strong>Create this Job&apos;s folder</strong>
-            <span>{preview.route ? 'Matched by your routing rules' : 'No routing rule matched this Job yet'}</span>
-          </div>
-          {preview.roots.length ? (
-            <>
-              <label htmlFor={'job-drive-root-' + jobId}>Drive root</label>
-              <select id={'job-drive-root-' + jobId} value={provisionRoot} onChange={(event) => { setProvisionRoot(event.target.value); setNotice(''); }}>
-                <option value="">Choose a root</option>
-                {preview.roots.map((root) => (
-                  <option key={root.id} value={root.id}>{root.name} · {root.location_kind === 'shared_drive' ? 'Shared Drive' : 'My Drive'}</option>
-                ))}
-              </select>
-              <label htmlFor={'job-drive-template-' + jobId}>Folder layout</label>
-              <select id={'job-drive-template-' + jobId} value={provisionTemplate} onChange={(event) => void chooseTemplate(event.target.value)}>
-                <option value="">Job folder only</option>
-                {preview.templates.map((template) => (
-                  <option key={template.id} value={template.id}>{template.name} · v{template.version}</option>
-                ))}
-              </select>
-              <div className="job-drive-panel__plan" aria-label="Folder plan">
-                <p>
-                  <strong>{preview.jobFolderName}</strong>
-                  <small>{preview.root ? 'in ' + preview.root.name : 'inside the chosen root'}</small>
-                </p>
-                {planCount ? (
-                  <ul>
-                    {preview.folders.map((folder) => (
-                      <li key={folder.path.join('/') + '/' + folder.key} style={{ paddingLeft: folder.path.length * 12 }}>
-                        {folder.name}
-                      </li>
-                    ))}
-                  </ul>
-                ) : <p className="job-drive-panel__muted">No layout folders. Only the Job folder will be created.</p>}
-                {!preview.validation.valid ? (
-                  <p className="job-drive-panel__message" role="alert">{preview.validation.errors.slice(0, 2).join(' · ')}</p>
-                ) : null}
-              </div>
-              <p className="job-drive-panel__muted">Preview only. Nothing is created until you confirm. Folders with matching names are reused.</p>
-              <button type="button" className="job-drive-panel__action is-primary" disabled={busy || !provisionRoot || !preview.validation.valid} onClick={() => void provision()}>
-                {busy ? 'Working…' : links.length ? 'Create and replace link' : 'Create Job folder in Drive'}
+      {!loading && !loadFailed && !creating && !links.length ? (
+        <div className="job-drive-panel__empty">
+          <p className="job-drive-panel__muted">This Job has no Drive folder yet.</p>
+          {accountPicker}
+          {connected.length ? (
+            <div className="job-drive-panel__actions">
+              <button type="button" className="job-drive-panel__action is-primary" disabled={busy || !selectedConnection} onClick={() => void openPicker()}>
+                {busy ? 'Working…' : 'Link existing folder'}
               </button>
-            </>
+              <button
+                type="button"
+                className="job-drive-panel__action"
+                disabled={busy || !selectedConnection}
+                onClick={() => { setCreating(true); setEditingPlan(false); setError(''); setNotice(''); }}
+              >
+                Create this job&apos;s folder
+              </button>
+            </div>
           ) : (
-            <p className="job-drive-panel__muted">
-              No Drive root is saved. <Link href="/connections#prefs-drive">Add a root in Connections</Link>.
-            </p>
+            <Link className="job-drive-panel__settings-link" href="/connections#prefs-drive">Connect Google Drive in Connections</Link>
           )}
         </div>
       ) : null}
 
       {notice ? <p className="job-drive-panel__message" role="status">{notice}</p> : null}
-      {error ? <p className="job-drive-panel__error" role="alert">{error}</p> : null}
+      {error && !(loadFailed && !links.length) ? <p className="job-drive-panel__error" role="alert">{error}</p> : null}
+      {!loading ? <p className="job-drive-panel__hint">Dokkit does not move or delete Drive files.</p> : null}
     </section>
   );
 }

@@ -36,6 +36,7 @@ import JobFocusBridge from '@/components/jobs/JobFocusBridge';
 import JobTripPill from '@/components/JobTripPill';
 import JobSiteDays from '@/components/JobSiteDays';
 import JobDrivePanel from '@/components/jobs/JobDrivePanel';
+import JobSupportNotice from '@/components/jobs/JobSupportNotice';
 import { TeamItemAction } from '@/components/teams/TeamActionSheet';
 import {
   buildClusters,
@@ -986,12 +987,7 @@ export default function JobDetailPage() {
       )}
 
       {loadWarnings.length > 0 && !loading && (
-        <div className="ins-detail-state" role="status" aria-live="polite">
-          <span>{loadWarnings.join(' · ')}</span>
-          <button type="button" className="meeting-pill meeting-pill--quiet" onClick={load}>
-            Retry supporting data
-          </button>
-        </div>
+        <JobSupportNotice warnings={loadWarnings} onRetry={load} />
       )}
 
       {loading ? (
