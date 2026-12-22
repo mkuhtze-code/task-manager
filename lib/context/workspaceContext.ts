@@ -1030,5 +1030,30 @@ export function captureGraphFromWorkspaceContext(context: WorkspaceContext): Cap
         .filter((job) => !!job.location_text)
         .map((job) => ({ id: job.id, name: job.location_text as string })),
     ],
+    meetings: [...context.records.meetings, ...context.records.futureMeetings].map((meeting) => ({
+      id: meeting.id,
+      text: meeting.text,
+      startAt: meeting.start_time ?? null,
+      durationMins: Number(meeting.duration_mins || 0),
+      jobId: meeting.job_id ?? null,
+      locationText: meeting.location_text ?? null,
+      status: meeting.status ?? null,
+    })),
+    activities: [...context.records.activities, ...context.records.futureActivities].map((activity) => ({
+      id: activity.id,
+      text: activity.text,
+      locationText: activity.location_text ?? null,
+      jobId: activity.job_id ?? null,
+      tripDayId: activity.trip_day_id ?? null,
+      status: activity.status ?? null,
+    })),
+    people: jobs
+      .filter((job) => typeof job.client === 'string' && job.client.trim())
+      .map((job) => ({
+        id: `client:${String(job.client).trim().toLocaleLowerCase()}`,
+        name: String(job.client).trim(),
+        aliases: [job.name].filter(Boolean) as string[],
+      })),
+    timeZone: context.timeZone,
   };
 }

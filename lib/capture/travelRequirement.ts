@@ -9,8 +9,11 @@
 import type { CaptureProposalItem } from './proposal';
 
 export type CaptureTravelRequirement = {
+  /** Starting place for a multi-stop leg, when the message states it. */
+  origin?: string;
   destination: string;
-  durationMins: number;
+  /** Null when the message gives a stop but no journey length. */
+  durationMins: number | null;
   mode: 'drive' | 'travel';
   requiresVisit: true;
   evidence: string;

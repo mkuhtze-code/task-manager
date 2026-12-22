@@ -154,10 +154,14 @@ export function runCaptureDock(input: CaptureDockInput): CaptureDockResult {
     },
   });
 
-  const result = cpuResult.decision.interaction;
+  const decision = cpuResult.decision;
+  const result = decision.interaction;
+  // The Dock consumes the CPU's reconciled recommendation, not the raw
+  // interaction action. This keeps Capture and the day read on one decision.
+  const reconciledAction = decision.authority.mayAct ? decision.recommendedAction : null;
 
-  if (result.outcome === 'ACT' && result.action) {
-    const action = result.action;
+  if ((decision.outcome === 'ACT' || reconciledAction) && reconciledAction) {
+    const action = reconciledAction;
     if (action.kind === 'update_task') {
       return {
         kind: 'act_update',

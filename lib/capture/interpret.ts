@@ -32,6 +32,7 @@ import { assembleDayPlanProposals } from './dayPlanAssembly';
 import { applyCaptureMeetingProposals } from './meetingIntent';
 import { applyTravelRequirements } from './travelRequirement';
 import { detectProhibitionProposals } from './prohibition';
+import { finalizeCaptureActs } from './actCapture';
 import { findFreeTextActions } from './freeTextParser';
 import { detectWaitingInformationRelationships } from './waitingRelationship';
 import { localDateStr } from '@/lib/timeFormat';
@@ -942,9 +943,13 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
       return !!left && !!right && (left === right || left.includes(right) || right.includes(left));
     }),
   );
-  const proposals = [...meetinged, ...prohibitionProposals].filter((proposal) =>
-    !isCaptureLabelOnly(proposal.summary) && !isCaptureLabelOnly(proposal.sourceText ?? '')
-  );
+  const actProposals = finalizeCaptureActs({
+    proposals: [...meetinged, ...prohibitionProposals].filter((proposal) =>
+      !isCaptureLabelOnly(proposal.summary) && !isCaptureLabelOnly(proposal.sourceText ?? '')
+    ),
+    rawText,
+    todayIso: input.todayIso,
+  });
 
   // Construct the detailed trace only when a test explicitly requests it.
   // This seam observes recovery decisions without changing production output.
@@ -976,7 +981,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     recoveredActionCandidates: recoveredActionTrace,
     contextualAnchorSources: contextualAnchors.map((proposal) => proposal.sourceText ?? proposal.summary),
     rawContextAnchorSources: rawContextAnchors.map((proposal) => proposal.sourceText ?? proposal.summary),
-    finalProposals: proposals.map((proposal) => ({
+    finalProposals: actProposals.map((proposal) => ({
       proposalId: proposal.proposalId,
       sourceText: proposal.sourceText ?? null,
       summary: proposal.summary,
@@ -986,6 +991,7 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
   // "After that" is a same-day dependency unless the dependent act supplies
   // its own date. Resolve it against the immediately preceding dated proposal,
   // not against the utterance-wide earliest context.
+  const proposals = actProposals;
   const afterThat = compilerText.match(/\bafter\s+that\s+((?:call|email|send|meet|message|text|create|draft|write|prepare|print|buy|purchase|measure|schedule|order|book|invoice|quote|chase|follow\s+up|submit|clean|check|inspect|finish|complete|mark|push|postpone|cancel|delete|update|note|remind|tell|ask|pick|drop|collect|fetch|grab|deliver|get|move|service|photograph|pay|reply|respond|review|arrange|confirm|reschedule|replace|repair|renew|refill|reserve|go|head|drive|travel|visit|stop|arrive|attend|return)\b[^.!?;]*)/i);
   if (afterThat?.[1]) {
     const markerIndex = compilerText.toLocaleLowerCase().indexOf('after that');

@@ -1,5 +1,6 @@
 import type { CaptureProposalItem } from './proposal';
 import { isExplicitStreetAddress, stripCaptureLabelPrefix } from './captureSemantics';
+import { applyCrossMessageUnderstanding } from './crossMessage';
 
 export type CaptureGraphTask = {
   id: string;
@@ -26,10 +27,44 @@ export type CaptureGraphPlace = {
   keywords?: string[];
 };
 
+export type CaptureGraphMeeting = {
+  id: string;
+  text: string;
+  startAt?: string | null;
+  durationMins?: number | null;
+  jobId?: string | null;
+  locationText?: string | null;
+  status?: string | null;
+};
+
+export type CaptureGraphActivity = {
+  id: string;
+  text: string;
+  locationText?: string | null;
+  jobId?: string | null;
+  tripDayId?: string | null;
+  date?: string | null;
+  status?: string | null;
+};
+
+export type CaptureGraphPerson = {
+  id: string;
+  name: string;
+  aliases?: string[];
+};
+
 export type CaptureGraphContext = {
   tasks: CaptureGraphTask[];
   jobs: CaptureGraphJob[];
   places: CaptureGraphPlace[];
+  /** Saved meetings for correction and travel matching. */
+  meetings?: CaptureGraphMeeting[];
+  /** Saved trip stops for correction matching. */
+  activities?: CaptureGraphActivity[];
+  /** Existing contacts, already loaded for Capture. */
+  people?: CaptureGraphPerson[];
+  /** Workspace timezone used only to read the local date of saved records. */
+  timeZone?: string | null;
   /** Explicit parent-surface focus, e.g. the Job currently being viewed. */
   currentJobId?: string | null;
 };
@@ -582,7 +617,8 @@ function matchForProposal(
       // as the fuller existing task ("Finish the materials order for the
       // Albany job"). Require at least two shared meaningful words.
       let contained = false;
-      if (sameJob && !!jobId) {
+      const hasResolvedReference = !!proposal.legacyFields?.referenceResolution;
+      if (sameJob && (!!jobId || hasResolvedReference)) {
         contained = texts.some((text) => {
           const actTokens = taskTokens(text);
           const existingTokens = taskTokens(task.text);
@@ -640,7 +676,7 @@ function matchForProposal(
 export function resolveCaptureProposals(
   input: ResolveCaptureProposalsInput,
 ): CaptureProposalItem[] {
-  return input.proposals.map((proposal) => {
+  const resolvedProposals = input.proposals.map((proposal) => {
     if (proposal.blocked) return { ...proposal };
 
     const jobMatch = resolveJob(proposal, input.context, input.rawText);
@@ -696,6 +732,21 @@ export function resolveCaptureProposals(
     }
     if (existingTaskId) {
       resolved.existingTaskId = existingTaskId;
+      const existingTask = input.context.tasks.find((task) => task.id === existingTaskId);
+      const correctionLead = /^(?:actually|sorry|correction|no,\s*wait)\b/i.test(proposal.sourceText ?? '');
+      const savedTitle = existingTask?.text.trim() ?? '';
+      const incomingTitle = proposal.summary.trim().replace(/[.?!]+$/, '');
+      const weakerTitle = savedTitle.length > incomingTitle.length && (
+        correctionLead ||
+        savedTitle.toLowerCase().startsWith(incomingTitle.toLowerCase()) ||
+        incomingTitle.toLowerCase().includes('needs to happen')
+      );
+      if (existingTask && weakerTitle) {
+        // A correction adds or changes a relationship; it must not replace a
+        // complete saved title with a fragment such as "Order needs to happen"
+        // or "Get back to Sarah".
+        resolved.summary = existingTask.text;
+      }
     } else if (proposal.existingTaskId) {
       // A prefilled target that did not pass the conservative check is a new task.
       resolved.existingTaskId = null;
@@ -749,5 +800,10 @@ export function resolveCaptureProposals(
     }
 
     return resolved;
+  });
+  return applyCrossMessageUnderstanding({
+    proposals: resolvedProposals,
+    context: input.context,
+    rawText: input.rawText,
   });
 }

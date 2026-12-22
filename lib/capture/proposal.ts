@@ -75,8 +75,16 @@ export type CaptureProposalItem = {
   subtaskParentName?: string | null;
   jobId?: string | null;
   locationText?: string | null;
-  /** Structured travel leg: destination, duration and visit intent. */
+  /** One structured kind for this act: task, meeting, trip stop or wait. */
+  actKind?: import('./actCapture').CaptureActKind;
+  /** Structured travel leg: origin, destination, duration and visit intent. */
   travelRequirement?: import('./travelRequirement').CaptureTravelRequirement | null;
+  /** Existing meeting this travel leg or correction belongs to. */
+  existingMeetingId?: string | null;
+  /** Existing activity (trip stop) this correction targets. */
+  existingActivityId?: string | null;
+  /** Existing task that this act must follow, when the predecessor is already saved. */
+  dependsOnTaskId?: string | null;
   /** Explicit travel intent for routing, in the same shape tasks use. */
   requiresVisit?: boolean | null;
   blocked?: boolean;
@@ -266,7 +274,11 @@ type ReviewedProposalLike = {
   subtaskParentName?: string | null;
   jobId?: string | null;
   locationText?: string | null;
+  actKind?: CaptureProposalItem['actKind'] | null;
   travelRequirement?: CaptureProposalItem['travelRequirement'];
+  existingMeetingId?: string | null;
+  existingActivityId?: string | null;
+  dependsOnTaskId?: string | null;
   requiresVisit?: boolean | null;
   waiting?: CaptureProposalItem['waiting'];
   confidence?: number | null;
@@ -769,7 +781,11 @@ export function reviewedProposalsToCaptureInterpretation(
       dependsOnProposalId: proposal.dependsOnProposalId ?? null,
       jobId: proposal.jobId ?? proposal.entityLinks?.find((link) => link.kind === 'job')?.entityId ?? null,
       locationText: proposal.locationText ?? proposal.entityLinks?.find((link) => link.kind === 'place')?.label ?? null,
+      actKind: proposal.actKind ?? undefined,
       travelRequirement: proposal.travelRequirement ?? null,
+      existingMeetingId: proposal.existingMeetingId ?? null,
+      existingActivityId: proposal.existingActivityId ?? null,
+      dependsOnTaskId: proposal.dependsOnTaskId ?? null,
       requiresVisit: proposal.requiresVisit ?? null,
       waiting: proposal.waiting ?? null,
       confidence: proposal.confidence ?? null,
@@ -830,7 +846,11 @@ export function captureProposalToReviewed<T extends ReviewedProposalLike>(
     dependsOnProposalId: proposal.dependsOnProposalId ?? null,
     jobId: proposal.jobId ?? null,
     locationText: proposal.locationText ?? null,
+    actKind: proposal.actKind ?? null,
     travelRequirement: proposal.travelRequirement ?? null,
+    existingMeetingId: proposal.existingMeetingId ?? null,
+    existingActivityId: proposal.existingActivityId ?? null,
+    dependsOnTaskId: proposal.dependsOnTaskId ?? null,
     requiresVisit: proposal.requiresVisit ?? null,
     waiting: proposal.waiting ?? null,
     confidence: proposal.confidence ?? null,
