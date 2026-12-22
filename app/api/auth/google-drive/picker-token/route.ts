@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { getGoogleDriveAccessToken } from '@/lib/googleDrive/client';
+import { describeGoogleDriveConnection, googleDriveReconnectMessage } from '@/lib/googleDrive/connectionState';
 
 export async function POST(req: NextRequest) {
   const auth = await verifyUser(req);
@@ -10,9 +11,17 @@ export async function POST(req: NextRequest) {
   const connectionId = typeof body.connectionId === 'string' ? body.connectionId : '';
   if (!connectionId) return NextResponse.json({ error: 'Choose a Google Drive connection.' }, { status: 400 });
   const { data } = await supabaseAdmin.from('google_drive_connections')
-    .select('id, connection_status').eq('id', connectionId).eq('user_id', auth.userId).maybeSingle();
+    .select('id, connection_status, scopes, expires_at, refresh_token').eq('id', connectionId).eq('user_id', auth.userId).maybeSingle();
   if (!data || data.connection_status !== 'connected') {
     return NextResponse.json({ error: 'Google Drive connection is not active.' }, { status: 409 });
+  }
+  const state = describeGoogleDriveConnection(data);
+  if (!state.healthy) {
+    return NextResponse.json({
+      error: googleDriveReconnectMessage(state.reconnect_reason) + ' Reconnect Google Drive, then choose the folder again.',
+      needsReconnect: true,
+      reconnectReason: state.reconnect_reason,
+    }, { status: 409 });
   }
   if (!process.env.GOOGLE_DRIVE_PICKER_API_KEY || !process.env.GOOGLE_DRIVE_PROJECT_NUMBER) {
     return NextResponse.json({ error: 'Google Picker is not configured on this deployment.' }, { status: 503 });

@@ -1,11 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { apiUrl } from '@/lib/authedFetch';
 import { validateDriveFolderLayout, type DriveFolderNode } from '@/lib/jobs/googleDriveConfig';
 
-type Connection = { id: string; connected_email: string | null; connection_status: string };
+type Connection = { id: string; connected_email: string | null; connection_status: string; has_drive_scope?: boolean; token_stale?: boolean; needs_reconnect?: boolean; healthy?: boolean; reconnect_reason?: string | null };
 type Root = { id: string; name: string; folder_id: string; drive_id: string | null; location_kind: string; route_key: string | null; is_default: boolean; is_active: boolean };
 type Template = { id: string; name: string; template_key: string; version: number; folder_layout: unknown; is_default: boolean };
 type Rule = { id: string; name: string; priority: number; match_criteria: Record<string, unknown>; root_id: string; template_id: string | null; is_enabled: boolean };
@@ -56,6 +56,14 @@ function makeFolderKey(name: string, used: Set<string>): string {
   let suffix = 2;
   while (used.has(key)) key = base.slice(0, 58 - String(suffix).length) + '-' + suffix++;
   return key;
+}
+function needsReconnect(connection: Connection): boolean {
+  return connection.needs_reconnect === true || connection.has_drive_scope === false || connection.healthy === false;
+}
+function reconnectMessage(connection: Connection): string {
+  if (connection.reconnect_reason === 'missing_drive_scope' || connection.has_drive_scope === false) return 'Google Drive needs reconnecting to grant folder access.';
+  if (connection.reconnect_reason === 'token_expired') return 'Google Drive sign-in has expired. Reconnect Google Drive.';
+  return 'Google Drive needs reconnecting.';
 }
 
 export default function GoogleDriveWorkspaceSettings() {
@@ -274,10 +282,16 @@ export default function GoogleDriveWorkspaceSettings() {
         <div className="settings-panel-title">Google Drive</div>
         <p className="settings-help">Connect your existing Drive. Dokkit links selected folders and uses your own layout and routing rules; it does not reorganise existing files.</p>
         {connections.length ? connections.map((connection) => (
-          <div className="settings-row" key={connection.id}>
-            <span className="settings-help">{connection.connected_email || 'Google account'} · {connection.connection_status}</span>
+          <Fragment key={connection.id}>
+            <div className="settings-row">
+              <span className="settings-help">{connection.connected_email || 'Google account'} · {needsReconnect(connection) ? 'reconnect needed' : connection.connection_status}{connection.token_stale && !needsReconnect(connection) ? ' · sign-in expires soon' : ''}</span>
+              {needsReconnect(connection) ? (
+                <button className="btn btn-steel ux-button ux-button--primary" type="button" disabled={busy} onClick={() => void connect()}>Reconnect</button>
+              ) : null}
               <button className="btn btn-danger" type="button" disabled={busy} onClick={() => void disconnect(connection.id)}>Disconnect</button>
-          </div>
+            </div>
+            {needsReconnect(connection) ? <p className="settings-help" role="status">{reconnectMessage(connection)}</p> : null}
+          </Fragment>
         )) : <p className="settings-help">No Google Drive account connected.</p>}
         <button className="btn btn-steel ux-button ux-button--primary" type="button" disabled={busy} onClick={() => void connect()}>{busy ? 'Opening Google…' : connections.length ? 'Connect another account' : 'Connect Google Drive'}</button>
         {redirectUri ? (
@@ -292,7 +306,10 @@ export default function GoogleDriveWorkspaceSettings() {
             <select id="drive-connection" value={selectedConnection} onChange={(event) => setSelectedConnection(event.target.value)}>
               {connections.map((connection) => <option key={connection.id} value={connection.id}>{connection.connected_email || connection.id}</option>)}
             </select>
-            <button className="btn btn-ghost" type="button" disabled={busy} onClick={() => void openPicker()}>{busy ? 'Working…' : 'Add existing Drive folder'}</button>
+            {needsReconnect(connections.find((connection) => connection.id === selectedConnection) || connections[0]) ? (
+              <p className="settings-help">Reconnect this account before choosing a Drive folder.</p>
+            ) : null}
+            <button className="btn btn-ghost" type="button" disabled={busy || needsReconnect(connections.find((connection) => connection.id === selectedConnection) || connections[0])} onClick={() => void openPicker()}>{busy ? 'Working…' : 'Add existing Drive folder'}</button>
           </>
         )}
         {roots.map((root) => (
