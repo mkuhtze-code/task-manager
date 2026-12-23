@@ -471,6 +471,15 @@ test('admin shell owns the layout at 1280, 1440 and 1920 with grouped nav', asyn
 
 test('admin screens render at 1440 in light and dark', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  // Pin the desktop presentation for the full-page captures so a transient
+  // viewport change during capture cannot remount the page through handheld.
+  await page.addInitScript(() => {
+    try {
+      window.localStorage.setItem('dokkit-surface-mode', 'desktop');
+    } catch {
+      // Storage can be unavailable; the 1440px viewport already selects desktop.
+    }
+  });
   const screens: [string, string, string][] = [
     ['overview', '/admin', '.adm-key-grid'],
     ['users', '/admin/users', 'table.adm-table'],
@@ -491,8 +500,11 @@ test('admin screens render at 1440 in light and dark', async ({ page }) => {
     await installAdminBackend(page);
     await preparePage(page, 'light');
     await gotoSurface(page, `/app${path}`);
+    await page.waitForLoadState('networkidle');
     await expect(page.locator('.adm-page-title').first()).toBeVisible({ timeout: 20_000 });
     await expect(page.locator(selector).first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('.adm-loading')).toHaveCount(0, { timeout: 20_000 });
+    if (name === 'overview') await expect(page.locator('.adm-business')).toBeVisible({ timeout: 20_000 });
     await expectNoOverflow(page);
     await settle(page);
     await expect(page).toHaveScreenshot(`admin-${name}-1440.png`, { fullPage: true });
@@ -504,7 +516,10 @@ test('admin screens render at 1440 in light and dark', async ({ page }) => {
     await installAdminBackend(page);
     await preparePage(page, 'dark');
     await gotoSurface(page, `/app${path}`);
+    await page.waitForLoadState('networkidle');
     await expect(page.locator(selector).first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('.adm-loading')).toHaveCount(0, { timeout: 20_000 });
+    if (name === 'overview') await expect(page.locator('.adm-business')).toBeVisible({ timeout: 20_000 });
     await settle(page);
     await expect(page).toHaveScreenshot(`admin-${name}-dark-1440.png`, { fullPage: true });
   }
