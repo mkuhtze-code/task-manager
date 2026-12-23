@@ -4199,41 +4199,54 @@ export function TodayPage() {
             const dayOnly = Boolean(meeting.date && !meeting.time);
             const startTime = dayOnly ? null : localMeetingStartIso(meeting.date, meeting.time);
             const plannedDate = dayOnly ? meeting.date : null;
-            const result = await authedFetch('/api/meetings', {
-              text: meeting.text,
-              kind: meeting.kind,
-              durationMins: meeting.estimateMins ?? 30,
-              startTime,
-              plannedDate,
-              jobId: meeting.jobId,
-              locationText: meeting.locationText,
-              notes: meeting.info ?? null,
-              details: meeting.about ? { brief: meeting.about } : {},
-              participants: meeting.person ? [meeting.person] : [],
-            });
-            if (!result?.id) throw new Error(result?.error || 'Could not save this meeting.');
-            const saved = result as Partial<Meeting> & { id: string };
-            const row: Meeting = {
-              id: saved.id,
-              text: saved.text ?? meeting.text,
-              kind: saved.kind ?? meeting.kind,
-              status: saved.status ?? 'scheduled',
-              duration_mins: saved.duration_mins ?? meeting.estimateMins ?? 30,
-              start_time: saved.start_time ?? startTime,
-              planned_date: saved.planned_date ?? plannedDate,
-              trip_id: saved.trip_id ?? null,
-              source: 'manual',
-              job_id: saved.job_id ?? meeting.jobId,
-              location_text: saved.location_text ?? meeting.locationText,
-              lat: saved.lat ?? null,
-              lng: saved.lng ?? null,
-              notes: saved.notes ?? null,
-              details: saved.details ?? (meeting.about ? { brief: meeting.about } : {}),
-              updated_at: saved.updated_at ?? new Date().toISOString(),
+            const persistMeeting = async () => {
+              const result = await authedFetch('/api/meetings', {
+                text: meeting.text,
+                kind: meeting.kind,
+                durationMins: meeting.estimateMins ?? 30,
+                startTime,
+                plannedDate,
+                jobId: meeting.jobId,
+                locationText: meeting.locationText,
+                notes: meeting.info ?? null,
+                details: meeting.about ? { brief: meeting.about } : {},
+                participants: meeting.person ? [meeting.person] : [],
+              });
+              if (!result?.id) throw new Error(result?.error || 'Could not save this meeting.');
+              const saved = result as Partial<Meeting> & { id: string };
+              const row: Meeting = {
+                id: saved.id,
+                text: saved.text ?? meeting.text,
+                kind: saved.kind ?? meeting.kind,
+                status: saved.status ?? 'scheduled',
+                duration_mins: saved.duration_mins ?? meeting.estimateMins ?? 30,
+                start_time: saved.start_time ?? startTime,
+                planned_date: saved.planned_date ?? plannedDate,
+                trip_id: saved.trip_id ?? null,
+                source: 'manual',
+                job_id: saved.job_id ?? meeting.jobId,
+                location_text: saved.location_text ?? meeting.locationText,
+                lat: saved.lat ?? null,
+                lng: saved.lng ?? null,
+                notes: saved.notes ?? null,
+                details: saved.details ?? (meeting.about ? { brief: meeting.about } : {}),
+                updated_at: saved.updated_at ?? new Date().toISOString(),
+              };
+              setMeetings((current) => [row, ...current.filter((item) => item.id !== row.id)]);
+              refreshDayModel();
+              return row.id;
             };
-            setMeetings((current) => [row, ...current.filter((item) => item.id !== row.id)]);
-            refreshDayModel();
-            return row.id;
+            if (!startTime) return persistMeeting();
+            let savedId: string | null = null;
+            const saved = await transitionReview.reviewBeforeCommit(undefined, {
+              operation: 'create', proposalId: meeting.proposalId, kind: 'meeting',
+              title: meeting.text, startAt: startTime,
+              durationMins: meeting.estimateMins ?? 30, place: meeting.locationText,
+            }, async () => {
+              savedId = await persistMeeting();
+              return savedId;
+            });
+            return saved ? savedId : null;
           }}
           updateMeeting={async (meeting) => {
             if (!session?.user?.id) throw new Error('Sign in to update a meeting.');

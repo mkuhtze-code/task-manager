@@ -15,15 +15,16 @@ describe('Meetings create entry', () => {
     expect(chrome).toContain("data-surface-capture={showSurfaceCapture ? 'true' : undefined}");
   });
 
-  it('restores the direct Add meeting form on Meetings', () => {
-    expect(page).toContain("import {\n  NewMeetingSheet,\n  type NewMeetingPayload,\n} from '@/components/MeetingSheets'");
+  it('restores the direct Add meeting form on Meetings on phone and desktop', () => {
+    expect(page).toContain("import AddMeetingSheet from '@/components/meetings/AddMeetingSheet'");
     expect(page).toContain("registerDesktopPrimaryAction('Add meeting', () => setNewMeetingOpen(true))");
-    expect(page).toContain('<NewMeetingSheet');
+    expect(page).toContain('<AddMeetingSheet');
     expect(page).toContain('initialDate={selectedDate ?? undefined}');
     expect(page).toContain('onCreate={createMeeting}');
     expect(page).toContain('canCreate={canMeetings}');
     expect(page).toContain('onCreate={() => setNewMeetingOpen(true)}');
     expect(page).not.toContain('canCreate={isDesktop ? canMeetings : false}');
+    expect(page).toContain('<NewMeetingSheet');
     expect(instrument).toContain('primaryLabel="Add meeting"');
     expect(instrument).toContain('primaryTestId="meetings-add-primary"');
     expect(instrument).toContain('onPrimary={p.canCreate && p.onCreate ? p.onCreate : undefined}');
@@ -36,8 +37,10 @@ describe('Meetings create entry', () => {
     expect(page).toContain('canCapture={isDesktop ? canMeetings : false}');
   });
 
-  it('sends day-only Add meeting saves with a planned date', () => {
+  it('sends day-only Add meeting saves with a planned date and offers Undo', () => {
     expect(page).toContain('plannedDate: payload.plannedDate');
     expect(page).toContain('participants: payload.participants');
+    expect(page).toContain('Meeting added.');
+    expect(page).toContain('Undo');
   });
 });

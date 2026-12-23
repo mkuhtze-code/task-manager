@@ -3,16 +3,19 @@
 import { useCallback, useRef, useState } from 'react';
 import { authedFetch } from '@/lib/authedFetch';
 import TransitionImpactReviewDialog from '@/components/transitions/TransitionImpactReviewDialog';
+import { impactNeedsReview } from '@/lib/transitions/impactReview';
 
 type PreviewResult = {
   impacts: Array<{
     transitionId: string;
     changeType?: 'removed';
+    before?: { from: { id: string }; to: { id: string }; status: string; slackMins: number | null } | null;
     after: { from: { id: string }; to: { id: string }; status: string; slackMins: number | null };
   }>;
   sequence: Array<{ id: string; title: string }>;
   baselineStatusCounts: Record<string, number>;
   projectedStatusCounts: Record<string, number>;
+  overlaps?: Array<{ idA: string; titleA: string; idB: string; titleB: string; overlapMins: number }>;
   dateOnlyChanges?: Array<{
     jobId: string;
     title: string;
@@ -47,7 +50,8 @@ export function useTransitionImpactReview() {
     endpoint = '/api/transitions/preview',
     extraBody: Record<string, unknown> = {},
   ): Promise<boolean> => {
-    setState({ kind: 'loading' });
+    // Check quietly. A clean save must not flash a review dialog.
+    setState(null);
     try {
       const result = await authedFetch(endpoint, {
         ...extraBody,
@@ -58,7 +62,7 @@ export function useTransitionImpactReview() {
         setState({ kind: 'error', message: result?.error || 'The schedule impact could not be assessed. No changes were saved.' });
         return false;
       }
-      if (result.impacts.length === 0 && (!Array.isArray(result.dateOnlyChanges) || result.dateOnlyChanges.length === 0)) {
+      if (!impactNeedsReview(result)) {
         setState(null);
         const saved = await commit();
         return saved !== false;
