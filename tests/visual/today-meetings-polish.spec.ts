@@ -327,6 +327,9 @@ for (const theme of ['light', 'dark'] as const) {
       await gotoSurface(page, '/app');
       await page.locator('.today-period-board__task-row').first().waitFor({ timeout: 20_000 });
       await settle(page);
+      if (viewport.width < 768) {
+        await expect(page.locator('.today-redesign-mobile .today-teams-link')).toBeVisible({ timeout: 5000 });
+      }
 
       // The frozen clock is 09:00 in Europe/London, 20 minutes before work_end.
       await expect(page.locator('.today-closeout-primary:visible')).toHaveCount(1, { timeout: 10_000 });

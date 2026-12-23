@@ -9426,7 +9426,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
 
   .experience-mobile-frame.is-phone-landscape .meetings-shell > .ins-surface-instrument {
     flex: 0 0 auto;
-    margin: 0 0 4px;
+    margin: 0;
     padding: 6px 8px;
     border-radius: var(--radius-md);
   }
@@ -9785,7 +9785,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   }
 
   .experience-mobile-frame.is-phone-landscape .dokkit-player-inner {
-    min-height: 32px;
+    min-height: 30px;
     padding: 0 max(10px, var(--landscape-safe-right)) 0 max(10px, var(--landscape-safe-left));
     gap: 6px;
   }
@@ -9817,6 +9817,8 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
     width: 44px;
     height: 44px;
     min-height: 44px;
+    /* Keep the 44px touch target without growing the compact timer strip. */
+    margin-block: -7px;
   }
 
   .experience-mobile-frame.is-phone-landscape .dokkit-player-stop svg {
@@ -9832,9 +9834,9 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
     flex-direction: row;
     align-items: center;
     gap: 8px;
-    min-height: 44px;
-    margin: 2px 0 4px;
-    padding: 3px 10px;
+    min-height: 32px;
+    margin: 0 0 2px;
+    padding: 2px 10px;
     border-radius: 9px;
   }
 
@@ -10940,7 +10942,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
 
   .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-layers {
     padding: 0;
-    margin: 0 0 2px;
+    margin: 0;
   }
 
   .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-timeline .calendar-band {
@@ -10951,8 +10953,8 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
     grid-template-columns: 16px minmax(0, 1fr) auto;
     gap: 6px;
     align-items: center;
-    margin-top: 2px;
-    padding: 4px 8px;
+    margin-top: 0;
+    padding: 2px 8px;
     border-radius: 8px;
   }
 
