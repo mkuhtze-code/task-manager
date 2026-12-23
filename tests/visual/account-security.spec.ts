@@ -627,7 +627,7 @@ for (const theme of ['light', 'dark'] as const) {
           })
         ).toEqual({ border: 'solid', cls: 'btn btn-ghost' });
         expect(
-          await page.getByRole('link', { name: 'View' }).evaluate((el) => {
+          await page.getByRole('link', { name: 'View', exact: true }).evaluate((el) => {
             const style = window.getComputedStyle(el);
             return style.textDecorationLine;
           })

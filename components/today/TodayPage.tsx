@@ -3002,32 +3002,6 @@ export function TodayPage() {
     travelStopsToday,
   ]);
 
-  if (!session) return null;
-
-
-
-  if (showOnboarding) {
-    return (
-      <OnboardingScreen
-        workStart={workStart}
-        setWorkStart={setWorkStart}
-        workEnd={workEnd}
-        setWorkEnd={setWorkEnd}
-        workDays={workDays}
-        onToggleWorkDay={toggleWorkDay}
-        homeLocation={homeLocation}
-        setHomeLocation={setHomeLocation}
-        onHomeSelected={handleHomeSelected}
-        workLocation={workLocation}
-        setWorkLocation={setWorkLocation}
-        onWorkSelected={handleWorkSelected}
-        onboardSaving={onboardSaving}
-        onboardError={onboardError}
-        onComplete={completeOnboarding}
-      />
-    );
-  }
-
   function remainingForTask(t: Task): number {
     return remainingForTaskPure(t, subtasksByTask, now.getTime());
   }
@@ -3369,6 +3343,33 @@ export function TodayPage() {
   const planWidthPercent = Math.max(Math.min(projectedPercent, 1) - nowPercent, 0);
 
   const { isPhoneLandscape } = usePhoneLandscape();
+
+  // All hooks above this line run on every render. Early exits stay below them
+  // so signing in or opening onboarding never changes the hook order.
+  if (!session) return null;
+
+  if (showOnboarding) {
+    return (
+      <OnboardingScreen
+        workStart={workStart}
+        setWorkStart={setWorkStart}
+        workEnd={workEnd}
+        setWorkEnd={setWorkEnd}
+        workDays={workDays}
+        onToggleWorkDay={toggleWorkDay}
+        homeLocation={homeLocation}
+        setHomeLocation={setHomeLocation}
+        onHomeSelected={handleHomeSelected}
+        workLocation={workLocation}
+        setWorkLocation={setWorkLocation}
+        onWorkSelected={handleWorkSelected}
+        onboardSaving={onboardSaving}
+        onboardError={onboardError}
+        onComplete={completeOnboarding}
+      />
+    );
+  }
+
   const openTask = openTaskId ? tasks.find((t) => t.id === openTaskId) || null : null;
 
   let openTaskRemaining = 0;
@@ -3989,6 +3990,7 @@ export function TodayPage() {
         }}
       />
       </div>
+      {isPhoneLandscape ? (
       <TodayLandscapePane
         hasSelection={Boolean(openTask || selectedGap)}
         taskSelected={Boolean(openTask)}
@@ -4025,6 +4027,7 @@ export function TodayPage() {
           />
         ) : undefined}
       />
+      ) : null}
       </div>
 
       </>
