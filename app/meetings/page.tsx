@@ -9,7 +9,6 @@ import './meetings.css';
 import '../surface-hero.css';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import type { Meeting } from '@/lib/meetingTypes';
@@ -23,6 +22,8 @@ import {
   NewMeetingSheet,
   type NewMeetingPayload,
 } from '@/components/MeetingSheets';
+import AddMeetingSheet from '@/components/meetings/AddMeetingSheet';
+import { authedSend } from '@/lib/authedFetch';
 import { commitMeetingCreate } from '@/lib/offline/entityBridges';
 import { mutationNotice, retryQueuedMutations } from '@/lib/offline/recovery';
 import { useEntitlements } from '@/hooks/useEntitlements';
@@ -66,7 +67,6 @@ function fmtDur(mins: number): string {
 }
 
 export default function MeetingsHome() {
-  const router = useRouter();
   const { isDesktop } = useSurfaceMode();
   const { isPhoneLandscape } = usePhoneLandscape();
   const [selectedMeetingId, setSelectedMeetingId] = useState<string | null>(null);
@@ -83,6 +83,8 @@ export default function MeetingsHome() {
     Record<string, number>
   >({});
   const [newMeetingOpen, setNewMeetingOpen] = useState(false);
+  const [detailedMeetingOpen, setDetailedMeetingOpen] = useState(false);
+  const [undoMeetingId, setUndoMeetingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [listFilter, setListFilter] =
     useState<MeetingsListFilter>('all');
@@ -221,13 +223,15 @@ export default function MeetingsHome() {
 
   async function createMeeting(payload: NewMeetingPayload) {
     if (!canMeetings || !session?.user?.id) return;
+    const userId = session.user.id;
     const persist = async () => {
       setSaving(true);
       setError(null);
       setNotice(null);
+      setUndoMeetingId(null);
       try {
         const result = await commitMeetingCreate({
-          userId: session.user.id,
+          userId,
           fields: {
             text: payload.text, kind: payload.kind, durationMins: payload.durationMins,
             startTime: payload.startTime, plannedDate: payload.plannedDate,
@@ -244,20 +248,39 @@ export default function MeetingsHome() {
           return false;
         }
         setNewMeetingOpen(false);
+        setDetailedMeetingOpen(false);
         if (result.state === 'queued') {
           // No server id exists yet, so there is no detail route to open. Try
           // the queue now so a short outage clears without a reload.
           setNotice(mutationNotice(result, 'The meeting'));
-          void retryQueuedMutations(session.user.id);
+          void retryQueuedMutations(userId);
           return true;
         }
-        if (isPhoneLandscape) {
-          setNewMeetingOpen(false);
-          setSelectedMeetingId(result.data.id);
-          void load();
-          return true;
-        }
-        router.push(`/meetings/${result.data.id}`);
+        const nowIso = new Date().toISOString();
+        const saved: Meeting = {
+          id: result.data.id,
+          user_id: userId,
+          text: payload.text,
+          kind: payload.kind,
+          status: 'scheduled',
+          duration_mins: payload.durationMins,
+          start_time: payload.startTime,
+          planned_date: payload.plannedDate,
+          source: 'manual',
+          created_at: nowIso,
+          job_id: payload.jobId,
+          location_text: payload.locationText,
+          lat: payload.lat,
+          lng: payload.lng,
+          notes: payload.notes || null,
+          summary: null,
+          details: {},
+          updated_at: nowIso,
+        };
+        setMeetings((current) => [saved, ...current.filter((item) => item.id !== saved.id)]);
+        setNotice('Meeting added.');
+        setUndoMeetingId(saved.id);
+        if (isPhoneLandscape) setSelectedMeetingId(saved.id);
         return true;
       } catch (e) {
         console.error('Meeting insert failed', e);
@@ -276,6 +299,21 @@ export default function MeetingsHome() {
       return;
     }
     await persist();
+  }
+
+  async function undoMeetingCreate() {
+    if (!undoMeetingId) return;
+    const id = undoMeetingId;
+    setUndoMeetingId(null);
+    setNotice(null);
+    const result = await authedSend<{ ok?: boolean; deleted?: boolean; error?: string }>(`/api/meetings/${id}`, 'DELETE');
+    if (!result.ok || !result.data.deleted) {
+      setNotice(result.data.error || "Couldn't undo. Delete the meeting from its page.");
+      return;
+    }
+    setMeetings((current) => current.filter((meeting) => meeting.id !== id));
+    if (selectedMeetingId === id) setSelectedMeetingId(null);
+    setNotice('Meeting removed.');
   }
 
   const jobName = useCallback(
@@ -580,7 +618,12 @@ export default function MeetingsHome() {
 
       {notice ? (
         <p className="ins-mutation-notice" role="status" aria-live="polite" data-persistence-notice="meetings">
-          {notice}
+          {notice}{' '}
+          {undoMeetingId ? (
+            <button type="button" onClick={() => void undoMeetingCreate()} style={{ minHeight: 36, padding: '4px 10px', marginLeft: 8 }}>
+              Undo
+            </button>
+          ) : null}
         </p>
       ) : null}
 
@@ -673,11 +716,20 @@ export default function MeetingsHome() {
 
       {transitionReview.dialog}
       {newMeetingOpen ? (
+        <AddMeetingSheet
+          saving={saving}
+          initialDate={selectedDate ?? undefined}
+          onClose={() => setNewMeetingOpen(false)}
+          onCreate={createMeeting}
+          onMoreOptions={() => { setNewMeetingOpen(false); setDetailedMeetingOpen(true); }}
+        />
+      ) : null}
+      {detailedMeetingOpen ? (
         <NewMeetingSheet
           saving={saving}
           jobs={jobs}
           initialDate={selectedDate ?? undefined}
-          onClose={() => setNewMeetingOpen(false)}
+          onClose={() => setDetailedMeetingOpen(false)}
           onCreate={createMeeting}
         />
       ) : null}

@@ -999,8 +999,11 @@ test('wide: Add meeting opens the form with today preset and Capture on Today li
   const dialog = page.getByRole('dialog', { name: 'New meeting' });
   await expect(dialog).toBeVisible();
   await expect(page).toHaveURL(/\/app\/meetings$/);
-  await expect(dialog.getByLabel('Description')).toBeVisible();
-  await dialog.getByRole('button', { name: /Time, place, job and notes/ }).click();
+  await expect(dialog.getByLabel('Title')).toBeVisible();
+  await expect(dialog.getByLabel('Time')).toBeVisible();
+  await expect(dialog.getByLabel('Duration')).toBeVisible();
+  await expect(dialog.getByLabel('Place')).toBeVisible();
+  await expect(dialog.getByLabel('Notes')).toBeVisible();
   await expect(dialog.getByLabel('Date')).toHaveValue('2026-03-02');
   await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -1030,8 +1033,7 @@ test('phone: the Add meeting control opens the meeting form on Meetings with the
   await expect(page).toHaveURL(/\/app\/meetings$/);
   const dialog = page.getByRole('dialog', { name: 'New meeting' });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByLabel('Description')).toBeVisible();
-  await dialog.getByRole('button', { name: /Time, place, job and notes/ }).click();
+  await expect(dialog.getByLabel('Title')).toBeVisible();
   await expect(dialog.getByLabel('Date')).toHaveValue('2026-03-05');
 
   let posted: Record<string, unknown> | null = null;
@@ -1049,7 +1051,13 @@ test('phone: the Add meeting control opens the meeting form on Meetings with the
       }),
     });
   });
-  await dialog.getByLabel('Description').fill('Call Sam');
+  let deletedId: string | null = null;
+  await page.route('**/api/meetings/*', async (route) => {
+    if (route.request().method() !== 'DELETE') return route.fallback();
+    deletedId = route.request().url().split('/').pop() ?? null;
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ deleted: true }) });
+  });
+  await dialog.getByLabel('Title').fill('Call Sam');
   await dialog.getByLabel('Type').selectOption('call');
   await page.getByRole('dialog').getByRole('button', { name: 'Add call' }).click();
   await expect.poll(() => posted).not.toBeNull();
@@ -1057,5 +1065,10 @@ test('phone: the Add meeting control opens the meeting form on Meetings with the
     text: 'Call Sam', kind: 'call', durationMins: 30,
     startTime: null, plannedDate: '2026-03-05',
   });
-  await expect(page).toHaveURL(/\/app\/meetings\/m4000000-0000-4000-8000-000000000001$/);
+  await expect(page).toHaveURL(/\/app\/meetings$/);
+  await expect(page.getByText('Meeting added.')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => deletedId).toBe('m4000000-0000-4000-8000-000000000001');
+  await expect(page.getByText('Meeting removed.')).toBeVisible();
 });

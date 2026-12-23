@@ -495,7 +495,7 @@ test('New meeting and Edit sheets audit at 360x640 and 1440 dark', async ({ page
     await expect(create).toBeVisible();
     await expectAuditRules(page, `New meeting ${options.width}x${options.height} ${options.theme}`);
     await create.getByRole('button', { name: 'Add meeting' }).click();
-    await expect(create.getByRole('alert')).toContainText('Add a description');
+    await expect(create.getByRole('alert')).toContainText('Add a title');
     await expectAuditRules(page, `New meeting validation ${options.width}x${options.height} ${options.theme}`);
     await create.getByRole('button', { name: 'Close' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);

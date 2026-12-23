@@ -16,6 +16,7 @@ type ReviewState =
         sequence: Array<{ id: string; title: string }>;
         baselineStatusCounts: Record<string, number>;
         projectedStatusCounts: Record<string, number>;
+        overlaps?: Array<{ idA: string; titleA: string; idB: string; titleB: string; overlapMins: number }>;
         dateOnlyChanges?: Array<{
           jobId: string;
           title: string;
@@ -109,6 +110,15 @@ export default function TransitionImpactReviewDialog(props: {
                 ) : null}
               </div>
             ))}
+            {state.result.overlaps?.length ? (
+              <div style={{ display: 'grid', gap: 8, marginBottom: 14 }}>
+                {state.result.overlaps.map((overlap) => (
+                  <div key={`${overlap.idA}:${overlap.idB}`} style={{ border: '1px solid rgba(176,32,32,.35)', borderRadius: 8, padding: 10, fontSize: 13 }}>
+                    <strong>Conflict:</strong> {overlap.titleA} overlaps {overlap.titleB} by {overlap.overlapMins} min
+                  </div>
+                ))}
+              </div>
+            ) : null}
             <div style={{ display: 'grid', gap: 8 }}>
               {state.result.impacts.map((impact) => {
                 const from = impact.after.from.id === 'day-base' ? 'Day start' : sequenceTitles.get(impact.after.from.id) || 'Previous commitment';
