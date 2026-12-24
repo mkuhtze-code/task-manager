@@ -518,6 +518,21 @@ describe('remote MCP transport',()=>{
   const done=await POST(request({jsonrpc:'2.0',id:55,method:'tools/call',params:{name:'dokkit_list_tasks',arguments:{date:'2026-12-20',status:'done',timeZone:'Pacific/Auckland'}}}));
   expect((await done.json()).result.structuredContent.tasks.map((t:any)=>t.id)).toEqual(['t5']);
  });
+ it('returns the shared ready and blocked answer with blocker names from list_tasks',async()=>{
+  const tasks:any={select:vi.fn(()=>tasks),eq:vi.fn(()=>tasks),order:vi.fn(()=>tasks),limit:vi.fn().mockResolvedValue({data:[
+   {id:'blocker-1',text:'Get roof quote approved',status:'pending',surface_date:'2026-12-20',due_date:null,time_role:'act',depends_on_task_id:null},
+   {id:'dependent-1',text:'Order roofing iron',status:'pending',surface_date:'2026-12-20',due_date:null,time_role:null,depends_on_task_id:'blocker-1'},
+   {id:'independent-1',text:'Call supplier',status:'pending',surface_date:'2026-12-20',due_date:null,time_role:'act',depends_on_task_id:null},
+  ],error:null})};
+  tasks.maybeSingle=vi.fn().mockResolvedValue({data:{timezone:'Pacific/Auckland'},error:null});
+  dbFrom.mockImplementation(()=>tasks);
+  const response=await POST(request({jsonrpc:'2.0',id:56,method:'tools/call',params:{name:'dokkit_list_tasks',arguments:{date:'2026-12-20',timeZone:'Pacific/Auckland'}}}));
+  const body=await response.json();
+  const dependent=body.result.structuredContent.tasks.find((task:any)=>task.id==='dependent-1');
+  const independent=body.result.structuredContent.tasks.find((task:any)=>task.id==='independent-1');
+  expect(dependent).toMatchObject({ready:false,blocked:true,blockedBy:['Get roof quote approved'],blockingTaskTitle:'Get roof quote approved',dependsOnTaskId:'blocker-1'});
+  expect(independent).toMatchObject({ready:true,blocked:false,blockedBy:[]});
+ });
  it('rejects malformed recovery candidates before loading Trip data',async()=>{
   auth.mockResolvedValue({ok:true,userId:'user-1',tokenId:'token-1',scopes:['travel:read']});
   const response=await POST(request({jsonrpc:'2.0',id:42,method:'tools/call',params:{

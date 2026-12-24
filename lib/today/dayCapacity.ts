@@ -30,7 +30,7 @@ type DeriveTodayCapacityInput = {
   clampToWorkStart?: boolean;
 };
 
-type DayDemandTask = Pick<Task, 'status' | 'time_role'> & Partial<Pick<Task, 'due_date' | 'surface_date' | 'depends_on_ready'>>;
+type DayDemandTask = Pick<Task, 'status' | 'time_role'> & Partial<Pick<Task, 'due_date' | 'surface_date' | 'depends_on_task_id' | 'depends_on_ready'>>;
 
 /** Future-due reminders remain visible but are not committed demand for this day. */
 export function isTaskDemandForDay(task: Pick<DayDemandTask, 'due_date' | 'surface_date'>, day: string): boolean {

@@ -6,7 +6,8 @@
  */
 
 import { useEffect, useState } from 'react';
-import { isWaitingForTrigger, type Subtask, type Task } from '@/lib/taskTypes';
+import type { Subtask, Task } from '@/lib/taskTypes';
+import { getTaskReadiness, type TaskReadiness } from '@/lib/taskReadiness';
 import { fmtClock, fmtMins } from '@/lib/timeFormat';
 import {
   CheckIcon,
@@ -22,6 +23,7 @@ import { CutLineBadge } from '@/components/instrument/CutLineBadge';
 
 export function TaskCard(props: {
   task: Task;
+  readiness?: TaskReadiness;
   remainingForThis: number;
   liveLogged: number;
   overCap: boolean;
@@ -93,8 +95,10 @@ export function TaskCard(props: {
   const running = timed && active;
   const startDisabled = anyActive && t.status !== 'active';
   // A conditional act is startable once the task it waits on is done.
-  const waitingForTrigger = isWaitingForTrigger(t);
-  const dependencyReady = t.time_role === 'conditional' && !waitingForTrigger;
+  const readiness = props.readiness ?? getTaskReadiness(t);
+  const waitingForTrigger = readiness.blocked;
+  const waitingReason = waitingForTrigger ? (readiness.blockedBy[0] ?? t.trigger_condition ?? null) : null;
+  const dependencyReady = readiness.ready && Boolean(t.depends_on_task_id) && t.time_role === 'conditional';
 
   const taskColorClass = overCap
     ? 'task-overtime'
@@ -182,7 +186,8 @@ export function TaskCard(props: {
     learnedHint ||
     learnedPlanMins != null ||
     t.intended_time ||
-    t.trigger_condition
+    t.trigger_condition ||
+    waitingReason
   );
 
   return (
@@ -414,10 +419,10 @@ export function TaskCard(props: {
                   <dd className="mono">{fmtClock(t.intended_time)}</dd>
                 </div>
               ) : null}
-              {t.trigger_condition && waitingForTrigger ? (
+              {waitingReason ? (
                 <div>
                   <dt>Waiting for</dt>
-                  <dd>{t.trigger_condition}</dd>
+                  <dd>{waitingReason}</dd>
                 </div>
               ) : null}
               {t.due_today ? (

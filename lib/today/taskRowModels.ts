@@ -5,7 +5,8 @@ import {
   hasMeaningfulDivergence,
   suggestEstimate,
 } from '@/lib/taskIntelligence';
-import { isWaitingForTrigger, type Task, type Subtask } from '@/lib/taskTypes';
+import type { Task, Subtask } from '@/lib/taskTypes';
+import { getTaskReadiness, taskReadinessMap } from '@/lib/taskReadiness';
 import type { Job } from '@/lib/jobTypes';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
 import type { NextWorkProjection } from '@/lib/nextTaskRules';
@@ -55,26 +56,29 @@ export function deriveTodayTaskRowModels({
   let cumulative = 0;
   const todayStr = localDateStr(new Date());
   const visibleTaskIds = new Set(visibleTasks.map((task) => task.id));
+  const readinessById = taskReadinessMap([...ordered, ...visibleTasks]);
+  const readinessFor = (task: Task) => getTaskReadiness(task, { tasksById: readinessById });
   const taskTitleById = new Map(ordered.map((task) => [task.id, task.text] as const));
   const capacityRemainingById = new Map(
     ordered.map((task) => [task.id, effectiveRemainingForTask(task)] as const)
   );
   const fitById = new Map(
     assignSequentialFit(
-      ordered.filter((task) => task.status !== 'done' && !isWaitingForTrigger(task) && visibleTaskIds.has(task.id)),
+      ordered.filter((task) => readinessFor(task).ready && visibleTaskIds.has(task.id)),
       taskCapacity,
       (task) => task.estimate_mins > 0 ? capacityRemainingById.get(task.id) ?? 0 : 0,
       eodPolicy
     ).map((result) => [result.taskId, result.fit] as const)
   );
   const anyActive = visibleTasks.some(
-    (task) => task.status === 'active' && !isWaitingForTrigger(task) && task.estimate_mins > 0
+    (task) => task.status === 'active' && readinessFor(task).ready && task.estimate_mins > 0
   );
 
   return ordered.map((task, index) => {
     const remainingForThis = remainingForTask(task);
     const participatesInTodayDemand = visibleTaskIds.has(task.id);
-    const waiting = isWaitingForTrigger(task);
+    const readiness = readinessFor(task);
+    const waiting = readiness.blocked;
     if (!waiting && participatesInTodayDemand) cumulative += capacityRemainingById.get(task.id) ?? 0;
     // The live-day planner is the authoritative fit answer: it applies the
     // contextual selection and contiguous free-window constraints together.
@@ -128,7 +132,7 @@ export function deriveTodayTaskRowModels({
     const locatedIdx = isLocated ? locatedIndexById[task.id] : -1;
     // A conditional act whose linked task is done is no longer waiting. It
     // counts as ordinary work: it takes capacity, a fit cue and a place.
-    const dependencyReady = task.time_role === 'conditional' && !waiting;
+    const dependencyReady = readiness.dependencySatisfied && task.time_role === 'conditional';
     const nextEvidence = nextWork?.evidenceById[task.id] ?? null;
     const nextAfterId = nextWork?.nextAfterTaskIdById[task.id] ?? null;
     const nextAfterLabel = nextAfterId ? taskTitleById.get(nextAfterId) ?? null : null;
@@ -145,7 +149,12 @@ export function deriveTodayTaskRowModels({
         ? 'Waiting for trigger'
         : dependencyReady ? 'Ready' : (plannedFit?.fitLabel ?? null),
       fitReason: waiting
-        ? (task.trigger_condition ? `Waiting for: ${task.trigger_condition}` : 'Waiting for its contextual trigger.')
+        ? (() => {
+            const waitReason = task.time_role === 'conditional' && task.trigger_condition
+              ? task.trigger_condition
+              : readiness.blockedBy[0];
+            return waitReason ? `Waiting for: ${waitReason}` : 'Waiting for its contextual trigger.';
+          })()
         : dependencyReady ? 'Ready: the task it waits on is done.' : (plannedFit?.reason ?? null),
       anyActive,
       subs,

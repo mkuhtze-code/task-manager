@@ -117,13 +117,13 @@ import { projectOpenWaitsForDay } from '@/lib/surfaces/agreement';
 import {
   INITIALIZED_FOR_KEY,
   DEFAULT_WORK_DAYS,
-  isWaitingForTrigger,
   isPushedTaskWaiting,
   type Meeting,
   type SortMode,
   type Subtask,
   type Task,
 } from '@/lib/taskTypes';
+import { getTaskReadiness, normalizeDependencyCondition, taskReadinessMap } from '@/lib/taskReadiness';
 import type { Job } from '@/lib/jobTypes';
 import {
   fmtClock,
@@ -1979,6 +1979,11 @@ export function TodayPage() {
     }
 
     const newTaskId = engineOverrides?.idempotencyTaskId ?? makeLocalTaskId();
+    const dependencyCondition = normalizeDependencyCondition({
+      depends_on_task_id: engineOverrides?.dependsOnTaskId ?? null,
+      time_role: engineOverrides?.timeRole ?? null,
+      trigger_condition: engineOverrides?.triggerCondition ?? null,
+    });
     let data: Task;
     const newTask: Task = {
       id: newTaskId,
@@ -2003,9 +2008,9 @@ export function TodayPage() {
       info: engineOverrides?.info ?? '',
       job_id: jobId,
       original_input: originalInput,
-      time_role: engineOverrides?.timeRole ?? null,
-      trigger_condition: engineOverrides?.triggerCondition ?? null,
-      depends_on_task_id: engineOverrides?.dependsOnTaskId ?? null,
+      time_role: dependencyCondition.time_role ?? null,
+      trigger_condition: dependencyCondition.trigger_condition ?? null,
+      depends_on_task_id: dependencyCondition.depends_on_task_id ?? null,
     };
 
     if (!isOnline()) {
@@ -2037,9 +2042,9 @@ export function TodayPage() {
           job_id: jobId,
           original_input: originalInput,
           info: engineOverrides?.info ?? '',
-          time_role: engineOverrides?.timeRole ?? null,
-          trigger_condition: engineOverrides?.triggerCondition ?? null,
-          depends_on_task_id: engineOverrides?.dependsOnTaskId ?? null,
+          time_role: dependencyCondition.time_role ?? null,
+          trigger_condition: dependencyCondition.trigger_condition ?? null,
+          depends_on_task_id: dependencyCondition.depends_on_task_id ?? null,
         })
         .select()
         .single();
@@ -2996,6 +3001,8 @@ export function TodayPage() {
   const futureDueIds = new Set(visibleTasks.filter((task) =>
     !task.surface_date && !!task.due_date && task.due_date.slice(0, 10) > todayStr
   ).map((task) => task.id));
+  const readinessById = taskReadinessMap(tasks);
+  const readinessFor = (task: Task) => getTaskReadiness(task, { tasksById: readinessById });
   const todayAllocationDay = multiDayAllocation.days.find((day) => day.date === todayStr);
   const todayAssignedIds = new Set<string>([
     ...(todayAllocationDay?.taskIds ?? []),
@@ -3013,7 +3020,7 @@ export function TodayPage() {
     if (task && earliestEligibleDate(task) <= todayStr) todayAssignedIds.add(id);
   }
   for (const task of tasks) {
-    if (task.time_role === 'conditional' && earliestEligibleDate(task) <= todayStr) {
+    if (readinessFor(task).blocked && earliestEligibleDate(task) <= todayStr) {
       todayAssignedIds.add(task.id);
     }
   }
@@ -3088,15 +3095,15 @@ export function TodayPage() {
       .filter((item) => item.sourceType === 'task' && !!item.sourceId)
       .map((item) => item.sourceId as string),
   );
-  const schedulableVisibleTasks = dayVisibleTasks.filter((task) => task.time_role !== 'conditional' && !futureDueIds.has(task.id) && !waitBlockedTaskIds.has(task.id));
+  const schedulableVisibleTasks = dayVisibleTasks.filter((task) => readinessFor(task).ready && !futureDueIds.has(task.id) && !waitBlockedTaskIds.has(task.id));
   const futureDueVisibleTasks = dayVisibleTasks.filter((task) => futureDueIds.has(task.id)).sort((a, b) =>
     (a.due_date || '').localeCompare(b.due_date || '') || a.order_index - b.order_index
   );
   const conditionalVisibleTasks = dayVisibleTasks
-    .filter((task) => task.time_role === 'conditional')
+    .filter((task) => readinessFor(task).blocked)
     .sort((a, b) => a.order_index - b.order_index);
   const waitBlockedVisibleTasks = dayVisibleTasks
-    .filter((task) => task.status !== 'done' && task.time_role !== 'conditional' && waitBlockedTaskIds.has(task.id) && !futureDueIds.has(task.id))
+    .filter((task) => readinessFor(task).ready && waitBlockedTaskIds.has(task.id) && !futureDueIds.has(task.id))
     .sort((a, b) => a.order_index - b.order_index);
 
   const nextWorkCommitments = [
@@ -3179,7 +3186,7 @@ export function TodayPage() {
   const orderedIds = ordered.map((t) => t.id);
 
   const openOrderedForNext = ordered.filter(
-    (task) => task.status !== 'done' && !futureDueIds.has(task.id) && task.time_role !== 'conditional' && !waitBlockedTaskIds.has(task.id)
+    (task) => readinessFor(task).ready && !futureDueIds.has(task.id) && !waitBlockedTaskIds.has(task.id)
   );
   const nextWork = buildNextWorkProjection({
     tasks: openOrderedForNext,
@@ -3269,7 +3276,7 @@ export function TodayPage() {
     hasRoute,
   } = deriveTodayRoute({
     visibleTasks: schedulableVisibleTasks,
-    orderedTasks: ordered.filter((task) => task.time_role !== 'conditional' && !futureDueIds.has(task.id)),
+    orderedTasks: ordered.filter((task) => readinessFor(task).ready && !futureDueIds.has(task.id)),
     geoAware,
     driveFromBaseMins,
     gpsCoords,
@@ -3427,7 +3434,7 @@ export function TodayPage() {
   }
 
   const openVisible = dayVisibleTasks.filter((x) => x.status !== 'done' && !futureDueIds.has(x.id));
-  const timedOpen = openVisible.filter((x) => x.time_role !== 'conditional' && x.estimate_mins > 0).length;
+  const timedOpen = openVisible.filter((x) => readinessFor(x).ready && x.estimate_mins > 0).length;
   const jobIdsWithOpen = new Set(
     openVisible.map((x) => x.job_id).filter(Boolean) as string[]
   );
@@ -3521,7 +3528,7 @@ export function TodayPage() {
   // Day dial data comes from the same real lists and totals as Today. Nothing
   // here changes capacity, ordering or the fit planner.
   const countedDialTasks = ordered.filter(
-    (task) => task.status !== 'done' && !isWaitingForTrigger(task) && isTaskDemandForDay(task, todayStr)
+    (task) => readinessFor(task).ready && isTaskDemandForDay(task, todayStr)
   );
   const countedDialTaskIds = new Set(countedDialTasks.map((task) => task.id));
   const dialTaskTimes = new Map<string, { startMs: number | null; endMs: number | null }>();
@@ -3574,17 +3581,20 @@ export function TodayPage() {
     })
     .filter((task) => task.minutes > 0);
   const dialWaiting = dayVisibleTasks
-    .filter((task) => task.status !== 'done' && isWaitingForTrigger(task))
-    .map((task) => ({
-      id: task.id,
-      title: task.text.trim() || 'Unnamed task',
-      blockedBy: task.depends_on_task_id
-        ? tasks.find((candidate) => candidate.id === task.depends_on_task_id)?.text.trim() || null
-        : null,
-      trigger: task.trigger_condition?.trim() || null,
-    }));
+    .filter((task) => readinessFor(task).blocked)
+    .map((task) => {
+      const readiness = readinessFor(task);
+      return {
+        id: task.id,
+        title: task.text.trim() || 'Unnamed task',
+        blockedBy: readiness.blockingTaskTitle ?? (task.depends_on_task_id
+          ? tasks.find((candidate) => candidate.id === task.depends_on_task_id)?.text.trim() || null
+          : null),
+        trigger: task.trigger_condition?.trim() || null,
+      };
+    });
   const dialRoomCandidates: DayDialTaskItem[] = dayVisibleTasks
-    .filter((task) => task.status !== 'done' && !isWaitingForTrigger(task) && !waitBlockedTaskIds.has(task.id) && !countedDialTaskIds.has(task.id))
+    .filter((task) => readinessFor(task).ready && !waitBlockedTaskIds.has(task.id) && !countedDialTaskIds.has(task.id))
     .map((task) => {
       const minutes = effectiveRemainingForTask(task);
       const plan = liveDayPlan.byId[task.id];

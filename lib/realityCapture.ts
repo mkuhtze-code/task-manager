@@ -9,6 +9,7 @@
  */
 
 import type { Task } from '@/lib/taskTypes';
+import { getTaskReadiness } from '@/lib/taskReadiness';
 import type { HistoricalTask } from '@/lib/taskIntelligence';
 import { isScheduledForLater, localDateStr } from '@/lib/timeFormat';
 import {
@@ -157,7 +158,7 @@ export function tasksForRealityCheck(
   todayStr: string = localDateStr(new Date())
 ): Task[] {
   return tasks.filter(
-    (task) => task.status !== 'done' && task.time_role !== 'conditional' && !isScheduledForLater(task, todayStr)
+    (task) => getTaskReadiness(task).ready && !isScheduledForLater(task, todayStr)
   );
 }
 

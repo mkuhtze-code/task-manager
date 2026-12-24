@@ -191,6 +191,36 @@ describe('read-only day API travel projection', () => {
     });
   });
 
+  it('treats a legacy dependency without a conditional flag as blocked on read and names the blocker', async () => {
+    mocks.from.mockImplementation((table: string) => {
+      if (table === 'tasks') return query([
+        { id: 'blocker-1', text: 'Get roof quote approved', status: 'pending', estimate_mins: 10, logged_mins: 0, surface_date: '2026-12-02', due_date: null, intended_time: null, time_role: 'act', job_id: null, location_text: null, order_index: 0 },
+        { id: 'dependent-1', text: 'Order roofing iron', status: 'pending', estimate_mins: 10, logged_mins: 0, surface_date: '2026-12-02', due_date: null, intended_time: null, time_role: 'act', trigger_condition: null, depends_on_task_id: 'blocker-1', job_id: null, location_text: null, order_index: 1 },
+      ]);
+      if (table === 'user_settings') return query({ timezone: 'UTC', work_start: '08:00', work_end: '16:00', work_days: [3] });
+      return query([]);
+    });
+    const response = await GET(new NextRequest('https://dokkit.space/app/api/claude/v1/day?date=2026-12-02&timeZone=UTC'));
+    const body = await response.json();
+    const dependent = body.openWork.find((task: { id: string }) => task.id === 'dependent-1');
+    const blocker = body.openWork.find((task: { id: string }) => task.id === 'blocker-1');
+    expect(dependent).toMatchObject({
+      blocked: true,
+      ready: false,
+      blockedBy: ['Get roof quote approved'],
+      blockingTaskTitle: 'Get roof quote approved',
+      placementState: 'waiting',
+    });
+    expect(blocker).toMatchObject({ blocked: false, ready: true, blockedBy: [] });
+    expect(body.constraints.find((task: { id: string }) => task.id === 'dependent-1')).toMatchObject({
+      blocked: true,
+      ready: false,
+      blockedBy: ['Get roof quote approved'],
+    });
+    expect(body.whatNext.taskId).toBe('blocker-1');
+    expect(body.capacity.recordedEstimateDemandMins).toBe(10);
+  });
+
   it('uses the active Trip-local date when workspace and destination dates differ', async () => {
     vi.setSystemTime(new Date('2026-12-02T11:30:00.000Z'));
     mocks.from.mockImplementation((table: string) => {

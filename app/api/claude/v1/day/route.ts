@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateClaudeRequest } from '@/lib/claudeAuth';
+import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { getTaskReadiness, taskReadinessMap } from '@/lib/taskReadiness';
 import { deriveTodayCapacity, isTaskDemandForDay } from '@/lib/today/dayCapacity';
 import { buildWhatNext } from '@/lib/intelligence/dayIntelligence';
 import { loadWaitingOn } from '@/lib/intelligence/waitingOnServer';
@@ -123,7 +125,40 @@ export async function GET(request: NextRequest) {
   const localNow = workspace.localNow;
   const today = workspace.today;
   const day = workspace.day;
-  const plannerSourceTasks = workspace.records.tasks;
+  const basePlannerTasks = workspace.records.tasks;
+  // A linked blocker may be done, or may sit outside the open task query.
+  // Read its status explicitly so the shared readiness rule can settle it.
+  const blockerIds = Array.from(new Set(
+    basePlannerTasks
+      .map((task) => (typeof task.depends_on_task_id === 'string' ? task.depends_on_task_id.trim() : ''))
+      .filter((id) => Boolean(id)),
+  ));
+  const readinessLookup = taskReadinessMap(basePlannerTasks);
+  if (blockerIds.length > 0) {
+    try {
+      const { data: blockerRows, error: blockerError } = await supabaseAdmin
+        .from('tasks')
+        .select('id,text,status')
+        .eq('user_id', auth.userId)
+        .in('id', blockerIds);
+      if (!blockerError) {
+        for (const blocker of (blockerRows ?? []) as Array<{ id: string; text?: string | null; status?: string | null }>) {
+          readinessLookup.set(blocker.id, blocker);
+        }
+      }
+    } catch (error) {
+      console.warn('[claude-day] blocker read failed', error instanceof Error ? error.message : error);
+    }
+  }
+  const plannerSourceTasks = basePlannerTasks.map((task) => {
+    const readiness = getTaskReadiness(task, { tasksById: readinessLookup });
+    return readiness.dependsOnTaskId
+      ? { ...task, depends_on_task_id: readiness.dependsOnTaskId, depends_on_ready: readiness.dependencyMet === true }
+      : task;
+  });
+  const taskReadinessById = new Map(
+    plannerSourceTasks.map((task) => [task.id, getTaskReadiness(task, { tasksById: readinessLookup })]),
+  );
   const tasks = plannerSourceTasks.filter((task) => !task.surface_date || task.surface_date.slice(0, 10) <= day);
   const meetings: any[] = workspace.records.meetings.filter((meeting) => meeting.source !== 'outlook' && !['cancelled', 'completed', 'no_show'].includes(meeting.status ?? 'scheduled'));
   const events: any[] = workspace.records.calendarEvents.filter((event) => event.status !== 'cancelled');
@@ -245,8 +280,7 @@ export async function GET(request: NextRequest) {
       });
     }
     const dayTasks = derived.visibleTasks.filter((task) =>
-      task.status !== 'done' &&
-      task.time_role !== 'conditional' &&
+      getTaskReadiness(task, { tasksById: readinessLookup }).ready &&
       isTaskDemandForDay(task, day)
     );
     const recordedEstimateDemandMins = dayTasks
@@ -296,6 +330,8 @@ export async function GET(request: NextRequest) {
       original_input: task.original_input ?? null,
       time_role: task.time_role ?? null,
       trigger_condition: task.trigger_condition ?? null,
+      depends_on_task_id: task.depends_on_task_id ?? null,
+      depends_on_ready: task.depends_on_ready,
     })) as Task[];
     const plannerCommitments = [
       ...localMeetings.filter((meeting) => meeting.start_time).map((meeting) => ({
@@ -344,6 +380,7 @@ export async function GET(request: NextRequest) {
       const isWorkDay = settings.work_days.includes(futureDayStart.getDay()) && planningEndMins > planningStartMins;
       const fixedTaskCommitments = plannerTasks
         .filter((task) => {
+          if (!getTaskReadiness(task, { tasksById: readinessLookup }).ready) return false;
           if (!task.intended_time || !/^\d{1,2}:\d{2}$/.test(task.intended_time) || task.estimate_mins <= 0 || task.time_role === 'deadline') return false;
           const surfaceDate = task.surface_date?.slice(0, 10);
           const dueDate = task.due_date?.slice(0, 10);
@@ -469,14 +506,14 @@ export async function GET(request: NextRequest) {
       start: segment.range[0],
       end: segment.range[1],
     }));
-  const taskById = new Map(plannerSourceTasks.map((task) => [task.id, task]));
   const openWork = tasks.filter((task) => task.status !== 'done').map((task) => {
     const surfaceDate = task.surface_date?.slice(0, 10) ?? null;
-    const dependsOnTaskId = typeof task.depends_on_task_id === 'string' ? task.depends_on_task_id : null;
-    const blockingTask = dependsOnTaskId ? taskById.get(dependsOnTaskId) ?? null : null;
-    const blockerDone = blockingTask ? ['done', 'completed', 'closed'].includes(String(blockingTask.status)) : false;
-    const blocked = Boolean(dependsOnTaskId && !blockerDone);
-    const blockingTaskTitle = blockingTask?.text ?? null;
+    const readiness = taskReadinessById.get(task.id) ?? getTaskReadiness(task, { tasksById: readinessLookup });
+    const dependsOnTaskId = readiness.dependsOnTaskId;
+    const blockingTaskTitle = readiness.blockingTaskTitle;
+    const blocked = readiness.blocked;
+    const ready = readiness.ready;
+    const blockedBy = readiness.blockedBy;
     const isCarriedForward = surfaceDate !== null && surfaceDate < day;
     // A clock time belongs to the day on which the task was surfaced.
     const deadlineTime = task.time_role === 'deadline' ? task.intended_time ?? null : null;
@@ -496,7 +533,7 @@ export async function GET(request: NextRequest) {
       : null;
     const minute = explicitMinute ?? inferredMinute;
     const period = minute == null ? null : periods.find((item) => minute >= item.start && minute < item.end)?.id ?? null;
-    const placementState = task.time_role === 'conditional'
+    const placementState = readiness.blocked
       ? 'waiting'
       : !isCarriedForward && task.time_role === 'event' && !intendedTime && Number(task.estimate_mins || 0) >= 240
         ? 'day_anchor'
@@ -523,6 +560,8 @@ export async function GET(request: NextRequest) {
       dependsOnTaskId,
       blockingTaskTitle,
       blocked,
+      ready,
+      blockedBy,
       surfaceDate,
       isCarriedForward,
       isOverdue: Boolean(task.due_date && task.due_date.slice(0, 10) < day),
@@ -538,7 +577,7 @@ export async function GET(request: NextRequest) {
   });
 
   const constraints = openWork
-    .filter((task) => task.timeRole === 'conditional' || (typeof task.triggerCondition === 'string' && task.triggerCondition.trim().length > 0))
+    .filter((task) => task.blocked || task.timeRole === 'conditional' || (typeof task.triggerCondition === 'string' && task.triggerCondition.trim().length > 0))
     .map((task) => ({
       id: task.id,
       title: task.title,
@@ -550,6 +589,8 @@ export async function GET(request: NextRequest) {
       dependsOnTaskId: task.dependsOnTaskId,
       blockingTaskTitle: task.blockingTaskTitle,
       blocked: task.blocked,
+      ready: task.ready,
+      blockedBy: task.blockedBy,
     }));
 
   const jobsSummary = jobs.map((job) => {

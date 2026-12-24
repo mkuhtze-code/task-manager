@@ -22,6 +22,7 @@ import {
 import type { HistoricalTask } from '@/lib/taskIntelligence';
 import type { RuntimeObservations } from '@/lib/thinking/runtimeObservations';
 import { isWaitingForTrigger, type Task } from '@/lib/taskTypes';
+import { getTaskReadiness } from '@/lib/taskReadiness';
 import { areSamePlace } from '@/lib/thinking/relationships/spatial';
 
 export type LiveDayStatus =
@@ -657,6 +658,7 @@ export function buildLiveDayPlan(params: {
   for (const id of order) {
     const task = taskById.get(id);
     if (task && isWaitingForTrigger(task)) {
+      const readiness = getTaskReadiness(task, { tasksById: taskById });
       const plan: LiveTaskPlan = {
         id,
         fit: 'unknown',
@@ -668,7 +670,9 @@ export function buildLiveDayPlan(params: {
         cumulativeEndMins: cumulative,
         reason: task.trigger_condition
           ? `Waiting for: ${task.trigger_condition}`
-          : 'Waiting for its contextual trigger before it can be placed.',
+          : readiness.blockingTaskTitle
+            ? `Waiting for: ${readiness.blockingTaskTitle}`
+            : 'Waiting for its context before it can be placed.',
         behaviourReason: null,
         geometryReason: null,
         protected: true,

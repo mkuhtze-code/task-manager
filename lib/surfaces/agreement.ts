@@ -1,6 +1,9 @@
-import { isPushedTaskWaiting, isWaitingForTrigger } from '@/lib/taskTypes';
+import { isPushedTaskWaiting } from '@/lib/taskTypes';
 import type { Task } from '@/lib/taskTypes';
 import type { WaitingOnResult } from '@/lib/intelligence/waitingOn';
+import { getTaskReadiness, isDoneTaskStatus } from '@/lib/taskReadiness';
+
+export { isDoneTaskStatus } from '@/lib/taskReadiness';
 
 /**
  * Shared cross-surface rules. The same record must give the same state on
@@ -9,22 +12,16 @@ import type { WaitingOnResult } from '@/lib/intelligence/waitingOn';
 
 export type TaskSurfaceState = 'done' | 'waiting' | 'open';
 
-const DONE_TASK_STATUSES = new Set(['done', 'completed', 'closed']);
-
-export function isDoneTaskStatus(status: string | null | undefined): boolean {
-  return Boolean(status && DONE_TASK_STATUSES.has(String(status).toLowerCase()));
-}
-
 /**
  * One record, one state. A record marked done is done; a wait or a missing
  * dependency never turns a done record into waiting.
  */
 export function taskSurfaceState(
-  task: Pick<Task, 'status' | 'time_role' | 'depends_on_ready' | 'team_offer_id' | 'team_offer_acknowledged_at'> | null | undefined,
+  task: Pick<Task, 'status' | 'time_role' | 'depends_on_task_id' | 'depends_on_ready' | 'team_offer_id' | 'team_offer_acknowledged_at'> | null | undefined,
 ): TaskSurfaceState {
   if (!task) return 'open';
   if (isDoneTaskStatus(task.status)) return 'done';
-  if (isWaitingForTrigger(task) || isPushedTaskWaiting(task)) return 'waiting';
+  if (!getTaskReadiness(task).ready || isPushedTaskWaiting(task)) return 'waiting';
   return 'open';
 }
 

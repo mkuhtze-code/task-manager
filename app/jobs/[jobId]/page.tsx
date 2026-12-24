@@ -10,6 +10,7 @@ import { useDesktopWorkspaceKeys } from '@/hooks/useDesktopWorkspaceKeys';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
+import { normalizeDependencyCondition } from '@/lib/taskReadiness';
 import { loadJobWorkspace } from '@/lib/jobs/loadJobWorkspace';
 import type { Meeting } from '@/lib/meetingTypes';
 import { fmtMeetingWindow } from '@/lib/meetingUtils';
@@ -736,6 +737,11 @@ export default function JobDetailPage() {
         ? confirmedLocation.lng
         : (captureLocationCoords?.lng ?? job?.lng ?? null);
     const id = overrides?.idempotencyTaskId;
+    const dependencyFields = normalizeDependencyCondition({
+      depends_on_task_id: overrides?.dependsOnTaskId ?? null,
+      time_role: overrides?.timeRole ?? null,
+      trigger_condition: overrides?.triggerCondition ?? null,
+    });
 
     const { data: created, error: err } = await supabase
       .from('tasks')
@@ -747,16 +753,16 @@ export default function JobDetailPage() {
         source: 'planned',
         order_index: maxOrder + 1,
         job_id: dockJobId,
-        surface_date: overrides?.timeRole === 'conditional' ? null : surfaceDate,
-        due_date: overrides?.timeRole === 'conditional' ? null : (overrides?.dueDate ?? null),
-        intended_time: overrides?.timeRole === 'conditional' ? null : intended,
+        surface_date: dependencyFields.time_role === 'conditional' ? null : surfaceDate,
+        due_date: dependencyFields.time_role === 'conditional' ? null : (overrides?.dueDate ?? null),
+        intended_time: dependencyFields.time_role === 'conditional' ? null : intended,
         location_text: locationText,
         lat,
         lng,
         original_input: originalInput,
-        time_role: overrides?.timeRole ?? null,
-        trigger_condition: overrides?.triggerCondition ?? null,
-        depends_on_task_id: overrides?.dependsOnTaskId ?? null,
+        time_role: dependencyFields.time_role ?? null,
+        trigger_condition: dependencyFields.trigger_condition ?? null,
+        depends_on_task_id: dependencyFields.depends_on_task_id ?? null,
       })
       .select()
       .single();

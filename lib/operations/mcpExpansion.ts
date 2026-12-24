@@ -5,6 +5,7 @@ import { suggestReschedule, type BusyInterval } from '@/lib/intelligence/dayInte
 import { offerTask } from '@/lib/teams/taskOffers';
 import { createSupabaseTaskOfferStore } from '@/lib/teams/taskOfferStore';
 import { sendTaskOfferEmail } from '@/lib/teams/taskOfferEmail';
+import { dependencyWritePatch, getTaskReadiness, taskReadinessFields, taskReadinessMap } from '@/lib/taskReadiness';
 
 type DbClient = typeof supabaseAdmin;
 
@@ -120,6 +121,30 @@ async function readOwnedTask(db: DbClient, userId: string, taskId: string) {
   return data;
 }
 
+/** Add the shared readiness answer and blocker names to task rows read by MCP. */
+async function annotateTasksWithReadiness<T extends Record<string, any>>(
+  db: DbClient,
+  userId: string,
+  rows: T[],
+) {
+  const byId = taskReadinessMap(rows as any[]);
+  const missingIds = Array.from(new Set(
+    rows
+      .map((row) => (typeof row.depends_on_task_id === 'string' ? row.depends_on_task_id.trim() : ''))
+      .filter((id) => Boolean(id) && !byId.has(id)),
+  ));
+  if (missingIds.length > 0) {
+    const { data: blockers, error } = await db.from('tasks')
+      .select('id,text,status').eq('user_id', userId).in('id', missingIds);
+    if (error) throw error;
+    for (const blocker of (blockers ?? []) as any[]) byId.set(blocker.id, blocker);
+  }
+  return rows.map((row) => ({
+    ...row,
+    ...taskReadinessFields(getTaskReadiness(row, { tasksById: byId })),
+  }));
+}
+
 export async function listJobs(userId: string, input: { limit?: number; status?: 'open' | 'closed' | 'all' } = {}, db: DbClient = supabaseAdmin) {
   const limit = input.limit ?? 50;
   const status = input.status ?? 'open';
@@ -138,14 +163,14 @@ export async function readJob(userId: string, input: { jobId: string }, db: DbCl
   if (error) throw error;
   if (!job) reject('Job not found in this workspace.');
   const [{ data: tasks, error: taskError }, { data: meetings, error: meetingError }] = await Promise.all([
-    db.from('tasks').select('id,text,status,surface_date,due_date,intended_time,time_role,estimate_mins,completed_at,updated_at')
+    db.from('tasks').select('id,text,status,surface_date,due_date,intended_time,time_role,trigger_condition,depends_on_task_id,estimate_mins,completed_at,updated_at')
       .eq('user_id', userId).eq('job_id', input.jobId).order('updated_at', { ascending: false }).limit(200),
     db.from('meetings').select('id,text,kind,status,start_time,planned_date,duration_mins,updated_at')
       .eq('user_id', userId).eq('job_id', input.jobId).order('updated_at', { ascending: false }).limit(200),
   ]);
   if (taskError) throw taskError;
   if (meetingError) throw meetingError;
-  const taskRows = tasks ?? [];
+  const taskRows = await annotateTasksWithReadiness(db, userId, (tasks ?? []) as any[]);
   const meetingRows = meetings ?? [];
   return {
     job: { ...job, status: job.status ?? 'open' },
@@ -196,13 +221,21 @@ export async function readTask(userId: string, input: { taskId: string }, db: Db
     .eq('user_id', userId).eq('task_id', input.taskId).order('order_index', { ascending: true });
   if (error) throw error;
   let blockingTask: { id: string; title: string; status: string } | null = null;
-  const dependsOnTaskId = typeof task.depends_on_task_id === 'string' ? task.depends_on_task_id : null;
+  const dependsOnTaskId = typeof task.depends_on_task_id === 'string' ? task.depends_on_task_id.trim() || null : null;
   if (dependsOnTaskId) {
     const { data: blocker, error: blockerError } = await db.from('tasks')
       .select('id,text,status').eq('id', dependsOnTaskId).eq('user_id', userId).maybeSingle();
     if (blockerError) throw blockerError;
     if (blocker) blockingTask = { id: blocker.id, title: blocker.text, status: blocker.status };
   }
+  const readiness = getTaskReadiness(
+    { ...task, depends_on_task_id: dependsOnTaskId },
+    {
+      tasksById: blockingTask
+        ? new Map([[blockingTask.id, { id: blockingTask.id, text: blockingTask.title, status: blockingTask.status }]])
+        : undefined,
+    },
+  );
   let job: unknown = null;
   if (task.job_id) {
     const { data: jobRow, error: jobError } = await db.from('jobs').select('id,name,status,client,location_text,scheduled_date').eq('id', task.job_id).eq('user_id', userId).maybeSingle();
@@ -216,10 +249,10 @@ export async function readTask(userId: string, input: { taskId: string }, db: Db
       priority: typeof task.priority === 'number' ? task.priority : 0,
       subtasks: subtasks ?? [],
       job,
+      ...taskReadinessFields(readiness),
       dependsOnTaskId,
       blockingTask,
-      blockingTaskTitle: blockingTask?.title ?? null,
-      blocked: Boolean(dependsOnTaskId && blockingTask && !['done', 'completed', 'closed'].includes(String(blockingTask.status))),
+      blockingTaskTitle: readiness.blockingTaskTitle ?? blockingTask?.title ?? null,
     },
   };
 }
@@ -384,12 +417,12 @@ export async function searchTasks(
   if (!Number.isInteger(limit) || limit < 1 || limit > 50) reject('limit must be an integer from 1 to 50.');
   const zoneInfo = await workspaceTimeZone(userId, input.timeZone, db);
   let dbQuery = db.from('tasks')
-    .select('id,text,info,status,surface_date,due_date,intended_time,time_role,estimate_mins,priority,job_id,completed_at,created_at,updated_at')
+    .select('id,text,info,status,surface_date,due_date,intended_time,time_role,trigger_condition,depends_on_task_id,estimate_mins,priority,job_id,completed_at,created_at,updated_at')
     .eq('user_id', userId);
   if (input.jobId) dbQuery = dbQuery.eq('job_id', input.jobId);
   const { data, error } = await dbQuery.order('updated_at', { ascending: false }).limit(500);
   if (error) throw error;
-  const tasks = (data ?? []).filter((task: any) => {
+  const tasks = await annotateTasksWithReadiness(db, userId, (data ?? []).filter((task: any) => {
     if (status === 'open' && task.status === 'done') return false;
     if (status === 'done' && task.status !== 'done') return false;
     const haystack = `${task.text ?? ''}\n${task.info ?? ''}`.toLowerCase();
@@ -405,7 +438,7 @@ export async function searchTasks(
     info: typeof task.info === 'string' && task.info !== '__list__' ? task.info : '',
     notes: typeof task.info === 'string' && task.info !== '__list__' ? task.info : '',
     priority: typeof task.priority === 'number' ? task.priority : 0,
-  }));
+  })));
   return { query: input.query, status, timeZone: zoneInfo.timeZone, timeZoneSource: zoneInfo.source, tasks, count: tasks.length };
 }
 
@@ -473,9 +506,9 @@ export async function readWeek(
   let jobs: any[] = [];
   let trips: any[] = [];
   if (canTasks) {
-    const result = await db.from('tasks').select('id,text,status,surface_date,due_date,intended_time,time_role,estimate_mins,priority,job_id,completed_at,updated_at').eq('user_id', userId).order('updated_at', { ascending: false }).limit(500);
+    const result = await db.from('tasks').select('id,text,status,surface_date,due_date,intended_time,time_role,trigger_condition,depends_on_task_id,estimate_mins,priority,job_id,completed_at,updated_at').eq('user_id', userId).order('updated_at', { ascending: false }).limit(500);
     if (result.error) throw result.error;
-    tasks = result.data ?? [];
+    tasks = await annotateTasksWithReadiness(db, userId, (result.data ?? []) as any[]);
   }
   if (canMeetings) {
     const result = await db.from('meetings').select('id,text,kind,status,duration_mins,start_time,planned_date,job_id,location_text,updated_at').eq('user_id', userId).order('updated_at', { ascending: false }).limit(500);
@@ -599,9 +632,12 @@ export async function setTaskDependency(
   }
   const now = new Date().toISOString();
   const patch: Record<string, unknown> = {
-    depends_on_task_id: input.dependsOnTaskId,
+    ...dependencyWritePatch({
+      dependsOnTaskId: input.dependsOnTaskId,
+      triggerCondition: input.triggerCondition,
+      previous: task,
+    }),
     updated_at: now,
-    ...(input.triggerCondition !== undefined ? { trigger_condition: input.triggerCondition } : {}),
   };
   const { data: saved, error } = await db.from('tasks')
     .update(patch)
@@ -609,7 +645,8 @@ export async function setTaskDependency(
     .select('*').maybeSingle();
   if (error) throw error;
   if (!saved) reject('This Task changed since it was read. Refresh it before changing its dependency.');
-  return { task: saved, previousTask: task, verified: true };
+  const [annotated] = await annotateTasksWithReadiness(db, userId, [saved as Record<string, any>]);
+  return { task: annotated, previousTask: task, verified: true };
 }
 
 export async function recordConstraint(
@@ -1027,7 +1064,7 @@ export async function suggestTaskReschedule(
   // a reschedule never clashes with itself, and skip conditional constraints.
   for (const item of workspace.records.tasks as any[]) {
     if (item.id === input.taskId || item.status === 'done') continue;
-    if (item.time_role === 'conditional' || item.time_role === 'deadline') continue;
+    if (!getTaskReadiness(item).ready || item.time_role === 'deadline') continue;
     if (!item.intended_time || !item.surface_date) continue;
     const day = String(item.surface_date).slice(0, 10);
     const clock = String(item.intended_time).slice(0, 5);

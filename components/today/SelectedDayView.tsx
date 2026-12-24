@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import { localDateStr } from '@/lib/timeFormat';
 import type { Task, Meeting } from '@/lib/taskTypes';
+import { getTaskReadiness } from '@/lib/taskReadiness';
 import type { HistoricalTask } from '@/lib/taskIntelligence';
 import { durationSourceFrom, trainableActualMins } from '@/lib/thinking/durationQuality';
 import type { TravelPresenceStop } from '@/lib/travelPresence';
@@ -303,7 +304,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
           const assignment = allocation.assignments[task.id];
           const eligibleDate = task.surface_date?.slice(0, 10) ||
             (task.due_date && task.due_date >= todayDate ? task.due_date.slice(0, 10) : todayDate);
-          if (assignment?.date === date || ((allocation.unallocatedIds.includes(task.id) || task.time_role === 'conditional') && eligibleDate === date)) {
+          if (assignment?.date === date || ((allocation.unallocatedIds.includes(task.id) || !getTaskReadiness(task).ready) && eligibleDate === date)) {
             selectedTaskIds.add(task.id);
           }
         }

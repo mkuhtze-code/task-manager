@@ -7,6 +7,7 @@
  */
 
 import type { Task } from '@/lib/taskTypes';
+import { getTaskReadiness } from '@/lib/taskReadiness';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fmtClock, fmtMins, localDateStr } from '@/lib/timeFormat';
 
@@ -336,9 +337,7 @@ export function buildNextWorkProjection(input: RankNextWorkInput): NextWorkProje
   const commitments = input.commitments ?? [];
   const rules = input.rules ?? [];
   const gaps = buildGaps(now, input.workEndMins, input.remainingWindowMins, commitments);
-  const open = input.tasks.filter(
-    (task) => task.status !== 'done' && task.time_role !== 'conditional'
-  );
+  const open = input.tasks.filter((task) => getTaskReadiness(task).ready);
 
   const factsById = new Map<string, TaskFacts>();
   open.forEach((task, index) => {
