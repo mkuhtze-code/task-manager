@@ -8,8 +8,12 @@
  */
 
 import type { Task } from '@/lib/taskTypes';
-import { getTaskReadiness } from '@/lib/taskReadiness';
-import { buildNextWorkProjection, type NextTaskRulePreference } from '@/lib/nextTaskRules';
+import { getTaskReadiness, isDoneTaskStatus, taskReadinessMap } from '@/lib/taskReadiness';
+import {
+  buildNextWorkProjection,
+  isFixedTaskOutsideWorkWindow,
+  type NextTaskRulePreference,
+} from '@/lib/nextTaskRules';
 import { findNzDateTimes, nzDateTimeHelpers } from '@/lib/capture/nzDateTime';
 import { localDateStr } from '@/lib/timeFormat';
 
@@ -36,6 +40,13 @@ export type WhatNextTask = Pick<Task, 'id' | 'text' | 'status' | 'surface_date' 
   job_id?: string | null;
 };
 
+export type NextTaskSkip = {
+  taskId: string;
+  title: string;
+  /** One short plain reason this task is not next. */
+  reason: string;
+};
+
 export type WhatNextSuggestion = {
   hasSuggestion: boolean;
   taskId: string | null;
@@ -50,6 +61,8 @@ export type WhatNextSuggestion = {
   confident: boolean;
   /** True when the suggestion is shown but the fit is unknown. */
   uncertain: boolean;
+  /** Short reason for each open task that was skipped. */
+  skipReasons: NextTaskSkip[];
 };
 
 export type BuildWhatNextInput = {
@@ -65,6 +78,8 @@ export type BuildWhatNextInput = {
   travelBlockedMins?: number | null;
   /** Tasks blocked by an open waiting-on record (for example an outstanding quote input). */
   blockedTaskIds?: string[];
+  /** Optional short reason per blocked task id, such as "Waiting on James". */
+  blockedReasons?: Record<string, string>;
 };
 
 const DEFAULT_WORK_START = 8 * 60;
@@ -201,6 +216,16 @@ export function buildWhatNext(input: BuildWhatNextInput): WhatNextSuggestion {
   const workEnd = input.workEndMins ?? DEFAULT_WORK_END;
   const workDays = input.workDays ?? [1, 2, 3, 4, 5];
   const nowMins = localMinutes(now);
+  const skipById = new Map<string, NextTaskSkip>();
+  const setSkip = (task: WhatNextTask, reason: string) => {
+    if (skipById.has(task.id)) return;
+    skipById.set(task.id, {
+      taskId: task.id,
+      title: task.text?.trim() || 'Task',
+      reason,
+    });
+  };
+  const skipReasons = () => Array.from(skipById.values());
   const empty = (message: string, whyLine = ''): WhatNextSuggestion => ({
     hasSuggestion: false,
     taskId: null,
@@ -212,11 +237,53 @@ export function buildWhatNext(input: BuildWhatNextInput): WhatNextSuggestion {
     jobName: null,
     confident: true,
     uncertain: false,
+    skipReasons: skipReasons(),
   });
 
-  const blockedIds = new Set(input.blockedTaskIds ?? []);
+  const readinessById = taskReadinessMap(input.tasks);
+  const waitBlockedReasons = input.blockedReasons ?? {};
+  const blockedIds = new Set([
+    ...(input.blockedTaskIds ?? []),
+    ...Object.keys(waitBlockedReasons),
+  ]);
+
+  // Record one short reason for every open task that is not next work.
+  for (const task of input.tasks) {
+    if (isDoneTaskStatus(task.status)) continue;
+    const readiness = getTaskReadiness(task, { tasksById: readinessById });
+    if (!readiness.ready) {
+      const waitedOn = readiness.blockedBy.filter(Boolean).join(', ');
+      setSkip(task, waitedOn ? `Waiting for ${waitedOn}` : 'Waiting');
+      continue;
+    }
+    if (blockedIds.has(task.id)) {
+      setSkip(task, waitBlockedReasons[task.id] || 'Waiting on someone or something');
+      continue;
+    }
+    if (isFixedTaskOutsideWorkWindow(task, now, workStart, workEnd)) {
+      setSkip(task, 'Outside working hours');
+      continue;
+    }
+    const surface = task.surface_date ? task.surface_date.slice(0, 10) : null;
+    const due = task.due_date ? task.due_date.slice(0, 10) : null;
+    if (surface && surface > today) {
+      setSkip(task, 'Scheduled for later');
+      continue;
+    }
+    if (!surface && due && due > today) {
+      setSkip(task, 'Due later');
+      continue;
+    }
+    if (task.time_role === 'deadline' && due && due < today && task.status !== 'active') {
+      setSkip(task, 'Deadline has passed');
+      continue;
+    }
+  }
+
   const open = input.tasks.filter((task) =>
-    getTaskReadiness(task).ready && !blockedIds.has(task.id)
+    getTaskReadiness(task, { tasksById: readinessById }).ready &&
+    !blockedIds.has(task.id) &&
+    !isFixedTaskOutsideWorkWindow(task, now, workStart, workEnd)
   );
   const active = open.find((task) => task.status === 'active');
   if (open.length === 0) return empty('Nothing open right now.');
@@ -234,6 +301,9 @@ export function buildWhatNext(input: BuildWhatNextInput): WhatNextSuggestion {
   const onWorkDay = workDays.includes(now.getDay());
   const outsideHours = nowMins >= workEnd || nowMins < workStart - 60 || !onWorkDay;
   if (outsideHours && !active) {
+    for (const task of todayCandidates) {
+      setSkip(task, onWorkDay ? 'Outside working hours' : 'Not a work day');
+    }
     // Open work still exists today. Never say "nothing else planned" while a
     // task for today is still open elsewhere on the day read.
     if (!onWorkDay) return empty('Today is not a work day.');
@@ -252,13 +322,30 @@ export function buildWhatNext(input: BuildWhatNextInput): WhatNextSuggestion {
     now,
     workStartMins: workStart,
     workEndMins: workEnd,
+    blockedTaskIds: Array.from(blockedIds),
   });
 
   const nextId = projection.nextTaskId;
-  if (!nextId) return empty('Nothing is due today.');
+  if (!nextId) {
+    for (const task of todayCandidates) setSkip(task, 'No free window today');
+    return empty('Nothing is due today.');
+  }
   const nextTask = todayCandidates.find((task) => task.id === nextId);
   const evidence = projection.evidenceById[nextId];
   if (!nextTask || !evidence) return empty('Nothing is due today.');
+  const nextTitle = nextTask.text?.trim() || 'Task';
+  for (const task of todayCandidates) {
+    if (task.id === nextId) continue;
+    const candidateEvidence = projection.evidenceById[task.id];
+    setSkip(
+      task,
+      !candidateEvidence
+        ? 'Not in today’s order'
+        : candidateEvidence.tier === 'later'
+          ? 'No free window today'
+          : `After "${nextTitle}"`
+    );
+  }
 
   const dueDate = nextTask.due_date ? nextTask.due_date.slice(0, 10) : null;
   const surfaceDate = nextTask.surface_date ? nextTask.surface_date.slice(0, 10) : null;
@@ -278,7 +365,7 @@ export function buildWhatNext(input: BuildWhatNextInput): WhatNextSuggestion {
     return empty('No free time left today.');
   }
 
-  const title = nextTask.text?.trim() || 'Task';
+  const title = nextTitle;
   const remainingFreeMins = (() => {
     const endMs = dateAtMinutes(today, workEnd, now).getTime();
     if (endMs <= now.getTime()) return 0;
@@ -317,6 +404,7 @@ export function buildWhatNext(input: BuildWhatNextInput): WhatNextSuggestion {
       jobName,
       confident: false,
       uncertain: true,
+      skipReasons: skipReasons(),
     };
   }
   if (uncertain) {
@@ -336,6 +424,7 @@ export function buildWhatNext(input: BuildWhatNextInput): WhatNextSuggestion {
       jobName,
       confident: false,
       uncertain: true,
+      skipReasons: skipReasons(),
     };
   }
 
@@ -350,6 +439,7 @@ export function buildWhatNext(input: BuildWhatNextInput): WhatNextSuggestion {
     jobName,
     confident: true,
     uncertain: false,
+    skipReasons: skipReasons(),
   };
 }
 

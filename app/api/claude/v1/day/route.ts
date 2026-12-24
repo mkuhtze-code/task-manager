@@ -4,6 +4,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { getTaskReadiness, taskReadinessMap } from '@/lib/taskReadiness';
 import { deriveTodayCapacity, isTaskDemandForDay } from '@/lib/today/dayCapacity';
 import { buildWhatNext } from '@/lib/intelligence/dayIntelligence';
+import { fetchNextTaskRules, type NextTaskRule } from '@/lib/nextTaskRules';
 import { loadWaitingOn } from '@/lib/intelligence/waitingOnServer';
 import { projectOpenWaitsForDay } from '@/lib/surfaces/agreement';
 import { DAY_SEGMENTS, inferredDayPartMinute, taskMinute } from '@/lib/today/dayObject';
@@ -704,8 +705,35 @@ export async function GET(request: NextRequest) {
     ...(operationalDayInput ?? {}),
   });
 
+  // The same live waits the Waiting screen and dokkit_waiting_on use. A wait
+  // closed by real evidence is already out of this list before Today reads it.
+  let waitingOn = null;
+  try {
+    waitingOn = projectOpenWaitsForDay(
+      await loadWaitingOn(auth.userId, { today: day, timeZone, workspaceContext: workspace }),
+      workspace.records.tasks as Array<{ id: string; status: string }>,
+    );
+  } catch (error) {
+    console.error('[claude-day] waiting read failed', error instanceof Error ? error.message : error);
+  }
+  const waitBlockedReasons: Record<string, string> = {};
+  for (const item of waitingOn?.items ?? []) {
+    if (item.sourceType !== 'task' || !item.sourceId) continue;
+    const who = item.waitingOn?.trim();
+    waitBlockedReasons[item.sourceId] = who ? `Waiting on ${who}` : 'Waiting on someone or something';
+  }
+
+  // The owner's saved work-order rules are read even when Today is closed, so
+  // the day read and MCP pick the same next task as the app.
+  let nextTaskRules: NextTaskRule[] = [];
+  try {
+    nextTaskRules = await fetchNextTaskRules(supabaseAdmin, auth.userId);
+  } catch (error) {
+    console.warn('[claude-day] order rule read failed', error instanceof Error ? error.message : error);
+  }
+
   // Shared what-next line. MCP reads inherit it, so the agent and the screen
-  // give the same pick and the same reason.
+  // give the same pick, same skip reasons and same blockers.
   const whatNextWorkStartMins = Number(travelWindow.startClock.slice(0, 2)) * 60 + Number(travelWindow.startClock.slice(3, 5));
   const whatNextWorkEndMins = Number(travelWindow.endClock.slice(0, 2)) * 60 + Number(travelWindow.endClock.slice(3, 5));
   const whatNextCommitments: Array<{ start: Date; end: Date; title?: string | null }> = [
@@ -733,24 +761,15 @@ export async function GET(request: NextRequest) {
   const whatNext = buildWhatNext({
     tasks: plannerSourceTasks as never,
     commitments: whatNextCommitments,
+    rules: nextTaskRules,
     now: whatNextNow,
     workStartMins: whatNextWorkStartMins,
     workEndMins: whatNextWorkEndMins,
     workDays: Array.isArray(settings?.work_days) ? settings.work_days : [1, 2, 3, 4, 5],
     jobNameById: Object.fromEntries(jobs.map((job: any) => [job.id, job.name ?? null])),
+    blockedTaskIds: Object.keys(waitBlockedReasons),
+    blockedReasons: waitBlockedReasons,
   });
-
-  // The same live waits the Waiting screen and dokkit_waiting_on use. A wait
-  // closed by real evidence is already out of this list before Today reads it.
-  let waitingOn = null;
-  try {
-    waitingOn = projectOpenWaitsForDay(
-      await loadWaitingOn(auth.userId, { today: day, timeZone, workspaceContext: workspace }),
-      workspace.records.tasks as Array<{ id: string; status: string }>,
-    );
-  } catch (error) {
-    console.error('[claude-day] waiting read failed', error instanceof Error ? error.message : error);
-  }
 
   return NextResponse.json({
     whatNext,

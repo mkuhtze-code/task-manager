@@ -73,6 +73,10 @@ export type RankNextWorkInput = {
   remainingWindowMins?: number | null;
   /** Manual / route-aware modes keep their existing order; evidence still applies. */
   lockOrderIds?: string[] | null;
+  /** Tasks with an open wait; they are skipped like any other blocked work. */
+  blockedTaskIds?: string[] | null;
+  /** Keep fixed tasks outside working hours in the projection (Today list order only). */
+  includeFixedOutsideWorkHours?: boolean;
 };
 
 type TaskFacts = {
@@ -130,6 +134,27 @@ function atMinuteOn(base: Date, minute: number): Date {
     0,
     0
   );
+}
+
+/**
+ * A task fixed outside the saved working window is not next work. Carried
+ * tasks lose their old clock time, and an active task is already running.
+ */
+export function isFixedTaskOutsideWorkWindow(
+  task: Pick<Task, 'status' | 'surface_date' | 'intended_time' | 'time_role'>,
+  now: Date,
+  workStartMins?: number | null,
+  workEndMins?: number | null,
+): boolean {
+  if (workStartMins == null || workEndMins == null) return false;
+  if (task.status === 'active' || task.time_role === 'deadline') return false;
+  const todayStr = localDateStr(now);
+  const surface = task.surface_date ? String(task.surface_date).slice(0, 10) : null;
+  const carried = Boolean(surface && /^\d{4}-\d{2}-\d{2}$/.test(surface) && surface < todayStr);
+  if (carried) return false;
+  const fixedMins = clockMinutes(task.intended_time);
+  if (fixedMins == null) return false;
+  return fixedMins < workStartMins || fixedMins >= workEndMins;
 }
 
 function buildGaps(
@@ -337,7 +362,13 @@ export function buildNextWorkProjection(input: RankNextWorkInput): NextWorkProje
   const commitments = input.commitments ?? [];
   const rules = input.rules ?? [];
   const gaps = buildGaps(now, input.workEndMins, input.remainingWindowMins, commitments);
-  const open = input.tasks.filter((task) => getTaskReadiness(task).ready);
+  const blockedTaskIds = new Set(input.blockedTaskIds ?? []);
+  const open = input.tasks.filter((task) =>
+    getTaskReadiness(task).ready &&
+    !blockedTaskIds.has(task.id) &&
+    (input.includeFixedOutsideWorkHours === true ||
+      !isFixedTaskOutsideWorkWindow(task, now, input.workStartMins, input.workEndMins))
+  );
 
   const factsById = new Map<string, TaskFacts>();
   open.forEach((task, index) => {
