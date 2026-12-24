@@ -8801,6 +8801,13 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
     display: none;
   }
 
+  .experience-mobile-frame.is-phone-landscape .task-move-undo {
+    right: max(12px, var(--landscape-safe-right));
+    bottom: calc(var(--landscape-dock-h) + var(--landscape-safe-bottom) + 8px);
+    left: max(12px, var(--landscape-safe-left));
+    max-width: min(520px, calc(100vw - 24px - var(--landscape-safe-left) - var(--landscape-safe-right)));
+  }
+
   /* Compact bottom bar with safe areas on both sides. The CSS 768px rule that
      hid the dock no longer wins on a short landscape screen. */
   .experience-mobile-frame.is-phone-landscape .ins-system-dock {

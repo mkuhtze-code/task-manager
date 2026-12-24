@@ -773,6 +773,89 @@ body[data-gear-open="true"] .surface-capture-fab {
   white-space: nowrap;
 }
 
+/* One-tap Undo for immediate task moves on Today. The mobile position clears
+   the dock, phone safe areas, and the floating capture control when present. */
+.task-move-undo {
+  position: fixed;
+  z-index: calc(var(--z-nav) + 5);
+  right: max(12px, env(safe-area-inset-right, 0px));
+  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  left: max(12px, env(safe-area-inset-left, 0px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: min(520px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  margin-inline: auto;
+  padding: 10px 10px 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--ink) 22%, var(--line));
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 0 14px 34px rgba(8, 16, 24, 0.34);
+  pointer-events: auto;
+}
+
+.experience-mobile-frame:has(.surface-capture-fab) .task-move-undo {
+  bottom: calc(160px + env(safe-area-inset-bottom, 0px));
+}
+
+.task-move-undo__copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.task-move-undo__title {
+  font-weight: 760;
+}
+
+.task-move-undo__button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 760;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.task-move-undo__button:hover {
+  background: color-mix(in srgb, var(--surface) 86%, var(--steel));
+}
+
+.task-move-undo__button:focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: 2px;
+}
+
+.task-move-undo__button:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.task-move-undo__note {
+  display: block;
+  margin-top: 2px;
+  color: #ffb4a8;
+  font-size: 11.5px;
+}
+
+.desk-shell .task-move-undo {
+  right: max(24px, env(safe-area-inset-right, 0px));
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  left: max(24px, env(safe-area-inset-left, 0px));
+  margin-inline: auto;
+}
+
 /* The dock ends at 767px, so capture drops to the corner from there until the
    desktop shell takes over. The content keeps room to scroll clear of it. */
 @media (min-width: 768px) {

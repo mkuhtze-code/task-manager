@@ -23,6 +23,7 @@ import { getDesktopPrimaryAction, requestCaptureOpen, subscribeDesktopPrimaryAct
 import { lensForPath } from '@/lib/navigation/spine';
 import { OfflineSyncBootstrap } from '@/components/OfflineSyncBootstrap';
 import AdminAnnouncementBanner from '@/components/AdminAnnouncementBanner';
+import TaskMoveUndoToast from '@/components/TaskMoveUndoToast';
 
 /**
  * Dokkit application chrome.
@@ -178,6 +179,7 @@ export default function AppChrome({
             </div>
           </AppShell>
         </div>
+        <TaskMoveUndoToast />
       </div>
     );
   }
@@ -228,6 +230,7 @@ export default function AppChrome({
           {mobileGear}
         </div>
       ) : null}
+      <TaskMoveUndoToast />
     </div>
   );
 }
