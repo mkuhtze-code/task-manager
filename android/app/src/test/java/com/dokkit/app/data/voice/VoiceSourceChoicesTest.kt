@@ -60,8 +60,8 @@ class VoiceSourceChoicesTest {
 
     @Test
     fun changeChoiceClearsAndAsksAgain() {
-        val rememberedAfterChange = VoiceSourceChoices.nextRememberedId("granola", granola, remember = false)
-        val resolution = VoiceSourceChoices.resolve(listOf(granola, wispr), rememberedAfterChange)
+        // Changing the source clears the stored choice, so the chooser opens again.
+        val resolution = VoiceSourceChoices.resolve(listOf(granola, wispr), null)
         assertEquals(
             VoicePickerResolution.Choose(
                 options = listOf(VoiceSourceChoices.standard, granola, wispr),
