@@ -114,6 +114,7 @@ import { sortTasks } from '@/lib/taskSort';
 import { authedFetch, authedGet, authedPatch, authedSend, apiUrl } from '@/lib/authedFetch';
 import { taskWaitStatusByTaskId, type WaitingOnResult } from '@/lib/intelligence/waitingOn';
 import { projectOpenWaitsForDay } from '@/lib/surfaces/agreement';
+import { buildTodayNextTask, waitBlockedTaskReasons } from '@/lib/today/todayNextTask';
 import {
   INITIALIZED_FOR_KEY,
   DEFAULT_WORK_DAYS,
@@ -3090,11 +3091,8 @@ export function TodayPage() {
   const currentBase = geoAware ? determineBase(now, workStart, workEnd, workDays, homeCoords, workCoords) : { coords: null, label: null };
   // One record, one state: a task marked done never carries an open wait.
   const effectiveWaitingOn = useMemo(() => projectOpenWaitsForDay(waitingOn, tasks), [waitingOn, tasks]);
-  const waitBlockedTaskIds = new Set(
-    (effectiveWaitingOn?.items ?? [])
-      .filter((item) => item.sourceType === 'task' && !!item.sourceId)
-      .map((item) => item.sourceId as string),
-  );
+  const waitBlockedReasons = waitBlockedTaskReasons(effectiveWaitingOn);
+  const waitBlockedTaskIds = new Set(Object.keys(waitBlockedReasons));
   const schedulableVisibleTasks = dayVisibleTasks.filter((task) => readinessFor(task).ready && !futureDueIds.has(task.id) && !waitBlockedTaskIds.has(task.id));
   const futureDueVisibleTasks = dayVisibleTasks.filter((task) => futureDueIds.has(task.id)).sort((a, b) =>
     (a.due_date || '').localeCompare(b.due_date || '') || a.order_index - b.order_index
@@ -3130,6 +3128,20 @@ export function TodayPage() {
     now,
     workStartMins: workStartMinutes,
     workEndMins: workEndMinutes,
+    blockedTaskIds: Array.from(waitBlockedTaskIds),
+  });
+  // One next-task answer for Today, the day read and MCP. The list may still
+  // follow the owner's chosen sort mode; NEXT itself comes from the shared rule.
+  const sharedNext = buildTodayNextTask({
+    tasks,
+    commitments: nextWorkCommitments,
+    rules: nextTaskRules,
+    now,
+    workStartMins: workStartMinutes,
+    workEndMins: workEndMinutes,
+    workDays,
+    jobNameById: Object.fromEntries(jobs.map((job) => [job.id, job.name ?? null])),
+    waitingOn: effectiveWaitingOn,
   });
 
   let ordered: Task[];
@@ -3185,18 +3197,10 @@ export function TodayPage() {
   ordered = ordered.filter((t): t is Task => t != null && typeof t.id === 'string');
   const orderedIds = ordered.map((t) => t.id);
 
-  const openOrderedForNext = ordered.filter(
-    (task) => readinessFor(task).ready && !futureDueIds.has(task.id) && !waitBlockedTaskIds.has(task.id)
-  );
-  const nextWork = buildNextWorkProjection({
-    tasks: openOrderedForNext,
-    commitments: nextWorkCommitments,
-    rules: nextTaskRules,
-    now,
-    workStartMins: workStartMinutes,
-    workEndMins: workEndMinutes,
-    lockOrderIds: openOrderedForNext.map((task) => task.id),
-  });
+  const nextWork = {
+    ...rankedNextWork,
+    nextTaskId: sharedNext.hasSuggestion ? sharedNext.taskId : null,
+  };
 
   const upsertNextTaskRule = (rule: NextTaskRule) => {
     setNextTaskRules((current) => [

@@ -140,6 +140,26 @@ describe('next work ranking tiers', () => {
 
     expect(result.orderedIds).toEqual(['open']);
   });
+
+  it('skips a task fixed outside the saved working window', () => {
+    const result = project([
+      task('evening', { intended_time: '19:00' }),
+      task('daytime', { intended_time: '10:00' }),
+    ]);
+
+    expect(result.orderedIds).toEqual(['daytime']);
+    expect(result.nextTaskId).toBe('daytime');
+  });
+
+  it('skips a task with an open wait and picks the next unblocked one', () => {
+    const result = project([
+      task('waiting'),
+      task('ready'),
+    ], { blockedTaskIds: ['waiting'] });
+
+    expect(result.orderedIds).toEqual(['ready']);
+    expect(result.nextTaskId).toBe('ready');
+  });
 });
 
 describe('next work tie-breaks', () => {
