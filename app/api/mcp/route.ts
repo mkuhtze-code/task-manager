@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { getTaskReadiness, taskReadinessFields, taskReadinessMap } from '@/lib/taskReadiness';
 import { authenticateClaudeRequest } from '@/lib/claudeAuth';
 import { GET as readDay } from '@/app/api/claude/v1/day/route';
 import { POST as stageProposals } from '@/app/api/claude/v1/proposals/route';
@@ -393,7 +394,7 @@ export async function POST(request: NextRequest) {
         waitingOn: dayData.waitingOn ?? null,
         constraints: dayData.constraints ?? [],
         commitments: (dayData.commitments ?? []).map((item: any) => ({ id: item.id, type: item.type, title: item.title, startAt: item.startAt, endAt: item.endAt, allDay: item.allDay, place: item.place, job: item.job ?? null })),
-        openWork: visibleOpenWork.map((task: any) => ({ id: task.id, title: task.title, status: task.status, remainingEstimateMins: task.remainingEstimateMins, intendedTime: task.intendedTime, surfaceDate: task.surfaceDate, dueDate: task.dueDate, placementState: task.placementState, job: task.job ?? null, dependsOnTaskId: task.dependsOnTaskId ?? task.depends_on_task_id ?? null, blockingTaskTitle: task.blockingTaskTitle ?? null, blocked: Boolean(task.blocked), blockingTask: task.blockingTask ?? null })),
+        openWork: visibleOpenWork.map((task: any) => ({ id: task.id, title: task.title, status: task.status, remainingEstimateMins: task.remainingEstimateMins, intendedTime: task.intendedTime, surfaceDate: task.surfaceDate, dueDate: task.dueDate, placementState: task.placementState, job: task.job ?? null, dependsOnTaskId: task.dependsOnTaskId ?? task.depends_on_task_id ?? null, blockingTaskTitle: task.blockingTaskTitle ?? null, blocked: Boolean(task.blocked), ready: typeof task.ready === 'boolean' ? task.ready : !task.blocked, blockedBy: Array.isArray(task.blockedBy) ? task.blockedBy : [], blockingTask: task.blockingTask ?? null })),
         openWorkTotal: allOpenWork.length,
         openWorkOmitted: omittedOpenWork,
         warnings: [
@@ -762,8 +763,9 @@ export async function POST(request: NextRequest) {
       const timeZone = zoneInfo.timeZone;
       const day = (args.date as string | undefined) || localDateForZone(new Date(), timeZone);
       const statusFilter = (args.status as string | undefined) ?? 'open';
-      const { data, error } = await supabaseAdmin.from('tasks').select('id,text,status,surface_date,due_date,intended_time,time_role,estimate_mins,logged_mins,job_id,location_text,created_at,updated_at,completed_at').eq('user_id', auth.userId).order('created_at', { ascending: false }).limit(1000);
+      const { data, error } = await supabaseAdmin.from('tasks').select('id,text,status,surface_date,due_date,intended_time,time_role,trigger_condition,depends_on_task_id,estimate_mins,logged_mins,job_id,location_text,created_at,updated_at,completed_at').eq('user_id', auth.userId).order('created_at', { ascending: false }).limit(1000);
       if (error) throw error;
+      const readinessById = taskReadinessMap((data ?? []) as any[]);
       const nextDayLabel = localDateForZone(new Date(Date.parse(day + 'T12:00:00.000Z') + 36 * 3600000), timeZone);
       const dayStartUtc = zonedLocalDateTimeToUtc(day + 'T00:00', timeZone);
       const dayEndUtc = zonedLocalDateTimeToUtc(nextDayLabel + 'T00:00', timeZone);
@@ -781,7 +783,13 @@ export async function POST(request: NextRequest) {
         return !due || due >= day;
       }).slice(0, limit).map((task) => {
         const carried = !!task.surface_date && task.surface_date.slice(0, 10) < day;
-        return { ...task, storedIntendedTime: task.intended_time ?? null, intended_time: carried ? null : task.intended_time ?? null, isCarriedForward: carried };
+        return {
+          ...task,
+          storedIntendedTime: task.intended_time ?? null,
+          intended_time: carried ? null : task.intended_time ?? null,
+          isCarriedForward: carried,
+          ...taskReadinessFields(getTaskReadiness(task, { tasksById: readinessById })),
+        };
       });
       return toolResult(rpc.id, { date: day, status: statusFilter, timeZone, timeZoneSource: zoneInfo.source, tasks });
     }
@@ -1115,6 +1123,8 @@ export async function POST(request: NextRequest) {
           dependsOnTaskId: task.dependsOnTaskId ?? task.depends_on_task_id ?? null,
           blockingTaskTitle: task.blockingTaskTitle ?? null,
           blocked: Boolean(task.blocked),
+          ready: typeof task.ready === 'boolean' ? task.ready : !task.blocked,
+          blockedBy: Array.isArray(task.blockedBy) ? task.blockedBy : [],
         })),
         jobs: dayData.jobs ?? [],
         operationalAssessment: dayData.operationalAssessment ? {

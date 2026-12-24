@@ -190,6 +190,42 @@ describe('deriveTodayTaskRowModels conditional follow-ups', () => {
     expect(tasks[1].status).toBe('pending');
   });
 
+  it('treats a legacy dependency without a conditional flag as waiting in Today', () => {
+    const blocker = task('blocker-1', 10, 0);
+    const dependent = {
+      ...task('dependent-1', 10, 1),
+      text: 'Order roofing iron',
+      time_role: 'act' as const,
+      trigger_condition: null,
+      depends_on_task_id: 'blocker-1',
+    };
+    const tasks = [blocker, dependent];
+    const rows = deriveTodayTaskRowModels({
+      ordered: tasks,
+      visibleTasks: tasks,
+      subtasksByTask: {},
+      learnedSuggestions: new Map(),
+      taskCapacity: 60,
+      eodPolicy: 'allow_start_carry',
+      remainingForTask: (item) => item.estimate_mins,
+      effectiveRemainingForTask: (item) => item.estimate_mins,
+      liveDayPlan: livePlan(),
+      locatedIndexById: {},
+      isRouteStop: () => false,
+      jobs: [],
+      isDesktop: false,
+      openTaskId: null,
+      expandedId: null,
+    });
+
+    expect(rows[1]).toMatchObject({
+      fitLabel: 'Waiting for trigger',
+      fitReason: 'Waiting for: blocker-1',
+      sequentialFit: 'in',
+      overCap: false,
+    });
+  });
+
   it('counts ready work in the cut-line and keeps waiting work out of it', () => {
     const ready = {
       ...task('contract', 30, 1),

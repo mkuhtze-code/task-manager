@@ -8,6 +8,7 @@
  */
 
 import type { Task } from '@/lib/taskTypes';
+import { getTaskReadiness } from '@/lib/taskReadiness';
 import { buildNextWorkProjection, type NextTaskRulePreference } from '@/lib/nextTaskRules';
 import { findNzDateTimes, nzDateTimeHelpers } from '@/lib/capture/nzDateTime';
 import { localDateStr } from '@/lib/timeFormat';
@@ -24,6 +25,9 @@ export type WhatNextTask = Pick<Task, 'id' | 'text' | 'status' | 'surface_date' 
   due_date?: string | null;
   due_today?: boolean;
   time_role?: Task['time_role'];
+  trigger_condition?: string | null;
+  depends_on_task_id?: string | null;
+  depends_on_ready?: boolean | null;
   estimate_mins?: number | null;
   logged_mins?: number | null;
   requires_visit?: boolean | null;
@@ -127,6 +131,9 @@ function asTask(task: WhatNextTask, index: number): Task {
     job_id: task.job_id ?? null,
     original_input: null,
     time_role: task.time_role ?? null,
+    trigger_condition: task.trigger_condition ?? null,
+    depends_on_task_id: task.depends_on_task_id ?? null,
+    depends_on_ready: task.depends_on_ready ?? undefined,
   };
 }
 
@@ -208,7 +215,9 @@ export function buildWhatNext(input: BuildWhatNextInput): WhatNextSuggestion {
   });
 
   const blockedIds = new Set(input.blockedTaskIds ?? []);
-  const open = input.tasks.filter((task) => task.status !== 'done' && task.time_role !== 'conditional' && !blockedIds.has(task.id));
+  const open = input.tasks.filter((task) =>
+    getTaskReadiness(task).ready && !blockedIds.has(task.id)
+  );
   const active = open.find((task) => task.status === 'active');
   if (open.length === 0) return empty('Nothing open right now.');
 

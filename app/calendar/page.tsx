@@ -15,6 +15,7 @@ import './calendar.css';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
+import { normalizeDependencyCondition } from '@/lib/taskReadiness';
 import { authedPatch, authedSend } from '@/lib/authedFetch';
 import { fmtMins, parseMins, timeStringToMinutes } from '@/lib/timeFormat';
 import {
@@ -738,6 +739,11 @@ export default function CalendarPage() {
         : `capture-${Date.now()}-${Math.random().toString(36).slice(2)}`
     );
 
+    const dependencyFields = normalizeDependencyCondition({
+      depends_on_task_id: overrides?.dependsOnTaskId ?? null,
+      time_role: overrides?.timeRole ?? null,
+      trigger_condition: overrides?.triggerCondition ?? null,
+    });
     const { data: created, error: insertError } = await supabase
       .from('tasks')
       .insert({
@@ -754,9 +760,9 @@ export default function CalendarPage() {
         lat: captureLocationCoords?.lat ?? null,
         lng: captureLocationCoords?.lng ?? null,
         original_input: originalInput,
-        time_role: overrides?.timeRole ?? null,
-        trigger_condition: overrides?.triggerCondition ?? null,
-        depends_on_task_id: overrides?.dependsOnTaskId ?? null,
+        time_role: dependencyFields.time_role ?? null,
+        trigger_condition: dependencyFields.trigger_condition ?? null,
+        depends_on_task_id: dependencyFields.depends_on_task_id ?? null,
       })
       .select()
       .single();

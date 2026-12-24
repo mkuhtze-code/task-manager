@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   addDaysToDate, appendTaskNote, deleteAgentTask, listJobs, listTrips, localClockForInstant,
   localDateForZone, readJob, readTask, readTrip, readWeek, searchMeetings, searchTasks,
-  setJobLifecycle, suggestTaskReschedule, undoAgentTaskDelete, zonedLocalDateTimeToUtc,
+  setJobLifecycle, setTaskDependency, suggestTaskReschedule, undoAgentTaskDelete, zonedLocalDateTimeToUtc,
 } from '@/lib/operations/mcpExpansion';
 import { OperationalServiceError } from '@/lib/operations/operationalService';
 
@@ -25,6 +25,11 @@ function makeDb(tables: Record<string, any[]>, rpcResult: unknown = {}) {
       out = out.slice(0, limit);
       return out;
     };
+    const resolveUpdatedRows = () => {
+      const out = resolveRows();
+      if (call.update) for (const row of out) Object.assign(row, call.update as object);
+      return out;
+    };
     const q: any = {
       select: vi.fn(() => q),
       eq: vi.fn((key: string, value: unknown) => { call.filters.push([key, value]); return q; }),
@@ -36,17 +41,12 @@ function makeDb(tables: Record<string, any[]>, rpcResult: unknown = {}) {
       limit: vi.fn((value: number) => { limit = value; return q; }),
       update: vi.fn((patch: unknown) => {
         call.update = patch;
-        const targetRow = rows.find((row) => call.filters.every(([key, value]) => row[key] === value));
-        if (targetRow) Object.assign(targetRow, patch as object);
         return q;
       }),
-      maybeSingle: vi.fn(() => {
-        if (call.update) return Promise.resolve({ data: resolveRows()[0] ?? null, error: null });
-        return Promise.resolve({ data: resolveRows()[0] ?? null, error: null });
-      }),
-      single: vi.fn(() => Promise.resolve({ data: resolveRows()[0] ?? null, error: null })),
+      maybeSingle: vi.fn(() => Promise.resolve({ data: resolveUpdatedRows()[0] ?? null, error: null })),
+      single: vi.fn(() => Promise.resolve({ data: resolveUpdatedRows()[0] ?? null, error: null })),
       then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
-        Promise.resolve({ data: resolveRows(), error: null }).then(resolve, reject),
+        Promise.resolve({ data: resolveUpdatedRows(), error: null }).then(resolve, reject),
     };
     return q;
   });
@@ -110,6 +110,80 @@ describe('MCP expansion read models and helpers', () => {
     expect(result.task.priority).toBe(2);
     expect(result.task.subtasks).toHaveLength(1);
     await expect(readTask('u2', { taskId: ID }, db)).rejects.toBeInstanceOf(OperationalServiceError);
+  });
+
+  it('marks a dependency conditional in the same MCP write and unblocks when the last dependency is removed', async () => {
+    const blockerId = REQ;
+    const { db, calls } = makeDb({
+      tasks: [
+        { id: ID, user_id: 'u1', text: 'Order roofing iron', status: 'pending', updated_at: NOW, time_role: 'act', depends_on_task_id: null, trigger_condition: 'when approved' },
+        { id: blockerId, user_id: 'u1', text: 'Get roof quote approved', status: 'pending', updated_at: NOW, time_role: 'act', depends_on_task_id: null, trigger_condition: null },
+      ],
+    });
+
+    const linked = await setTaskDependency('u1', {
+      taskId: ID, dependsOnTaskId: blockerId, expectedUpdatedAt: NOW,
+    }, db);
+    const linkUpdate = calls.filter((call) => call.table === 'tasks' && call.update).at(-1);
+    expect(linkUpdate?.update).toMatchObject({
+      depends_on_task_id: blockerId,
+      time_role: 'conditional',
+    });
+    expect(linked.task).toMatchObject({
+      depends_on_task_id: blockerId,
+      time_role: 'conditional',
+      ready: false,
+      blocked: true,
+      blockedBy: ['Get roof quote approved'],
+    });
+
+    const blockedRead = await readTask('u1', { taskId: ID }, db);
+    expect(blockedRead.task).toMatchObject({
+      ready: false,
+      blocked: true,
+      dependsOnTaskId: blockerId,
+      blockingTaskTitle: 'Get roof quote approved',
+      blockedBy: ['Get roof quote approved'],
+    });
+
+    const removed = await setTaskDependency('u1', {
+      taskId: ID, dependsOnTaskId: null, expectedUpdatedAt: linked.task.updated_at,
+    }, db);
+    const removalUpdate = calls.filter((call) => call.table === 'tasks' && call.update).at(-1);
+    expect(removalUpdate?.update).toMatchObject({
+      depends_on_task_id: null,
+      time_role: 'act',
+      trigger_condition: null,
+    });
+    expect(removed.task).toMatchObject({
+      depends_on_task_id: null,
+      time_role: 'act',
+      ready: true,
+      blocked: false,
+      blockedBy: [],
+    });
+
+    const unblockedRead = await readTask('u1', { taskId: ID }, db);
+    expect(unblockedRead.task).toMatchObject({ ready: true, blocked: false, blockedBy: [] });
+  });
+
+  it('reads a legacy dependency without a conditional flag as blocked and names the blocker', async () => {
+    const blockerId = REQ;
+    const { db } = makeDb({
+      tasks: [
+        { id: blockerId, user_id: 'u1', text: 'Get roof quote approved', status: 'pending', updated_at: NOW },
+        { id: ID, user_id: 'u1', text: 'Order roofing iron', status: 'pending', time_role: 'act', depends_on_task_id: blockerId, updated_at: NOW },
+      ],
+    });
+
+    const result = await readTask('u1', { taskId: ID }, db);
+    expect(result.task).toMatchObject({
+      ready: false,
+      blocked: true,
+      dependsOnTaskId: blockerId,
+      blockingTaskTitle: 'Get roof quote approved',
+      blockedBy: ['Get roof quote approved'],
+    });
   });
 
   it('searches tasks by title and notes with local date filters', async () => {

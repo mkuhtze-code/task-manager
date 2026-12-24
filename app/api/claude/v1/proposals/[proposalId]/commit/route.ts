@@ -3,6 +3,7 @@ import { authenticateClaudeRequest } from '@/lib/claudeAuth';
 import { stripSubtaskVerb, subtaskRequestIdFor } from '@/lib/capture/proposalCommitId';
 import { verifyUser } from '@/lib/verifyUser';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { normalizeDependencyCondition } from '@/lib/taskReadiness';
 import {
   assertCompleteWorkspaceContext,
   captureGraphFromWorkspaceContext,
@@ -347,6 +348,11 @@ export async function POST(request: NextRequest, context: Context) {
       if (lookupError) throw new Error(lookupError.message);
       if (existing) return existing.id;
 
+      const dependencyFields = normalizeDependencyCondition({
+        depends_on_task_id: overrides.dependsOnTaskId ?? null,
+        time_role: overrides.timeRole,
+        trigger_condition: overrides.triggerCondition,
+      });
       const { data, error } = await supabaseAdmin.from('tasks').insert({
         id: overrides.idempotencyTaskId,
         user_id: userId,
@@ -376,9 +382,9 @@ export async function POST(request: NextRequest, context: Context) {
         job_id: overrides.jobId,
         priority: overrides.priority ?? 0,
         original_input: overrides.originalInput,
-        time_role: overrides.timeRole,
-        trigger_condition: overrides.triggerCondition,
-        depends_on_task_id: overrides.dependsOnTaskId ?? null,
+        time_role: dependencyFields.time_role,
+        trigger_condition: dependencyFields.trigger_condition ?? null,
+        depends_on_task_id: dependencyFields.depends_on_task_id ?? null,
         created_via: batch.source === 'email' ? 'email' : batch.source === 'agent' ? 'agent' : 'claude',
       }).select('id').single();
       if (error) {

@@ -1,3 +1,5 @@
+import { getTaskReadiness } from './taskReadiness';
+
 export type Task = {
   id: string;
   text: string;
@@ -93,9 +95,14 @@ export function isPushedTaskWaiting(
  * done. After that it is ordinary work: it takes capacity and a place.
  */
 export function isWaitingForTrigger(
-  task: { time_role?: string | null; depends_on_ready?: boolean | null } | null | undefined
+  task: {
+    status?: string | null;
+    time_role?: string | null;
+    depends_on_task_id?: string | null;
+    depends_on_ready?: boolean | null;
+  } | null | undefined
 ): boolean {
-  return task?.time_role === 'conditional' && task.depends_on_ready !== true;
+  return getTaskReadiness(task).waiting;
 }
 
 export type Subtask = {

@@ -165,7 +165,8 @@ function overridesFor(
   dependsOnTaskId: string | null = null,
 ): CaptureCommitOverrides {
   const taskRevision = proposal.legacyFields?.taskRevision === true;
-  const conditional = !taskRevision && proposal.timeRole === 'conditional';
+  const hasDependency = Boolean(dependsOnTaskId);
+  const conditional = !taskRevision && (proposal.timeRole === 'conditional' || hasDependency);
   const temporalRaw = !taskRevision && typeof proposal.legacyFields?.temporalRaw === 'string'
     ? proposal.legacyFields.temporalRaw
     : null;
@@ -183,7 +184,7 @@ function overridesFor(
     originalInput: rawText,
     preserveCaptureState: true,
     idempotencyTaskId,
-    timeRole: proposal.timeRole ?? 'unknown',
+    timeRole: conditional ? 'conditional' : proposal.timeRole ?? 'unknown',
     triggerCondition: taskRevision ? proposal.triggerCondition ?? null : conditional ? proposal.triggerCondition ?? null : null,
     intendedTime: taskRevision ? proposal.intendedTime ?? null : conditional ? null : proposal.intendedTime ?? null,
     locationText: proposal.locationText ?? context.locationText ?? null,
@@ -195,7 +196,7 @@ function overridesFor(
     estimateMins: proposal.estimateMins ?? context.defaultEstimateMins ?? 0,
     ...(typeof proposal.info === 'string' ? { info: proposal.info } : {}),
     ...(proposal.priority !== undefined ? { priority: proposal.priority ?? 0 } : {}),
-    dependsOnTaskId: conditional ? dependsOnTaskId : null,
+    dependsOnTaskId: hasDependency ? dependsOnTaskId : null,
     ...(proposal.operation === 'update' && proposal.existingTaskId
       ? { updateTaskId: proposal.existingTaskId }
       : {}),

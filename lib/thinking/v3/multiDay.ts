@@ -9,6 +9,7 @@
 
 import type { HistoricalTask } from '@/lib/taskIntelligence';
 import type { Task } from '@/lib/taskTypes';
+import { getTaskReadiness } from '@/lib/taskReadiness';
 import type { RuntimeObservations } from '@/lib/thinking/runtimeObservations';
 import { localDateStr } from '@/lib/timeFormat';
 import { buildLiveDayPlan, freeWindows, type LiveDayPlan, type LiveTaskPlan } from './liveDay';
@@ -114,9 +115,10 @@ export function buildMultiDayAllocation(params: {
 
   for (const task of params.tasks) {
     if (task.status === 'done') continue;
-    if (task.time_role === 'conditional') {
-      unallocatedReasons[task.id] = task.trigger_condition
-        ? `Waiting for: ${task.trigger_condition}`
+    const readiness = getTaskReadiness(task);
+    if (!readiness.ready) {
+      unallocatedReasons[task.id] = readiness.blockedBy[0]
+        ? `Waiting for: ${readiness.blockedBy[0]}`
         : 'Waiting for its contextual trigger.';
       continue;
     }

@@ -16,6 +16,7 @@ import {
 } from '@/lib/calendar/planning';
 import type { CalendarLayer } from '@/lib/calendar/layers';
 import type { NextTaskEvidence } from '@/lib/nextTaskRules';
+import { getTaskReadiness } from '@/lib/taskReadiness';
 
 export type CalendarLensEvent = {
   id: string;
@@ -57,6 +58,9 @@ export type CalendarLensTask = {
   estimate_mins?: number | null;
   status?: string | null;
   time_role?: string | null;
+  trigger_condition?: string | null;
+  depends_on_task_id?: string | null;
+  depends_on_ready?: boolean | null;
   job_id?: string | null;
   location_text?: string | null;
   order_index?: number | null;
@@ -228,8 +232,8 @@ function taskItem(
   }
 ): CalendarLensItem | null {
   if (task.status === 'done') return null;
-  // A conditional act waits for its trigger. It is not work you can place yet.
-  if (task.time_role === 'conditional') return null;
+  // A conditional act or an unmet dependency cannot be placed as work yet.
+  if (!getTaskReadiness(task).ready) return null;
   if ((task.surface_date ?? task.due_date ?? null) !== date) return null;
 
   const minutes = clockMinutes(task.intended_time);

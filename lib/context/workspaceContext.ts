@@ -176,7 +176,7 @@ type QueryResult = {
 };
 
 const SETTINGS_COLUMNS = 'timezone,work_start,work_end,work_days,role,work_type,carry_style,day_shape,soft_cost_scale,same_day_protection,jobs_emphasis,travel_emphasis,meetings_emphasis,onboarding_answers';
-const TASK_COLUMNS = 'id,text,original_input,status,source,estimate_mins,logged_mins,surface_date,due_date,intended_time,time_role,trigger_condition,job_id,location_text,order_index,created_at,updated_at,started_at,due_today,requires_visit,drive_mins_to_next,lat,lng,route_polyline,info,priority,completed_at';
+const TASK_COLUMNS = 'id,text,original_input,status,source,estimate_mins,logged_mins,surface_date,due_date,intended_time,time_role,trigger_condition,depends_on_task_id,job_id,location_text,order_index,created_at,updated_at,started_at,due_today,requires_visit,drive_mins_to_next,lat,lng,route_polyline,info,priority,completed_at';
 const JOB_COLUMNS = 'id,name,client,location_text,scheduled_date,status';
 const MEETING_COLUMNS = 'id,text,kind,status,duration_mins,start_time,planned_date,source,job_id,location_text';
 const CALENDAR_COLUMNS = 'id,title,start_at,end_at,all_day,location,status';

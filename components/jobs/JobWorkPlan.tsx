@@ -1,6 +1,7 @@
 'use client';
 
 import type { Subtask, Task } from '@/lib/taskTypes';
+import { getTaskReadiness, taskReadinessMap } from '@/lib/taskReadiness';
 import type { JobTaskGroup } from '@/lib/jobUtils';
 import { TaskCard } from '@/components/TaskCard';
 import { CheckIcon } from '@/components/icons';
@@ -51,6 +52,8 @@ export default function JobWorkPlan(props: JobWorkPlanProps) {
     onSaveInfo,
   } = props;
 
+  const readinessById = taskReadinessMap([...tasks, ...doneTasks]);
+
   if (tasks.length === 0) {
     return (
       <div className="empty-state ins-detail-empty">
@@ -75,6 +78,7 @@ export default function JobWorkPlan(props: JobWorkPlanProps) {
             <TaskCard
               key={task.id}
               task={task}
+              readiness={getTaskReadiness(task, { tasksById: readinessById })}
               remainingForThis={remainingForTask(task)}
               liveLogged={
                 task.status === 'active' && task.started_at
