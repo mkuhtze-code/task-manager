@@ -320,7 +320,7 @@ export default function MeetingCaptureDock(props: Props) {
           <p className="observation-capture-hint">
             {recording ? 'Recording… tap Stop when finished' : '⌘/Ctrl+Enter to save'}
           </p>
-          {voiceSourceLabel && onChangeVoiceSource ? (
+          {observationOpen && voiceSourceLabel && onChangeVoiceSource ? (
             <p className="voice-source-line">
               <span>
                 Voice source: <strong>{voiceSourceLabel}</strong>
@@ -335,7 +335,7 @@ export default function MeetingCaptureDock(props: Props) {
               </button>
             </p>
           ) : null}
-          {voiceSourceNotice ? (
+          {observationOpen && voiceSourceNotice ? (
             <p className="voice-source-notice" role="status">
               {voiceSourceNotice}
             </p>

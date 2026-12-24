@@ -4021,8 +4021,9 @@ aside.desk-workspace__inspector:has(.desk-meeting-inspector, .desk-meetings-over
 }
 
 .voice-source-change {
-  min-height: 28px;
-  padding: 0 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
   border: 0;
   background: transparent;
   color: var(--steel);
