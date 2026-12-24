@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { requireAdmin } from '@/lib/admin/requireAdmin';
 import { writeAdminAudit } from '@/lib/admin/audit';
 import { logError } from '@/lib/logError';
+import { readBackupHealth } from '@/lib/admin/backupStatus';
 import type { SystemState } from '@/lib/admin/types';
 
 type StatusRow = {
@@ -22,7 +23,7 @@ export async function GET(req: NextRequest) {
   try {
     const generatedAt = new Date().toISOString();
 
-    const [{ data: connections }, { count: pushCount }, { count: fcmCount }, { count: errorUnresolved }] =
+    const [{ data: connections }, { count: pushCount }, { count: fcmCount }, { count: errorUnresolved }, backup] =
       await Promise.all([
         supabaseAdmin.from('calendar_connections').select('provider, sync_status'),
         supabaseAdmin.from('push_subscriptions').select('*', { count: 'exact', head: true }),
@@ -34,6 +35,7 @@ export async function GET(req: NextRequest) {
           .from('error_logs')
           .select('*', { count: 'exact', head: true })
           .eq('resolved', false),
+        readBackupHealth(supabaseAdmin),
       ]);
 
     const rows = connections || [];
@@ -180,6 +182,7 @@ export async function GET(req: NextRequest) {
       notifications,
       infrastructure,
       database,
+      backup,
       business,
     });
   } catch (error) {
