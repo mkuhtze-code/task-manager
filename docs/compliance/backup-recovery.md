@@ -10,6 +10,7 @@ The working backup and restore runbook is
 | Dokkit app database (`public` schema + migration history) and `auth.users` rows | Nightly GitHub Actions `pg_dump` to the private Supabase Storage bucket `database-backups` | Two files per date: app dump and `-auth-users.dump`. Newest 7 dates are named `daily-set-*`. 30 dates are kept. |
 | Restore proof | Weekly GitHub Actions restore into a throwaway local Supabase Postgres | Checks non-zero rows in tasks, meetings, jobs (projects), user_settings (profiles) and integration_proposals. |
 | Backup status | Admin → Database status line read from small JSON files in the same private bucket | No database table is added. |
+| Off-platform copy (optional) | Vercel cron at 03:00 UTC copies the newest dump pair and README to the owner's own Google Drive folder; manual button too | Uses the existing `drive.file` Google Drive connection. Keeps 30 dates, newest 7 `daily-set-*`, deletes only files Dokkit created. Setting stored in `admin_system_settings` key `drive_backup`; no schema change. |
 | Supabase Postgres provider backups / PITR | Not enabled (plan-dependent) | Owner decision. Supabase reports no downloadable backups and PITR is disabled for this project. |
 | Supabase Auth sessions / OAuth links and Storage objects | Not in the dumps | Sessions and provider links may need reconnecting. Storage files must be copied separately. |
 | GitHub | Source of truth for code | |

@@ -8,6 +8,8 @@ throwaway database.
 ## Where the dumps are
 
 - Private Supabase Storage bucket: `database-backups` in the Docket project.
+- Optional second copy in the owner's own Google Drive, in the `Dokkit Backups`
+  folder or a folder the owner picks. See **Google Drive copy** below.
 - Each backup date has two compressed `pg_dump` custom-format files:
   - `...dokkit-docket-YYYY-MM-DD.dump`: all Dokkit app tables, functions,
     policies and data in the `public` schema, plus the migration history in
@@ -146,6 +148,48 @@ for profiles.
 10. Copy any Storage files you still need from the old project if it is
     reachable. Storage objects are not part of the database dump.
 
+## Google Drive copy (optional)
+
+**Admin → Database → Google Drive backup** can copy the same nightly dump
+files to the owner's own Google Drive. This puts a copy off the Supabase
+platform. The Supabase bucket backup still runs on its own every night.
+
+How it works:
+
+- It uses the existing Google Drive connection with the narrow `drive.file`
+  scope. If no Google Drive account is connected, the switch stays off and
+  the page says "Connect Google Drive to use this."
+- Turn on **Also back up to Google Drive**. Dokkit makes a folder named
+  `Dokkit Backups` the first time, or use **Choose folder** to pick another
+  folder with Google Picker. Dokkit only writes inside that folder and never
+  reads or changes files outside it.
+- A Vercel cron calls `/app/api/backups/drive` at 03:00 UTC, after the 02:15
+  UTC Supabase bucket backup. It uploads the newest dump pair with the owner's
+  saved Google refresh token. The cron needs the normal production deploy; if
+  `CRON_SECRET` is set, Vercel sends it as a Bearer token.
+- **Back up to Drive now** runs the same copy by hand so the owner can test it
+  in seconds.
+- Each copy is the two dump files for the newest date, named
+  `daily-set-dokkit-docket-YYYY-MM-DD.dump` and
+  `daily-set-dokkit-docket-YYYY-MM-DD-auth-users.dump`, plus a plain text file
+  `Dokkit Backups README.txt` with the date, privacy note and restore steps.
+- Rotation keeps 30 backup dates. The newest 7 are named `daily-set-*`, older
+  ones are renamed `archive-*`, and older dates beyond 30 are deleted. Dokkit
+  marks every file it creates. It never renames or deletes a file without
+  that marker, even if the name looks like a dump.
+- Privacy: a backup file contains all of the account's data. It lives in the
+  owner's own Google Drive and is visible to whoever can see that Drive.
+  Dokkit does not create sharing links. Keep the folder private.
+- If Google permission is revoked or expires, the Admin page says "Google
+  Drive needs reconnecting" and the Supabase bucket backup keeps working.
+  Reconnect Google Drive in **Connections**, then use **Back up to Drive now**.
+- The setting is stored in the existing `admin_system_settings` table under
+  key `drive_backup`. No database schema change is needed.
+
+To restore from Google Drive, download the two `daily-set-*` files for one date
+and follow **Restore to a new Supabase project** below. The README in the
+folder also lists the commands.
+
 ## What this backup does not cover
 
 - Supabase Auth sessions and OAuth identity links. `auth.users` rows are in
@@ -165,3 +209,8 @@ The code lives in:
 - `.github/workflows/backup-database.yml` and
   `.github/workflows/restore-check.yml`
 - `lib/admin/backupStatus.ts` (Admin → Database status line)
+- `lib/backups/driveRotation.ts`, `lib/backups/driveSettings.ts`,
+  `lib/backups/googleDriveBackup.ts` and `lib/backups/driveBackupRunner.ts`
+  (optional Google Drive copy)
+- `app/api/admin/backups/drive/route.ts` (settings and manual button),
+  `app/api/backups/drive/route.ts` (Vercel cron) and `vercel.json`

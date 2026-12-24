@@ -2,6 +2,7 @@
 
 import { useAdminSession } from '../AdminContext';
 import { useAdminFetch } from '@/lib/admin/useAdminFetch';
+import GoogleDriveBackupSettings from '@/components/admin/GoogleDriveBackupSettings';
 import type { SystemState } from '@/lib/admin/types';
 
 type Snapshot = {
@@ -79,6 +80,7 @@ export default function AdminDatabasePage() {
           </div>
         </div>
       )}
+      <GoogleDriveBackupSettings accessToken={session?.access_token} />
     </div>
   );
 }
