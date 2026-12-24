@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Mirrors app/tokens.css: paper, ink and steel. -->
     <color name="dokkit_paper">#F1EFE6</color>
     <color name="dokkit_ink">#1A2933</color>
+    <color name="dokkit_ink_muted">#5B646B</color>
+    <color name="dokkit_steel">#2451D4</color>
+    <color name="dokkit_bar">#101A24</color>
 </resources>

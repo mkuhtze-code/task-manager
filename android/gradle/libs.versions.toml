@@ -1,7 +1,8 @@
 [versions]
 agp = "8.13.0"
 # supabase-kt 3.7 is compiled against Kotlin 2.4.0 metadata, so the
-# compiler must be >= 2.4 to read it.
+# compiler must be >= 2.4 to read it. The shell still uses the same pinned
+# Kotlin toolchain after removing the native Supabase client.
 kotlin = "2.4.10"
 # AGP 8.13 caps compileSdk at 36, so these androidx versions are pinned to
 # the newest stable releases that declare minCompileSdk 36 (newer ones
@@ -15,6 +16,7 @@ coroutines = "1.10.2"
 serializationJson = "1.11.0"
 ktor = "3.5.2"
 supabaseBom = "3.7.0"
+swiperefresh = "1.1.0"
 junit = "4.13.2"
 
 [libraries]
@@ -30,6 +32,7 @@ androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-toolin
 androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
+androidx-swiperefreshlayout = { group = "androidx.swiperefreshlayout", name = "swiperefreshlayout", version.ref = "swiperefresh" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serializationJson" }

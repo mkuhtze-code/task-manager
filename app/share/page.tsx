@@ -23,7 +23,8 @@ export default function SharePage() {
     const title = clean(params.get('title'), 500);
     const text = clean(params.get('text'), 20000);
     const url = clean(params.get('url'), 2000);
-    if (!title && !text && !url) {
+    const attachment = clean(params.get('attachment'), 500);
+    if (!title && !text && !url && !attachment) {
       setStatus('error');
       setMessage('There was nothing to capture in that share.');
       return;
@@ -36,6 +37,7 @@ export default function SharePage() {
         title,
         text,
         url,
+        attachmentReference: attachment || undefined,
         requestId: requestId.current,
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       });
