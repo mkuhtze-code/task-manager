@@ -39,6 +39,9 @@ export default function MeetingObservations(props: {
   onTextChange: (text: string) => void;
   onAddPhoto: () => void;
   onToggleVoice: () => void;
+  voiceSourceLabel?: string;
+  onChangeVoiceSource?: () => void;
+  voiceSourceNotice?: string | null;
   onRemoveDraftMedia: (index: number) => void;
   onCancelObservation: () => void;
   photoInputRef: RefObject<HTMLInputElement | null>;
@@ -63,6 +66,9 @@ export default function MeetingObservations(props: {
     onTextChange,
     onAddPhoto,
     onToggleVoice,
+    voiceSourceLabel,
+    onChangeVoiceSource,
+    voiceSourceNotice,
     onRemoveDraftMedia,
     onCancelObservation,
     photoInputRef,
@@ -137,6 +143,9 @@ export default function MeetingObservations(props: {
           onTextChange={onTextChange}
           onAddPhoto={onAddPhoto}
           onToggleVoice={onToggleVoice}
+          voiceSourceLabel={voiceSourceLabel}
+          onChangeVoiceSource={onChangeVoiceSource}
+          voiceSourceNotice={voiceSourceNotice}
           onRemoveMedia={onRemoveDraftMedia}
           onSave={handleSaveObservation}
           onCancel={onCancelObservation}

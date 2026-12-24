@@ -117,8 +117,17 @@ just unconfigured until real credentials are added.
   queueing, native semantic parsing, and Android Auto remain follow-up work.
 - Data foundation: `DokkitConfig`, `SupabaseFactory`, `AuthRepository`,
   `AuthViewModel` session state, and shared domain models/repository boundaries.
-- Unit tests: `TimeFormatTest` (ports lib/timeFormat.ts behaviour) and
-  `ModelMappingTest` (snake_case → camelCase wire mapping).
+- Unit tests: `TimeFormatTest` (ports lib/timeFormat.ts behaviour),
+  `ModelMappingTest` (snake_case → camelCase wire mapping) and
+  `VoiceSourceChoicesTest` (meeting voice-source choice rules).
+- Meeting voice-source helpers: `data/voice/VoiceSourceDetector` checks
+  installed speech recognisers and the confirmed Wispr Flow
+  (`com.wispr.flowapp`) and Granola (`ai.granola`) packages on the device
+  only, `VoiceSourceLauncher` builds the recogniser or app intent, and
+  `VoiceSourceChoices` holds the pure choice logic. The manifest declares only
+  those packages plus the public speech recognition intents. The web meeting
+  page reads `window.DokkitVoiceSources`; this native client has no meetings
+  screen yet, so a shell that hosts the meeting page must expose the bridge.
 
 ## What is intentionally deferred
 

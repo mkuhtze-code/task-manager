@@ -3,6 +3,20 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Meeting voice-source detection is device-only. Only the package names
+         confirmed from Google Play are declared, plus the public speech
+         recognition intent. No QUERY_ALL_PACKAGES is used. -->
+    <queries>
+        <package android:name="com.wispr.flowapp" />
+        <package android:name="ai.granola" />
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+
     <!-- No background task timers or push notifications in this stage. -->
     <!-- android:usesCleartextTraffic stays off by default. -->
 
