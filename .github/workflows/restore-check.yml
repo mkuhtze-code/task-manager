@@ -1,0 +1,66 @@
+name: Weekly restore check
+
+on:
+  schedule:
+    # 03:30 UTC every Sunday.
+    - cron: '30 3 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-restore-check
+  cancel-in-progress: false
+
+jobs:
+  restore-check:
+    name: Restore the newest dump into a throwaway database
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.6.0
+
+      - name: Install current PostgreSQL client
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+            -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          sudo sh -c "echo 'deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main' > /etc/apt/sources.list.d/pgdg.list"
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17
+
+      - name: Start local Supabase
+        # Same pattern as the migration check: start a throwaway Supabase-shaped
+        # Postgres without applying the local migrations first.
+        run: |
+          set -euo pipefail
+          mv supabase/migrations /tmp/dokkit-migrations
+          trap 'mv /tmp/dokkit-migrations supabase/migrations' EXIT
+          supabase start
+
+      - name: Restore the newest dump and check key tables
+        run: |
+          node scripts/restore-check.mjs \
+            --latest \
+            --database-url "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+        env:
+          RESTORE_ALLOW_RESET: '1'
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup || true

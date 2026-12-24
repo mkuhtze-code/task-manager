@@ -9,6 +9,8 @@
     "start": "next start",
     "test": "vitest run",
     "lint": "eslint .",
+    "backup:db": "node scripts/backup-database.mjs",
+    "restore:check": "node scripts/restore-check.mjs",
     "check:migrations": "node scripts/check-migrations.mjs",
     "check:migration-drift": "node scripts/check-migration-drift.mjs",
     "repair:migration-ledger": "node scripts/repair-migration-ledger.mjs",
