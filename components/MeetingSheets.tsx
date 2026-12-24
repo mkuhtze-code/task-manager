@@ -493,6 +493,9 @@ export function ObservationCapture(props: {
   onTextChange: (text: string) => void;
   onAddPhoto: () => void;
   onToggleVoice: () => void;
+  voiceSourceLabel?: string;
+  onChangeVoiceSource?: () => void;
+  voiceSourceNotice?: string | null;
   onRemoveMedia: (index: number) => void;
   onSave: (draft: ObservationCaptureDraft) => void;
   onCancel: () => void;
@@ -507,6 +510,9 @@ export function ObservationCapture(props: {
     onTextChange,
     onAddPhoto,
     onToggleVoice,
+    voiceSourceLabel,
+    onChangeVoiceSource,
+    voiceSourceNotice,
     onRemoveMedia,
     onSave,
     onCancel,
@@ -609,6 +615,26 @@ export function ObservationCapture(props: {
         <p className="observation-capture-hint">
           {recording ? 'Recording… tap Stop when finished' : '⌘/Ctrl+Enter to save'}
         </p>
+        {voiceSourceLabel && onChangeVoiceSource ? (
+          <p className="voice-source-line">
+            <span>
+              Voice source: <strong>{voiceSourceLabel}</strong>
+            </span>
+            <button
+              type="button"
+              className="voice-source-change"
+              onClick={onChangeVoiceSource}
+              disabled={saving}
+            >
+              Change
+            </button>
+          </p>
+        ) : null}
+        {voiceSourceNotice ? (
+          <p className="voice-source-notice" role="status">
+            {voiceSourceNotice}
+          </p>
+        ) : null}
       </div>
 
       {captureError && (

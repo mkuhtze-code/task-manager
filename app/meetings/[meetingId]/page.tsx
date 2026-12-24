@@ -34,6 +34,8 @@ import VirtualList from '@/components/VirtualList';
 import MeetingObservations from '@/components/MeetingObservations';
 import { TeamItemAction } from '@/components/teams/TeamActionSheet';
 import MeetingCaptureDock from '@/components/MeetingCaptureDock';
+import VoiceSourceChooser from '@/components/meetings/VoiceSourceChooser';
+import { useMeetingVoiceSource } from '@/hooks/useMeetingVoiceSource';
 import MeetingExport from '@/components/MeetingExport';
 import UpLink from '@/components/instrument/nav/UpLink';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
@@ -107,6 +109,7 @@ export default function MeetingDetail() {
   const [notes, setNotes] = useState('');
   const [notesError, setNotesError] = useState<string | null>(null);
   const notesSaveRef = useRef<Promise<boolean> | null>(null);
+  const [voiceTextUsed, setVoiceTextUsed] = useState(false);
 
   const [desktopTab, setDesktopTab] = useState<CommitmentTabId>('record');
   const [sheetPanel, setSheetPanel] = useState<CommitmentPanel | null>(null);
@@ -118,6 +121,23 @@ export default function MeetingDetail() {
   const cap = useMeetingMediaCapture();
   const draft = useObservationDrafting(meetingId);
   const capturingObservation = draft.state.phase === 'open';
+  const draftTextRef = useRef(draft.state.text);
+  useEffect(() => {
+    draftTextRef.current = draft.state.text;
+  }, [draft.state.text]);
+  const voice = useMeetingVoiceSource({
+    onStandard: async () => {
+      const m = await cap.captureVoice();
+      if (m) draft.addMedia(m);
+    },
+    onText: (text) => {
+      if (draft.state.phase !== 'open') draft.begin();
+      const next = [draftTextRef.current.trim(), text.trim()].filter(Boolean).join(' ');
+      draft.setText(next);
+      draftTextRef.current = next;
+      setVoiceTextUsed(true);
+    },
+  });
   const details = useMemo(() => readCommitmentDetails(meeting?.details), [meeting?.details]);
   const { data: eventTravelData } = useEventTravel({
     meetingId: meeting?.id ?? null,
@@ -159,6 +179,7 @@ export default function MeetingDetail() {
   );
 
   function startObservation() {
+    setVoiceTextUsed(false);
     draft.begin();
     setError(null);
   }
@@ -169,6 +190,7 @@ export default function MeetingDetail() {
     }
     if (cap.recording) cap.stopRecording();
     draft.discard();
+    setVoiceTextUsed(false);
     setError(null);
   }
 
@@ -187,8 +209,8 @@ export default function MeetingDetail() {
       cap.stopRecording();
       return;
     }
-    const m = await cap.captureVoice();
-    if (m) draft.addMedia(m);
+    if (draft.state.phase !== 'open') draft.begin();
+    await voice.requestVoice();
   }
 
   function removeDraftMedia(index: number) {
@@ -203,7 +225,10 @@ export default function MeetingDetail() {
     speaker?: CaptureSpeaker;
   }) {
     const ok = await addObservation(draftPayload);
-    if (ok) draft.complete();
+    if (ok) {
+      draft.complete();
+      setVoiceTextUsed(false);
+    }
     return ok;
   }
 
@@ -644,13 +669,14 @@ export default function MeetingDetail() {
     // Failure here is a plain note in the captured item; the observation and
     // audio above are already saved and are never removed.
     const audio = prepared.media.find((item) => item.mediaType === 'audio' && item.uri);
-    if (audio) {
+    const voiceText = voiceTextUsed && draftPayload.text.trim().length > 0;
+    if (audio || voiceText) {
       try {
         await stageMeetingVoiceNote({
           meetingId,
           meetingLabel: meeting?.text ?? null,
           text: draftPayload.text,
-          audio: { uri: audio.uri, mime: audio.mime, blob: audio.blob },
+          audio: audio ? { uri: audio.uri, mime: audio.mime, blob: audio.blob } : null,
         });
       } catch (captureError) {
         console.warn('[meeting-voice] capture review staging failed; audio remains saved', captureError);
@@ -963,6 +989,9 @@ export default function MeetingDetail() {
       onTextChange={draft.setText}
       onAddPhoto={addObservationPhoto}
       onToggleVoice={() => void toggleObservationVoice()}
+      voiceSourceLabel={voice.sourceLabel}
+      onChangeVoiceSource={() => void voice.changeSource()}
+      voiceSourceNotice={voice.notice}
       onRemoveDraftMedia={removeDraftMedia}
       onCancelObservation={cancelObservation}
       photoInputRef={cap.photoRef}
@@ -1277,6 +1306,9 @@ export default function MeetingDetail() {
             onTextChange={draft.setText}
             onAddPhoto={addObservationPhoto}
             onToggleVoice={() => void toggleObservationVoice()}
+            voiceSourceLabel={voice.sourceLabel}
+            onChangeVoiceSource={() => void voice.changeSource()}
+            voiceSourceNotice={voice.notice}
             onRemoveMedia={removeDraftMedia}
             observationOpen={capturingObservation}
             onBeginObservation={startObservation}
@@ -1305,6 +1337,14 @@ export default function MeetingDetail() {
           saving={revisionSaving}
           onClose={() => setEditingCommitment(false)}
           onSave={saveCommitmentRevision}
+        />
+      ) : null}
+      {voice.chooser ? (
+        <VoiceSourceChooser
+          options={voice.chooser.options}
+          selectedId={voice.chooser.selectedId}
+          onChoose={(sourceId, remember) => void voice.choose(sourceId, remember)}
+          onCancel={voice.cancelChooser}
         />
       ) : null}
       {transitionReview.dialog}
