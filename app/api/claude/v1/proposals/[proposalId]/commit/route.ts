@@ -385,7 +385,9 @@ export async function POST(request: NextRequest, context: Context) {
         time_role: dependencyFields.time_role,
         trigger_condition: dependencyFields.trigger_condition ?? null,
         depends_on_task_id: dependencyFields.depends_on_task_id ?? null,
-        created_via: batch.source === 'email' ? 'email' : batch.source === 'agent' ? 'agent' : 'claude',
+        created_via: batch.source === 'email' || batch.source === 'native' || batch.source === 'shared_record' || batch.source === 'meeting_voice'
+          ? batch.source
+          : batch.source === 'agent' ? 'agent' : 'claude',
       }).select('id').single();
       if (error) {
         if (error.code === '23505') {

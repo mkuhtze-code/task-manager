@@ -132,4 +132,28 @@ describe('stageInboundEmail',()=>{
   expect(result).toBeNull();
   expect(mocks.insert).not.toHaveBeenCalled();
  });
+ it('passes readable PDF text into understanding and records the attachment in Info',async()=>{
+  await stageInboundEmail('user-1','Subject: Quote\nFrom: sender@example.com\n\nSee attached.',undefined,new Date(),{
+   subject:'Quote',from:'sender@example.com',text:'See attached.',
+   attachments:[{
+    filename:'quote.pdf',content_type:'application/pdf',extraction_status:'extracted',
+    extracted_text:'Call Ben about the roof quote',
+   }],
+  });
+  expect(mocks.interpret.mock.calls[0][0].text).toBe('See attached.\n\nAttachment quote.pdf:\nCall Ben about the roof quote');
+  const proposal=mocks.insert.mock.calls[0][1].proposals[0];
+  expect(proposal.info).toContain('Captured from: Email');
+  expect(proposal.info).toContain('Attachment: quote.pdf (stored; text used for understanding)');
+ });
+ it('saves the capture with a plain Info note when an attachment cannot be read',async()=>{
+  await stageInboundEmail('user-1','Subject: Site visit\nFrom: sender@example.com\n\nCall Ben tomorrow at 9',undefined,new Date(),{
+   subject:'Site visit',from:'sender@example.com',text:'Call Ben tomorrow at 9',
+   attachments:[{
+    filename:'scan.pdf',content_type:'application/pdf',extraction_status:'unsupported',extracted_text:'',
+   }],
+  });
+  expect(mocks.interpret.mock.calls[0][0].text).toBe('Call Ben tomorrow at 9');
+  const proposal=mocks.insert.mock.calls[0][1].proposals[0];
+  expect(proposal.info).toContain('Attachment: scan.pdf (stored; text could not be read, so no text was used)');
+ });
 });

@@ -27,6 +27,8 @@ import io.github.jan.supabase.auth.status.SessionStatus
 @Composable
 fun DokkitRoot(
     initialTheme: DokkitThemePreference = DokkitThemePreference.System,
+    sharedCapture: String? = null,
+    onConsumeSharedCapture: () -> Unit = {},
 ) {
     val themeState = rememberDokkitThemeState(initialTheme)
     val app = LocalContext.current.applicationContext as DokkitApp
@@ -46,6 +48,8 @@ fun DokkitRoot(
             is SessionStatus.Authenticated -> DokkitNavHost(
                 themeState = themeState,
                 supabaseFactory = app.supabaseFactory,
+                sharedCapture = sharedCapture,
+                onConsumeSharedCapture = onConsumeSharedCapture,
             )
             is SessionStatus.NotAuthenticated,
             is SessionStatus.RefreshFailure -> AuthScreen(repository = authRepository)

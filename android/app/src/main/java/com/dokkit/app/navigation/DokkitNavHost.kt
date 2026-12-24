@@ -29,6 +29,8 @@ import com.dokkit.app.ui.travel.TravelScreen
 fun DokkitNavHost(
     themeState: DokkitThemeState,
     supabaseFactory: SupabaseFactory,
+    sharedCapture: String? = null,
+    onConsumeSharedCapture: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -74,6 +76,8 @@ fun DokkitNavHost(
                     themeState = themeState,
                     onOpenDesignLab = { navController.navigate("lab") },
                     repository = todayRepository,
+                    sharedCapture = sharedCapture,
+                    onConsumeSharedCapture = onConsumeSharedCapture,
                 )
             }
             composable(DokkitDestination.Jobs.route) {

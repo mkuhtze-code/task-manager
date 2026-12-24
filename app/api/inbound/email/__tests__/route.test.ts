@@ -109,6 +109,44 @@ describe('inbound email webhook gates',()=>{
   expect(mocks.insert).toHaveBeenCalledWith('inbound_email_attachments',expect.objectContaining({
    inbound_message_id:'message-1',filename:'invoice.txt',extraction_status:'extracted',extracted_text:'Invoice 12345',
   }));
+  expect(mocks.stage.mock.calls[0][4]).toMatchObject({ attachments:[expect.objectContaining({filename:'invoice.txt',extraction_status:'extracted'})] });
+  vi.unstubAllGlobals();
+ });
+ it('still saves the email and records a plain note when an attachment cannot be downloaded',async()=>{
+  mocks.mailbox={id:'mailbox-1',user_id:'user-1',allow_from:null};
+  const responses=[
+   new Response(JSON.stringify({data:{subject:'Quote',text:'Call Ben tomorrow at 9'}}),{status:200,headers:{'content-type':'application/json'}}),
+   new Response(JSON.stringify({data:[{id:'att-1',filename:'quote.pdf',content_type:'application/pdf',size:13,download_url:'https://files.resend.com/quote.pdf'}]}),{status:200,headers:{'content-type':'application/json'}}),
+   new Response('unavailable',{status:500}),
+  ];
+  vi.stubGlobal('fetch',vi.fn(async()=>responses.shift()!));
+  const response=await POST(request());
+  expect(response.status).toBe(200);
+  expect(mocks.stage).toHaveBeenCalledOnce();
+  expect(mocks.stage.mock.calls[0][4]).toMatchObject({
+   attachments:[],
+   attachmentWarning:expect.stringContaining('quote.pdf'),
+  });
+  expect(mocks.update).toHaveBeenCalledWith('inbound_messages',expect.objectContaining({
+   status:'staged',
+   error:expect.stringContaining('quote.pdf'),
+  }));
+  vi.unstubAllGlobals();
+ });
+ it('stages a bodyless email when its attachment has readable text',async()=>{
+  mocks.mailbox={id:'mailbox-1',user_id:'user-1',allow_from:null};
+  const responses=[
+   new Response(JSON.stringify({data:{subject:'Site task',text:''}}),{status:200,headers:{'content-type':'application/json'}}),
+   new Response(JSON.stringify({data:[{id:'att-1',filename:'task.txt',content_type:'text/plain',size:22,download_url:'https://files.resend.com/task.txt'}]}),{status:200,headers:{'content-type':'application/json'}}),
+   new Response('Call Ben tomorrow at 9',{status:200}),
+  ];
+  vi.stubGlobal('fetch',vi.fn(async()=>responses.shift()!));
+  const response=await POST(request());
+  expect(response.status).toBe(200);
+  expect(mocks.stage).toHaveBeenCalledWith('user-1',expect.stringContaining('Subject: Site task'),undefined,expect.any(Date),expect.objectContaining({
+   text:'Call Ben tomorrow at 9',
+   attachments:[expect.objectContaining({filename:'task.txt',extraction_status:'extracted'})],
+  }));
   vi.unstubAllGlobals();
  });
 });

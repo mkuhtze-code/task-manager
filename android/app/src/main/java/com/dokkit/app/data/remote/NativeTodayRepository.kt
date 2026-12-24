@@ -1,9 +1,15 @@
 package com.dokkit.app.data.remote
 
+import com.dokkit.app.data.config.DokkitConfig
 import com.dokkit.app.domain.model.Task
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import java.time.Duration
 import java.time.Instant
 import kotlin.math.roundToInt
@@ -92,12 +98,13 @@ class NativeTodayRepository(
     }
 
     /**
-     * Persists one explicitly submitted capture under a stable request ID.
+     * Sends one explicitly submitted capture through the same authenticated
+     * Capture review stage as the web sheet and email. It never inserts a raw
+     * task row: the owner reviews the interpreted proposal in Incoming and
+     * the existing commit writer saves the task.
      *
-     * The database's (user_id, capture_request_id) unique index is the
-     * cross-retry authority. If a request succeeded but its response was lost,
-     * a retry resolves to the existing row instead of creating a duplicate.
-     * Reusing the same key with different text is rejected.
+     * The stable request ID is hashed server-side into one proposal batch, so
+     * a lost response can be retried without creating a duplicate capture.
      */
     suspend fun captureTask(text: String, requestId: String) {
         val cleanText = text.trim()
@@ -106,46 +113,36 @@ class NativeTodayRepository(
         require(cleanRequestId.isNotEmpty() && cleanRequestId.length <= 128) {
             "This capture needs a valid request ID. Close it and start again."
         }
-        val userId = supabaseFactory.supabase.auth.currentUserOrNull()?.id
+        val session = supabaseFactory.auth.currentSessionOrNull()
             ?: error("Your session has expired. Sign in again to capture this.")
 
-        try {
-            supabaseFactory.supabase
-                .from("tasks")
-                .insert(
-                    mapOf(
-                        "user_id" to userId,
-                        "text" to cleanText,
-                        "status" to "pending",
-                        "source" to "came_up",
-                        "estimate_mins" to 15,
-                        "due_today" to true,
-                        "capture_request_id" to cleanRequestId,
-                    ),
-                )
-        } catch (insertError: Exception) {
-            // A uniqueness violation can mean an earlier attempt committed but
-            // its response was lost. Verify the existing row under the current
-            // user's RLS scope before treating the retry as successful.
-            val existing = try {
-                supabaseFactory.supabase
-                    .from("tasks")
-                    .select {
-                        filter { eq("capture_request_id", cleanRequestId) }
-                    }
-                    .decodeList<Task>()
-                    .firstOrNull()
-            } catch (_: Exception) {
-                null
+        withContext(Dispatchers.IO) {
+            val connection = (URL(DokkitConfig.appUrl.trimEnd('/') + "/app/api/capture/stage")
+                .openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 15_000
+                readTimeout = 30_000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("Authorization", "Bearer ${session.accessToken}")
             }
-
-            if (existing != null) {
-                check(existing.text == cleanText) {
-                    "This capture request was already used for different text. Start a new capture."
+            try {
+                val payload = JSONObject()
+                    .put("source", "native")
+                    .put("text", cleanText)
+                    .put("requestId", cleanRequestId)
+                    .toString()
+                connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val responseText = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (code !in 200..299) {
+                    val message = runCatching { JSONObject(responseText).optString("error") }.getOrNull()
+                    error(message?.takeIf(String::isNotBlank) ?: "Capture could not be saved for review. Your text is still here; retry when ready.")
                 }
-                return
+            } finally {
+                connection.disconnect()
             }
-            throw insertError
         }
     }
 }
