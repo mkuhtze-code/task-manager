@@ -83,16 +83,24 @@ export async function POST(request:NextRequest) {
     const subject=String(email.subject??meta.subject??'').slice(0,1000);
 
     // Attachment failures must not discard the email itself. Successfully
-    // downloaded files remain private evidence linked to this message.
+    // downloaded files remain private evidence linked to this message, and
+    // the plain note below travels into the captured item's Info section.
     let attachmentWarning:string|null=null;
+    let storedAttachments:Awaited<ReturnType<typeof storeInboundEmailAttachments>>['attachments']=[];
     try {
-      await storeInboundEmailAttachments({emailId:String(meta.email_id),userId:mailbox.user_id,inboundMessageId:message.id,apiKey});
+      const stored=await storeInboundEmailAttachments({emailId:String(meta.email_id),userId:mailbox.user_id,inboundMessageId:message.id,apiKey});
+      storedAttachments=stored.attachments;
+      if(stored.failures.length) attachmentWarning=stored.failures.join('; ');
     } catch(error) {
       attachmentWarning=error instanceof Error?error.message:'Attachment processing failed.';
     }
 
+    const readableAttachmentText=storedAttachments
+      .map((item)=>item.extracted_text.trim())
+      .filter(Boolean)
+      .join('\n\n');
     const bodyText=body.slice(0,20000);
-    if(!body.trim()) {
+    if(!body.trim() && !readableAttachmentText) {
       await supabaseAdmin.from('inbound_messages').update({
         status:'informational',body_text:'',subject,error:attachmentWarning?.slice(0,300)??null,
       }).eq('id',message.id);
@@ -102,7 +110,9 @@ export async function POST(request:NextRequest) {
     const rawText=('Subject: '+subject+'\nFrom: '+from+'\n\n'+body).slice(0,20000);
     const receivedInstant = new Date(receivedAt);
     const staged=await stageInboundEmail(mailbox.user_id,rawText,undefined,receivedInstant,{
-      subject,from,receivedAt,text:body,
+      subject,from,receivedAt,text:body.trim()?body:readableAttachmentText,
+      attachments:storedAttachments,
+      attachmentWarning,
     });
     if(!staged) {
       await supabaseAdmin.from('inbound_messages').update({

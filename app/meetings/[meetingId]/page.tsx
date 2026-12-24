@@ -25,6 +25,7 @@ import {
 import { formatObservationText, type CaptureSpeaker } from '@/lib/communication/speaker';
 import { saveMediaBlob, deleteMediaBlob, isMediaRef } from '@/lib/mediaStore';
 import { syncMeetingMediaToCloud, deleteCloudMedia } from '@/lib/mediaCloud';
+import { stageMeetingVoiceNote } from '@/lib/capture/meetingVoice';
 import { fmtMeetingWindow } from '@/lib/meetingUtils';
 import { useMeetingMediaCapture } from '@/hooks/useMeetingMediaCapture';
 import { useObservationDrafting } from '@/hooks/useObservationDrafting';
@@ -637,6 +638,24 @@ export default function MeetingDetail() {
 
     const ok = await insertMediaRows(obs.id, prepared.media);
     if (!ok) setError("Couldn't save part of the observation");
+
+    // A meeting voice note enters the same reviewed Capture pipeline as the
+    // web sheet, with the meeting link and original audio reference kept.
+    // Failure here is a plain note in the captured item; the observation and
+    // audio above are already saved and are never removed.
+    const audio = prepared.media.find((item) => item.mediaType === 'audio' && item.uri);
+    if (audio) {
+      try {
+        await stageMeetingVoiceNote({
+          meetingId,
+          meetingLabel: meeting?.text ?? null,
+          text: draftPayload.text,
+          audio: { uri: audio.uri, mime: audio.mime, blob: audio.blob },
+        });
+      } catch (captureError) {
+        console.warn('[meeting-voice] capture review staging failed; audio remains saved', captureError);
+      }
+    }
 
     setSaving(false);
     await load();

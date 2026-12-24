@@ -31,6 +31,7 @@ android {
         buildConfigField("String", "SUPABASE_URL", "\"${localProp("dokkit.supabase.url")}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${localProp("dokkit.supabase.anonKey")}\"")
         buildConfigField("String", "GOOGLE_MAPS_API_KEY", "\"${localProp("dokkit.googleMapsApiKey")}\"")
+        buildConfigField("String", "APP_URL", "\"${localProp("dokkit.app.url").ifBlank { "https://dokkit.space" }}\"")
     }
 
     buildTypes {

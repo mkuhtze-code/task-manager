@@ -62,6 +62,9 @@ type JobOption = { id: string; name: string };
 const SOURCE_LABELS: Record<string, string> = {
   email: 'Email',
   imap: 'Email',
+  native: 'Android share or capture',
+  shared_record: 'Shared record',
+  meeting_voice: 'Meeting voice note',
   claude: 'Claude',
   mcp: 'Claude / MCP',
   api: 'Connected app',

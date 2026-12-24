@@ -23,12 +23,17 @@ object DokkitConfig {
     var googleMapsApiKey: String = ""
         private set
 
+    /** Public web origin that hosts the authenticated Capture API. */
+    var appUrl: String = "https://dokkit.space"
+        private set
+
     val isConfigured: Boolean
         get() = supabaseUrl.isNotBlank() && supabaseAnonKey.isNotBlank()
 
-    fun load(url: String, anonKey: String, mapsKey: String = "") {
+    fun load(url: String, anonKey: String, mapsKey: String = "", webAppUrl: String = "") {
         supabaseUrl = url.trim()
         supabaseAnonKey = anonKey.trim()
         googleMapsApiKey = mapsKey.trim()
+        appUrl = webAppUrl.trim().ifBlank { "https://dokkit.space" }
     }
 }

@@ -60,6 +60,8 @@ fun TodayScreen(
     themeState: DokkitThemeState,
     onOpenDesignLab: () -> Unit,
     repository: NativeTodayRepository,
+    sharedCapture: String? = null,
+    onConsumeSharedCapture: () -> Unit = {},
 ) {
     val colors = DokkitTheme.colors
     val scope = rememberCoroutineScope()
@@ -70,9 +72,21 @@ fun TodayScreen(
     var draft by rememberSaveable { mutableStateOf("") }
     var captureRequestId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
     var captureError by remember { mutableStateOf<String?>(null) }
+    var captureNotice by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     var updatingTaskIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var actionError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(sharedCapture) {
+        val shared = sharedCapture?.trim().orEmpty()
+        if (shared.isNotEmpty()) {
+            draft = shared
+            captureRequestId = UUID.randomUUID().toString()
+            captureError = null
+            captureOpen = true
+            onConsumeSharedCapture()
+        }
+    }
 
     fun runTaskAction(task: Task, action: suspend () -> Unit) {
         if (task.id in updatingTaskIds) return
@@ -155,6 +169,10 @@ fun TodayScreen(
             Spacer(Modifier.height(18.dp))
             Text("Today", style = MaterialTheme.typography.titleMedium, color = colors.ink)
             Spacer(Modifier.height(8.dp))
+            captureNotice?.let { message ->
+                Text(message, color = colors.steelText, style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(6.dp))
+            }
             actionError?.let { message ->
                 Text(message, color = colors.danger, style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(6.dp))
@@ -236,6 +254,7 @@ fun TodayScreen(
                 draft = ""
                 captureRequestId = UUID.randomUUID().toString()
                 captureError = null
+                captureNotice = null
                 captureOpen = true
             },
             modifier = Modifier
@@ -300,6 +319,7 @@ fun TodayScreen(
                                     captureOpen = false
                                     draft = ""
                                     captureRequestId = UUID.randomUUID().toString()
+                                    captureNotice = "Saved to Incoming for review."
                                 } catch (e: Exception) {
                                     captureError = e.message?.takeIf(String::isNotBlank)
                                         ?: "Capture failed. Your text is still here; retry when ready."

@@ -16,7 +16,7 @@ class DokkitApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        DokkitConfig.load(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY)
+        DokkitConfig.load(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY, webAppUrl = BuildConfig.APP_URL)
         supabaseFactory = SupabaseFactory(this)
     }
 }
