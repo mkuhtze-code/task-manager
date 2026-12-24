@@ -1,41 +1,649 @@
 package com.dokkit.app
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.PermissionRequest
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import com.dokkit.app.data.voice.VoiceSourcesBridgeController
+import com.dokkit.app.data.voice.VoiceSourcesBridgeScript
+import com.dokkit.app.data.voice.VoiceSourcesJsInterface
+import com.dokkit.app.web.BackHandlerPolicy
+import com.dokkit.app.web.ShellUrlAction
+import com.dokkit.app.web.WebBackAction
+import com.dokkit.app.web.WebShellUrlPolicy
+import java.io.File
 
-class MainActivity : ComponentActivity() {
-    private var sharedCapture by mutableStateOf<String?>(null)
+/**
+ * Thin, polished Android shell that loads the live Dokkit web app.
+ *
+ * The web app stays the single source of truth for screens and features.
+ * Native code only covers what the Android platform must provide: the
+ * WebView host, runtime permissions and file picker, the voice-source bridge,
+ * share intake, auth return deep links, safe areas and offline recovery.
+ */
+class MainActivity : Activity() {
+
+    private lateinit var webView: WebView
+    private lateinit var swipeRefresh: SwipeRefreshLayout
+    private lateinit var loadingOverlay: View
+    private lateinit var offlineOverlay: View
+    private lateinit var offlineMessage: TextView
+    private lateinit var statusBarBar: View
+    private lateinit var shellContent: FrameLayout
+    private lateinit var urlPolicy: WebShellUrlPolicy
+    private lateinit var voiceBridge: VoiceSourcesBridgeController
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private var pendingWebPermission: PermissionRequest? = null
+    private var pendingWebPermissionGrantResources: Array<String> = emptyArray()
+
+    private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingFileParams: WebChromeClient.FileChooserParams? = null
+    private var pendingCameraUri: Uri? = null
+    private var pendingCameraFile: File? = null
+    private var lastFailedUrl: String? = null
+
+    private val hideLoadingRunnable = Runnable { hideLoading() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        sharedCapture = sharedCaptureText(intent)
-        setContent {
-            DokkitRoot(
-                sharedCapture = sharedCapture,
-                onConsumeSharedCapture = { sharedCapture = null },
-            )
+        urlPolicy = WebShellUrlPolicy(BuildConfig.APP_URL)
+
+        setContentView(R.layout.activity_main)
+        bindViews()
+        setupWindow()
+        setupInsets()
+        setupWebView()
+        setupSwipeRefresh()
+        setupOfflineRetry()
+
+        if (BuildConfig.DEBUG) {
+            WebView.setWebContentsDebuggingEnabled(true)
         }
+
+        val launchUrl = initialLoadUrl(intent)
+        webView.loadUrl(launchUrl)
+        scheduleLoadingTimeout()
+    }
+
+    private fun bindViews() {
+        webView = findViewById(R.id.web_view)
+        swipeRefresh = findViewById(R.id.swipe_refresh)
+        loadingOverlay = findViewById(R.id.loading_overlay)
+        offlineOverlay = findViewById(R.id.offline_overlay)
+        offlineMessage = findViewById(R.id.offline_message)
+        statusBarBar = findViewById(R.id.status_bar_bar)
+        shellContent = findViewById(R.id.shell_content)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun setupWindow() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = false
+        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        controller.isAppearanceLightNavigationBars = !night
+    }
+
+    private fun setupInsets() {
+        val root = findViewById<View>(R.id.shell_root)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+            )
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            statusBarBar.layoutParams = statusBarBar.layoutParams.apply {
+                height = bars.top
+            }
+            shellContent.setPadding(
+                bars.left,
+                bars.top,
+                bars.right,
+                maxOf(bars.bottom, ime.bottom),
+            )
+            insets
+        }
+        ViewCompat.requestApplyInsets(root)
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun setupWebView() {
+        webView.setBackgroundColor(getColor(R.color.dokkit_paper))
+        webView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            databaseEnabled = true
+            loadWithOverviewMode = true
+            useWideViewPort = true
+            javaScriptCanOpenWindowsAutomatically = false
+            mediaPlaybackRequiresUserGesture = false
+            setSupportMultipleWindows(false)
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        }
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            setAcceptThirdPartyCookies(webView, true)
+        }
+        voiceBridge = VoiceSourcesBridgeController(this) { webView }
+        webView.addJavascriptInterface(
+            VoiceSourcesJsInterface(voiceBridge),
+            VoiceSourcesBridgeController.JS_INTERFACE_NAME,
+        )
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                val url = request?.url?.toString() ?: return false
+                return handleNavigation(url)
+            }
+
+            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                offlineOverlay.visibility = View.GONE
+            }
+
+            override fun onPageCommitVisible(view: WebView?, url: String?) {
+                super.onPageCommitVisible(view, url)
+                hideLoading()
+                swipeRefresh.isRefreshing = false
+                view?.evaluateJavascript(VoiceSourcesBridgeScript.SCRIPT, null)
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                lastFailedUrl = null
+                hideLoading()
+                swipeRefresh.isRefreshing = false
+                view?.evaluateJavascript(VoiceSourcesBridgeScript.SCRIPT, null)
+            }
+
+            override fun onReceivedError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                error: WebResourceError?,
+            ) {
+                super.onReceivedError(view, request, error)
+                if (request?.isForMainFrame == true) {
+                    lastFailedUrl = request.url?.toString()
+                    hideLoading()
+                    swipeRefresh.isRefreshing = false
+                    showOffline()
+                }
+            }
+        }
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest?) {
+                if (request == null) return
+                handleWebPermissionRequest(request)
+            }
+
+            override fun onPermissionRequestCanceled(request: PermissionRequest?) {
+                if (pendingWebPermission === request) {
+                    pendingWebPermission = null
+                    pendingWebPermissionGrantResources = emptyArray()
+                }
+            }
+
+            override fun onShowFileChooser(
+                webView: WebView?,
+                filePathCallback: ValueCallback<Array<Uri>>?,
+                fileChooserParams: FileChooserParams?,
+            ): Boolean {
+                if (filePathCallback == null) return false
+                pendingFileCallback?.onReceiveValue(null)
+                pendingFileCallback = null
+                pendingFileParams = null
+                val accepts = fileChooserParams?.acceptTypes?.toList().orEmpty()
+                val includeCamera = wantsCamera(
+                    accepts,
+                    fileChooserParams?.isCaptureEnabled == true,
+                )
+                if (includeCamera && !hasPermission(Manifest.permission.CAMERA)) {
+                    pendingFileCallback = filePathCallback
+                    pendingFileParams = fileChooserParams
+                    requestPermissions(
+                        arrayOf(Manifest.permission.CAMERA),
+                        REQUEST_CAMERA_FOR_FILE,
+                    )
+                    return true
+                }
+                launchFileChooser(filePathCallback, fileChooserParams, includeCamera)
+                return true
+            }
+        }
+    }
+
+    private fun setupSwipeRefresh() {
+        swipeRefresh.setColorSchemeColors(getColor(R.color.dokkit_steel))
+        swipeRefresh.setOnRefreshListener { webView.reload() }
+        swipeRefresh.setOnChildScrollUpCallback { _, _ -> webView.canScrollVertically(-1) }
+    }
+
+    private fun setupOfflineRetry() {
+        offlineMessage.text = getString(R.string.offline_message)
+        findViewById<Button>(R.id.retry_button).setOnClickListener {
+            val target = lastFailedUrl?.takeIf { it.isNotBlank() } ?: urlPolicy.startUrl
+            offlineOverlay.visibility = View.GONE
+            showLoading()
+            webView.loadUrl(target)
+        }
+    }
+
+    private fun initialLoadUrl(intent: Intent?): String {
+        if (intent?.action == Intent.ACTION_VIEW) {
+            val data = intent.data?.toString()
+            if (!data.isNullOrBlank()) {
+                when (urlPolicy.decisionFor(data)) {
+                    ShellUrlAction.LOAD_IN_APP -> return data
+                    ShellUrlAction.OPEN_EXTERNAL -> openExternal(data)
+                    ShellUrlAction.BLOCK -> Unit
+                }
+            }
+        }
+        if (intent != null && isShareIntent(intent)) {
+            shareUrlFor(intent)?.let { return it }
+        }
+        return urlPolicy.startUrl
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        sharedCaptureText(intent)?.let { sharedCapture = it }
+        when {
+            intent.action == Intent.ACTION_VIEW -> {
+                val url = intent.data?.toString() ?: return
+                when (urlPolicy.decisionFor(url)) {
+                    ShellUrlAction.LOAD_IN_APP -> {
+                        showLoading()
+                        webView.loadUrl(url)
+                    }
+                    ShellUrlAction.OPEN_EXTERNAL -> openExternal(url)
+                    ShellUrlAction.BLOCK -> Unit
+                }
+            }
+            isShareIntent(intent) -> {
+                shareUrlFor(intent)?.let {
+                    showLoading()
+                    webView.loadUrl(it)
+                }
+            }
+        }
     }
 
-    private fun sharedCaptureText(intent: Intent?): String? {
-        if (intent?.action != Intent.ACTION_SEND) return null
+    private fun handleNavigation(url: String): Boolean =
+        when (urlPolicy.decisionFor(url)) {
+            ShellUrlAction.LOAD_IN_APP -> false
+            ShellUrlAction.OPEN_EXTERNAL -> {
+                openExternal(url)
+                true
+            }
+            ShellUrlAction.BLOCK -> true
+        }
+
+    private fun openExternal(url: String) {
+        try {
+            val intent = if (url.startsWith("intent:", ignoreCase = true)) {
+                Intent.parseUri(url, Intent.URI_INTENT_SCHEME)
+            } else {
+                Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            // No app can open this link. Keep the user in Dokkit.
+        }
+    }
+
+    private fun isShareIntent(intent: Intent?): Boolean =
+        intent?.action == Intent.ACTION_SEND || intent?.action == Intent.ACTION_SEND_MULTIPLE
+
+    private fun shareUrlFor(intent: Intent): String? {
         val type = intent.type.orEmpty()
-        if (!type.startsWith("text/")) return null
-        val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.trim().orEmpty()
-        val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
-        return listOf(subject, text).filter { it.isNotBlank() }.joinToString("\n").takeIf { it.isNotBlank() }
+        var title = intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString()?.trim().orEmpty()
+        var text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+        val attachments = mutableListOf<String>()
+
+        val uris = collectStreamUris(intent)
+        for (uri in uris) {
+            val mime = (contentResolver.getType(uri) ?: type).ifBlank { "application/octet-stream" }
+            val name = displayName(uri)
+                ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+                ?: "shared file"
+            val kind = when {
+                mime.startsWith("image/") -> "image"
+                mime == "application/pdf" -> "PDF"
+                else -> "file"
+            }
+            attachments += "$kind: $name ($mime)"
+            if (title.isBlank()) title = name
+            if (text.isBlank()) text = "Shared $kind: $name"
+        }
+        if (title.isBlank() && text.isBlank() && attachments.isEmpty()) return null
+        val attachment = attachments.joinToString("; ").takeIf { it.isNotBlank() }
+        return urlPolicy.shareUrl(title, text, null, attachment)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun collectStreamUris(intent: Intent): List<Uri> {
+        val uris = mutableListOf<Uri>()
+        val clip = intent.clipData
+        if (clip != null) {
+            for (index in 0 until clip.itemCount) {
+                clip.getItemAt(index)?.uri?.let { if (it !in uris) uris += it }
+            }
+        }
+        if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
+            val list: ArrayList<Uri>? =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+                }
+            list?.forEach { if (it !in uris) uris += it }
+        } else {
+            val single: Uri? =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM)
+                }
+            if (single != null && single !in uris) uris += single
+        }
+        return uris
+    }
+
+    private fun displayName(uri: Uri): String? = try {
+        contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                cursor.getString(0)?.trim()?.takeIf { it.isNotBlank() }
+            } else {
+                null
+            }
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun wantsCamera(acceptTypes: List<String>, captureEnabled: Boolean): Boolean {
+        if (captureEnabled) return true
+        if (acceptTypes.isEmpty()) return true
+        return acceptTypes.any { type ->
+            val clean = type.trim().lowercase()
+            clean == "*/*" || clean.startsWith("image/")
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun launchFileChooser(
+        callback: ValueCallback<Array<Uri>>,
+        params: WebChromeClient.FileChooserParams?,
+        includeCamera: Boolean,
+    ) {
+        pendingFileCallback = callback
+        pendingFileParams = null
+        pendingCameraUri = null
+        pendingCameraFile = null
+
+        val accepts = params?.acceptTypes?.map { it.trim() }?.filter { it.isNotBlank() }.orEmpty()
+        val mimeTypes = accepts.filter { it.contains("/") }
+        val contentIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = when {
+                mimeTypes.size == 1 -> mimeTypes[0]
+                else -> "*/*"
+            }
+            if (mimeTypes.size > 1) {
+                putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes.toTypedArray())
+            }
+            if (params?.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) {
+                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            }
+        }
+        val chooser = Intent.createChooser(contentIntent, "Choose a photo or file")
+        if (includeCamera) {
+            createCameraIntent()?.let { cameraIntent ->
+                chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(cameraIntent))
+            }
+        }
+        try {
+            startActivityForResult(chooser, REQUEST_FILE_CHOOSER)
+        } catch (_: ActivityNotFoundException) {
+            pendingFileCallback = null
+            pendingCameraUri = null
+            pendingCameraFile = null
+            callback.onReceiveValue(null)
+        }
+    }
+
+    private fun createCameraIntent(): Intent? {
+        return try {
+            val dir = File(cacheDir, "captures").apply { mkdirs() }
+            val file = File(dir, "capture_${System.currentTimeMillis()}.jpg")
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            pendingCameraUri = uri
+            pendingCameraFile = file
+            Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun handleWebPermissionRequest(request: PermissionRequest) {
+        val toGrant = mutableListOf<String>()
+        val toRequest = mutableListOf<String>()
+        for (resource in request.resources.orEmpty()) {
+            when (resource) {
+                PermissionRequest.RESOURCE_AUDIO_CAPTURE -> {
+                    if (hasPermission(Manifest.permission.RECORD_AUDIO)) {
+                        toGrant += resource
+                    } else {
+                        toRequest += Manifest.permission.RECORD_AUDIO
+                    }
+                }
+                PermissionRequest.RESOURCE_VIDEO_CAPTURE -> {
+                    if (hasPermission(Manifest.permission.CAMERA)) {
+                        toGrant += resource
+                    } else {
+                        toRequest += Manifest.permission.CAMERA
+                    }
+                }
+            }
+        }
+        if (toRequest.isEmpty()) {
+            if (toGrant.isNotEmpty()) request.grant(toGrant.toTypedArray()) else request.deny()
+            return
+        }
+        pendingWebPermission?.deny()
+        pendingWebPermission = request
+        pendingWebPermissionGrantResources = toGrant.toTypedArray()
+        requestPermissions(toRequest.distinct().toTypedArray(), REQUEST_WEB_PERMISSION)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        when (requestCode) {
+            REQUEST_WEB_PERMISSION -> {
+                val request = pendingWebPermission ?: return
+                val granted = pendingWebPermissionGrantResources.toMutableList()
+                for (index in permissions.indices) {
+                    val allowed = index < grantResults.size &&
+                        grantResults[index] == PackageManager.PERMISSION_GRANTED
+                    if (!allowed) continue
+                    when (permissions[index]) {
+                        Manifest.permission.RECORD_AUDIO ->
+                            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE !in granted) {
+                                granted += PermissionRequest.RESOURCE_AUDIO_CAPTURE
+                            }
+                        Manifest.permission.CAMERA ->
+                            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE !in granted) {
+                                granted += PermissionRequest.RESOURCE_VIDEO_CAPTURE
+                            }
+                    }
+                }
+                if (granted.isNotEmpty()) request.grant(granted.toTypedArray()) else request.deny()
+                pendingWebPermission = null
+                pendingWebPermissionGrantResources = emptyArray()
+            }
+            REQUEST_CAMERA_FOR_FILE -> {
+                val callback = pendingFileCallback
+                val params = pendingFileParams
+                pendingFileCallback = null
+                pendingFileParams = null
+                val granted = permissions.isNotEmpty() &&
+                    grantResults.isNotEmpty() &&
+                    grantResults[0] == PackageManager.PERMISSION_GRANTED
+                if (callback != null) launchFileChooser(callback, params, includeCamera = granted)
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == VoiceSourcesBridgeController.REQUEST_VOICE) {
+            voiceBridge.onActivityResult(resultCode, data)
+            return
+        }
+        if (requestCode == REQUEST_FILE_CHOOSER) {
+            val callback = pendingFileCallback
+            pendingFileCallback = null
+            pendingFileParams = null
+            val cameraUri = pendingCameraUri
+            val cameraFile = pendingCameraFile
+            pendingCameraUri = null
+            pendingCameraFile = null
+            if (callback == null) {
+                super.onActivityResult(requestCode, resultCode, data)
+                return
+            }
+            if (resultCode != RESULT_OK) {
+                callback.onReceiveValue(null)
+                return
+            }
+            val uris = mutableListOf<Uri>()
+            val clip = data?.clipData
+            if (clip != null) {
+                for (index in 0 until clip.itemCount) {
+                    clip.getItemAt(index)?.uri?.let { if (it !in uris) uris += it }
+                }
+            }
+            data?.data?.let { if (it !in uris) uris += it }
+            if (uris.isEmpty() && cameraUri != null && (cameraFile?.length() ?: 0L) > 0L) {
+                uris += cameraUri
+            }
+            callback.onReceiveValue(if (uris.isEmpty()) null else uris.toTypedArray())
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    private fun hasPermission(permission: String): Boolean =
+        checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+    private fun showLoading() {
+        offlineOverlay.visibility = View.GONE
+        loadingOverlay.visibility = View.VISIBLE
+        scheduleLoadingTimeout()
+    }
+
+    private fun hideLoading() {
+        mainHandler.removeCallbacks(hideLoadingRunnable)
+        loadingOverlay.visibility = View.GONE
+    }
+
+    private fun scheduleLoadingTimeout() {
+        mainHandler.removeCallbacks(hideLoadingRunnable)
+        mainHandler.postDelayed(hideLoadingRunnable, LOADING_TIMEOUT_MS)
+    }
+
+    private fun showOffline() {
+        loadingOverlay.visibility = View.GONE
+        offlineOverlay.visibility = View.VISIBLE
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (BackHandlerPolicy.decide(webView.canGoBack()) == WebBackAction.WEB_BACK) {
+            webView.goBack()
+            return
+        }
+        super.onBackPressed()
+    }
+
+    override fun onPause() {
+        webView.onPause()
+        CookieManager.getInstance().flush()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        webView.onResume()
+    }
+
+    override fun onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null)
+        pendingWebPermission?.deny()
+        pendingWebPermission = null
+        pendingFileCallback?.onReceiveValue(null)
+        pendingFileCallback = null
+        webView.removeJavascriptInterface(VoiceSourcesBridgeController.JS_INTERFACE_NAME)
+        webView.stopLoading()
+        (webView.parent as? ViewGroup)?.removeView(webView)
+        webView.destroy()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val REQUEST_WEB_PERMISSION = 4101
+        private const val REQUEST_FILE_CHOOSER = 4102
+        private const val REQUEST_CAMERA_FOR_FILE = 4103
+        private const val LOADING_TIMEOUT_MS = 6_000L
     }
 }

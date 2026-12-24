@@ -1,0 +1,131 @@
+package com.dokkit.app.web
+
+import java.net.URI
+
+enum class ShellUrlAction {
+    LOAD_IN_APP,
+    OPEN_EXTERNAL,
+    BLOCK,
+}
+
+/**
+ * URL rules for the Dokkit Android shell.
+ *
+ * The live web app is the single source of truth. Keep app paths inside the
+ * WebView; send everything else to the system browser or the matching app.
+ * Pure Kotlin so the rules are unit-tested on the JVM.
+ */
+class WebShellUrlPolicy(appUrl: String) {
+
+    val startUrl: String = normalizeStartUrl(appUrl)
+    private val base: URI = URI(startUrl)
+    private val baseHost: String = base.host?.lowercase().orEmpty()
+    private val basePath: String = normalizeBasePath(base.path)
+    private val internalHosts: Set<String> = buildSet {
+        if (baseHost.isNotBlank()) add(baseHost)
+        if (baseHost == "dokkit.space") add("www.dokkit.space")
+        if (baseHost == "www.dokkit.space") add("dokkit.space")
+    }
+
+    fun decisionFor(rawUrl: String?): ShellUrlAction {
+        val value = rawUrl?.trim().orEmpty()
+        if (value.isEmpty()) return ShellUrlAction.BLOCK
+        val scheme = value.substringBefore(':', missingDelimiterValue = "").lowercase()
+        if (scheme == "javascript") return ShellUrlAction.BLOCK
+        if (scheme == "about" || scheme == "blob" || scheme == "data") {
+            return ShellUrlAction.LOAD_IN_APP
+        }
+        if (scheme == "http" || scheme == "https") {
+            return if (isInternal(value)) ShellUrlAction.LOAD_IN_APP else ShellUrlAction.OPEN_EXTERNAL
+        }
+        return ShellUrlAction.OPEN_EXTERNAL
+    }
+
+    fun isInternal(rawUrl: String): Boolean {
+        val uri = runCatching { URI(rawUrl) }.getOrNull() ?: return false
+        val scheme = uri.scheme?.lowercase() ?: return false
+        if (scheme != "http" && scheme != "https") return false
+        val host = uri.host?.lowercase() ?: return false
+        if (host !in internalHosts) return false
+        val path = uri.path.orEmpty().ifBlank { "/" }
+        return path == basePath || path.startsWith("$basePath/")
+    }
+
+    /** Google, Microsoft and Supabase auth pages must not load in the WebView. */
+    fun isAuthUrl(rawUrl: String): Boolean {
+        val uri = runCatching { URI(rawUrl) }.getOrNull() ?: return false
+        val host = uri.host?.lowercase() ?: return false
+        val path = uri.path.orEmpty().lowercase()
+        if (host == "accounts.google.com" || host == "accounts.youtube.com") return true
+        if (host == "login.microsoftonline.com" || host == "login.live.com") return true
+        if ((host == "supabase.co" || host.endsWith(".supabase.co")) && path.startsWith("/auth/v1/")) {
+            return true
+        }
+        return false
+    }
+
+    fun shareUrl(
+        title: String?,
+        text: String?,
+        url: String?,
+        attachment: String? = null,
+    ): String = ShareUrlBuilder.build(startUrl, title, text, url, attachment)
+
+    companion object {
+        const val DEFAULT_APP_URL = "https://www.dokkit.space/app"
+
+        fun normalizeStartUrl(raw: String): String {
+            val clean = raw.trim().ifBlank { DEFAULT_APP_URL }
+            val uri = runCatching { URI(clean) }.getOrNull() ?: return DEFAULT_APP_URL
+            val scheme = uri.scheme?.lowercase()
+            if (scheme != "http" && scheme != "https") return DEFAULT_APP_URL
+            val host = uri.host ?: return DEFAULT_APP_URL
+            val path = normalizeBasePath(uri.path)
+            val portPart = if (uri.port > 0) ":${uri.port}" else ""
+            return "$scheme://$host$portPart$path"
+        }
+
+        private fun normalizeBasePath(path: String?): String {
+            val trimmed = path.orEmpty().trimEnd('/')
+            if (trimmed.isBlank() || trimmed == "/") return "/app"
+            return if (trimmed.startsWith("/")) trimmed else "/$trimmed"
+        }
+    }
+}
+
+object ShareUrlBuilder {
+    fun build(
+        baseUrl: String,
+        title: String?,
+        text: String?,
+        url: String?,
+        attachment: String? = null,
+    ): String {
+        val start = WebShellUrlPolicy.normalizeStartUrl(baseUrl)
+        val base = URI(start)
+        val sharePath = base.path.trimEnd('/') + "/share"
+        val origin = "${base.scheme}://${base.rawAuthority}"
+        val query = listOf(
+            "title" to title?.trim().orEmpty(),
+            "text" to text?.trim().orEmpty(),
+            "url" to url?.trim().orEmpty(),
+            "attachment" to attachment?.trim().orEmpty(),
+        )
+            .filter { it.second.isNotEmpty() }
+            .joinToString("&") { (key, value) -> "$key=${encode(value)}" }
+        return origin + sharePath + if (query.isBlank()) "" else "?$query"
+    }
+
+    private fun encode(value: String): String =
+        java.net.URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+}
+
+enum class WebBackAction {
+    WEB_BACK,
+    EXIT,
+}
+
+object BackHandlerPolicy {
+    fun decide(canGoBack: Boolean): WebBackAction =
+        if (canGoBack) WebBackAction.WEB_BACK else WebBackAction.EXIT
+}

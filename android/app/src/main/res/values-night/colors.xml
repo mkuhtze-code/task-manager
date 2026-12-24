@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mirrors the dark tokens in app/tokens.css. -->
+    <color name="dokkit_paper">#151B20</color>
+    <color name="dokkit_ink">#EDF1F3</color>
+    <color name="dokkit_ink_muted">#BAC4CA</color>
+    <color name="dokkit_steel">#8DA8FF</color>
+    <color name="dokkit_bar">#101A24</color>
+</resources>
