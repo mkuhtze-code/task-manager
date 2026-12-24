@@ -39,6 +39,15 @@ import { deriveTodayTaskRowModels } from '@/lib/today/taskRowModels';
 import type { SequentialFitEodPolicy } from '@/lib/today/sequentialFit';
 import { createTodayTaskActions } from '@/lib/today/taskActions';
 import { taskPeriodPatch } from '@/lib/today/dayPeriodPlacement';
+import {
+  TASK_MOVE_UNDONE_EVENT,
+  buildOrderInversePatches,
+  commitTaskMove,
+  formatTaskMoveDate,
+  formatTaskMoveDateTime,
+  offerSavedTaskMoveUndo,
+  type TaskMoveUndoneDetail,
+} from '@/lib/today/taskMoveUndo';
 import { deriveTodayDayPresentation } from '@/lib/today/dayPresentation';
 import { buildTodaySurfaceContextSnapshot } from '@/lib/cpu/context/todayAdapter';
 import {
@@ -300,6 +309,26 @@ export function TodayPage() {
   }
   const tasksRef = useRef(tasks);
   tasksRef.current = tasks;
+
+  // Undo can run from any screen while AppChrome keeps the toast alive. When
+  // Today is still mounted, apply the restored patches immediately.
+  useEffect(() => {
+    function onMoveUndone(event: Event) {
+      const patches = (event as CustomEvent<TaskMoveUndoneDetail>).detail?.patches;
+      if (!Array.isArray(patches) || patches.length === 0) return;
+      const byId = new Map(patches.map((item) => [item.taskId, item.patch]));
+      const next = tasksRef.current.map((task) => {
+        const patch = byId.get(task.id);
+        return patch ? { ...task, ...patch } : task;
+      });
+      tasksRef.current = next;
+      setTasks(next);
+      setDayModelRevision((revision) => revision + 1);
+    }
+    window.addEventListener(TASK_MOVE_UNDONE_EVENT, onMoveUndone);
+    return () => window.removeEventListener(TASK_MOVE_UNDONE_EVENT, onMoveUndone);
+  }, []);
+
   const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
   const [focusCommitmentId, setFocusCommitmentId] = useState<string | null>(null);
   const [selectedGap, setSelectedGap] = useState<DayDialSegment | null>(null);
@@ -778,7 +807,22 @@ export function TodayPage() {
   );
 
   const { rowElsRef, handleDragHandlePointerDown, handleDragHandlePointerMove, handleDragHandlePointerUp, dragRowStyle } =
-    useDragReorder(setTasks, session?.user?.id);
+    useDragReorder(setTasks, session?.user?.id, {
+      getTask: (taskId) => tasksRef.current.find((task) => task.id === taskId),
+      onReorderCommitted: ({ taskId, previousOrder, newOrderIds }) => {
+        const userId = session?.user?.id;
+        if (!userId) return;
+        const task = tasksRef.current.find((item) => item.id === taskId);
+        if (!task) return;
+        const newIndex = newOrderIds.indexOf(taskId);
+        offerSavedTaskMoveUndo({
+          userId,
+          title: task.text,
+          destination: `position ${newIndex + 1}`,
+          patches: buildOrderInversePatches(previousOrder, newOrderIds),
+        });
+      },
+    });
 
   // ── The "brain": completed-task history feeds fuzzy clustering, which
   // powers both the capture-time suggestion chip and the capacity math's
@@ -3700,22 +3744,40 @@ export function TodayPage() {
   }
 
   async function pullTaskIntoGap(taskId: string, startMs: number): Promise<boolean> {
+    const userId = session?.user?.id;
     const task = tasksRef.current.find((item) => item.id === taskId);
-    if (!task) return false;
+    if (!userId || !task) return false;
     const start = new Date(startMs);
     const clock = `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`;
-    const saved = await updateTask(
-      task.id,
-      task.text,
-      task.estimate_mins,
-      todayStr,
-      task.location_text,
-      task.lat ?? null,
-      task.lng ?? null,
-      task.requires_visit ?? undefined,
-      clock
-    );
-    if (saved === false) return false;
+    const nextPatch: Partial<Task> = {
+      text: task.text,
+      estimate_mins: task.estimate_mins,
+      surface_date: todayStr,
+      location_text: task.location_text,
+      lat: task.lat ?? null,
+      lng: task.lng ?? null,
+      ...(task.requires_visit !== undefined ? { requires_visit: task.requires_visit ?? null } : {}),
+      intended_time: clock,
+    };
+    const saved = await commitTaskMove({
+      userId,
+      title: task.text,
+      destination: formatTaskMoveDateTime(todayStr, clock, todayStr),
+      before: task,
+      nextPatch,
+      write: () => updateTask(
+        task.id,
+        task.text,
+        task.estimate_mins,
+        todayStr,
+        task.location_text,
+        task.lat ?? null,
+        task.lng ?? null,
+        task.requires_visit ?? undefined,
+        clock
+      ),
+    });
+    if (!saved) return false;
     setSelectedGap(null);
     setFocusCommitmentId(null);
     setFocusTaskId(taskId);
@@ -3893,51 +3955,86 @@ export function TodayPage() {
           setDroppedEmail(email);
         }}
         onMoveTaskPeriod={async (taskId, period) => {
-          if (!session?.user?.id) return false;
+          const userId = session?.user?.id;
+          if (!userId) return false;
           const task = tasksRef.current.find((item) => item.id === taskId);
           if (!task || task.status === 'done') return false;
           const patch = taskPeriodPatch(task, period, localDateStr(new Date()));
           if (!patch) return false;
           const previous = task;
+          const periodDestination = {
+            morning: 'Morning',
+            midday: 'Midday',
+            afternoon: 'Afternoon',
+            evening: 'Evening',
+          }[period];
           tasksRef.current = tasksRef.current.map((item) => item.id === taskId ? { ...item, ...patch } : item);
           setTasks(tasksRef.current);
-          if (!queueTaskPatch(taskId, patch)) {
-            const { data, error } = await supabase
-              .from('tasks')
-              .update(patch)
-              .eq('id', taskId)
-              .eq('user_id', session.user.id)
-              .select('id')
-              .maybeSingle();
-            if (error || !data) {
-              tasksRef.current = tasksRef.current.map((item) => item.id === taskId ? previous : item);
-              setTasks(tasksRef.current);
-              return false;
-            }
+          const saved = await commitTaskMove({
+            userId,
+            title: task.text,
+            destination: periodDestination,
+            before: previous,
+            nextPatch: patch,
+            write: async () => {
+              if (queueTaskPatch(taskId, patch)) return true;
+              const { data, error } = await supabase
+                .from('tasks')
+                .update(patch)
+                .eq('id', taskId)
+                .eq('user_id', userId)
+                .select('id')
+                .maybeSingle();
+              return !error && Boolean(data);
+            },
+          });
+          if (!saved) {
+            tasksRef.current = tasksRef.current.map((item) => item.id === taskId ? previous : item);
+            setTasks(tasksRef.current);
+            return false;
           }
           refreshDayModel();
           return true;
         }}
         onCarry={async (taskId) => {
-          if (!session?.user?.id) return;
-          const carryTask = tasks.find((task) => task.id === taskId);
-          if (carryTask?.status === 'active' && carryTask.started_at) {
+          const userId = session?.user?.id;
+          if (!userId) return;
+          const carryTask = tasksRef.current.find((task) => task.id === taskId);
+          if (!carryTask) return;
+          const wasActive = carryTask.status === 'active' && Boolean(carryTask.started_at);
+          if (wasActive) {
             const stopped = await stopTask(taskId);
             if (!stopped) return;
             // Carry is the user's explicit disposition; do not stack the usual post-stop prompt.
             setPostStopPrompt(null);
           }
+          const carryDate = nextWorkSurfaceDate(new Date(), workDays);
           const carryPatch: Partial<Task> = {
             status: 'pending',
             started_at: null,
-            surface_date: nextWorkSurfaceDate(new Date(), workDays),
+            surface_date: carryDate,
             intended_time: null,
             due_today: false,
           };
-          if (!queueTaskPatch(taskId, carryPatch)) {
-            const { error } = await supabase.from('tasks').update(carryPatch).eq('id', taskId);
-            if (error) { console.error(error); alert('Could not carry this task: ' + error.message); return; }
-          }
+          const saved = await commitTaskMove({
+            userId,
+            title: carryTask.text,
+            destination: formatTaskMoveDate(carryDate, todayStr),
+            before: carryTask,
+            nextPatch: carryPatch,
+            forceRestoreFields: wasActive ? ['logged_mins'] : undefined,
+            write: async () => {
+              if (queueTaskPatch(taskId, carryPatch)) return true;
+              const { error } = await supabase.from('tasks').update(carryPatch).eq('id', taskId);
+              if (error) {
+                console.error(error);
+                alert('Could not carry this task: ' + error.message);
+                return false;
+              }
+              return true;
+            },
+          });
+          if (!saved) return;
           setTasks((prev) => prev.map((task) => task.id === taskId ? { ...task, ...carryPatch } : task));
           refreshDayModel();
         }}
@@ -4417,7 +4514,7 @@ export function TodayPage() {
           onOpenSibling={(id) => selectTask(id)}
           onClose={() => setOpenTaskId(null)}
           onSave={async (id, text, mins, surfaceDate, locationText, lat, lng, requiresVisit, intendedTime) => {
-            const existing = tasks.find((task) => task.id === id);
+            const existing = tasksRef.current.find((task) => task.id === id);
             const sameFixedDay = existing?.intended_time && existing.surface_date && surfaceDate === existing.surface_date;
             const movedFixedDay = existing?.intended_time && existing.surface_date && surfaceDate && surfaceDate !== existing.surface_date;
             if (movedFixedDay) {
@@ -4433,7 +4530,32 @@ export function TodayPage() {
                 durationMins: Math.max(0, mins - (existing.logged_mins || 0)), place: locationText,
               }, async () => updateTask(id, text, mins, surfaceDate, locationText, lat, lng, requiresVisit, intendedTime));
             }
-            return updateTask(id, text, mins, surfaceDate, locationText, lat, lng, requiresVisit, intendedTime);
+            const userId = session?.user?.id;
+            const nextIntendedTime = intendedTime === undefined ? existing?.intended_time ?? null : intendedTime;
+            const scheduleChanged = Boolean(existing) && (
+              existing!.surface_date !== surfaceDate || (existing!.intended_time ?? null) !== nextIntendedTime
+            );
+            if (!existing || !userId || !scheduleChanged) {
+              return updateTask(id, text, mins, surfaceDate, locationText, lat, lng, requiresVisit, intendedTime);
+            }
+            const nextPatch: Partial<Task> = {
+              text,
+              estimate_mins: mins,
+              surface_date: surfaceDate,
+              location_text: locationText,
+              lat,
+              lng,
+              ...(requiresVisit !== undefined ? { requires_visit: requiresVisit } : {}),
+              ...(intendedTime !== undefined ? { intended_time: intendedTime } : {}),
+            };
+            return commitTaskMove({
+              userId,
+              title: text.trim() || existing.text,
+              destination: formatTaskMoveDateTime(surfaceDate, nextIntendedTime, todayStr),
+              before: existing,
+              nextPatch,
+              write: () => updateTask(id, text, mins, surfaceDate, locationText, lat, lng, requiresVisit, intendedTime),
+            });
           }}
           onComplete={requestComplete}
           onStart={startTask}
