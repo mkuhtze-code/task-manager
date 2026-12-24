@@ -383,7 +383,7 @@ export default function IncomingWorkspace() {
           <Link href="/" className="incoming-page__back" aria-label="Return to Today"><span aria-hidden="true">←</span><span>Today</span></Link>
           <span className="incoming-page__eyebrow">DOKKIT WORKSPACE · INBOUND</span>
           <h1 id="incoming-title">Incoming</h1>
-          <p>Work arriving from email, Android, shared records, meeting voice notes and connected tools lands here first. Review what Dokkit understood, then approve what should become part of your day. Nothing is added without your approval.</p>
+          <p>Work arriving from email and connected tools lands here first. Review what Dokkit understood, then approve what should become part of your day. Nothing is added without your approval.</p>
         </div>
         <button type="button" className="btn btn-secondary" onClick={() => void refresh()} disabled={loading}>Refresh</button>
       </header>
