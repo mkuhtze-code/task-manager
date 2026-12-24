@@ -275,7 +275,7 @@ class MainActivity : Activity() {
                 }
             }
         }
-        if (isShareIntent(intent)) {
+        if (intent != null && isShareIntent(intent)) {
             shareUrlFor(intent)?.let { return it }
         }
         return urlPolicy.startUrl
