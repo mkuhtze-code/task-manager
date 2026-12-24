@@ -75,6 +75,8 @@ export type RankNextWorkInput = {
   lockOrderIds?: string[] | null;
   /** Tasks with an open wait; they are skipped like any other blocked work. */
   blockedTaskIds?: string[] | null;
+  /** Keep fixed tasks outside working hours in the projection (Today list order only). */
+  includeFixedOutsideWorkHours?: boolean;
 };
 
 type TaskFacts = {
@@ -364,7 +366,8 @@ export function buildNextWorkProjection(input: RankNextWorkInput): NextWorkProje
   const open = input.tasks.filter((task) =>
     getTaskReadiness(task).ready &&
     !blockedTaskIds.has(task.id) &&
-    !isFixedTaskOutsideWorkWindow(task, now, input.workStartMins, input.workEndMins)
+    (input.includeFixedOutsideWorkHours === true ||
+      !isFixedTaskOutsideWorkWindow(task, now, input.workStartMins, input.workEndMins))
   );
 
   const factsById = new Map<string, TaskFacts>();

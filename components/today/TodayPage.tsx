@@ -3129,6 +3129,7 @@ export function TodayPage() {
     workStartMins: workStartMinutes,
     workEndMins: workEndMinutes,
     blockedTaskIds: Array.from(waitBlockedTaskIds),
+    includeFixedOutsideWorkHours: true,
   });
   // One next-task answer for Today, the day read and MCP. The list may still
   // follow the owner's chosen sort mode; NEXT itself comes from the shared rule.
