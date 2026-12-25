@@ -67,7 +67,7 @@
   display: block;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: auto;
+  overscroll-behavior-y: contain;
 }
 
 /* The capture control sits above the dock. Content runs under both all the
@@ -1694,7 +1694,7 @@ body[data-gear-open="true"] .surface-capture-fab {
   .experience-mobile-frame.has-surface-capture .experience-mobile-frame__workspace[data-surface-capture="true"] {
     min-height: 0;
     overflow-y: auto;
-    overscroll-behavior: auto;
+    overscroll-behavior-y: contain;
   }
 }
 

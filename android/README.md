@@ -35,9 +35,11 @@ features and data. Parity with the PWA is automatic on every web deploy.
 - One launch splash: the Android 12+ system splash (dark brand background,
   Dokkit mark) flows straight into the WebView on the same dark background.
   The native shell draws no second logo/wordmark overlay, and the web app's own
-  splash is suppressed inside the shell. Pull to refresh, offline message with
-  Retry, safe areas for notch/gesture bar, unlocked landscape and resized
-  keyboard handling.
+  splash is suppressed inside the shell. Offline message with Retry, safe areas
+  for notch/gesture bar, unlocked landscape and resized keyboard handling.
+  There is no pull-to-refresh gesture in the shell: scrolling lives in the web
+  app's inner lists, and a shell reload would lose scroll position and open
+  sheets.
 - No "add to home screen" banners are shown in the shell.
 
 ## Configuration
@@ -66,6 +68,6 @@ share URL building, back handling, the voice-source choice rules and the
 ## What still needs a real phone
 
 The repository has no emulator or device. Verify manually: microphone
-permission and voice input, camera/photo picker, pull to refresh, safe areas
-and landscape, share from another app, and live Google sign-in/OAuth return
-from the system browser back into the app.
+permission and voice input, camera/photo picker, scrolling up and down in long
+lists, safe areas and landscape, share from another app, and live Google
+sign-in/OAuth return from the system browser back into the app.

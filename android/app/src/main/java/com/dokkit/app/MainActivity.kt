@@ -35,7 +35,6 @@ import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.dokkit.app.data.voice.VoiceSourcesBridgeController
 import com.dokkit.app.data.voice.VoiceSourcesBridgeScript
 import com.dokkit.app.data.voice.VoiceSourcesJsInterface
@@ -65,7 +64,6 @@ import org.json.JSONObject
 class MainActivity : Activity() {
 
     private lateinit var webView: WebView
-    private lateinit var swipeRefresh: SwipeRefreshLayout
     private lateinit var loadingOverlay: View
     private lateinit var offlineOverlay: View
     private lateinit var offlineMessage: TextView
@@ -101,7 +99,6 @@ class MainActivity : Activity() {
         setupWindow()
         setupInsets()
         setupWebView()
-        setupSwipeRefresh()
         setupOfflineRetry()
 
         if (BuildConfig.DEBUG) {
@@ -126,7 +123,6 @@ class MainActivity : Activity() {
 
     private fun bindViews() {
         webView = findViewById(R.id.web_view)
-        swipeRefresh = findViewById(R.id.swipe_refresh)
         loadingOverlay = findViewById(R.id.loading_overlay)
         offlineOverlay = findViewById(R.id.offline_overlay)
         offlineMessage = findViewById(R.id.offline_message)
@@ -215,7 +211,6 @@ class MainActivity : Activity() {
                 if (urlPolicy.isReturnUrl(value)) {
                     lastFailedUrl = null
                     hideLoading()
-                    swipeRefresh.isRefreshing = false
                 }
             }
 
@@ -223,7 +218,6 @@ class MainActivity : Activity() {
                 super.onPageCommitVisible(view, url)
                 injectPendingAuth()
                 hideLoading()
-                swipeRefresh.isRefreshing = false
                 hideWebSplash(view)
                 view?.evaluateJavascript(VoiceSourcesBridgeScript.SCRIPT, null)
             }
@@ -237,7 +231,6 @@ class MainActivity : Activity() {
                 }
                 injectPendingAuth()
                 hideLoading()
-                swipeRefresh.isRefreshing = false
                 hideWebSplash(view)
                 view?.evaluateJavascript(VoiceSourcesBridgeScript.SCRIPT, null)
             }
@@ -251,7 +244,6 @@ class MainActivity : Activity() {
                 if (request?.isForMainFrame == true) {
                     lastFailedUrl = request.url?.toString()
                     hideLoading()
-                    swipeRefresh.isRefreshing = false
                     showOffline()
                 }
             }
@@ -296,12 +288,6 @@ class MainActivity : Activity() {
                 return true
             }
         }
-    }
-
-    private fun setupSwipeRefresh() {
-        swipeRefresh.setColorSchemeColors(getColor(R.color.dokkit_steel))
-        swipeRefresh.setOnRefreshListener { webView.reload() }
-        swipeRefresh.setOnChildScrollUpCallback { _, _ -> webView.canScrollVertically(-1) }
     }
 
     private fun setupOfflineRetry() {
@@ -511,7 +497,6 @@ class MainActivity : Activity() {
             if (result?.contains("1") == true) {
                 pendingAuthPayload = null
                 hideLoading()
-                swipeRefresh.isRefreshing = false
             }
         }
     }
