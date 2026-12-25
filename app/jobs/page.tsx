@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { PopNumber } from '@/lib/ui/motion';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -535,7 +536,7 @@ export default function JobsHome() {
                         {driveByJob[job.id] ? (
                           <span className="desk-jobs-register__drive" title={'Google Drive folder: ' + driveByJob[job.id]}>Drive</span>
                         ) : null}
-                        <span className="desk-jobs-register__count">{openTasks.length}</span>
+                        <PopNumber className="desk-jobs-register__count" value={openTasks.length} />
                       </Link>
                     );
                   }}
@@ -603,7 +604,7 @@ export default function JobsHome() {
         <section className="ins-list-section" aria-label="Not yet synced" data-pending-sync="jobs">
           <header>
             <h2 className="meeting-section-title">Not yet synced</h2>
-            <span className="meeting-section-count">{waitingJobs.length}</span>
+            <PopNumber className="meeting-section-count" value={waitingJobs.length} />
           </header>
           <p className="meeting-section-lede">
             Saved on this device. Each Job opens after it reaches the server.

@@ -6,6 +6,7 @@ import { TodayCapacityGauge } from '@/components/today/TodayCapacityGauge';
 import { DayDialLauncher } from '@/components/today/DayDialLauncher';
 import { makeFallbackDayDialData, type DayDialData, type DayDialSegment } from '@/lib/today/dayDial';
 import { fmtMins } from '@/lib/timeFormat';
+import { PopNumber } from '@/lib/ui/motion';
 
 export type TodayInstrumentProps = {
   weekdayLabel: string;
@@ -106,8 +107,8 @@ export function TodayInstrument({
               <span className="today-hero__runway-fill" style={{ width: `${runwayPct}%` }} />
             </div>
             <div className="ins-today-instrument__capacity-detail" aria-label="Committed demand and remaining workday time">
-              <div><span>Committed</span><strong>{fmtMins(Math.max(remainingWorkMins, 0))}</strong></div>
-              <div><span>Workday left</span><strong>{isWorkDay ? fmtMins(Math.max(minutesLeftToday, 0)) : 'Outside hours'}</strong></div>
+              <div><span>Committed</span><PopNumber as="strong" value={fmtMins(Math.max(remainingWorkMins, 0))} /></div>
+              <div><span>Workday left</span><PopNumber as="strong" value={isWorkDay ? fmtMins(Math.max(minutesLeftToday, 0)) : 'Outside hours'} /></div>
             </div>
           </>
         ) : null}

@@ -6,7 +6,7 @@ import Link from 'next/link';
 import type { Job } from '@/lib/jobTypes';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
 import { TrashIcon } from '@/components/icons';
-import { HoldToConfirm, MagneticButton } from '@/lib/ui/motion';
+import { HoldToConfirm, MagneticButton, StateSwap, celebrateSuccess, useErrorShake } from '@/lib/ui/motion';
 import { supabase } from '@/lib/supabaseClient';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import {
@@ -79,6 +79,7 @@ export function NewJobSheet(props: {
   const dialogRef = useDialogA11y(onClose);
   const { form, setForm } = useJobForm(null);
   const [error, setError] = useState('');
+  const errorShake = useErrorShake(error);
   useEffect(() => {
     setForm((current) => ({
       ...current,
@@ -177,12 +178,12 @@ export function NewJobSheet(props: {
         </div>
 
         {error && (
-          <p id="new-job-error" role="alert" style={{ color: 'var(--hazard)', fontSize: 12, margin: 0 }}>
+          <p id="new-job-error" role="alert" className={errorShake} style={{ color: 'var(--hazard)', fontSize: 12, margin: 0 }}>
             {error}
           </p>
         )}
         <MagneticButton type="button" className="btn btn-steel" onClick={submit} disabled={saving}>
-          {saving ? 'Creating…' : 'Create job'}
+          <StateSwap swapKey={saving}>{saving ? 'Creating…' : 'Create job'}</StateSwap>
         </MagneticButton>
       </div>
     </div>
@@ -212,6 +213,7 @@ export function JobEditSheet(props: {
   const dialogRef = useDialogA11y(onClose);
   const { form, setForm } = useJobForm(job);
   const [error, setError] = useState('');
+  const errorShake = useErrorShake(error);
   const [pending, setPending] = useState(false);
   const pendingSaveRef = useRef<Promise<boolean> | null>(null);
   const [trip, setTrip] = useState<ActiveTripSummary | null>(null);
@@ -280,6 +282,7 @@ export function JobEditSheet(props: {
           resetToSaved();
           return false;
         }
+        celebrateSuccess(null, { burst: false });
         return true;
       } catch (err) {
         console.error('Could not save the job:', err);
@@ -451,13 +454,13 @@ export function JobEditSheet(props: {
         </div>
 
         {error && (
-          <p id="edit-job-error" role="alert" style={{ color: 'var(--hazard)', fontSize: 12, margin: 0 }}>
+          <p id="edit-job-error" role="alert" className={errorShake} style={{ color: 'var(--hazard)', fontSize: 12, margin: 0 }}>
             {error}
           </p>
         )}
 
         <MagneticButton type="button" className="btn btn-steel" onClick={() => { void saveAndClose(); }} disabled={busy}>
-          {busy ? 'Saving…' : 'Save'}
+          <StateSwap swapKey={busy}>{busy ? 'Saving…' : 'Save'}</StateSwap>
         </MagneticButton>
 
         <div className="detail-delete">

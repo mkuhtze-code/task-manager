@@ -318,7 +318,7 @@ export default function DesktopSidebar() {
         </Link>
         <button
           type="button"
-          className="desk-sidebar__collapse"
+          className="desk-sidebar__collapse motion-icon-swap"
           onClick={toggleCollapsed}
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           aria-expanded={!collapsed}

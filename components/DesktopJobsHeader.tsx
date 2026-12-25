@@ -95,8 +95,8 @@ export default function DesktopJobsHeader({
       />
 
         <div className="surface-header-actions">
-          <button type="button" className="btn btn-steel ux-button ux-button--primary" onClick={onCreate}>
-            + New job
+          <button type="button" className="btn btn-steel ux-button ux-button--primary gooey-add" onClick={onCreate}>
+            <span aria-hidden="true" className="gooey-plus">+</span> New job
           </button>
           <button
             type="button"

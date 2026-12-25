@@ -2054,7 +2054,7 @@ export default function TripDayView() {
       )}
 
       {tripDays.length > 0 && (
-        <div className="trip-day-strip" ref={dayStripRef} role="tablist" aria-label="Trip days">
+        <div className="trip-day-strip card-stack" ref={dayStripRef} role="tablist" aria-label="Trip days">
           {tripDays.map((d, i) => {
             const label = fmtDayLabel(d.date);
             const active = d.id === selectedDayId;

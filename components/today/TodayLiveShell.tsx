@@ -6,6 +6,7 @@ import { TodayDayObject } from '@/components/today/TodayDayObject';
 import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAssessment';
 import TravelDisruptionSignals from '@/components/transitions/TravelDisruptionSignals';
 import { commitmentKindLabel } from '@/lib/commitments/project';
+import { PopNumber, StateSwap } from '@/lib/ui/motion';
 import { authedFetch, authedSend } from '@/lib/authedFetch';
 import { waitDisplayTitle, type WaitingItem, type WaitingOnResult } from '@/lib/intelligence/waitingOn';
 
@@ -177,8 +178,8 @@ export function TodayLiveShell({
         <div className="today-next-commitment" data-kind={nextCommitment.commitmentType ?? 'meeting'}>
           <span className="today-next-commitment__label">Next</span>
           {nextCommitment.href
-            ? <Link href={nextCommitment.href}><strong>{nextCommitment.title}</strong></Link>
-            : <strong>{nextCommitment.title}</strong>}
+            ? <Link href={nextCommitment.href}><strong><StateSwap swapKey={nextCommitment.title}>{nextCommitment.title}</StateSwap></strong></Link>
+            : <strong><StateSwap swapKey={nextCommitment.title}>{nextCommitment.title}</StateSwap></strong>}
           <small>
             {new Date(nextCommitment.start_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
             {' · '}{commitmentKindLabel(nextCommitment.commitmentType)}
@@ -192,7 +193,7 @@ export function TodayLiveShell({
           <header className="today-waiting__header">
             <div className="today-waiting__heading-group">
               <h2 id="today-waiting-title" className="today-waiting__heading">Waiting on</h2>
-              <span className="today-waiting__count">{visibleWaits.length}</span>
+              <PopNumber className="today-waiting__count" value={visibleWaits.length} />
             </div>
             <Link href="/waiting" className="today-waiting__all">All waits</Link>
           </header>

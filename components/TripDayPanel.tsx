@@ -105,8 +105,8 @@ export default function TripDayPanel({
       ) : null}
 
       <div className="ins-travel-day__primary">
-        <button type="button" className="btn btn-steel trip-day-add-stop" onClick={onAddStop} data-testid="travel-add-stop-primary">
-          <PlusIcon size={16} /> Add stop
+        <button type="button" className="btn btn-steel trip-day-add-stop gooey-add" onClick={onAddStop} data-testid="travel-add-stop-primary">
+          <span aria-hidden="true" className="gooey-plus"><PlusIcon size={16} /></span> Add stop
         </button>
       </div>
       {secondary ? <div className="ins-travel-day__tools">{secondary}</div> : null}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { use3DTilt } from '@/lib/ui/motion';
 
 import { TodayPeriodBoard } from '@/components/today/TodayPeriodBoard';
 import type { TodayFigureMarksProps } from '@/components/today/TodayFigureMarks';
@@ -129,9 +130,10 @@ export function TodayDayObject({
       dragDepth.current = 0;
     };
   }, [isDesktop]);
+  const tiltHandlers = use3DTilt();
 
   return (
-    <div className="today-day-object today-day-object--period-board">
+    <div className="today-day-object today-day-object--period-board motion-tilt3d" {...tiltHandlers}>
       {isDesktop && onEmailDrop ? (
         <div className="today-email-drop-prompt" data-testid="today-email-drop-prompt">
           <span aria-hidden="true">↳</span>

@@ -4,6 +4,7 @@ import type { Task, SortMode, Subtask } from '@/lib/taskTypes';
 import type { HistoricalTask } from '@/lib/taskIntelligence';
 import { buildClusters } from '@/lib/taskIntelligence';
 import { isStarterTask } from '@/lib/starterPack';
+import { celebrateSuccess } from '@/lib/ui/motion';
 import { closeCompletionLoop, historyRowFromCompletion } from '@/lib/thinking/evidence/closeCompletionLoop';
 import { buildCompletionPatch } from '@/lib/today/completionPatch';
 import { loadActiveRequestLocal, loadWorkingMemoryLocal, saveActiveRequestLocal, saveWorkingMemoryLocal, pushEngineStateRemote } from '@/lib/engine/persist';
@@ -331,6 +332,7 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
     }
     if (task?.lat != null && sortMode === 'geo_aware') recalcRoute();
     notifyTaskActivity({ type: 'completed', taskId: id });
+    celebrateSuccess();
     return true;
   }
 

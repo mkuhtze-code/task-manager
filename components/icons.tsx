@@ -1,6 +1,6 @@
 export function CheckIcon({ done }: { done: boolean }) {
   return (
-    <svg width="22" height="22" viewBox="0 0 18 18">
+    <svg className="motion-check" width="22" height="22" viewBox="0 0 18 18">
       <circle cx="9" cy="9" r="7.6" fill={done ? '#15803d' : 'none'} stroke={done ? '#15803d' : 'var(--line)'} strokeWidth="1.6" />
       <path
         d="M5.3 9.3 L7.7 11.8 L12.7 6"

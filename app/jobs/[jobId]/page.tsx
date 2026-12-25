@@ -39,6 +39,7 @@ import JobSiteDays from '@/components/JobSiteDays';
 import JobDrivePanel from '@/components/jobs/JobDrivePanel';
 import JobSupportNotice from '@/components/jobs/JobSupportNotice';
 import { TeamItemAction } from '@/components/teams/TeamActionSheet';
+import { celebrateSuccess } from '@/lib/ui/motion';
 import {
   buildClusters,
   suggestEstimate,
@@ -537,6 +538,7 @@ export default function JobDetailPage() {
           : t
       )
     );
+    celebrateSuccess();
     if (loop.trainMins != null) {
       setHistory((prev) => [
         historyRowFromCompletion(

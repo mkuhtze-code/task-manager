@@ -15,6 +15,7 @@ import { makeFallbackDayDialData, type DayDialData, type DayDialSegment } from '
 import { deriveTodayCapacityProgress, formatTodayCapacity } from '@/lib/todayCapacityPresentation';
 import { SectionGlyph, TEAMS_NAV_ITEM } from '@/components/SurfaceNav';
 import { useTeamsNav } from '@/components/teams/TeamNavProvider';
+import { PopNumber } from '@/lib/ui/motion';
 
 export type TodayDayDepth = {
   clockRemainingMins: number;
@@ -342,8 +343,8 @@ export function TodayHeader(props: {
               <>
                 <p className="today-day-object-header__read">{dayReadWithCommitment}</p>
                 <div className="today-day-object-header__capacity" aria-label="Committed demand and remaining workday time">
-                  <span><strong>{fmtMins(Math.max(committed, 0))}</strong> committed</span>
-                  <span><strong>{isWorkDay ? fmtMins(Math.max(usable, 0)) : 'Outside hours'}</strong> workday left</span>
+                  <span><PopNumber as="strong" value={fmtMins(Math.max(committed, 0))} /> committed</span>
+                  <span><PopNumber as="strong" value={isWorkDay ? fmtMins(Math.max(usable, 0)) : 'Outside hours'} /> workday left</span>
                 </div>
               </>
             ) : null}
@@ -498,7 +499,7 @@ export function TodayHeader(props: {
         <div className="today-timebar-wrap" hidden={selectedDateView}>
           <div className="today-timebar-topline">
             <span className="today-timebar-title">DAY TIMELINE</span>
-            <span className="today-timebar-state">{overloaded ? `Over capacity by ${fmtMins(overBy)}` : `${fmtMins(Math.max(usable, 0))} workday left`}</span>
+            <span className="today-timebar-state"><PopNumber value={overloaded ? `Over capacity by ${fmtMins(overBy)}` : `${fmtMins(Math.max(usable, 0))} workday left`} /></span>
             <button type="button" className="today-timeline-toggle" aria-expanded={timelineOpen} aria-controls="today-timebar-details" onClick={() => setTimelineOpen((value) => !value)}>
               {timelineOpen ? 'Hide' : 'Timeline'}
             </button>

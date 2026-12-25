@@ -4,6 +4,7 @@ import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingSta
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { apiUrl } from '@/lib/authedFetch';
+import { useErrorShake } from '@/lib/ui/motion';
 
 type DriveConnection = {
   id: string;
@@ -60,6 +61,7 @@ export default function GoogleDriveBackupSettings({ accessToken }: { accessToken
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const errorShake = useErrorShake(error);
   const [notice, setNotice] = useState('');
   const [selectedConnection, setSelectedConnection] = useState('');
 
@@ -204,7 +206,7 @@ export default function GoogleDriveBackupSettings({ accessToken }: { accessToken
         Dokkit does not create sharing links. Keep the folder private.
       </p>
 
-      {error && <div className="adm-notice adm-notice-error" role="alert">{error}</div>}
+      {error && <div className={`adm-notice adm-notice-error ${errorShake}`} role="alert">{error}</div>}
       {notice && <div className="adm-notice adm-notice-success" role="status">{notice}</div>}
       {loading && !data && <InstrumentLoadingState label="Loading Google Drive backup settings" variant="panel" rows={3} />}
 

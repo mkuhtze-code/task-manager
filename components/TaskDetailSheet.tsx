@@ -2,7 +2,7 @@
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { HoldToConfirm, MagneticButton, useMotionOriginStyle } from '@/lib/ui/motion';
+import { HoldToConfirm, MagneticButton, StateSwap, TimerStateIcon, celebrateSuccess, useErrorShake, useMotionOriginStyle } from '@/lib/ui/motion';
 import { createPortal } from 'react-dom';
 import type { Subtask, Task, TaskContext } from '@/lib/taskTypes';
 import type { Job } from '@/lib/jobTypes';
@@ -19,8 +19,6 @@ import { processCaptureSpeech } from '@/lib/speech';
 import {
   CheckIcon,
   CloseIcon,
-  PlayIcon,
-  StopIcon,
 } from '@/components/icons';
 import { TaskInfo } from '@/components/TaskInfo';
 import { TaskEmailEvidence } from '@/components/EmailEvidence';
@@ -154,6 +152,7 @@ export function TaskDetailSheet(props: {
 
   const [showAddForm, setShowAddForm] = useState(false);
   const [error, setError] = useState('');
+  const errorShake = useErrorShake(error);
 
   /*
    * Sub-task workspace state.
@@ -1350,7 +1349,7 @@ export function TaskDetailSheet(props: {
             </div>
           ) : null}
 
-          {error ? <p className="desk-detail-error ins-detail-state ins-detail-state--error">{error}</p> : null}
+          {error ? <p className={`desk-detail-error ins-detail-state ins-detail-state--error ${errorShake}`}>{error}</p> : null}
 
           <div className="desk-detail-action-pills" role="group" aria-label="Task actions">
             <button
@@ -1365,27 +1364,16 @@ export function TaskDetailSheet(props: {
               Due today
             </button>
             {task.estimate_mins > 0 ? (
-              task.status === 'active' ? (
-                <button
-                  type="button"
-                  className="detail-pill detail-pill-primary"
-                  onClick={() => onStop(task.id)}
-                >
-                  <StopIcon />
-                  Stop
-                  <span className="mono">{fmtMins(liveLogged)}</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="detail-pill detail-pill-primary"
-                  disabled={startDisabled}
-                  onClick={() => onStart(task.id)}
-                >
-                  <PlayIcon />
-                  Start
-                </button>
-              )
+              <button
+                type="button"
+                className="detail-pill detail-pill-primary"
+                disabled={task.status !== 'active' && startDisabled}
+                onClick={() => (task.status === 'active' ? onStop(task.id) : onStart(task.id))}
+              >
+                <TimerStateIcon active={task.status === 'active'} />
+                <StateSwap swapKey={task.status === 'active'}>{task.status === 'active' ? 'Stop' : 'Start'}</StateSwap>
+                {task.status === 'active' ? <span className="mono">{fmtMins(liveLogged)}</span> : null}
+              </button>
             ) : null}
             <button
               type="button"
@@ -1634,7 +1622,7 @@ export function TaskDetailSheet(props: {
         {fitNote ? <p className="task-detail-fit-note">{fitNote}</p> : null}
 
         {error ? (
-          <p style={{ color: 'var(--hazard)', fontSize: 12, margin: 0 }}>
+          <p className={errorShake} style={{ color: 'var(--hazard)', fontSize: 12, margin: 0 }}>
             {error}
           </p>
         ) : null}

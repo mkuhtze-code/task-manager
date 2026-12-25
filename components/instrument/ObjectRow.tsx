@@ -1,6 +1,6 @@
 'use client';
 
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import Link from 'next/link';
 
 type ObjectRowProps = {
@@ -8,10 +8,12 @@ type ObjectRowProps = {
   leading?: ReactNode; trailing?: ReactNode; children?: ReactNode; href?: string;
   onOpen?: () => void; onClick?: (event: React.MouseEvent<HTMLElement>) => void; className?: string; objectType?: 'task' | 'job' | 'meeting' | 'trip';
   ariaLabel?: string; id?: string; entityId?: string; part?: string;
+  onPointerMove?: (event: ReactPointerEvent<HTMLElement>) => void;
+  onPointerLeave?: (event: ReactPointerEvent<HTMLElement>) => void;
 };
 
 /** Shared presentational scan-row owner; domain data and mutations stay in adapters. */
-export default function ObjectRow({ state, identity, glance, context, leading, trailing, children, href, onOpen, onClick, className = '', objectType, ariaLabel, id, entityId, part }: ObjectRowProps) {
+export default function ObjectRow({ state, identity, glance, context, leading, trailing, children, href, onOpen, onClick, className = '', objectType, ariaLabel, id, entityId, part, onPointerMove, onPointerLeave }: ObjectRowProps) {
   const content = children ?? <>
     {leading ? <span className="ins-object-row__leading">{leading}</span> : null}
     <div className="ins-object-row__main">
@@ -35,6 +37,8 @@ export default function ObjectRow({ state, identity, glance, context, leading, t
     ...(entityId && objectType === 'trip' ? { 'data-trip-id': entityId } : {}),
     ...(id ? { id } : {}),
     ...(ariaLabel ? { 'aria-label': ariaLabel } : {}),
+    ...(onPointerMove ? { onPointerMove } : {}),
+    ...(onPointerLeave ? { onPointerLeave } : {}),
   };
   if (href) return <Link href={href} {...shared} onClick={onClick}>{content}</Link>;
   return <div {...shared} {...(onOpen ? { role: 'button', tabIndex: 0, onClick: onOpen, onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {

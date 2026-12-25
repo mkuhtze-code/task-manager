@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { authedSend } from '@/lib/authedFetch';
 import type { CalendarLensItem } from '@/lib/calendar/lens';
 import { addDays, dateKey, parseDateKey } from '@/lib/calendar/grid';
-import { MagneticButton, useMotionDismiss, useMotionOrigin } from '@/lib/ui/motion';
+import { MagneticButton, StateSwap, celebrateSuccess, useErrorShake, useMotionDismiss, useMotionOrigin } from '@/lib/ui/motion';
 
 type JobOption = { id: string; name: string };
 
@@ -100,6 +100,7 @@ export default function CalendarEntrySheet({
   const [jobId, setJobId] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const errorShake = useErrorShake(error);
   const [conflicts, setConflicts] = useState<string[]>([]);
   const { closing, close } = useMotionDismiss(onClose);
   const { ref: sheetRef, style: sheetStyle } = useMotionOrigin<HTMLDivElement>(undefined, open || closing);
@@ -188,6 +189,7 @@ export default function CalendarEntrySheet({
         setConflicts((result.data.overlaps ?? []).map((item) => item.title ?? 'Meeting'));
         return;
       }
+      celebrateSuccess();
       onCreated({
         id: result.data.id,
         text: cleanTitle,
@@ -300,7 +302,7 @@ export default function CalendarEntrySheet({
               <textarea rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Optional" />
             </label>
             {error ? (
-              <div className="calendar-entry__error" role="alert">
+              <div className={`calendar-entry__error ${errorShake}`} role="alert">
                 <p>{error}</p>
                 {conflicts.length ? (
                   <button type="button" className="calendar-entry__secondary" onClick={pickNextFree}>
@@ -311,7 +313,7 @@ export default function CalendarEntrySheet({
             ) : null}
             <div className="calendar-entry__actions">
               <MagneticButton type="submit" className="calendar-entry__primary" disabled={saving}>
-                {saving ? 'Saving…' : 'Save meeting'}
+                <StateSwap swapKey={saving}>{saving ? 'Saving…' : 'Save meeting'}</StateSwap>
               </MagneticButton>
               <button type="button" className="calendar-entry__secondary" onClick={close} disabled={saving}>
                 Cancel

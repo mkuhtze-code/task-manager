@@ -15,6 +15,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { PopNumber, StateSwap } from '@/lib/ui/motion';
 import {
   buildDayDialPreview,
   dayDialEndMs,
@@ -649,8 +650,8 @@ export function DayDial({
 
             <div className="day-dial__centre">
               <span className="day-dial__kicker">{kicker}</span>
-              <strong className="day-dial__headline">{headline}</strong>
-              <span className="day-dial__load">{load}</span>
+              <PopNumber as="strong" className="day-dial__headline" value={headline} />
+              <StateSwap swapKey={load} className="day-dial__load">{load}</StateSwap>
             </div>
 
             {previewEnabled ? (
