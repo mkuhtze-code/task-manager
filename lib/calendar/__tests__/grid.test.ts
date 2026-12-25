@@ -186,9 +186,9 @@ describe('Calendar grid — blocks on a day', () => {
     expect(clockLabel(at(2026, 3, 2, 13, 5))).toBe('1:05p');
     expect(clockLabel(at(2026, 3, 2, 0, 0))).toBe('12:00a');
     expect(clockLabel(at(2026, 3, 2, 12, 30))).toBe('12:30p');
-    expect(hourLabel(8)).toBe('8a');
-    expect(hourLabel(12)).toBe('12p');
-    expect(hourLabel(0)).toBe('12a');
-    expect(hourLabel(23)).toBe('11p');
+    expect(hourLabel(8)).toBe('8 AM');
+    expect(hourLabel(12)).toBe('12 PM');
+    expect(hourLabel(0)).toBe('12 AM');
+    expect(hourLabel(23)).toBe('11 PM');
   });
 });

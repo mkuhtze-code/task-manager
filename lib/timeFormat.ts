@@ -75,6 +75,23 @@ export function minsToInput(mins: number): string {
   return `${mins}m`;
 }
 
+/** One short hour format for timeline labels and hour ranges, e.g. `6 AM – 12 PM`. */
+export function fmtShortClock(timeStr: string): string {
+  const [hStr, mStr] = timeStr.split(':');
+  const hour24 = parseInt(hStr, 10);
+  const minute = parseInt(mStr || '0', 10);
+  const suffix = hour24 >= 12 ? 'PM' : 'AM';
+  const hour = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  return minute === 0 ? `${hour} ${suffix}` : `${hour}:${String(minute).padStart(2, '0')} ${suffix}`;
+}
+
+export function fmtShortHourRange(startMins: number, endMins: number): string {
+  const toLabel = (mins: number) => fmtShortClock(
+    `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`
+  );
+  return `${toLabel(startMins)} – ${toLabel(endMins % 1440)}`;
+}
+
 export function fmtClock(timeStr: string): string {
   const [hStr, mStr] = timeStr.split(':');
   let h = parseInt(hStr, 10);

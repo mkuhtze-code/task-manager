@@ -354,7 +354,7 @@ test('desktop: sidebar has no test Layout control and remembers collapse', async
   await expect(page.locator('.desk-sidebar')).toHaveAttribute('data-collapsed', 'false');
 });
 
-test('desktop: sidebar fits 800 and 900 heights with ~36px rows and visible Tools', async ({ page }) => {
+test('desktop: sidebar fits 800 and 900 heights with 44px rows and visible Tools', async ({ page }) => {
   await stubBackend(page);
   await preparePage(page, 'light');
 
@@ -380,8 +380,8 @@ test('desktop: sidebar fits 800 and 900 heights with ~36px rows and visible Tool
       .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height));
     expect(itemHeights.length).toBeGreaterThan(0);
     for (const height of itemHeights) {
-      expect(height).toBeGreaterThanOrEqual(34);
-      expect(height).toBeLessThanOrEqual(40);
+      expect(height).toBeGreaterThanOrEqual(44);
+      expect(height).toBeLessThanOrEqual(48);
     }
 
     const tools = page.locator('.desk-sidebar-tools');

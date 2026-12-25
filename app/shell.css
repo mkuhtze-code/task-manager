@@ -266,6 +266,7 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
+  min-height: 44px;
   margin: -4px;
   padding: 4px;
   border-radius: var(--radius-sm);
@@ -296,9 +297,11 @@
 
 .desk-sidebar__collapse {
   display: grid;
-  width: 32px;
-  height: 32px;
-  flex: 0 0 32px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
   place-items: center;
   border: 0;
   border-radius: 9px;
@@ -400,7 +403,7 @@
   display: flex;
   width: 100%;
   min-width: 0;
-  min-height: 36px;
+  min-height: 44px;
   align-items: center;
   gap: 10px;
   padding: 6px 10px;
@@ -1479,7 +1482,7 @@ body[data-gear-open="true"] .surface-capture-fab {
 
 /* Global desktop quick navigation. */
 .desk-quick-switcher{position:relative;margin:0}
-.desk-quick-switcher__trigger{display:flex;width:100%;min-height:38px;align-items:center;gap:9px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--surface) 72%,var(--paper));color:var(--ink-muted);cursor:pointer;font:inherit;font-size:12px;text-align:left;transition:border-color 120ms ease,background-color 120ms ease,color 120ms ease}
+.desk-quick-switcher__trigger{display:flex;width:100%;min-height:44px;align-items:center;gap:9px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--surface) 72%,var(--paper));color:var(--ink-muted);cursor:pointer;font:inherit;font-size:12px;text-align:left;transition:border-color 120ms ease,background-color 120ms ease,color 120ms ease}
 .desk-quick-switcher__trigger:hover{border-color:var(--line-strong);background:var(--surface);color:var(--ink)}
 .desk-quick-switcher__trigger:focus-visible{outline:2px solid color-mix(in srgb,var(--steel) 62%,var(--paper));outline-offset:1px}
 .desk-quick-switcher__trigger svg{width:16px;height:16px;flex:0 0 auto}

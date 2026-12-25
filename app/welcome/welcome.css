@@ -1434,3 +1434,11 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Inside the desktop shell the content column is narrower than the viewport;
+   a full-bleed panel must follow the column, not 100vw, or it crosses the edge. */
+.desk-main .w-dark-panel {
+  width: 100%;
+  margin-left: 0;
+  margin-right: 0;
+}

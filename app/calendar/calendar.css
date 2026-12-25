@@ -520,11 +520,15 @@
 .calendar-gutter__label {
   position: absolute;
   right: 8px;
+  left: 4px;
+  overflow: visible;
   color: var(--ink-muted);
   font-size: var(--calendar-text-xs);
   font-variant-numeric: tabular-nums;
   font-weight: 650;
-  line-height: 1;
+  line-height: 1.2;
+  text-align: right;
+  white-space: nowrap;
   transform: translateY(-50%);
 }
 
