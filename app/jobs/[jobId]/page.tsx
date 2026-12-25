@@ -968,7 +968,7 @@ export default function JobDetailPage() {
           {job && !isDesktop ? (
             <JobSwitcher current={job} jobs={jobs.length ? jobs : [job]} />
           ) : (
-            <h1 className="app-title">{job ? job.name : 'Job'}</h1>
+            <h1 className="app-title motion-text-reveal">{job ? job.name : 'Job'}</h1>
           )}
         </div>
         <div className="app-header-right" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

@@ -273,7 +273,11 @@ export function OnboardingScreen(props: {
         aria-pressed={props.selected}
       >
         <span className="onboard-choice__label">{props.children}</span>
-        <span className="onboard-choice__tick" aria-hidden="true">{props.selected ? '✓' : ''}</span>
+        <span className="onboard-choice__tick" aria-hidden="true">
+          <svg className="motion-tick" viewBox="0 0 20 20">
+            <path d="M4.4 10.6l3.8 3.8 7.4-8.2" />
+          </svg>
+        </span>
       </button>
     );
   }

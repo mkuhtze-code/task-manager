@@ -64,6 +64,7 @@ export function TodayHeader(props: {
   showCloseDayOnToday?: boolean;
   realityCheckMessage?: string | null;
   isDesktop?: boolean;
+  loading?: boolean;
   compactDayObject?: boolean;
   onDockIt?: () => void;
   orderHint?: string | null;
@@ -125,6 +126,7 @@ export function TodayHeader(props: {
     showCloseDayOnToday = false,
     realityCheckMessage,
     isDesktop = false,
+    loading = false,
     compactDayObject = true,
     onDockIt,
     deskContext = null,
@@ -253,6 +255,7 @@ export function TodayHeader(props: {
           overloaded={overloaded}
           fixedLoadMins={fixed}
           capacityProgress01={capacityProgress?.progress01 ?? null}
+          loading={loading}
           datePickerControl={datePickerControl}
           selectedDateView={selectedDateView}
           selectedDateLabel={selectedDateLabel}
@@ -334,7 +337,7 @@ export function TodayHeader(props: {
         <div className="today-day-object-header__hero">
           <div className="today-day-object-header__date">
             <span className="today-day-object-header__eyebrow">{selectedDateView ? (selectedDateLabel ?? 'Selected day').toUpperCase() : 'TODAY'}</span>
-            <h1>{selectedDateView ? selectedDateLabel ?? 'Selected day' : 'Today'}</h1>
+            <h1 className="motion-text-reveal">{selectedDateView ? selectedDateLabel ?? 'Selected day' : 'Today'}</h1>
             <div className="today-day-object-header__date-line">
               <p>{weekdayLabel}, {dateOnlyLabel}</p>
               {datePickerControl ? <div className="ins-today-instrument__date-control">{datePickerControl}</div> : null}
@@ -342,7 +345,7 @@ export function TodayHeader(props: {
             {!selectedDateView ? (
               <>
                 <p className="today-day-object-header__read">{dayReadWithCommitment}</p>
-                <div className="today-day-object-header__capacity" aria-label="Committed demand and remaining workday time">
+                <div className={`today-day-object-header__capacity${loading ? ' motion-organic-shimmer' : ''}`} aria-label="Committed demand and remaining workday time">
                   <span><PopNumber as="strong" value={fmtMins(Math.max(committed, 0))} /> committed</span>
                   <span><PopNumber as="strong" value={isWorkDay ? fmtMins(Math.max(usable, 0)) : 'Outside hours'} /> workday left</span>
                 </div>
@@ -353,7 +356,7 @@ export function TodayHeader(props: {
             <TodayCapacityGauge capacity={capacityPresentation} progress01={capacityProgress?.progress01 ?? null} hidden className="today-day-object-header__capacity" />
           ) : (
             <DayDialLauncher
-              triggerClassName="today-day-object-header__dial"
+              triggerClassName={`today-day-object-header__dial${loading ? ' motion-organic-shimmer' : ''}`}
               dial={dialData}
               weekdayLabel={weekdayLabel}
               dateOnlyLabel={dateOnlyLabel}
@@ -444,7 +447,7 @@ export function TodayHeader(props: {
         <div className="today-banner-hero">
           <div className="today-banner-date">
             <span className="today-banner-overline">{selectedDateView ? "SELECTED DAY" : "YOUR DAY, IN VIEW"}</span>
-            <h1 className="today-banner-title">{weekdayLabel}<span>{dateOnlyLabel}</span></h1>
+            <h1 className="today-banner-title motion-text-reveal">{weekdayLabel}<span>{dateOnlyLabel}</span></h1>
             <p className="today-banner-read">{selectedDateView ? "Everything assigned to this day." : dayReadWithCommitment}</p>
           </div>
           <div className="today-banner-side">

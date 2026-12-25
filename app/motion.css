@@ -872,3 +872,358 @@ label:active > input[type='radio'] {
     display: none !important;
   }
 }
+
+/* ── Part five: last craft transitions ───────────────────────────────── */
+
+/* Skeleton handoff: the arriving content fades in with a small rise. */
+.skeleton-swap__content {
+  transform: translateY(6px);
+  transition: opacity 240ms ease, transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.skeleton-swap.is-ready .skeleton-swap__content {
+  transform: translateY(0);
+}
+
+/* Input clear dissolve. The last value lingers as a fading ghost overlay. */
+.motion-dissolve-ghost {
+  position: absolute;
+  pointer-events: none;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink);
+  font: inherit;
+  line-height: inherit;
+  animation: motion-dissolve 170ms ease-out both;
+}
+.search-expand__ghost {
+  left: 11px;
+  right: 36px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0;
+}
+.capture-text-row {
+  position: relative;
+}
+.capture-dissolve-wrap {
+  display: contents;
+}
+.capture-dissolve-ghost {
+  top: 0;
+  left: 0;
+  right: 64px;
+  padding: 16px;
+  white-space: pre-wrap;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.58;
+}
+.capture-dump-workspace[data-review-open="true"] .capture-dissolve-ghost {
+  padding: 12px 16px;
+  font-size: 12px;
+}
+.desk-quick-switcher__search {
+  position: relative;
+}
+.desk-quick-switcher__ghost {
+  left: 48px;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink);
+  font-size: 15px;
+}
+@keyframes motion-dissolve {
+  0% { opacity: 1; filter: blur(0); }
+  100% { opacity: 0; filter: blur(4px); }
+}
+
+/* Today ledger and calendar shell arrive with the same soft fade and rise. */
+.today-period-board__ledger,
+.calendar-shell[data-surface-root="calendar"] {
+  animation: motion-content-rise 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes motion-content-rise {
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+/* Heading reveal on first mount only. */
+.motion-text-reveal,
+.commitment-brief__title {
+  animation: motion-text-reveal 420ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes motion-text-reveal {
+  0% { opacity: 0; transform: translateY(7px); clip-path: inset(0 0 100% 0); }
+  100% { opacity: 1; transform: translateY(0); clip-path: inset(-12% -6% -16% -6%); }
+}
+
+/* Busy word shimmer. */
+.motion-shimmer-text {
+  color: currentColor;
+  background-image: linear-gradient(100deg, currentColor 28%, color-mix(in srgb, currentColor 38%, transparent) 48%, currentColor 68%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: motion-shimmer-text 1.25s linear infinite;
+}
+@keyframes motion-shimmer-text {
+  0% { background-position: 120% 0; }
+  100% { background-position: -120% 0; }
+}
+
+/* Organic loading shimmer for the day ring and Today stat cards. */
+.motion-organic-shimmer {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.motion-organic-shimmer::after {
+  position: absolute;
+  inset: -45% -25%;
+  z-index: 2;
+  border-radius: inherit;
+  background: linear-gradient(105deg, transparent 36%, color-mix(in srgb, var(--steel) 20%, transparent) 50%, transparent 64%);
+  content: '';
+  pointer-events: none;
+  transform: translateX(-65%);
+  animation: motion-organic-sweep 1.9s ease-in-out infinite;
+}
+@keyframes motion-organic-sweep {
+  0% { transform: translateX(-65%); }
+  55%, 100% { transform: translateX(65%); }
+}
+
+/* Native selects and segmented view switches morph their corners and height. */
+select.motion-select-morph,
+.workday-location-row select,
+.adm-select {
+  transform-origin: top center;
+}
+select.motion-select-morph:focus,
+.workday-location-row select:focus,
+.adm-select:focus {
+  animation: motion-select-morph 220ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+@keyframes motion-select-morph {
+  0% { border-radius: 7px; transform: scaleY(0.86); }
+  60% { border-radius: 14px; transform: scaleY(1.02); }
+  100% { border-radius: 11px; transform: scaleY(1); }
+}
+.calendar-views__button {
+  transition: background-color 160ms ease, color 160ms ease, border-radius 200ms cubic-bezier(0.34, 1.56, 0.64, 1), transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.calendar-views__button.is-morphing,
+.experience-filter-bar .segmented-btn[data-morphing="true"] {
+  animation: motion-segment-morph 230ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes motion-segment-morph {
+  0% { border-radius: 7px; transform: scaleY(0.84); }
+  60% { border-radius: 999px; transform: scaleY(1.04); }
+  100% { border-radius: inherit; transform: scaleY(1); }
+}
+
+/* Toast and undo bar enter with a slide spring, leave faster with a fade down. */
+.motion-toast {
+  animation: motion-toast-in 340ms cubic-bezier(0.22, 1.2, 0.36, 1) both;
+  transform-origin: bottom center;
+}
+.motion-toast.is-closing {
+  pointer-events: none;
+  animation: motion-toast-out 170ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+@keyframes motion-toast-in {
+  0% { opacity: 0; transform: translateY(20px) scale(0.97); }
+  65% { opacity: 1; transform: translateY(-2px) scale(1.005); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes motion-toast-out {
+  0% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(14px) scale(0.98); }
+}
+
+/* Learn more and help links: underline sweep and arrow nudge on hover. */
+.motion-learn-link,
+.settings-help a,
+.account-muted a,
+.incoming-page__notice a,
+.claude-settings-page__notice a {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  background-size: 0% 1px;
+  padding-bottom: 1px;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  transition: background-size 180ms ease;
+}
+.motion-learn-link:hover,
+.motion-learn-link:focus-visible,
+.settings-help a:hover,
+.settings-help a:focus-visible,
+.account-muted a:hover,
+.account-muted a:focus-visible,
+.incoming-page__notice a:hover,
+.incoming-page__notice a:focus-visible,
+.claude-settings-page__notice a:hover,
+.claude-settings-page__notice a:focus-visible {
+  background-size: 100% 1px;
+}
+.motion-learn-arrow {
+  display: inline-block;
+  margin-left: 5px;
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.motion-learn-link:hover .motion-learn-arrow,
+.motion-learn-link:focus-visible .motion-learn-arrow {
+  transform: translateX(3px);
+}
+.today-teams-link {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 0% 1px;
+  transition: background-size 180ms ease;
+}
+.today-teams-link:hover,
+.today-teams-link:focus-visible {
+  background-size: 100% 1px;
+}
+
+/* Checked marks draw or spring in, and reverse on untick. */
+.subtask-check .motion-tick {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  width: 13px;
+  height: 13px;
+  overflow: visible;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+.motion-tick path {
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 22;
+  stroke-dashoffset: 22;
+  transition: stroke-dashoffset 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.subtask-check.done .motion-tick path {
+  stroke-dashoffset: 0;
+}
+.onboard-choice__tick .motion-tick {
+  width: 16px;
+  height: 16px;
+  overflow: visible;
+}
+.onboard-choice__tick .motion-tick path {
+  stroke: var(--steel);
+  stroke-dashoffset: 22;
+}
+.onboard-choice.selected .onboard-choice__tick .motion-tick path {
+  stroke-dashoffset: 0;
+}
+.today-task-sheet__subtask-check::after {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: currentColor;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  content: '✓';
+  opacity: 0;
+  transform: scale(0.25) rotate(-24deg);
+  transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 140ms ease;
+}
+.today-period-board__sheet-backdrop .today-task-sheet__subtask.is-done .today-task-sheet__subtask-check::after {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+.prefs-switch-thumb {
+  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+/* Native checkboxes keep native semantics and keyboard behaviour. */
+input[type="checkbox"].motion-checkbox {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 38%, var(--line));
+  border-radius: 5px;
+  background-color: var(--paper);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4.4 10.6l3.8 3.8 7.4-8.2' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 0 0;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, background-size 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+input[type="checkbox"].motion-checkbox:checked {
+  border-color: var(--steel);
+  background-color: var(--steel);
+  background-size: 15px 15px;
+}
+input[type="checkbox"].motion-checkbox:focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: 2px;
+}
+input[type="checkbox"].motion-checkbox:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-swap__content {
+    transition: none !important;
+    transform: none !important;
+  }
+  .motion-dissolve-ghost {
+    display: none !important;
+  }
+  .motion-text-reveal,
+  .commitment-brief__title,
+  .today-period-board__ledger,
+  .calendar-shell[data-surface-root="calendar"] {
+    animation: none !important;
+  }
+  .motion-shimmer-text {
+    animation: none !important;
+    background: none !important;
+    -webkit-text-fill-color: currentColor;
+  }
+  .motion-organic-shimmer::after {
+    display: none !important;
+  }
+  select.motion-select-morph:focus,
+  .workday-location-row select:focus,
+  .adm-select:focus,
+  .calendar-views__button.is-morphing,
+  .experience-filter-bar .segmented-btn[data-morphing="true"],
+  .motion-toast,
+  .motion-toast.is-closing {
+    animation: none !important;
+  }
+  .calendar-views__button,
+  .motion-learn-link,
+  .motion-learn-arrow,
+  .today-teams-link,
+  .motion-tick path,
+  .today-task-sheet__subtask-check::after,
+  .prefs-switch-thumb,
+  input[type="checkbox"].motion-checkbox {
+    transition: none !important;
+    transform: none !important;
+  }
+}

@@ -650,6 +650,7 @@ export function SearchExpand({
   const [open, setOpen] = useState(triggerMode ? initialOpen ?? value.length > 0 : false);
   const [focused, setFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dissolveGhost = useDissolveGhost(value);
 
   useEffect(() => {
     if (!triggerMode || !open) return;
@@ -753,6 +754,11 @@ export function SearchExpand({
         aria-label={ariaLabel}
         autoFocus={autoFocus}
       />
+      {dissolveGhost ? (
+        <span key={dissolveGhost.id} className="motion-dissolve-ghost search-expand__ghost" aria-hidden="true">
+          {dissolveGhost.text}
+        </span>
+      ) : null}
       {expanded ? (
         <button
           type="button"
@@ -947,4 +953,69 @@ export function celebrateSuccess(target?: Element | null, options?: { burst?: bo
   document.body.appendChild(layer);
   requestAnimationFrame(() => layer.classList.add('is-active'));
   window.setTimeout(() => layer.remove(), 900);
+}
+
+/** Keeps the last value for a short dissolve when a field clears. */
+export function useDissolveGhost(value: string, duration = 170) {
+  const previous = useRef(value);
+  const timerRef = useRef<number | null>(null);
+  const [ghost, setGhost] = useState<{ text: string; id: number } | null>(null);
+
+  useEffect(() => {
+    const prior = previous.current;
+    previous.current = value;
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    if (prior && !value) {
+      setGhost((current) => ({ text: prior, id: (current?.id ?? 0) + 1 }));
+      timerRef.current = window.setTimeout(() => {
+        setGhost(null);
+        timerRef.current = null;
+      }, duration);
+    } else if (value) {
+      setGhost(null);
+    }
+  }, [value, duration]);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    },
+    []
+  );
+
+  return ghost;
+}
+
+/** Busy word with a light travelling shimmer in place of a plain label. */
+export function ShimmerText({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <span className={`motion-shimmer-text${className ? ' ' + className : ''}`}>{children}</span>;
+}
+
+/** Keeps a toast mounted for its faster exit, then removes it. */
+export function useToastPresence(open: boolean, exitMs = 170) {
+  const [mounted, setMounted] = useState(open);
+
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      return;
+    }
+    if (!mounted) return;
+    const reduced =
+      typeof window === 'undefined' ||
+      (typeof process !== 'undefined' && process.env.NODE_ENV === 'test') ||
+      typeof window.matchMedia !== 'function' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || exitMs <= 0) {
+      setMounted(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setMounted(false), exitMs);
+    return () => window.clearTimeout(timer);
+  }, [open, exitMs, mounted]);
+
+  return { show: open || mounted, closing: !open && mounted };
 }

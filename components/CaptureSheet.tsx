@@ -10,7 +10,7 @@ import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
   */
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { HoldToConfirm, StateSwap, useErrorShake } from '@/lib/ui/motion';
+import { HoldToConfirm, ShimmerText, StateSwap, useDissolveGhost, useErrorShake } from '@/lib/ui/motion';
 import { supabase } from '@/lib/supabaseClient';
 import type {
 EstimateSuggestion,
@@ -312,33 +312,42 @@ const CaptureTextInput = memo(function CaptureTextInput(props: {
     if (collectionFeedbackActive) clearCollectionFeedback();
   }
 
+  const dissolveGhost = useDissolveGhost(draft);
+
   return (
-    <textarea
-      id="capture-task-text"
-      rows={3}
-      value={draft}
-      onChange={(e) => handleDraftChange(e.target.value)}
-      onBlur={(e) => {
-        // Moving focus to Dock is not a draft commit: Dock reads draftRef
-        // directly and must not trigger TodayPage's debounced parse cascade.
-        const nextTarget = e.relatedTarget as HTMLElement | null;
-        if (nextTarget?.closest('.capture-dock-btn')) return;
-        controllerRef.current?.flush();
-      }}
-      onKeyDown={(e) => {
-        // Plain Enter adds a line; the modifier shortcut submits the dump.
-        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-          e.preventDefault();
-          onSubmit();
-        }
-      }}
-      placeholder="Dump the whole day — calls, jobs, places, timings, loose ends…"
-      autoComplete="off"
-      autoFocus
-      aria-label="Capture your thoughts"
-      aria-invalid={!!error}
-      aria-describedby={error ? 'capture-error' : undefined}
-    />
+    <div className="capture-dissolve-wrap">
+      <textarea
+        id="capture-task-text"
+        rows={3}
+        value={draft}
+        onChange={(e) => handleDraftChange(e.target.value)}
+        onBlur={(e) => {
+          // Moving focus to Dock is not a draft commit: Dock reads draftRef
+          // directly and must not trigger TodayPage's debounced parse cascade.
+          const nextTarget = e.relatedTarget as HTMLElement | null;
+          if (nextTarget?.closest('.capture-dock-btn')) return;
+          controllerRef.current?.flush();
+        }}
+        onKeyDown={(e) => {
+          // Plain Enter adds a line; the modifier shortcut submits the dump.
+          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+            onSubmit();
+          }
+        }}
+        placeholder="Dump the whole day — calls, jobs, places, timings, loose ends…"
+        autoComplete="off"
+        autoFocus
+        aria-label="Capture your thoughts"
+        aria-invalid={!!error}
+        aria-describedby={error ? 'capture-error' : undefined}
+      />
+      {dissolveGhost ? (
+        <span key={dissolveGhost.id} className="motion-dissolve-ghost capture-dissolve-ghost" aria-hidden="true">
+          {dissolveGhost.text}
+        </span>
+      ) : null}
+    </div>
   );
 });
 
@@ -1729,6 +1738,7 @@ onClick={(e) => e.stopPropagation()}
                   <label className="capture-batch-review-check">
                     <input
                       type="checkbox"
+                      className="motion-checkbox"
                       aria-label={`Select action: ${proposal.summary || review.objectText || 'Unclear action'}`}
                       checked={proposal.selected !== false}
                       disabled={proposal.status === 'created' || proposal.status === 'excluded'}
@@ -2236,7 +2246,7 @@ onClick={(e) => e.stopPropagation()}
                       <input id="capture-saved-place-keywords" value={savePlaceKeywords} onChange={(e) => setSavePlaceKeywords(e.target.value)} placeholder="Comma-separated" />
                       <label className="settings-label" htmlFor="capture-saved-place-note">Note (optional)</label>
                       <input id="capture-saved-place-note" value={savePlaceNote} onChange={(e) => setSavePlaceNote(e.target.value)} />
-                      <button type="button" disabled={savePlaceBusy} onClick={() => void confirmSavePlace()}>{savePlaceBusy ? 'Saving…' : 'Save place'}</button>
+                      <button type="button" disabled={savePlaceBusy} onClick={() => void confirmSavePlace()}>{savePlaceBusy ? <ShimmerText>Saving…</ShimmerText> : 'Save place'}</button>
                       <button type="button" className="btn-text" disabled={savePlaceBusy} onClick={() => { setSavePlaceOpen(false); setSavePlaceMessage(null); }}>Not now</button>
                     </div>
                   )}
@@ -2348,7 +2358,7 @@ onClick={(e) => e.stopPropagation()}
       }
       onClick={() => commitConfirmation ? onClose() : tryDock()}
     >
-      {commitConfirmation ? 'Back to Today' : dockBusy ? (pendingCaptureBatch ? 'Saving…' : 'Interpreting…') : transcriptNeedsInterpretation ? 'Re-interpret day' : pendingCaptureBatch?.completed ? 'Processed' : pendingCaptureBatch ? `Add selected to Today (${pendingCaptureBatch.proposals.filter((item) => item.selected !== false && (item.status === 'pending' || item.status === 'failed')).length})` : 'Review day dump'}
+      {commitConfirmation ? 'Back to Today' : dockBusy ? (pendingCaptureBatch ? <ShimmerText>Saving…</ShimmerText> : <ShimmerText>Interpreting…</ShimmerText>) : transcriptNeedsInterpretation ? 'Re-interpret day' : pendingCaptureBatch?.completed ? 'Processed' : pendingCaptureBatch ? `Add selected to Today (${pendingCaptureBatch.proposals.filter((item) => item.selected !== false && (item.status === 'pending' || item.status === 'failed')).length})` : 'Review day dump'}
     </button>
     </footer>
   </div>

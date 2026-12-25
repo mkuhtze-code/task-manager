@@ -1,6 +1,7 @@
 'use client';
 
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
+import { ShimmerText } from '@/lib/ui/motion';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAdminSession } from '../AdminContext';
@@ -152,7 +153,7 @@ export default function AdminSupportPage() {
               {busy === 'export' ? 'Preparing…' : 'Export data (JSON)'}
             </button>
             <button type="button" className="adm-btn" onClick={loadDataView} disabled={busy === 'data' || !userId}>
-              {busy === 'data' ? 'Loading…' : 'Show read-only view'}
+              {busy === 'data' ? <ShimmerText>Loading…</ShimmerText> : 'Show read-only view'}
             </button>
             {userId && <Link href={`/admin/users/${userId}`} className="adm-btn adm-btn-quiet">Open user detail</Link>}
           </div>

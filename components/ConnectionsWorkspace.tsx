@@ -207,7 +207,7 @@ export default function ConnectionsWorkspace() {
         <div className="incoming-page__mailbox-copy"><span>AI ASSISTANTS & MCP</span><strong>Claude and connected agents</strong><small>Manage OAuth access, legacy API keys and the Dokkit MCP connection.</small></div>
         <div className="incoming-page__mailbox-actions"><Link className="btn btn-steel" href="/integrations/claude">Manage Claude & MCP</Link></div>
       </section>
-      <p className="incoming-page__notice">All incoming email and agent proposals are reviewed in <Link href="/incoming">Incoming</Link>. Connections cannot approve or create work without your confirmation.</p>
+      <p className="incoming-page__notice">All incoming email and agent proposals are reviewed in <Link href="/incoming" className="motion-learn-link">Incoming</Link>. Connections cannot approve or create work without your confirmation.</p>
       {notice ? <p className="incoming-page__notice" role="status">{notice}</p> : null}
       {error ? <p className="incoming-page__error" role="alert">{error}</p> : null}
       </div>

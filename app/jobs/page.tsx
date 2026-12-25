@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PopNumber } from '@/lib/ui/motion';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -32,7 +32,7 @@ import JobRow from '@/components/jobs/JobRow';
 import JobsDriveRegister from '@/components/jobs/JobsDriveRegister';
 import VirtualList from '@/components/VirtualList';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
-import { SearchExpand, SkeletonSwap } from '@/lib/ui/motion';
+import { SearchExpand, SkeletonSwap, useToastPresence } from '@/lib/ui/motion';
 import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAssessment';
 import SurfaceTransitionPanel from '@/components/transitions/SurfaceTransitionPanel';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
@@ -69,6 +69,10 @@ export default function JobsHome() {
   const [newJobOpen, setNewJobOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const noticePresence = useToastPresence(Boolean(notice));
+  const lastNoticeRef = useRef<string | null>(null);
+  if (notice) lastNoticeRef.current = notice;
+  const shownNotice = notice ?? lastNoticeRef.current;
   const [waitingJobs, setWaitingJobs] = useState<Job[]>([]);
 
   // A replay can finish after the list was read; keep the waiting rows honest.
@@ -581,9 +585,9 @@ export default function JobsHome() {
       ) : null}
       <JobsInstrument activeTodayCount={activeTodayCount} openCount={openCount} unstartedCount={unstartedCount} doneCount={doneCount} spotlightJobName={spotlightJobName} canCreate={canJobs} loading={loading || entLoading} onCreate={() => setNewJobOpen(true)} />
 
-      {notice ? (
-        <p className="ins-mutation-notice" role="status" aria-live="polite" data-persistence-notice="jobs">
-          {notice}
+      {noticePresence.show && shownNotice ? (
+        <p className={`ins-mutation-notice motion-toast${noticePresence.closing ? ' is-closing' : ''}`} role="status" aria-live="polite" data-persistence-notice="jobs">
+          {shownNotice}
         </p>
       ) : null}
 

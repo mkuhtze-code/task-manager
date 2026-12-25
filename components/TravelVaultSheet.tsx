@@ -641,7 +641,7 @@ export default function TravelVaultSheet({
                 />
                 {tripDays.length > 0 ? (
                   <label className="vault-check-row">
-                    <input type="checkbox" checked={addStayToItinerary} onChange={(e) => setAddStayToItinerary(e.target.checked)} />
+                    <input type="checkbox" className="motion-checkbox" checked={addStayToItinerary} onChange={(e) => setAddStayToItinerary(e.target.checked)} />
                     <span>Add as a stay stop on the check-in day</span>
                   </label>
                 ) : null}
@@ -653,6 +653,7 @@ export default function TravelVaultSheet({
               <label className="vault-check-row">
                 <input
                   type="checkbox"
+                  className="motion-checkbox"
                   checked={addToItinerary}
                   onChange={(e) => {
                     const checked = e.target.checked;
@@ -669,7 +670,7 @@ export default function TravelVaultSheet({
               </label>
               {tripDays.length > 0 && addToItinerary ? (
                 <label className="vault-check-row">
-                  <input type="checkbox" checked={shapeDay} onChange={(e) => setShapeDay(e.target.checked)} />
+                  <input type="checkbox" className="motion-checkbox" checked={shapeDay} onChange={(e) => setShapeDay(e.target.checked)} />
                   <span>Use flight times as this day’s boundaries <span style={{ color: 'var(--ink-muted)', fontSize: 11 }}>(landing opens after 45 min; departure closes the window)</span></span>
                 </label>
               ) : null}

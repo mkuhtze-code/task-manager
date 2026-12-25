@@ -422,6 +422,7 @@ export default function IncomingWorkspace() {
                         <label className="incoming-page__proposal-select">
                           <input
                             type="checkbox"
+                            className="motion-checkbox"
                             checked={selectedIds.includes(item.proposalId)}
                             disabled={!!busyId || item.status === 'created' || item.status === 'excluded' || !!item.blocked}
                             onChange={(event) => toggleProposal(batch, item.proposalId, event.target.checked)}

@@ -1,6 +1,7 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { useRef, useSyncExternalStore } from 'react';
+import { useToastPresence } from '@/lib/ui/motion';
 import {
   getServerTaskMoveUndoSnapshot,
   getTaskMoveUndoSnapshot,
@@ -16,29 +17,34 @@ export default function TaskMoveUndoToast() {
     getServerTaskMoveUndoSnapshot,
   );
 
-  if (!entry) return null;
+  const presence = useToastPresence(Boolean(entry));
+  const lastRef = useRef({ entry, undoing, error });
+  if (entry) lastRef.current = { entry, undoing, error };
+  const active = entry ? { entry, undoing, error } : lastRef.current;
+  if (!presence.show || !active.entry) return null;
+  const activeEntry = active.entry;
 
   return (
     <div
-      className="task-move-undo"
+      className={`task-move-undo motion-toast${presence.closing ? ' is-closing' : ''}`}
       role="status"
       aria-live="polite"
       aria-atomic="true"
       data-testid="task-move-undo"
     >
       <p className="task-move-undo__copy">
-        Moved <strong className="task-move-undo__title">{entry.title}</strong> to{' '}
-        <strong>{entry.destination}</strong>.
-        {error ? <span className="task-move-undo__note">{error}</span> : null}
+        Moved <strong className="task-move-undo__title">{activeEntry.title}</strong> to{' '}
+        <strong>{activeEntry.destination}</strong>.
+        {active.error ? <span className="task-move-undo__note">{active.error}</span> : null}
       </p>
       <button
         type="button"
         className="task-move-undo__button"
-        aria-label={`Undo moving ${entry.title} to ${entry.destination}`}
-        disabled={undoing}
+        aria-label={`Undo moving ${activeEntry.title} to ${activeEntry.destination}`}
+        disabled={active.undoing}
         onClick={() => void undoTaskMove()}
       >
-        {undoing ? 'Undoing…' : error ? 'Try again' : 'Undo'}
+        {active.undoing ? 'Undoing…' : active.error ? 'Try again' : 'Undo'}
       </button>
     </div>
   );

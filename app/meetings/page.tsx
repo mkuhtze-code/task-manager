@@ -8,7 +8,7 @@
 import './meetings.css';
 import '../surface-hero.css';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import type { Meeting } from '@/lib/meetingTypes';
@@ -35,7 +35,7 @@ import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
 import { MeetingsInstrument } from '@/components/meetings/MeetingsInstrument';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
-import { SearchExpand, SkeletonSwap, VelocityTilt } from '@/lib/ui/motion';
+import { SearchExpand, SkeletonSwap, VelocityTilt, useToastPresence } from '@/lib/ui/motion';
 import VirtualList from '@/components/VirtualList';
 import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAssessment';
 import SurfaceTransitionPanel from '@/components/transitions/SurfaceTransitionPanel';
@@ -78,6 +78,10 @@ export default function MeetingsHome() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const noticePresence = useToastPresence(Boolean(notice));
+  const lastNoticeRef = useRef<string | null>(null);
+  if (notice) lastNoticeRef.current = notice;
+  const shownNotice = notice ?? lastNoticeRef.current;
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [calendarEvents, setCalendarEvents] = useState<{ id: string; title: string; start_at: string; end_at: string; all_day: boolean; location: string | null; status: string | null }[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -619,9 +623,9 @@ export default function MeetingsHome() {
         <SearchExpand className="search-expand--surface" inputClassName="surface-search" value={search} onChange={setSearch} ariaLabel="Search meetings" placeholder="Search meetings" clearLabel="Clear meeting search" />
       </div> : null}
 
-      {notice ? (
-        <p className="ins-mutation-notice" role="status" aria-live="polite" data-persistence-notice="meetings">
-          {notice}{' '}
+      {noticePresence.show && shownNotice ? (
+        <p className={`ins-mutation-notice motion-toast${noticePresence.closing ? ' is-closing' : ''}`} role="status" aria-live="polite" data-persistence-notice="meetings">
+          {shownNotice}{' '}
           {undoMeetingId ? (
             <button type="button" onClick={() => void undoMeetingCreate()} style={{ minHeight: 36, padding: '4px 10px', marginLeft: 8 }}>
               Undo

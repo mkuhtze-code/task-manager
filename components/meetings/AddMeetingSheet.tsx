@@ -8,7 +8,7 @@ import { localDateStr } from '@/lib/timeFormat';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 import { ChevronIcon } from '@/components/icons';
-import { MagneticButton, StateSwap, celebrateSuccess, useErrorShake } from '@/lib/ui/motion';
+import { MagneticButton, ShimmerText, StateSwap, celebrateSuccess, useErrorShake } from '@/lib/ui/motion';
 
 const KIND_LABELS: Record<CommitmentKind, string> = {
   appointment: 'Appointment',
@@ -173,7 +173,7 @@ export default function AddMeetingSheet(props: {
           {error ? <p id="new-meeting-error" role="alert" className={`meeting-create-error ${errorShake}`}>{error}</p> : null}
           <div className="meeting-create-actions">
             <MagneticButton type="button" className="meeting-create-primary" onClick={submit} disabled={saving}>
-              <StateSwap swapKey={saving}>{saving ? 'Saving…' : `Add ${kindWord}`}</StateSwap>
+              <StateSwap swapKey={saving}>{saving ? <ShimmerText>Saving…</ShimmerText> : `Add ${kindWord}`}</StateSwap>
             </MagneticButton>
             <button type="button" className="meeting-create-secondary" onClick={onClose}>Cancel</button>
             {onMoreOptions ? (

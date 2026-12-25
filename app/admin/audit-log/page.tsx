@@ -1,6 +1,7 @@
 'use client';
 
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
+import { ShimmerText } from '@/lib/ui/motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAdminSession } from '../AdminContext';
 import { apiUrl } from '@/lib/authedFetch';
@@ -291,7 +292,7 @@ export default function AdminAuditLogPage() {
           </ul>
           {hasMore && (
             <button type="button" className="adm-btn adm-btn-quiet" onClick={() => load({ offset: events.length, append: true })} disabled={loadingMore}>
-              {loadingMore ? 'Loading…' : `Show more (${total - events.length} remaining)`}
+              {loadingMore ? <ShimmerText>Loading…</ShimmerText> : `Show more (${total - events.length} remaining)`}
             </button>
           )}
         </div>

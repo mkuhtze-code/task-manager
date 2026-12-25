@@ -17,6 +17,7 @@ import { DEFAULT_MEETING_EXPORT_PREFS, normalizeMeetingExportPrefs } from '@/lib
 import type { SequentialFitEodPolicy } from '@/lib/today/sequentialFit';
 import { describeCalendarSync } from '@/lib/calendar/recovery';
 import { describeOnboardingAnswers, sanitizeOnboardingAnswers } from '@/lib/onboardingAnswers';
+import { ShimmerText } from '@/lib/ui/motion';
 import { getOnboardingDefaults } from '@/lib/onboardingDefaults';
 
 const DAY_OPTIONS: { label: string; name: string; value: number }[] = [
@@ -822,7 +823,7 @@ export default function Preferences() {
             </button>
           ))}
         </div>
-        {themeMsg && <div className="settings-status" role={/^Could/.test(themeMsg) ? 'alert' : 'status'}>{themeMsg}</div>}
+        {themeMsg && <div className="settings-status" role={/^Could/.test(themeMsg) ? 'alert' : 'status'}>{themeMsg === 'Saving…' ? <ShimmerText>Saving…</ShimmerText> : themeMsg}</div>}
       </div>
         </div>
 
@@ -858,6 +859,7 @@ export default function Preferences() {
             <label className="workday-location-row" key={d.value}>
               <span>{d.name}</span>
               <select
+                className="motion-select-morph"
                 value={workLocationPreferences[String(d.value)] ?? 'flexible'}
                 onChange={(event) => setWorkLocationPreferences((current) => ({ ...current, [String(d.value)]: event.target.value as 'home' | 'office' | 'flexible' }))}
                 aria-label={d.name + ' usual work location'}
@@ -872,9 +874,9 @@ export default function Preferences() {
 
         <div className="settings-row">
           <button className="btn btn-ghost" onClick={() => void saveWorkHours()} disabled={workSaving}>
-            {workSaving ? 'Saving…' : 'Save work hours'}
+            {workSaving ? <ShimmerText>Saving…</ShimmerText> : 'Save work hours'}
           </button>
-          {savedMsg && <span className="settings-saved" role={/^Could|^Please/.test(savedMsg) ? 'alert' : 'status'}>{savedMsg}</span>}
+          {savedMsg && <span className="settings-saved" role={/^Could|^Please/.test(savedMsg) ? 'alert' : 'status'}>{savedMsg === 'Saving…' ? <ShimmerText>Saving…</ShimmerText> : savedMsg}</span>}
         </div>
       </div>
 
@@ -908,9 +910,9 @@ export default function Preferences() {
 
         <div className="settings-row">
           <button className="btn btn-ghost" onClick={() => void saveHomeWork()} disabled={placesSaving}>
-            {placesSaving ? 'Saving…' : 'Save home and work'}
+            {placesSaving ? <ShimmerText>Saving…</ShimmerText> : 'Save home and work'}
           </button>
-          {placesSavedMsg && <span className="settings-saved" role={/^Could/.test(placesSavedMsg) ? 'alert' : 'status'}>{placesSavedMsg}</span>}
+          {placesSavedMsg && <span className="settings-saved" role={/^Could/.test(placesSavedMsg) ? 'alert' : 'status'}>{placesSavedMsg === 'Saving…' ? <ShimmerText>Saving…</ShimmerText> : placesSavedMsg}</span>}
         </div>
       </div>
         </div>
@@ -941,7 +943,7 @@ export default function Preferences() {
             </button>
           ))}
         </div>
-        {sortSavedMsg && <span className="settings-saved" role={/^Could/.test(sortSavedMsg) ? 'alert' : 'status'}>{sortSavedMsg}</span>}
+        {sortSavedMsg && <span className="settings-saved" role={/^Could/.test(sortSavedMsg) ? 'alert' : 'status'}>{sortSavedMsg === 'Saving…' ? <ShimmerText>Saving…</ShimmerText> : sortSavedMsg}</span>}
       </div>
 
       <div className="settings-panel">
@@ -974,7 +976,7 @@ export default function Preferences() {
             </button>
           ))}
         </div>
-        {todayFitSavedMsg && <span className="settings-saved" role={/^Could/.test(todayFitSavedMsg) ? 'alert' : 'status'}>{todayFitSavedMsg}</span>}
+        {todayFitSavedMsg && <span className="settings-saved" role={/^Could/.test(todayFitSavedMsg) ? 'alert' : 'status'}>{todayFitSavedMsg === 'Saving…' ? <ShimmerText>Saving…</ShimmerText> : todayFitSavedMsg}</span>}
       </div>
         </div>
 
@@ -1064,7 +1066,7 @@ export default function Preferences() {
         </div>
         <p className="settings-hint">Photos in the record are re-encoded for the PDF. The evidence package always keeps your originals untouched.</p>
 
-        {exportPrefsMsg && <span className="settings-saved" role={/^Could/.test(exportPrefsMsg) ? 'alert' : 'status'}>{exportPrefsMsg}</span>}
+        {exportPrefsMsg && <span className="settings-saved" role={/^Could/.test(exportPrefsMsg) ? 'alert' : 'status'}>{exportPrefsMsg === 'Saving…' ? <ShimmerText>Saving…</ShimmerText> : exportPrefsMsg}</span>}
             </div>
           )}
         </div>
@@ -1124,7 +1126,7 @@ export default function Preferences() {
           </div>
         </div>
 
-        {notifStatus && <div className="settings-status" role={/^Could|^Permission|^Notifications are not|^Service workers|^Something/.test(notifStatus) ? 'alert' : 'status'}>{notifStatus}</div>}
+        {notifStatus && <div className="settings-status" role={/^Could|^Permission|^Notifications are not|^Service workers|^Something/.test(notifStatus) ? 'alert' : 'status'}>{notifStatus === 'Saving…' ? <ShimmerText>Saving…</ShimmerText> : notifStatus}</div>}
 
         <div className="settings-info-note">
           <InfoIcon />

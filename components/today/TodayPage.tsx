@@ -3867,6 +3867,7 @@ export function TodayPage() {
         })}
         deskContext={deskContext}
         dayDepth={dayDepth}
+        loading={!taskDataReady && tasks.length === 0 && !taskLoadError}
         dial={dialData}
         onOpenTask={selectTask}
         onOpenSegment={openRingSegment}
