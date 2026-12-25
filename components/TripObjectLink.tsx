@@ -1,6 +1,7 @@
 'use client';
 
 import ObjectRow from '@/components/instrument/ObjectRow';
+import { use3DTilt } from '@/lib/ui/motion';
 import type { TripLike } from '@/lib/travel/travelSurface';
 
 type TripPressure = 'now' | 'soon' | 'later' | 'done';
@@ -24,6 +25,7 @@ export default function TripObjectLink({
   relativeLine,
   dayCount,
 }: TripObjectLinkProps) {
+  const tiltHandlers = use3DTilt();
   const stateLabel =
     pressure === 'now' ? 'active' :
     pressure === 'soon' ? 'upcoming soon' :
@@ -38,7 +40,8 @@ export default function TripObjectLink({
   return (
     <ObjectRow
       href={'/travel/' + trip.id}
-      className="trip-row-link"
+      className="trip-row-link motion-tilt3d"
+      {...tiltHandlers}
       ariaLabel={trip.name + ', ' + stateLabel + ', ' + dateRange + stopGlance + (phaseLabel ? ', ' + phaseLabel : '')}
       objectType="trip"
       entityId={trip.id}

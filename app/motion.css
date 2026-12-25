@@ -660,3 +660,215 @@ label:active > input[type='radio'] {
 .experience-mobile-frame.is-phone-landscape .velocity-tilt .trip-row-link {
   transform: none !important;
 }
+
+/* ── Part four craft transitions ─────────────────────────────────── */
+.motion-pop {
+  display: inline-block;
+  vertical-align: baseline;
+}
+.motion-pop.is-popping {
+  animation: motion-pop 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes motion-pop {
+  0% { transform: scale(0.82); opacity: 0.65; }
+  58% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.motion-swap {
+  display: inline-block;
+  vertical-align: baseline;
+}
+.motion-swap.is-swapping {
+  animation: motion-swap 230ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes motion-swap {
+  0% { transform: translateY(0.42em); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+.motion-tilt3d {
+  transform: none;
+  transition: transform 170ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.motion-tilt3d.is-tilting {
+  transform: perspective(900px) translateY(var(--tilt3d-lift, 0px)) rotateX(var(--tilt3d-x, 0deg)) rotateY(var(--tilt3d-y, 0deg));
+  will-change: transform;
+}
+
+.motion-celebrate {
+  position: fixed;
+  z-index: 12000;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+.motion-success-check {
+  position: absolute;
+  left: -20px;
+  top: -20px;
+  width: 40px;
+  height: 40px;
+  overflow: visible;
+}
+.motion-success-check path {
+  fill: none;
+  stroke: var(--accent, #2f8f6b);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 32;
+  stroke-dashoffset: 32;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.18));
+}
+.motion-celebrate.is-active .motion-success-check path {
+  animation: motion-check-draw 520ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+@keyframes motion-check-draw {
+  0% { stroke-dashoffset: 32; opacity: 0; }
+  20% { opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 1; }
+}
+.motion-spark {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.motion-spark i {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 2px;
+  opacity: 0;
+  background: var(--accent, #2f8f6b);
+}
+.motion-spark i:nth-child(3n + 1) { background: var(--ink, #243341); }
+.motion-spark i:nth-child(3n + 2) { background: var(--accent-soft, #69b59a); }
+.motion-spark i:nth-child(3n) { background: var(--warm, #e3a353); }
+.motion-celebrate.is-active .motion-spark i {
+  animation: motion-spark-burst 580ms cubic-bezier(0.16, 0.8, 0.3, 1) forwards;
+}
+@keyframes motion-spark-burst {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(0.7); opacity: 0; }
+  18% { opacity: 1; }
+  100% { transform: translate3d(var(--dx, 0px), var(--dy, 0px), 0) rotate(var(--rot, 90deg)) scale(0.55); opacity: 0; }
+}
+
+.motion-shake {
+  animation: motion-shake 360ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+@keyframes motion-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+
+.gooey-add .gooey-plus {
+  display: inline-block;
+  transform-origin: center;
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), filter 220ms ease;
+}
+.gooey-add:active .gooey-plus,
+.gooey-add[aria-busy="true"] .gooey-plus,
+.gooey-add[data-opening="true"] .gooey-plus {
+  animation: gooey-plus 330ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes gooey-plus {
+  0% { transform: scale(1, 1); filter: blur(0); }
+  35% { transform: scale(1.45, 0.62); filter: blur(0.8px); }
+  62% { transform: scale(0.8, 1.28); filter: blur(0.5px); }
+  100% { transform: scale(1, 1); filter: blur(0); }
+}
+
+.motion-timer-icon {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+.motion-timer-icon__play,
+.motion-timer-icon__stop {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 190ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 150ms ease;
+}
+.motion-timer-icon__stop {
+  opacity: 0;
+  transform: scale(0.35) rotate(-45deg);
+}
+.motion-timer-icon.is-active .motion-timer-icon__play {
+  opacity: 0;
+  transform: scale(0.35) rotate(45deg);
+}
+.motion-timer-icon.is-active .motion-timer-icon__stop {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+.motion-check path {
+  transition: stroke-dashoffset 320ms cubic-bezier(0.2, 0.8, 0.2, 1), fill 200ms ease;
+}
+
+.desk-sidebar__collapse svg {
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform-origin: center;
+}
+.desk-sidebar__collapse[aria-expanded="false"] svg {
+  transform: rotate(180deg) scaleX(0.88);
+}
+
+.card-stack .today-period-board__task-line,
+.card-stack .trip-day-chip {
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.card-stack:hover .today-period-board__task-line:nth-child(2),
+.trip-day-strip.card-stack:hover .trip-day-chip:nth-child(2) {
+  transform: translateY(-2px);
+}
+.card-stack:hover .today-period-board__task-line:nth-child(3),
+.trip-day-strip.card-stack:hover .trip-day-chip:nth-child(3) {
+  transform: translateY(-3px);
+}
+.card-stack:hover .today-period-board__task-line:nth-child(n + 4),
+.trip-day-strip.card-stack:hover .trip-day-chip:nth-child(n + 4) {
+  transform: translateY(-4px);
+}
+.trip-day-strip.card-stack:hover .trip-day-chip:first-child {
+  transform: translateY(-1px);
+}
+
+@media (hover: none), (pointer: coarse), (max-width: 959px) {
+  .motion-tilt3d {
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-pop.is-popping,
+  .motion-swap.is-swapping,
+  .motion-shake,
+  .gooey-add:active .gooey-plus,
+  .gooey-add[aria-busy="true"] .gooey-plus,
+  .gooey-add[data-opening="true"] .gooey-plus,
+  .motion-celebrate.is-active .motion-success-check path,
+  .motion-celebrate.is-active .motion-spark i {
+    animation: none !important;
+  }
+  .motion-tilt3d,
+  .motion-timer-icon__play,
+  .motion-timer-icon__stop,
+  .motion-check path,
+  .desk-sidebar__collapse svg,
+  .card-stack .today-period-board__task-line,
+  .card-stack .trip-day-chip {
+    transition: none !important;
+    transform: none !important;
+  }
+  .motion-celebrate {
+    display: none !important;
+  }
+}

@@ -10,7 +10,7 @@ import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
   */
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { HoldToConfirm } from '@/lib/ui/motion';
+import { HoldToConfirm, StateSwap, useErrorShake } from '@/lib/ui/motion';
 import { supabase } from '@/lib/supabaseClient';
 import type {
 EstimateSuggestion,
@@ -460,6 +460,7 @@ travelMins = null,
 visitDurationMins = null,
 contextSnapshot,
 } = props;
+const errorShake = useErrorShake(error);
 
 // The input owns its keystroke state; this ref is the synchronous source of
 // truth for Dock/Enter while parent state receives only committed drafts.
@@ -1715,7 +1716,7 @@ onClick={(e) => e.stopPropagation()}
     {pendingCaptureBatch ? (
       <section className="capture-batch-review capture-review-workspace" role="group" aria-label="Review actions to create or update" aria-busy={dockBusy} data-stale={transcriptNeedsInterpretation ? 'true' : undefined}>
         {transcriptNeedsInterpretation ? <p className="settings-help" role="status">The day dump changed. Re-interpret to replace these cards before adding anything.</p> : null}
-        <header className="capture-review-workspace__header"><div><span className="day-act-kicker">REVIEW / EDIT BEFORE ADDING</span><h3>{pendingCaptureBatch.proposals.length === 1 ? '1 proposed action' : `${pendingCaptureBatch.proposals.length} proposed actions`}</h3></div><span className="capture-review-workspace__count">{pendingCaptureBatch.proposals.filter((item) => item.selected !== false && item.status !== "created" && item.status !== "excluded").length} selected</span></header>
+        <header className="capture-review-workspace__header"><div><span className="day-act-kicker">REVIEW / EDIT BEFORE ADDING</span><h3><StateSwap swapKey={pendingCaptureBatch.proposals.length}>{pendingCaptureBatch.proposals.length === 1 ? '1 proposed action' : `${pendingCaptureBatch.proposals.length} proposed actions`}</StateSwap></h3></div><span className="capture-review-workspace__count">{pendingCaptureBatch.proposals.filter((item) => item.selected !== false && item.status !== "created" && item.status !== "excluded").length} selected</span></header>
                         <ul className="capture-batch-review-list">
           {pendingCaptureBatch.proposals.map((proposal) => {
             const review = captureProposalToReviewed<ReviewedCaptureProposal>(proposal);
@@ -2054,7 +2055,7 @@ onClick={(e) => e.stopPropagation()}
 
 
     {error && (
-      <p id="capture-error" role="alert" className="capture-error-line">
+      <p id="capture-error" role="alert" className={`capture-error-line ${errorShake}`}>
         {error}
       </p>
     )}

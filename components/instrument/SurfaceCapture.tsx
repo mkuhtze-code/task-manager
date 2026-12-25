@@ -1,6 +1,7 @@
 'use client';
 
-import { MagneticButton } from '@/lib/ui/motion';
+import { useState } from 'react';
+import { MagneticButton, StateSwap } from '@/lib/ui/motion';
 
 /**
  * The one capture control for mobile surfaces.
@@ -16,21 +17,27 @@ export default function SurfaceCapture({
   label: string;
   onOpen: () => void;
 }) {
+  const [opening, setOpening] = useState(false);
   return (
     <MagneticButton
       type="button"
-      className="surface-capture-fab"
+      className="surface-capture-fab gooey-add"
       data-testid="surface-capture-primary"
-      onClick={onOpen}
+      data-opening={opening ? 'true' : undefined}
+      onClick={() => {
+        setOpening(true);
+        onOpen();
+        window.setTimeout(() => setOpening(false), 380);
+      }}
       aria-label={label}
       title={label}
     >
-      <span className="surface-capture-fab__icon" aria-hidden="true">
+      <span className="surface-capture-fab__icon gooey-plus" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none">
           <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
         </svg>
       </span>
-      <span className="surface-capture-fab__label">{label}</span>
+      <span className="surface-capture-fab__label"><StateSwap swapKey={label}>{label}</StateSwap></span>
     </MagneticButton>
   );
 }

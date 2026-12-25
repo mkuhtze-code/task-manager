@@ -10,7 +10,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { HoldToConfirm, MagneticButton, useMotionDismiss, useMotionOrigin } from '@/lib/ui/motion';
+import { HoldToConfirm, MagneticButton, StateSwap, celebrateSuccess, useErrorShake, useMotionDismiss, useMotionOrigin } from '@/lib/ui/motion';
 import { fmtMins } from '@/lib/timeFormat';
 import type { CalendarLensItem, CalendarLensMeeting } from '@/lib/calendar/lens';
 import { TeamItemAction, teamActionLabel } from '@/components/teams/TeamActionSheet';
@@ -160,6 +160,7 @@ export default function CalendarDetail({
   const { closing, close } = useMotionDismiss(onClose);
   const { ref: detailRef, style: detailStyle } = useMotionOrigin<HTMLElement>();
   const [error, setError] = useState<string | null>(null);
+  const errorShake = useErrorShake(error);
   const [title, setTitle] = useState(item.title);
   const [dateValue, setDateValue] = useState(localDateValue(item.startAt));
   const [timeValue, setTimeValue] = useState(localTimeValue(item.startAt));
@@ -224,6 +225,7 @@ export default function CalendarDetail({
         return;
       }
       setEditing(false);
+      celebrateSuccess();
       setSavedNotice(true);
       window.setTimeout(() => setSavedNotice(false), 2500);
     } finally {
@@ -308,10 +310,10 @@ export default function CalendarDetail({
               <span>Notes</span>
               <textarea rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} />
             </label>
-            {error ? <p className="calendar-detail__error" role="alert">{error}</p> : null}
+            {error ? <p className={`calendar-detail__error ${errorShake}`} role="alert">{error}</p> : null}
             <div className="calendar-detail__actions">
               <MagneticButton type="submit" className="calendar-detail__action" disabled={saving}>
-                {saving ? 'Saving…' : 'Save'}
+                <StateSwap swapKey={saving}>{saving ? 'Saving…' : 'Save'}</StateSwap>
               </MagneticButton>
               <button
                 type="button"
@@ -329,7 +331,7 @@ export default function CalendarDetail({
         ) : (
           <>
             <h2 className="calendar-detail__title">{item.title}</h2>
-            {savedNotice ? <p className="settings-saved" role="status">Saved</p> : null}
+            {savedNotice ? <p className="settings-saved" role="status"><StateSwap swapKey={savedNotice}>Saved</StateSwap></p> : null}
             <p className="calendar-detail__when">{when(item)}</p>
             <p className="calendar-detail__glance">{glance(item)}</p>
             {item.location ? <p className="calendar-detail__place">{item.location}</p> : null}
@@ -366,7 +368,7 @@ export default function CalendarDetail({
                 onLinkTrip={onLinkTrip}
               />
             ) : null}
-            {error ? <p className="calendar-detail__error" role="alert">{error}</p> : null}
+            {error ? <p className={`calendar-detail__error ${errorShake}`} role="alert">{error}</p> : null}
             {confirmDelete && meeting ? (
               <div className="calendar-detail__confirm" role="alertdialog" aria-label="Confirm delete meeting">
                 <p>Delete “{meeting.text}”? This removes it from Today, Meetings and the calendar.</p>

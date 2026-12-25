@@ -24,10 +24,10 @@ export default function DesktopPrimaryBar() {
     <div className="desk-primary-bar">
       <button
         type="button"
-        className="btn btn-steel desk-primary-btn"
+        className="btn btn-steel desk-primary-btn gooey-add"
         onClick={() => primary.run()}
       >
-        <PlusIcon size={16} />
+        <span className="gooey-plus"><PlusIcon size={16} /></span>
         {primary.label}
       </button>
     </div>

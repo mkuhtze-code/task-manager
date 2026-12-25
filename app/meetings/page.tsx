@@ -23,6 +23,7 @@ import {
   type NewMeetingPayload,
 } from '@/components/MeetingSheets';
 import AddMeetingSheet from '@/components/meetings/AddMeetingSheet';
+import { PopNumber, celebrateSuccess } from '@/lib/ui/motion';
 import { authedSend } from '@/lib/authedFetch';
 import { commitMeetingCreate } from '@/lib/offline/entityBridges';
 import { mutationNotice, retryQueuedMutations } from '@/lib/offline/recovery';
@@ -250,6 +251,7 @@ export default function MeetingsHome() {
         }
         setNewMeetingOpen(false);
         setDetailedMeetingOpen(false);
+        celebrateSuccess();
         if (result.state === 'queued') {
           // No server id exists yet, so there is no detail route to open. Try
           // the queue now so a short outage clears without a reload.
@@ -662,7 +664,7 @@ export default function MeetingsHome() {
             <section key={sec.key} className="meeting-section ins-list-section">
               <header>
                 <h2 className="meeting-section-title">{sec.title}</h2>
-                <span className="meeting-section-count">{sec.items.length}</span>
+                <PopNumber className="meeting-section-count" value={sec.items.length} />
               </header>
               {sec.lede ? <p className="meeting-section-lede">{sec.lede}</p> : null}
               <VelocityTilt className="meeting-list ins-object-list">{sec.items.map(renderRow)}</VelocityTilt>
@@ -672,7 +674,7 @@ export default function MeetingsHome() {
             <section className="meeting-section ins-list-section" aria-label="External calendar commitments">
               <header>
                 <h2 className="meeting-section-title">External calendar</h2>
-                <span className="meeting-section-count">{visibleCalendarEvents.length}</span>
+                <PopNumber className="meeting-section-count" value={visibleCalendarEvents.length} />
               </header>
               <p className="meeting-section-lede">Provider-owned · read-only in Dokkit</p>
               <VelocityTilt className="meeting-list ins-object-list">

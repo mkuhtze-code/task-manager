@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { CheckIcon } from '@/components/icons';
+import { use3DTilt } from '@/lib/ui/motion';
 import ContextLine from '@/components/ContextLine';
 import type { Job } from '@/lib/jobTypes';
 import type { Task } from '@/lib/taskTypes';
@@ -39,6 +40,7 @@ export default function DesktopJobCard({
 }: Props) {
   const completedTasks = tasks.filter((task) => task.status === 'done').length;
   const openTasks = tasks.length - completedTasks;
+  const tiltHandlers = use3DTilt();
   const next = taskLabel(nextTask);
 
   const evidenceParts = [
@@ -52,7 +54,8 @@ export default function DesktopJobCard({
   return (
     <Link
       href={`/jobs/${job.id}`}
-      className={done ? 'desk-job-card surface-object completed' : 'desk-job-card surface-object'}
+      className={done ? 'desk-job-card surface-object completed motion-tilt3d' : 'desk-job-card surface-object motion-tilt3d'}
+      {...tiltHandlers}
       data-experience-object="job"
       data-object-state={done ? 'complete' : 'open'}
       data-job-id={job.id}

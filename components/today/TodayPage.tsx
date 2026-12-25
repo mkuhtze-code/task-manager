@@ -38,6 +38,7 @@ import { useTodayRouteController } from '@/lib/today/useTodayRouteController';
 import { deriveTodayTaskRowModels } from '@/lib/today/taskRowModels';
 import type { SequentialFitEodPolicy } from '@/lib/today/sequentialFit';
 import { createTodayTaskActions } from '@/lib/today/taskActions';
+import { celebrateSuccess } from '@/lib/ui/motion';
 import { taskPeriodPatch } from '@/lib/today/dayPeriodPlacement';
 import {
   TASK_MOVE_UNDONE_EVENT,
@@ -4345,6 +4346,7 @@ export function TodayPage() {
                 updated_at: saved.updated_at ?? new Date().toISOString(),
               };
               setMeetings((current) => [row, ...current.filter((item) => item.id !== row.id)]);
+              celebrateSuccess();
               refreshDayModel();
               return row.id;
             };
@@ -4379,6 +4381,7 @@ export function TodayPage() {
             const saved = result?.meeting as Meeting | undefined;
             if (!result?.verified || !saved?.id) throw new Error(result?.error || 'Could not update this meeting.');
             setMeetings((current) => current.map((item) => item.id === saved.id ? saved : item));
+            celebrateSuccess();
             refreshDayModel();
             return saved.id;
           }}

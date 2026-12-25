@@ -12,6 +12,7 @@
  */
 
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
+import { PopNumber } from '@/lib/ui/motion';
 import './calendar.css';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -1401,7 +1402,7 @@ export default function CalendarPage() {
               <header className="calendar-day__head">
                 <div className="calendar-day__heading">
                   <h2>{selectedLabel}</h2>
-                  <span className="calendar-day-count">{dayVisibleInside.length}</span>
+                  <PopNumber className="calendar-day-count" value={dayVisibleInside.length} />
                 </div>
                 {lens ? (
                   <button
@@ -1512,7 +1513,7 @@ export default function CalendarPage() {
         <section className="calendar-day ins-list-section" aria-label="Outside the workday">
           <header>
             <h2>Outside the workday</h2>
-            <span className="calendar-day-count">{dayVisibleOutside.length}</span>
+            <PopNumber className="calendar-day-count" value={dayVisibleOutside.length} />
           </header>
           <p className="calendar-policy">Listed for the whole day, but not counted in capacity.</p>
           <div className="calendar-list ins-object-list">{dayVisibleOutside.map(renderRow)}</div>

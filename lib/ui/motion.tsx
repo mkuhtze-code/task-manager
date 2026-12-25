@@ -775,3 +775,176 @@ export function SearchExpand({
     </span>
   );
 }
+
+type PopNumberProps = {
+  value: string | number;
+  className?: string;
+  as?: 'span' | 'strong';
+};
+
+/** Count value that pops with a small scale and settle only after the first paint. */
+export function PopNumber({ value, className = '', as: Tag = 'span' }: PopNumberProps) {
+  const [pulses, setPulses] = useState(0);
+  const previous = useRef(value);
+  useEffect(() => {
+    if (previous.current === value) return;
+    previous.current = value;
+    setPulses((count) => count + 1);
+  }, [value]);
+  return (
+    <Tag
+      key={pulses}
+      className={`motion-pop${pulses > 0 ? ' is-popping' : ''}${className ? ` ${className}` : ''}`}
+    >
+      {value}
+    </Tag>
+  );
+}
+
+type StateSwapProps = {
+  swapKey: string | number | boolean | null | undefined;
+  children: ReactNode;
+  className?: string;
+};
+
+/** In-place text that slides and fades on change, without animating first paint. */
+export function StateSwap({ swapKey, children, className = '' }: StateSwapProps) {
+  const [swaps, setSwaps] = useState(0);
+  const previous = useRef(swapKey);
+  useEffect(() => {
+    if (previous.current === swapKey) return;
+    previous.current = swapKey;
+    setSwaps((count) => count + 1);
+  }, [swapKey]);
+  return (
+    <span
+      key={swaps}
+      className={`motion-swap${swaps > 0 ? ' is-swapping' : ''}${className ? ` ${className}` : ''}`}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** Pointer-driven 3D tilt. Desktop fine pointers only; no effect for touch or reduced motion. */
+export function use3DTilt() {
+  const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const resetElement = useCallback((element: HTMLElement | null) => {
+    if (!element) return;
+    element.style.setProperty('--tilt3d-x', '0deg');
+    element.style.setProperty('--tilt3d-y', '0deg');
+    element.style.setProperty('--tilt3d-lift', '0px');
+    element.classList.remove('is-tilting');
+  }, []);
+  useEffect(() => () => {
+    if (resetTimer.current) clearTimeout(resetTimer.current);
+  }, []);
+  const onPointerMove = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    if (event.pointerType && event.pointerType !== 'mouse') return;
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    if (!window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 960px)').matches) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const element = event.currentTarget;
+    const rect = element.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    const x = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width) * 2 - 1));
+    const y = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height) * 2 - 1));
+    element.style.setProperty('--tilt3d-x', `${(-y * 0.8).toFixed(2)}deg`);
+    element.style.setProperty('--tilt3d-y', `${(x * 0.8).toFixed(2)}deg`);
+    element.style.setProperty('--tilt3d-lift', '-2px');
+    element.classList.add('is-tilting');
+    if (resetTimer.current) clearTimeout(resetTimer.current);
+    resetTimer.current = setTimeout(() => resetElement(element), 160);
+  }, [resetElement]);
+  const onPointerLeave = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    if (resetTimer.current) clearTimeout(resetTimer.current);
+    resetElement(event.currentTarget);
+  }, [resetElement]);
+  return { onPointerMove, onPointerLeave };
+}
+
+/** Adds a short shake class when an error appears or changes; never on first paint. */
+export function useErrorShake(error: string | null | undefined): string {
+  const [shaking, setShaking] = useState(false);
+  const previous = useRef<string | null | undefined>(error);
+  useEffect(() => {
+    const changed = Boolean(error) && error !== previous.current;
+    previous.current = error;
+    if (!changed) return;
+    setShaking(false);
+    const hasFrame = typeof requestAnimationFrame === 'function';
+    const frame = hasFrame ? requestAnimationFrame(() => setShaking(true)) : null;
+    const startTimer = hasFrame ? null : setTimeout(() => setShaking(true), 16);
+    const timer = setTimeout(() => setShaking(false), 420);
+    return () => {
+      if (frame != null) cancelAnimationFrame(frame);
+      if (startTimer != null) clearTimeout(startTimer);
+      clearTimeout(timer);
+    };
+  }, [error]);
+  return shaking ? 'motion-shake' : '';
+}
+
+/** Timer icon that morphs between play and stop without swapping DOM nodes. */
+export function TimerStateIcon({ active, size = 16 }: { active: boolean; size?: number }) {
+  return (
+    <svg
+      className={`motion-timer-icon${active ? ' is-active' : ''}`}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path className="motion-timer-icon__play" d="M8 5.2v13.6L19 12z" />
+      <rect className="motion-timer-icon__stop" x="7" y="7" width="10" height="10" rx="2" />
+    </svg>
+  );
+}
+
+/**
+ * Short success moment: a drawn check and a few theme-coloured particles.
+ * Fire-and-forget DOM layer, capped at 900ms, skipped under reduced motion.
+ */
+export function celebrateSuccess(target?: Element | null, options?: { burst?: boolean }) {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  if (typeof requestAnimationFrame !== 'function') return;
+  if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!document.body) return;
+  const rect = target?.getBoundingClientRect?.();
+  const x = rect && rect.width > 0 ? rect.left + rect.width / 2 : window.innerWidth / 2;
+  const y = rect && rect.height > 0 ? rect.top + rect.height / 2 : window.innerHeight / 2;
+  const layer = document.createElement('div');
+  layer.className = 'motion-celebrate';
+  layer.setAttribute('aria-hidden', 'true');
+  layer.style.left = `${x}px`;
+  layer.style.top = `${y}px`;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'motion-success-check');
+  svg.setAttribute('viewBox', '0 0 32 32');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', 'M7 16.5l6.2 6.2L25 9.5');
+  svg.appendChild(path);
+  layer.appendChild(svg);
+  if (options?.burst === false) {
+    document.body.appendChild(layer);
+    requestAnimationFrame(() => layer.classList.add('is-active'));
+    window.setTimeout(() => layer.remove(), 900);
+    return;
+  }
+  const particles = document.createElement('span');
+  particles.className = 'motion-spark';
+  for (let index = 0; index < 8; index += 1) {
+    const piece = document.createElement('i');
+    const angle = (Math.PI * 2 * index) / 8 + (index % 2 === 0 ? 0.18 : -0.18);
+    const distance = index % 2 === 0 ? 46 : 34;
+    piece.style.setProperty('--dx', `${(Math.cos(angle) * distance).toFixed(1)}px`);
+    piece.style.setProperty('--dy', `${(Math.sin(angle) * distance - 10).toFixed(1)}px`);
+    piece.style.setProperty('--rot', `${index % 2 === 0 ? 110 : -90}deg`);
+    particles.appendChild(piece);
+  }
+  layer.appendChild(particles);
+  document.body.appendChild(layer);
+  requestAnimationFrame(() => layer.classList.add('is-active'));
+  window.setTimeout(() => layer.remove(), 900);
+}

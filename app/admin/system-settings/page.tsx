@@ -4,6 +4,7 @@ import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingSta
 import { useCallback, useEffect, useState } from 'react';
 import { useAdminSession } from '../AdminContext';
 import { apiUrl } from '@/lib/authedFetch';
+import { useErrorShake } from '@/lib/ui/motion';
 
 type Setting = { key: string; value: Record<string, unknown>; description: string; updatedAt: string | null };
 type SettingsResponse = {
@@ -32,9 +33,11 @@ export default function AdminSystemSettingsPage() {
   const [data, setData] = useState<SettingsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const errorShake = useErrorShake(error);
   const [seats, setSeats] = useState('5');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  const noticeShake = useErrorShake(notice?.kind === 'error' ? notice.text : '');
 
   const load = useCallback(async () => {
     if (!session?.access_token) return;
@@ -95,8 +98,8 @@ export default function AdminSystemSettingsPage() {
         </div>
       </div>
 
-      {notice && <div className={`adm-notice adm-notice-${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</div>}
-      {error && <div className="adm-notice adm-notice-error" role="alert">{error}</div>}
+      {notice && <div className={`adm-notice adm-notice-${notice.kind}${notice.kind === 'error' ? ` ${noticeShake}` : ''}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</div>}
+      {error && <div className={`adm-notice adm-notice-error ${errorShake}`} role="alert">{error}</div>}
       {loading && !data && <div className="adm-panel"><InstrumentLoadingState label="Loading settings" variant="panel" rows={3} /></div>}
 
       {data && (
