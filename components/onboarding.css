@@ -153,8 +153,11 @@
   line-height: 1.35;
   text-align: left;
   cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease;
+  box-shadow: var(--elevation-paper);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 160ms ease, transform 140ms ease;
 }
+
+.onboard-choice:active { transform: translateY(1px); }
 
 .onboard-choice:hover {
   border-color: var(--line-strong);
@@ -164,7 +167,7 @@
 .onboard-choice.selected {
   border-color: var(--steel);
   background: color-mix(in srgb, var(--steel) 10%, var(--surface));
-  box-shadow: inset 3px 0 0 var(--steel);
+  box-shadow: inset 3px 0 0 var(--steel), var(--elevation-paper);
 }
 
 .onboard-choice__label {
@@ -252,7 +255,7 @@
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 16px;
+  font-size: var(--text-md);
   color-scheme: light dark;
 }
 
@@ -306,7 +309,7 @@
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--ink);
-  font-size: 16px;
+  font-size: var(--text-md);
 }
 
 .onboard-summary {

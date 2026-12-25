@@ -43,7 +43,7 @@
 .account-portal .account-hero__eyebrow {
   margin: 0;
   color: var(--today-hero-muted);
-  font-size: 9.5px;
+  font-size: var(--text-meta);
   font-weight: 780;
   letter-spacing: 0.18em;
   line-height: 1.2;
@@ -98,7 +98,7 @@
 .account-portal .account-hero__read {
   margin: 2px 0 0;
   color: var(--today-hero-muted);
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 1.5;
 }
 
@@ -118,7 +118,7 @@
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.07);
   color: var(--today-hero-muted);
-  font-size: 10px;
+  font-size: var(--text-meta);
   font-weight: 620;
 }
 
@@ -199,7 +199,7 @@
 .account-portal .account-invite-name,
 .account-portal .account-team-name {
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 680;
   overflow-wrap: anywhere;
 }
@@ -207,7 +207,7 @@
 .account-portal .account-invite-role,
 .account-portal .account-team-role {
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: var(--text-kicker);
   line-height: 1.4;
 }
 
@@ -232,7 +232,7 @@
   color: var(--ink-muted);
   cursor: pointer;
   font: inherit;
-  font-size: 11px;
+  font-size: var(--text-kicker);
   font-weight: 650;
 }
 
@@ -295,7 +295,7 @@
 
 .account-portal .account-field > span {
   color: var(--ink-muted);
-  font-size: 10px;
+  font-size: var(--text-meta);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -353,20 +353,20 @@
 .account-portal .account-notice {
   margin: 0;
   padding: 10px 12px;
-  border-left: 3px solid #2f7d52;
-  background: color-mix(in srgb, #2f7d52 9%, var(--surface));
+  border-left: 3px solid var(--success);
+  background: color-mix(in srgb, var(--success) 9%, var(--surface));
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 1.45;
 }
 
 .account-portal .account-error {
   margin: 0;
   padding: 10px 12px;
-  border-left: 3px solid #b34d4d;
-  background: color-mix(in srgb, #b34d4d 8%, var(--surface));
+  border-left: 3px solid var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 1.45;
 }
 

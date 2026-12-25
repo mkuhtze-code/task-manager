@@ -250,7 +250,7 @@ function RefreshGlyph({ spinning }: { spinning: boolean }) {
       style={spinning ? { animation: 'spin 0.9s linear infinite' } : undefined}
       aria-hidden
     >
-      <path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

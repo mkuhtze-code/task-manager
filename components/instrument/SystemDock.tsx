@@ -114,12 +114,12 @@ export default function SystemDock({ lens, onAdd, addLabel, settings }: { lens: 
 }
 function MailIcon() {
   return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true">
-    <path d="M3.5 6.5h17v12h-17z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-    <path d="m4 7 8 6 8-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M3.5 6.5h17v12h-17z" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />
+    <path d="m4 7 8 6 8-6" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
   </svg>;
 }
 function PlusIconFallback() {
   return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true">
-    <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
   </svg>;
 }

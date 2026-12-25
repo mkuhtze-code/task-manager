@@ -49,8 +49,8 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 function InfoIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
-      <path d="M12 11v5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.75" />
+      <path d="M12 11v5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
       <circle cx="12" cy="8" r="1.1" fill="currentColor" />
     </svg>
   );

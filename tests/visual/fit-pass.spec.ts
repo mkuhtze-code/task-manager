@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { preparePage, TEST_USER_ID } from './support/session';
+import { AUTH_STORAGE_KEY, preparePage, TEST_USER_ID } from './support/session';
 import { stubBackend, gotoSurface } from './support/app';
 import { ANALYTICS_FIXTURES, JOB_ASHWORTH, JOB_HOLLOWAY } from './fixtures/data';
 
@@ -31,6 +31,118 @@ async function openAt(page: Page, path: string, width: number, theme: 'light' | 
 async function openTodayState(page: Page, width: number, theme: 'light' | 'dark') {
   await openAt(page, '/app', width, theme);
   await expect(page.locator('[data-testid="today-instrument"]')).toBeVisible();
+}
+
+const ONBOARDING_SETTINGS = {
+  user_id: TEST_USER_ID,
+  work_start: '08:00',
+  work_end: '16:00',
+  work_days: [1, 2, 3, 4, 5],
+  timezone: 'Europe/London',
+  onboarded: false,
+};
+
+const ADMIN_OVERVIEW = {
+  generatedAt: '2026-03-02T09:00:00.000Z',
+  overall: 'attention',
+  overallLabel: 'Attention needed',
+  overallDetail: '1 item needs attention.',
+  keyNumbers: [
+    { key: 'users', label: 'Users', value: 12, display: '12', href: '/admin/users', note: 'All accounts.', series: [{ date: '2026-03-01', value: 1 }, { date: '2026-03-02', value: 2 }] },
+    { key: 'active-users', label: 'Active users (7d)', value: 5, display: '5', href: '/admin/users', note: 'Task activity in the last 7 days.', series: [{ date: '2026-03-01', value: 5 }, { date: '2026-03-02', value: 5 }] },
+    { key: 'teams', label: 'Teams', value: 2, display: '2', href: '/admin/teams', note: 'All teams.', series: [{ date: '2026-03-01', value: 0 }, { date: '2026-03-02', value: 0 }] },
+    { key: 'jobs', label: 'Jobs', value: 4, display: '4', href: '/admin/jobs', note: 'Created per day, last 14 days.', series: [{ date: '2026-03-01', value: 1 }, { date: '2026-03-02', value: 2 }] },
+    { key: 'tasks', label: 'Tasks', value: 18, display: '18', href: '/admin/today', note: 'Tasks created per day, last 14 days.', series: [{ date: '2026-03-01', value: 3 }, { date: '2026-03-02', value: 4 }] },
+    { key: 'meetings', label: 'Meetings', value: 3, display: '3', href: '/admin/meetings', note: 'Recorded per day, last 14 days.', series: [{ date: '2026-03-01', value: 1 }, { date: '2026-03-02', value: 1 }] },
+    { key: 'captures', label: 'Captures', value: 7, display: '7', href: '/admin/usage', note: 'Tasks that came from Capture.', series: [{ date: '2026-03-01', value: 2 }, { date: '2026-03-02', value: 1 }] },
+  ],
+  topMetrics: [
+    { key: 'total-users', label: 'Total users', value: 12, display: '12', note: 'All accounts' },
+    { key: 'active-users', label: 'Active users (7d)', value: 5, display: '5' },
+    { key: 'new-users', label: 'New users (7d)', value: 2, display: '2' },
+    { key: 'task-completions', label: 'Task completions (24h)', value: 4, display: '4' },
+    { key: 'open-feedback', label: 'Feedback awaiting reply', value: 1, display: '1', state: 'attention' },
+    { key: 'unresolved-errors', label: 'Unresolved errors', value: 1, display: '1', state: 'attention' },
+  ],
+  signups: { series: [{ date: '2026-03-01', value: 1 }, { date: '2026-03-02', value: 1 }], seriesLabel: 'New users — last 30 days' },
+  errorsByDay: { series: [], seriesLabel: 'Recorded errors — last 14 days' },
+  accounts: {
+    total: 12,
+    active: 5,
+    terminated: 1,
+    notOnboarded: 1,
+    byTier: { trusted_tester: 1, free: 8, premium: 3 },
+    newUsers7d: 2,
+    newUsersPrev7d: 1,
+    newUsers30d: 6,
+    activeUsers7d: 5,
+    recent: [{ id: 'u-1', email: 'amy@dokkit.test', createdAt: '2026-03-01T10:00:00.000Z' }],
+    recentChanges: [{ id: 'u-1', email: 'amy@dokkit.test', status: 'active', updatedAt: '2026-03-01T10:00:00.000Z' }],
+  },
+  productAreas: [
+    { key: 'today', name: 'Today', href: '/admin/today', headline: '3', headlineLabel: 'due today', metrics: [{ key: 'open', label: 'Open tasks', value: 3, display: '3' }] },
+    { key: 'jobs', name: 'Jobs', href: '/admin/jobs', headline: '4', headlineLabel: 'total jobs', metrics: [{ key: 'total', label: 'Total jobs', value: 4, display: '4' }] },
+    { key: 'meetings', name: 'Meetings', href: '/admin/meetings', headline: '3', headlineLabel: 'this week', metrics: [{ key: 'total', label: 'Total recorded', value: 3, display: '3' }] },
+    { key: 'travel', name: 'Travel', href: '/admin/travel', headline: '1', headlineLabel: 'active trips today', metrics: [{ key: 'trips-total', label: 'Trips', value: 1, display: '1' }] },
+    { key: 'thinking', name: 'Thinking', href: '/admin/thinking', headline: '2', headlineLabel: 'predictions with outcomes', metrics: [{ key: 'predictions', label: 'Predictions logged', value: 2, display: '2' }] },
+    { key: 'patterns', name: 'Patterns', href: '/admin/patterns', headline: '8', headlineLabel: 'completed tasks in history', metrics: [{ key: 'done-total', label: 'Completed tasks', value: 8, display: '8' }] },
+  ],
+  surfaces: { today: 5, jobs: 2, travel: 1 },
+  system: {
+    components: [
+      { key: 'app', label: 'Dokkit application', state: 'operational', detail: 'Responding' },
+      { key: 'database', label: 'Database', state: 'operational', detail: 'Healthy' },
+    ],
+  },
+  attention: [{ severity: 'warning', title: '1 open feedback item', detail: 'Waiting for a reply.', href: '/admin/feedback' }],
+  activity: [{ id: 'a1', type: 'account', title: 'amy@dokkit.test joined Dokkit', timestamp: '2026-03-02T08:30:00.000Z', href: '/admin/users' }],
+  feedback: { total: 2, open: 1, replied: 1, recent: [{ id: 'f1', label: 'amy@dokkit.test', message: 'Looks good', pageContext: 'Today', numberOfReplies: 0, createdAt: '2026-03-02T08:00:00.000Z' }] },
+  business: { stripe: { state: 'not_configured', detail: 'Stripe is not connected.', href: '/admin/stripe' }, planned: ['MRR'] },
+  infrastructure: [{ key: 'supabase', label: 'Supabase', state: 'operational', detail: 'Responding', href: '/admin/infrastructure' }],
+  limitations: ['No continuous health probes exist.'],
+};
+
+async function openSignedOutAt(page: Page, path: string, width: number, theme: 'light' | 'dark') {
+  await page.setViewportSize({ width, height: width >= 1000 ? 900 : width >= 700 ? 900 : 800 });
+  await stubBackend(page);
+  await preparePage(page, theme);
+  await page.addInitScript((key) => {
+    try { window.localStorage.removeItem(key); } catch { /* storage unavailable */ }
+  }, AUTH_STORAGE_KEY);
+  await gotoSurface(page, path);
+  await page.waitForTimeout(160);
+}
+
+async function openAdminAt(page: Page, width: number, theme: 'light' | 'dark') {
+  await page.setViewportSize({ width, height: width >= 1000 ? 900 : width >= 700 ? 900 : 800 });
+  await stubBackend(page, { admins: [{ user_id: TEST_USER_ID }] });
+  await page.route('**/api/admin/**', (route) => {
+    const path = new URL(route.request().url()).pathname.replace(/^\/app/, '');
+    const body = path === '/api/admin/overview'
+      ? ADMIN_OVERVIEW
+      : path === '/api/admin/business'
+        ? { generatedAt: '2026-03-02T09:00:00.000Z', stripe: { configured: false, state: 'not_configured', detail: 'Stripe is not connected.', mode: 'test' }, tiers: { free: 8, premium: 3, trusted_tester: 1 }, subscriptions: { active: 3, trialing: 0, past_due: 0, canceled: 0, unpaid: 0, incomplete: 0, other: 0, total: 3 }, estimatedMrrDisplay: '£18.00', estimatedMrrCents: 1800, currency: 'GBP', billingEvents7d: 4, failedPaymentsSignal: 0, attention: [] }
+        : {};
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  await preparePage(page, theme);
+  await gotoSurface(page, '/app/admin');
+  await expect(page.locator('.adm-page')).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(160);
+}
+
+async function auditState(page: Page, label: string) {
+  await page.waitForTimeout(340);
+  return auditFit(page, label);
+}
+
+async function openLandscapeAt(page: Page, path: string, theme: 'light' | 'dark') {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await stubBackend(page);
+  await preparePage(page, theme);
+  await gotoSurface(page, path);
+  await expect(page.locator('.experience-mobile-frame')).toHaveClass(/is-phone-landscape/);
+  await page.waitForTimeout(200);
 }
 
 test.describe('fit pass: day ring label', () => {
@@ -240,8 +352,11 @@ test.describe('fit pass: timeline hour labels', () => {
   });
 });
 
-const ROUTES: Array<{ name: string; path: string; rest?: Record<string, unknown[]> }> = [
+const ROUTES: Array<{ name: string; path: string; rest?: Record<string, unknown[]>; admin?: boolean; signedOut?: boolean; expect?: string }> = [
   { name: 'welcome', path: '/app/welcome' },
+  { name: 'sign-in', path: '/app', signedOut: true, expect: '.auth-card' },
+  { name: 'onboarding', path: '/app', rest: { user_settings: [ONBOARDING_SETTINGS] }, expect: '.onboard-card' },
+  { name: 'admin', path: '/app/admin', admin: true },
   { name: 'today', path: '/app' },
   { name: 'jobs', path: '/app/jobs' },
   { name: 'job-detail', path: `/app/jobs/${JOB_ASHWORTH}` },
@@ -352,13 +467,102 @@ test.describe('fit pass: screen sweep', () => {
       test(`${width}px ${theme}: every screen fits its frame`, async ({ page }) => {
         const problems: string[] = [];
         for (const route of ROUTES) {
-          await openAt(page, route.path, width, theme, route.rest);
+          if (route.admin) await openAdminAt(page, width, theme);
+          else if (route.signedOut) await openSignedOutAt(page, route.path, width, theme);
+          else await openAt(page, route.path, width, theme, route.rest);
+          if (route.expect) await expect(page.locator(route.expect).first()).toBeVisible({ timeout: 15_000 });
           const result = await auditFit(page, `${route.name}@${width}/${theme}`);
           if (result.problems.length) problems.push(`${route.name}: ${result.problems.join(' ; ')}`);
         }
         expect(problems, problems.join('\n')).toEqual([]);
       });
     }
+  }
+});
+
+test.describe('fit pass: sheet, dialog and menu states', () => {
+  test.setTimeout(240_000);
+  for (const theme of THEMES) {
+    for (const width of [360, 1440] as const) {
+      test(`${width}px ${theme}: sheets, dialogs and menus fit`, async ({ page }) => {
+        const problems: string[] = [];
+
+        // Settings gear menu.
+        await openAt(page, '/app', width, theme);
+        await expect(page.locator('.today-period-board__task-row').first()).toBeVisible({ timeout: 20_000 });
+        const gear = page.locator('.gear-btn:visible').first();
+        await gear.click();
+        const menu = page.locator('.gear-dropdown:visible').first();
+        await expect(menu).toBeVisible({ timeout: 5_000 });
+        const menuResult = await auditState(page, 'gear-menu');
+        if (menuResult.problems.length) problems.push(`gear-menu: ${menuResult.problems.join(' ; ')}`);
+
+        // Capture sheet and capture review.
+        await openAt(page, '/app', width, theme);
+        await expect(page.locator('.today-period-board__task-row').first()).toBeVisible({ timeout: 20_000 });
+        await page.locator('[data-testid="surface-capture-primary"]').first().click();
+        await expect(page.locator('.capture-sheet')).toBeVisible();
+        const captureResult = await auditState(page, 'capture-sheet');
+        if (captureResult.problems.length) problems.push(`capture-sheet: ${captureResult.problems.join(' ; ')}`);
+        await page.getByLabel('Capture your thoughts').fill('Call the plumber tomorrow at 9am for 30 minutes about the leak at 14 Elm');
+        await page.locator('.capture-dock-btn').click();
+        await expect(page.locator('.capture-review-item').first()).toBeVisible({ timeout: 15_000 });
+        const reviewResult = await auditState(page, 'capture-review');
+        if (reviewResult.problems.length) problems.push(`capture-review: ${reviewResult.problems.join(' ; ')}`);
+
+        // Task action sheet, task detail sheet and confirm sheet.
+        await openAt(page, '/app', width, theme);
+        await expect(page.locator('.today-period-board__task-row').first()).toBeVisible({ timeout: 20_000 });
+        await page.locator('.today-period-board__task-row').first().click();
+        const actionSheet = page.locator('[data-testid="today-task-action-sheet"]');
+        await expect(actionSheet).toBeVisible({ timeout: 5_000 });
+        const actionResult = await auditState(page, 'task-action-sheet');
+        if (actionResult.problems.length) problems.push(`task-action-sheet: ${actionResult.problems.join(' ; ')}`);
+        await actionSheet.getByRole('button', { name: 'Edit task details' }).click();
+        await expect(page.locator('.task-detail-sheet, .desk-pane-detail').first()).toBeVisible({ timeout: 10_000 });
+        const detailResult = await auditState(page, 'task-detail-sheet');
+        if (detailResult.problems.length) problems.push(`task-detail-sheet: ${detailResult.problems.join(' ; ')}`);
+        await page.getByRole('button', { name: 'Delete task' }).first().click();
+        await expect(page.locator('.confirm-sheet')).toBeVisible({ timeout: 5_000 });
+        const confirmResult = await auditState(page, 'confirm-sheet');
+        if (confirmResult.problems.length) problems.push(`confirm-sheet: ${confirmResult.problems.join(' ; ')}`);
+
+        expect(problems, problems.join('\n')).toEqual([]);
+      });
+    }
+  }
+});
+
+test.describe('fit pass: confirm sheet and phone landscape baselines', () => {
+  test.setTimeout(240_000);
+  for (const theme of THEMES) {
+    test(`${theme}: confirm sheet and phone landscape screens are captured`, async ({ page }) => {
+      for (const width of [360, 1440] as const) {
+        await openAt(page, '/app', width, theme);
+        await expect(page.locator('.today-period-board__task-row').first()).toBeVisible({ timeout: 20_000 });
+        await page.locator('.today-period-board__task-row').first().click();
+        const actionSheet = page.locator('[data-testid="today-task-action-sheet"]');
+        await expect(actionSheet).toBeVisible({ timeout: 5_000 });
+        await actionSheet.getByRole('button', { name: 'Edit task details' }).click();
+        await expect(page.locator('.task-detail-sheet, .desk-pane-detail').first()).toBeVisible({ timeout: 10_000 });
+        await page.getByRole('button', { name: 'Delete task' }).first().click();
+        await expect(page.locator('.confirm-sheet')).toBeVisible({ timeout: 5_000 });
+        await expect(page).toHaveScreenshot(`confirm-sheet-${theme}-${width}.png`);
+      }
+
+      await openLandscapeAt(page, '/app', theme);
+      await page.locator('.today-landscape-main').waitFor({ timeout: 20_000 });
+      await expect(page).toHaveScreenshot(`landscape-today-${theme}.png`);
+
+      await openLandscapeAt(page, '/app/calendar', theme);
+      await expect(page.locator('.calendar-timeline')).toBeVisible({ timeout: 20_000 });
+      await expect(page).toHaveScreenshot(`landscape-calendar-${theme}.png`);
+
+      await openLandscapeAt(page, '/app', theme);
+      await page.locator('[data-instrument-dock] .ins-system-dock__primary').click();
+      await expect(page.locator('.capture-sheet[role="dialog"]')).toBeVisible();
+      await expect(page).toHaveScreenshot(`landscape-capture-${theme}.png`);
+    });
   }
 });
 

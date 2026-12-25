@@ -197,7 +197,7 @@ function TeamBoardView({ board }: { board: TeamBoard }) {
                         </span>
                         <span className="teams-home__fold-chevron" aria-hidden="true">
                           <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
-                            <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
                           </svg>
                         </span>
                       </span>
@@ -244,7 +244,7 @@ function TeamBoardView({ board }: { board: TeamBoard }) {
                       </span>
                       <span className="teams-home__fold-chevron" aria-hidden="true">
                         <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
-                          <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                          <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
                         </svg>
                       </span>
                     </span>

@@ -80,7 +80,7 @@
 .travel-shell .ins-surface-instrument__eyebrow {
   margin: 0;
   color: var(--today-hero-muted);
-  font-size: 10px;
+  font-size: var(--text-meta);
   font-weight: 780;
   letter-spacing: 0.18em;
   line-height: 1.2;
@@ -182,7 +182,7 @@
   border-radius: 12px;
   background: var(--today-hero-ink);
   color: #101a24;
-  font-size: 12.5px;
+  font-size: var(--text-sm);
   font-weight: 720;
   white-space: nowrap;
 }
@@ -252,7 +252,7 @@
 
   .meetings-shell .ins-surface-instrument__command-context,
   .travel-shell .ins-surface-instrument__command-context {
-    font-size: 8.5px;
+    font-size: 9px;
     letter-spacing: 0.09em;
   }
 }

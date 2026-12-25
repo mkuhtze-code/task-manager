@@ -49,7 +49,7 @@
 }
 
 .trip-day-chip-pos {
-  font-size: 10px;
+  font-size: var(--text-meta);
   font-weight: 600;
   color: rgba(255, 255, 255, 0.85);
   margin-top: 1px;
@@ -141,7 +141,7 @@
 }
 
 .trip-overview-card.over:not(.active) {
-  border-color: #b45309;
+  border-color: var(--warning);
 }
 
 .trip-overview-card-top {
@@ -165,7 +165,7 @@
 }
 
 .trip-overview-today {
-  font-size: 10px;
+  font-size: var(--text-meta);
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -216,13 +216,13 @@
 }
 
 .trip-overview-fit {
-  font-size: 11px;
+  font-size: var(--text-kicker);
   font-weight: 600;
   color: var(--ink-muted);
 }
 
 .trip-overview-fit.over {
-  color: #b45309;
+  color: var(--warning);
 }
 
 .trip-overview-card.active .trip-overview-fit {
@@ -235,7 +235,7 @@
 
 .trip-overview-pos {
   margin-top: 6px;
-  font-size: 10px;
+  font-size: var(--text-meta);
   font-weight: 600;
   color: var(--ink-muted);
 }
@@ -259,7 +259,7 @@
   background: transparent;
   color: var(--ink-muted);
   cursor: pointer;
-  font-size: 10px;
+  font-size: var(--text-meta);
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -301,12 +301,12 @@
   margin-right: 6px;
   padding: 1px 6px;
   border-radius: 6px;
-  font-size: 10px;
+  font-size: var(--text-meta);
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--steel);
-  background: rgba(36, 81, 212, 0.08);
+  background: color-mix(in srgb, var(--steel) 8%, transparent);
   vertical-align: middle;
 }
 
@@ -343,11 +343,11 @@
 }
 
 .stop-context-warn {
-  color: #b45309;
+  color: var(--warning);
 }
 
 .stop-context-warn .stop-context-kicker {
-  color: #b45309;
+  color: var(--warning);
 }
 
 /* The trip → day → stop breadcrumb must remain readable in a narrow sheet. */
@@ -446,7 +446,7 @@
   border: 1px solid var(--line);
   border-radius: 5px;
   color: var(--ink-muted);
-  font-size: 10px;
+  font-size: var(--text-meta);
   font-weight: 500;
   line-height: 1.5;
 }
@@ -482,7 +482,7 @@
 
 /* Travel S2: keep conflict count secondary to the day-fit summary. */
 .trip-day-panel-conflicts {
-  color: #b45309;
+  color: var(--warning);
 }
 
 
@@ -559,12 +559,12 @@
   text-underline-offset: 2px;
 }
 .find-place-error {
-  color: #b42318;
+  color: var(--danger);
   font-size: var(--text-sm);
 }
 @media (max-width: 420px) {
   .find-place-result { align-items: flex-start; }
-  .find-place-result-actions .btn { font-size: 12px; }
+  .find-place-result-actions .btn { font-size: var(--text-xs); }
 }
 
 
@@ -590,7 +590,7 @@
 }
 .trip-day-plan-glance__item span {
   color: var(--ink-muted);
-  font-size: 10px;
+  font-size: var(--text-meta);
   line-height: 1.25;
 }
 .trip-day-plan-glance__item.is-unverified strong,
@@ -649,7 +649,7 @@
   align-items: center;
   gap: 6px 10px;
   color: var(--ink-muted);
-  font-size: 10px;
+  font-size: var(--text-meta);
   line-height: 1.35;
 }
 .travel-sequence-meeting__eyebrow {
@@ -676,20 +676,20 @@
 }
 .travel-sequence-meeting__status--clear { color: #28634b; }
 .travel-sequence-meeting__status--tight,
-.travel-sequence-meeting__status--unverifiable { color: #98600e; }
-.travel-sequence-meeting__status--conflict { color: #b42318; }
+.travel-sequence-meeting__status--unverifiable { color: var(--warning); }
+.travel-sequence-meeting__status--conflict { color: var(--danger); }
 .travel-sequence-meeting--conflict { border-color: rgba(180, 35, 24, .42); }
 .travel-sequence-meeting--tight,
 .travel-sequence-meeting--unverifiable { border-color: rgba(152, 96, 14, .35); }
 .travel-sequence-meeting__note {
   margin: 0;
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: var(--text-kicker);
   line-height: 1.4;
 }
 
 .trip-stop-arrival-tight {
-  color: #98600e;
+  color: var(--warning);
   font-weight: 600;
 }
 .travel-sequence-loading {
@@ -721,13 +721,13 @@
 }
 .trip-timezone-label {
   color: var(--ink-muted);
-  font-size: 10px;
+  font-size: var(--text-meta);
   font-weight: 650;
   letter-spacing: .04em;
   text-transform: uppercase;
 }
 .trip-timezone-value {
-  font-size: 11px;
+  font-size: var(--text-kicker);
   font-weight: 600;
 }
 .trip-timezone-editor {
@@ -747,7 +747,7 @@
 }
 .trip-timezone-editor label {
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 650;
 }
 .trip-timezone-editor input {
@@ -759,15 +759,15 @@
   background: var(--paper);
   color: var(--ink);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 .trip-timezone-editor p {
   margin: 0;
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: var(--text-kicker);
   line-height: 1.45;
 }
-.trip-timezone-editor .trip-timezone-error { color: var(--danger, #b42318); }
+.trip-timezone-editor .trip-timezone-error { color: var(--danger); }
 .trip-timezone-actions {
   display: flex;
   align-items: center;
@@ -845,7 +845,7 @@
   border-radius: 5px;
   background: var(--surface);
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: var(--text-kicker);
   font-weight: 620;
 }
 
@@ -1045,7 +1045,7 @@
     transform: translate(-50%, -50%);
   }
   .travel-detail-surface .trip-day-plan-glance__item span {
-    font-size: 11px;
+    font-size: var(--text-kicker);
   }
 }
 
@@ -1085,7 +1085,7 @@
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 650;
   text-align: center;
   cursor: pointer;
@@ -1134,7 +1134,7 @@
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 650;
   cursor: pointer;
 }
@@ -1158,7 +1158,7 @@
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 650;
   cursor: pointer;
 }
@@ -1268,7 +1268,7 @@
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 650;
   text-align: left;
   cursor: pointer;
@@ -1366,7 +1366,7 @@
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 650;
   text-align: left;
   cursor: pointer;
@@ -1429,7 +1429,7 @@
   min-height: 44px;
   padding: 6px 0;
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--text-sm);
   cursor: pointer;
 }
 .vault-check-row input { margin-top: 2px; }

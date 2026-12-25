@@ -142,7 +142,7 @@ function Icon({ name }: { name: string }) {
           <path
             d="M12 3.2v2.3M12 18.5v2.3M3.2 12h2.3M18.5 12h2.3M5.8 5.8l1.6 1.6M16.6 16.6l1.6 1.6M5.8 18.2l1.6-1.6M16.6 7.4l1.6-1.6"
             stroke="currentColor"
-            strokeWidth="1.7"
+            strokeWidth="1.75"
             strokeLinecap="round"
           />
         </svg>

@@ -35,17 +35,17 @@
 .team-portal .team-meta {
   margin: 0 0 6px;
   color: var(--ink-muted);
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 1.5;
 }
 
 .team-portal .team-error {
   margin: 0;
   padding: 10px 12px;
-  border-left: 3px solid #b34d4d;
-  background: color-mix(in srgb, #b34d4d 8%, var(--surface));
+  border-left: 3px solid var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 1.45;
 }
 
@@ -55,7 +55,7 @@
   border-left: 3px solid #b8862f;
   background: color-mix(in srgb, #b8862f 8%, var(--surface));
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 1.45;
 }
 
@@ -65,7 +65,7 @@
   border-left: 3px solid var(--family-accent);
   background: color-mix(in srgb, var(--family-accent) 7%, var(--surface));
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 1.45;
 }
 
@@ -76,7 +76,7 @@
 .team-portal .team-empty {
   margin: 10px 0 0;
   color: var(--ink-muted);
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 1.45;
 }
 
@@ -104,7 +104,7 @@
 
 .team-portal .team-field > span {
   color: var(--ink-muted);
-  font-size: 10px;
+  font-size: var(--text-meta);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -119,7 +119,7 @@
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 
 .team-portal .team-input:focus-visible {
@@ -151,7 +151,7 @@
 .team-portal .team-offer-heading {
   margin: 16px 0 0;
   color: var(--ink-muted);
-  font-size: 10px;
+  font-size: var(--text-meta);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -205,14 +205,14 @@
 .team-portal .team-activity-text {
   margin: 0;
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 1.45;
 }
 
 .team-portal .team-activity-time {
   flex: none;
   color: var(--ink-muted);
-  font-size: 10px;
+  font-size: var(--text-meta);
   font-variant-numeric: tabular-nums;
 }
 
@@ -239,7 +239,7 @@
   gap: 7px;
   min-width: 0;
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 680;
   overflow-wrap: anywhere;
 }
@@ -258,7 +258,7 @@
 
 .team-portal .team-member-email {
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: var(--text-kicker);
   overflow-wrap: anywhere;
 }
 
@@ -272,7 +272,7 @@
 .team-portal .team-member-role {
   flex: none;
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: var(--text-kicker);
   font-weight: 620;
 }
 
@@ -292,7 +292,7 @@
   color: var(--ink-muted);
   cursor: pointer;
   font: inherit;
-  font-size: 11px;
+  font-size: var(--text-kicker);
   font-weight: 650;
 }
 
@@ -356,7 +356,7 @@
   .team-portal .team-you,
   .team-portal .team-activity-time,
   .team-portal .team-action {
-    font-size: 11px;
+    font-size: var(--text-kicker);
   }
 
   .team-portal .team-input,

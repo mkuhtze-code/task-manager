@@ -87,7 +87,7 @@ export function SectionGlyph({ surface }: { surface: NavSurface }) {
           <path
             d="M8 9.5h8M8 13h5"
             stroke="currentColor"
-            strokeWidth="1.5"
+            strokeWidth="1.75"
             strokeLinecap="round"
           />
         </svg>

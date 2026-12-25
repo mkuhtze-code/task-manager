@@ -27,9 +27,46 @@
 }
 
 .btn-steel {
-  border-color: var(--steel);
-  background: var(--steel);
-  color: white;
+  border-color: var(--steel-fill, var(--steel));
+  background: var(--steel-fill, var(--steel));
+  color: var(--on-steel, #fff);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 16%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled),
+  .btn-ghost:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--steel) 48%, var(--line));
+    background: color-mix(in srgb, var(--steel) 7%, var(--surface));
+  }
+  .btn-steel:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--steel-fill, var(--steel)) 86%, var(--ink));
+    background: color-mix(in srgb, var(--steel-fill, var(--steel)) 86%, var(--ink));
+  }
+  .btn-text:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 2px; }
+}
+
+.btn:active:not(:disabled),
+.btn-steel:active:not(:disabled),
+.btn-ghost:active:not(:disabled),
+.btn-text:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn[aria-busy="true"],
+button[aria-busy="true"] { cursor: progress; }
+
+.icon-btn:disabled,
+.gear-btn:disabled,
+.btn-text:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.icon-btn:hover:not(:disabled),
+.gear-btn:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--steel) 48%, var(--line));
+  background: color-mix(in srgb, var(--steel) 7%, var(--surface));
 }
 
 /* A disabled action looks inactive: muted fill, no lift, blocked cursor. */
@@ -95,6 +132,19 @@ textarea {
   border-radius: var(--radius-sm);
   background: var(--paper);
   color: var(--ink);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+input:hover:not(:disabled),
+select:hover:not(:disabled),
+textarea:hover:not(:disabled) { border-color: var(--line-strong); }
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-color: var(--steel);
+  background: var(--surface-strong);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--steel) 18%, transparent);
 }
 
 textarea {
@@ -208,7 +258,7 @@ label,
   align-items: flex-end;
   justify-content: center;
   padding: 0;
-  background: rgba(10, 16, 20, 0.42);
+  background: var(--scrim, rgba(10, 16, 20, 0.46));
 }
 
 .sheet-panel,
@@ -224,9 +274,10 @@ label,
   overflow-x: hidden;
   overflow-y: auto;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
-  background: var(--paper);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--overlay-paper, var(--paper));
   color: var(--ink);
+  box-shadow: var(--elevation-overlay, 0 24px 70px rgba(8, 16, 24, 0.34));
 }
 
 .task-detail-sheet {
@@ -336,7 +387,7 @@ label,
   flex: 0 1 auto;
   min-width: 0;
   overflow: visible;
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 650;
   line-height: 1.25;
   overflow-wrap: anywhere;
@@ -347,7 +398,7 @@ label,
 .dokkit-player-meta {
   flex: 0 0 auto;
   color: var(--ink-muted);
-  font-size: 10.5px;
+  font-size: var(--text-kicker);
   font-variant-numeric: tabular-nums;
 }
 
@@ -538,7 +589,7 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
 .sheet-backdrop,
 .ins-depth-backdrop {
   z-index: var(--z-sheet);
-  background: rgba(18, 27, 33, 0.46);
+  background: var(--scrim, rgba(18, 27, 33, 0.46));
   -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
 }
@@ -554,10 +605,10 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   overflow-x: hidden;
   overflow-y: auto;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
-  background: var(--paper);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--overlay-paper, var(--paper));
   color: var(--ink);
-  box-shadow: 0 -12px 40px rgba(12, 22, 28, 0.12);
+  box-shadow: var(--elevation-overlay, 0 24px 70px rgba(8, 16, 24, 0.34));
   overscroll-behavior: contain;
 }
 
@@ -817,7 +868,7 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   .ins-depth-sheet {
     width: min(600px, 100%);
     max-height: min(88dvh, 900px);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lg);
   }
 
   .task-detail-sheet { max-height: min(86dvh, 820px); }
@@ -1020,7 +1071,7 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
 }
 .reality-check-kicker {
   color: var(--ink-muted);
-  font-size: 10px;
+  font-size: var(--text-meta);
   font-weight: 750;
   letter-spacing: .12em;
 }
@@ -1084,7 +1135,7 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
 .today-redesign-mobile__quick-actions { display: flex; flex: 0 0 auto; justify-content: flex-end; width: auto; }
 .today-closeout-primary { display: inline-flex; flex: 1 1 auto; width: auto; min-width: 0; min-height: 44px; align-items: center; justify-content: flex-start; gap: var(--space-2); padding: 0 12px; border: 1px solid color-mix(in srgb, var(--steel) 45%, var(--line)); border-radius: var(--radius-md); background: color-mix(in srgb, var(--steel) 7%, var(--paper)); color: var(--ink); text-align: left; }
 .today-closeout-primary strong { flex: 0 0 auto; font-size: var(--text-sm); font-weight: 750; white-space: nowrap; }
-.today-closeout-primary > span:last-child { min-width: 0; overflow: hidden; color: var(--ink-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.today-closeout-primary > span:last-child { min-width: 0; overflow: hidden; color: var(--ink-muted); font-size: var(--text-kicker); text-overflow: ellipsis; white-space: nowrap; }
 .today-closeout-primary--desktop { flex: 0 1 auto; width: auto; min-width: 0; min-height: 44px; align-self: auto; }
 .today-day-object-header__controls .today-closeout-primary { flex: 0 1 auto; }
 @media (max-width: 359px) {
@@ -1134,7 +1185,7 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
 .ins-today-instrument__reference-subdate {
   margin: 0;
   color: var(--ink-muted);
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 560;
   letter-spacing: -.01em;
   line-height: 1.35;
@@ -1154,7 +1205,7 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   background: color-mix(in srgb, var(--steel) 4%, var(--paper));
   color: var(--ink);
   font: inherit;
-  font-size: 11px;
+  font-size: var(--text-kicker);
   font-weight: 650;
   white-space: nowrap;
 }
@@ -1310,8 +1361,8 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   color: var(--ink);
   text-align: left;
 }
-.today-closeout-primary strong { font-size: 12px; font-weight: 760; white-space: nowrap; }
-.today-closeout-primary span { min-width: 0; color: var(--ink-muted); font-size: 11px; line-height: 1.2; }
+.today-closeout-primary strong { font-size: var(--text-xs); font-weight: 760; white-space: nowrap; }
+.today-closeout-primary span { min-width: 0; color: var(--ink-muted); font-size: var(--text-kicker); line-height: 1.2; }
 .today-redesign-mobile__quick-actions,
 .today-day-object-header__actions {
   display: flex;
@@ -1399,7 +1450,7 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   background: var(--paper);
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 720;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
@@ -1434,7 +1485,7 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   position: relative;
   flex: 0 0 auto; border: 1px solid var(--line); border-radius: var(--radius-sm);
   background: var(--surface); color: var(--ink-muted); padding: 5px 9px;
-  font: inherit; font-size: 11px; font-weight: 650; cursor: pointer;
+  font: inherit; font-size: var(--text-kicker); font-weight: 650; cursor: pointer;
 }
 .today-period-board__commitment-edit::after {
   position: absolute; top: 50%; left: 50%; width: 100%; height: 100%;
@@ -1488,7 +1539,7 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   gap: 4px;
   min-width: 0;
   color: var(--ink-muted);
-  font-size: 10px;
+  font-size: var(--text-meta);
   font-weight: 700;
 }
 .new-meeting-sheet .meeting-detail-fields input { min-height: 44px; }
@@ -1535,7 +1586,7 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   border-radius: var(--radius-sm);
   background: var(--paper);
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 650;
   cursor: pointer;
 }
@@ -1549,7 +1600,7 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   background: color-mix(in srgb, var(--steel) 4%, var(--paper));
 }
 .capture-sheet .unified-thought-summary { display: grid; gap: 6px; }
-.capture-sheet .unified-thought-intent { color: var(--ink); font-size: 12px; }
+.capture-sheet .unified-thought-intent { color: var(--ink); font-size: var(--text-xs); }
 .capture-sheet .unified-thought-facets { display: flex; flex-wrap: wrap; gap: 6px; }
 .capture-sheet .unified-thought-chip {
   display: inline-flex;
@@ -1560,11 +1611,11 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   border-radius: 999px;
   background: var(--paper);
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: var(--text-kicker);
 }
 .capture-sheet .unified-thought-confirm,
 .capture-sheet .unified-thought-choose { display: grid; gap: 8px; }
-.capture-sheet .unified-thought-prompt { color: var(--ink); font-size: 12px; }
+.capture-sheet .unified-thought-prompt { color: var(--ink); font-size: var(--text-xs); }
 .capture-sheet .unified-thought-actions,
 .capture-sheet .sheet-inline-options { display: flex; flex-wrap: wrap; gap: 8px; }
 
@@ -1581,7 +1632,7 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-xs);
   text-align: left;
   cursor: pointer;
 }
@@ -1604,7 +1655,7 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--steel);
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 650;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -1614,8 +1665,8 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
 .map-popout-card { width: min(680px, calc(100vw - 24px)); }
 .map-sheet-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .map-sheet-titles { display: grid; gap: 3px; min-width: 0; }
-.map-sheet-subtitle { margin: 0; color: var(--ink-muted); font-size: 12px; }
-.map-sheet-footnote { margin: 10px 0 0; color: var(--ink-muted); font-size: 11px; }
+.map-sheet-subtitle { margin: 0; color: var(--ink-muted); font-size: var(--text-xs); }
+.map-sheet-footnote { margin: 10px 0 0; color: var(--ink-muted); font-size: var(--text-kicker); }
 .map-sheet-handoff {
   display: grid;
   gap: 10px;
@@ -1625,7 +1676,7 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   border-radius: 10px;
   background: var(--surface);
 }
-.map-sheet-handoff-label { color: var(--ink); font-size: 12px; font-weight: 650; }
+.map-sheet-handoff-label { color: var(--ink); font-size: var(--text-xs); font-weight: 650; }
 .map-sheet-handoff-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .map-sheet-handoff-actions .btn { min-height: 44px; }
 
@@ -1637,7 +1688,7 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   min-width: 44px; min-height: 44px; content: ''; transform: translate(-50%, -50%);
 }
 
-.task-info { color: var(--ink); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; cursor: pointer; }
+.task-info { color: var(--ink); font-size: var(--text-sm); line-height: 1.45; overflow-wrap: anywhere; cursor: pointer; }
 .task-info-placeholder {
   display: inline-flex;
   min-height: 44px;
@@ -1647,7 +1698,7 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   background: transparent;
   color: var(--ink-muted);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-xs);
   cursor: pointer;
 }
 
@@ -1662,7 +1713,7 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   background: var(--surface);
   color: var(--steel);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 650;
   cursor: pointer;
 }
@@ -1686,7 +1737,7 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--text-sm);
   line-height: 1.45;
 }
 
@@ -1760,7 +1811,7 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
 .gear-dropdown-item {
   display: flex; width: 100%; min-height: 44px; align-items: center; padding: 0 11px;
   border: 0; border-radius: 6px; background: transparent; color: var(--ink);
-  font: inherit; font-size: 13px; font-weight: 550; text-align: left; text-decoration: none; cursor: pointer;
+  font: inherit; font-size: var(--text-sm); font-weight: 550; text-align: left; text-decoration: none; cursor: pointer;
 }
 .gear-dropdown-item:hover, .gear-dropdown-item:focus-visible {
   background: color-mix(in srgb, var(--steel) 9%, var(--surface)); color: var(--steel);
@@ -1795,14 +1846,14 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
 .open-in-dokkit p {
   flex: 1 1 180px;
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-sm);
   line-height: 1.4;
 }
 .open-in-dokkit .btn {
   flex: 0 0 auto;
   min-height: 44px;
-  border-color: #1e6be6;
-  background: #1e6be6;
+  border-color: var(--steel-fill, var(--steel));
+  background: var(--steel-fill, var(--steel));
   color: #fff;
   font-weight: 650;
   text-decoration: none;
@@ -1922,14 +1973,14 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
 
 .quick-actions__eyebrow {
   display: block;
-  font-size: 11px;
+  font-size: var(--text-kicker);
   letter-spacing: 0.08em;
   opacity: 0.65;
 }
 
 .quick-actions__header h2 {
   margin: 4px 0 0;
-  font-size: 18px;
+  font-size: var(--text-subtitle);
   line-height: 1.25;
 }
 
@@ -1978,11 +2029,11 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
   }
   .desk-main .dokkit-player-title {
     overflow: hidden;
-    font-size: 12.5px;
+    font-size: var(--text-sm);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .desk-main .dokkit-player-meta { font-size: 10.5px; }
+  .desk-main .dokkit-player-meta { font-size: var(--text-kicker); }
   .desk-main .dokkit-player-stop { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
   .desk-main .dokkit-player-track { height: 1px; }
 }
