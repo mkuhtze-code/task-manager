@@ -62,6 +62,16 @@ export type CaptureTripStopCreate = {
   idempotencyTaskId?: string;
 };
 
+export type CaptureListCreate = {
+  proposalId: string;
+  title: string;
+  items: string[];
+  jobId: string | null;
+  locationText: string | null;
+  originalInput: string;
+  idempotencyTaskId?: string;
+};
+
 export type CaptureWaitCreate = {
   proposalId: string;
   title: string;
@@ -95,6 +105,8 @@ export type CaptureCommitInput = {
   updateMeeting?: (meeting: CaptureMeetingCreate & { meetingId: string }) => Promise<string | null | void>;
   /** Trip stops use the existing itinerary activities writer. */
   createTripStop?: (stop: CaptureTripStopCreate) => Promise<string | null | void>;
+  /** Captured lists create a marked list task and its item subtasks. */
+  createList?: (list: CaptureListCreate) => Promise<string | null | void>;
   /** Outstanding-information waits use the same waiting_items API as Waiting. */
   createWait?: (wait: CaptureWaitCreate) => Promise<string | null | void>;
   context?: {
@@ -257,6 +269,34 @@ export async function commitCaptureProposals(
       proposal.status = 'failed';
       proposal.error = error;
       results.push({ proposalId: proposal.proposalId, status: 'skipped', error });
+      continue;
+    }
+    if (Array.isArray(proposal.listItems)) {
+      const idempotencyTaskId = proposal.idempotencyTaskId ?? createId();
+      proposal.idempotencyTaskId = idempotencyTaskId;
+      try {
+        if (!input.createList) throw new Error('This surface cannot save a list yet. Nothing was saved.');
+        const listId = await input.createList({
+          proposalId: proposal.proposalId,
+          title: proposal.summary.trim(),
+          items: proposal.listItems.map((item) => item.trim()).filter(Boolean),
+          jobId: proposal.jobId ?? null,
+          locationText: proposal.locationText ?? null,
+          originalInput: input.rawText,
+          idempotencyTaskId,
+        });
+        if (!listId) throw new Error('The list save was not confirmed. This proposal remains available to retry.');
+        proposal.status = 'created';
+        proposal.createdTaskId = String(listId);
+        proposal.selected = false;
+        proposal.error = null;
+        results.push({ proposalId: proposal.proposalId, status: 'created', taskId: String(listId), idempotencyTaskId });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Could not save this list.';
+        proposal.status = 'failed';
+        proposal.error = message;
+        results.push({ proposalId: proposal.proposalId, status: 'failed', idempotencyTaskId, error: message });
+      }
       continue;
     }
     // Without a resolved existingTaskId, an update-shaped interpretation is

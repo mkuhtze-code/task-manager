@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { preparePage, TEST_USER_ID } from './support/session';
 import { stubBackend, gotoSurface, settle, type RestFixtureOverrides } from './support/app';
+import { installGate2Backend } from './support/gate2Backend';
 
 const TODAY_MEETINGS = [
   {
@@ -1135,6 +1136,50 @@ for (const theme of ['light', 'dark'] as const) {
     });
   });
 }
+
+test('phone 390: a shopping list reviews as an editable list card and lands on Today with its items', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const backend = await installGate2Backend(page);
+  await preparePage(page, 'light');
+  await gotoSurface(page, '/app');
+  await page.locator('.today-period-board').waitFor({ timeout: 20000 });
+
+  await page.locator('[data-testid="surface-capture-primary"]').first().click();
+  await page.locator('.capture-sheet').waitFor();
+  // Empty draft: Review is disabled, not a live button that does nothing.
+  await expect(page.getByRole('button', { name: 'Review day dump' })).toBeDisabled();
+
+  const dump = 'Shopping list: Wet, forget, Wood stain, phone, pans, togs, sandals, sheets';
+  const items = ['Wet', 'forget', 'Wood stain', 'phone', 'pans', 'togs', 'sandals', 'sheets'];
+  await page.getByLabel('Capture your thoughts').fill(dump);
+  const review = page.getByRole('button', { name: 'Review day dump' });
+  await expect(review).toBeEnabled({ timeout: 20000 });
+  await review.click();
+  await page.locator('.capture-review-item').first().waitFor({ timeout: 15000 });
+  await expect(page.getByRole('textbox', { name: 'Edit action: Shopping' })).toHaveValue('Shopping');
+  for (const item of items) {
+    await expect(page.getByLabel(new RegExp(`^List item \\d+ for Shopping$`)).nth(items.indexOf(item))).toHaveValue(item);
+  }
+  expect(backend.inserts('tasks').filter((row) => row.info === '__list__')).toHaveLength(0);
+
+  await page.getByRole('button', { name: 'Add selected to Today (1)' }).click();
+  await expect(page.locator('.capture-commit-confirmation')).toContainText(/item added\./, { timeout: 20000 });
+  const savedList = backend.rows('tasks').find((row) => row.text === 'Shopping');
+  expect(savedList).toMatchObject({ info: '__list__' });
+  expect(savedList?.surface_date).toBeTruthy();
+  const savedItems = backend.rows('subtasks').filter((row) => row.task_id === savedList?.id);
+  expect(savedItems.map((row) => row.text)).toEqual(items);
+
+  await page.getByRole('button', { name: 'Back to Today' }).click();
+  const listRow = page.locator('.today-period-board__task-row').filter({ hasText: 'Shopping' }).first();
+  await expect(listRow).toBeVisible({ timeout: 20000 });
+  await page.getByRole('button', { name: /Open task actions: Shopping\./ }).click();
+  const sheet = page.getByRole('dialog', { name: /Actions for Shopping/ });
+  await expect(sheet).toBeVisible();
+  for (const item of items) {
+    await expect(sheet.getByText(item, { exact: true })).toBeVisible();
+  }
+});
 
 test('phone: a clear call phrase reviews as one meeting and saves day-only with brief and person', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
