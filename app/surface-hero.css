@@ -89,15 +89,15 @@
 
 .meetings-shell .ins-surface-instrument__identity h1,
 .travel-shell .ins-surface-instrument__identity h1 {
+  min-width: 0;
   margin: 4px 0 0;
-  overflow: hidden;
   color: var(--today-hero-ink);
   font-size: clamp(1.45rem, 6vw, 2.6rem);
   font-weight: 790;
   letter-spacing: -0.06em;
-  line-height: 1;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .meetings-shell .ins-surface-instrument__readout,

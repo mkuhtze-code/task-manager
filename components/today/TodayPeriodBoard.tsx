@@ -6,7 +6,7 @@ import Link from 'next/link';
 import type { TodayFigureMarksProps, TodayTaskRowModel } from '@/components/today/TodayFigureMarks';
 import { DAY_SEGMENTS, type DayObjectCommitment } from '@/lib/today/dayObject';
 import { commitmentDurationMins, commitmentMinute, deriveDayObjectSegments, inferredDayPartMinute, isDayAnchorWorkRow, taskMinute } from '@/lib/today/dayObject';
-import { fmtClock, fmtMins, localDateStr } from '@/lib/timeFormat';
+import { fmtClock, fmtMins, fmtShortHourRange, localDateStr } from '@/lib/timeFormat';
 import type { LiveDayPlan } from '@/lib/thinking/v3/liveDay';
 import type { NextOrderActionResult, NextWorkProjection } from '@/lib/nextTaskRules';
 import { isWaitingForTrigger, isPushedTaskWaiting, type Task } from '@/lib/taskTypes';
@@ -79,8 +79,7 @@ type PeriodEntry =
 const PERIODS: { id: PeriodId; label: string; range: readonly [number, number] }[] = DAY_SEGMENTS
   .filter((segment) => segment.id !== 'overnight')
   .map((segment) => ({ id: segment.id as PeriodId, label: segment.label, range: segment.range }));
-const rangeLabel = (range: readonly [number, number]) =>
-  `${fmtClock(`${String(Math.floor(range[0] / 60)).padStart(2, '0')}:${String(range[0] % 60).padStart(2, '0')}`)} – ${range[1] === 1440 ? '12 am' : fmtClock(`${String(Math.floor(range[1] / 60)).padStart(2, '0')}:${String(range[1] % 60).padStart(2, '0')}`)}`;
+const rangeLabel = (range: readonly [number, number]) => fmtShortHourRange(range[0], range[1]);
 
 const itemCount = (period: Period) => period.rows.length + period.commitments.length;
 const periodLoadLabel = (period: Period) => {
@@ -811,7 +810,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                 <header className="today-period-board__period-heading">
                   <div>
                     <h2>{period.label}</h2>
-                    <p>{rangeLabel(period.range)} <span aria-hidden="true">·</span> {periodLoadLabel(period)}</p>
+                    <p><span className="today-period-board__period-range">{rangeLabel(period.range)}</span><span className="today-period-board__period-separator" aria-hidden="true">·</span><span>{periodLoadLabel(period)}</span></p>
                   </div>
                   <PopNumber className="today-period-board__period-count" value={count ? count + (count === 1 ? ' item' : ' items') : 'Open capacity'} />
                 </header>

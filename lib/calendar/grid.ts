@@ -113,11 +113,11 @@ export function clockLabel(date: Date): string {
   return `${hour}:${String(minutes).padStart(2, '0')}${suffix}`;
 }
 
-/** Gutter label for an hour of the day, e.g. `8a`, `12p`. */
+/** Gutter label for an hour of the day, e.g. `8 AM`, `12 PM`. */
 export function hourLabel(hour: number): string {
   const normalised = ((hour % 24) + 24) % 24;
-  const suffix = normalised >= 12 ? 'p' : 'a';
-  return `${normalised % 12 === 0 ? 12 : normalised % 12}${suffix}`;
+  const suffix = normalised >= 12 ? 'PM' : 'AM';
+  return `${normalised % 12 === 0 ? 12 : normalised % 12} ${suffix}`;
 }
 
 /** Day start and the exclusive next-day boundary, in local wall clock. */
