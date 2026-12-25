@@ -23,7 +23,7 @@ describe('R10 Today unified scroll composition', () => {
     expect(css).toContain('.experience-mobile-frame__workspace[data-today-unified-scroll="true"]');
     expect(css).toContain('display: block;');
     expect(css).toContain('overflow-y: auto;');
-    expect(css).toContain('overscroll-behavior: auto;');
+    expect(css).toContain('overscroll-behavior-y: contain;');
     expect(css).toContain('padding: 0 var(--space-4) calc(92px + env(safe-area-inset-bottom, 0px));');
   });
 });

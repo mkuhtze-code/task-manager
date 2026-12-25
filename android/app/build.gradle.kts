@@ -23,8 +23,8 @@ android {
         applicationId = "com.dokkit.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 4
+        versionName = "0.1.3"
 
         buildConfigField(
             "String",
@@ -110,7 +110,6 @@ android {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.swiperefreshlayout)
     implementation(libs.androidx.browser)
 
     testImplementation(libs.junit)
