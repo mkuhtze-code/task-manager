@@ -33,8 +33,37 @@ android {
         )
     }
 
+    // Release signing is enabled only when CI provides the keystore secrets.
+    // Without them the release build falls back to the debug signing config,
+    // so local and secretless builds still work.
+    val releaseKeystorePath = System.getenv("DOKKIT_KEYSTORE_FILE")?.trim().orEmpty()
+    val releaseStorePassword = System.getenv("KEYSTORE_PASSWORD")?.trim().orEmpty()
+    val releaseKeyAlias = System.getenv("KEY_ALIAS")?.trim().orEmpty()
+    val releaseKeyPassword = System.getenv("KEY_PASSWORD")?.trim().orEmpty()
+    val hasReleaseSigning = releaseKeystorePath.isNotEmpty() &&
+        file(releaseKeystorePath).exists() &&
+        releaseStorePassword.isNotEmpty() &&
+        releaseKeyAlias.isNotEmpty() &&
+        releaseKeyPassword.isNotEmpty()
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseKeystorePath)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
