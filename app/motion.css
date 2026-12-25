@@ -1,0 +1,234 @@
+/* Shared interaction feedback.
+   Every rule here adds feedback. It never hides or delays the real control. */
+
+/* ── 1. Toggle squash ─────────────────────────────────────────────────
+   Small switches, chips, checkboxes, completion ticks and segmented
+   toggles compress on press and settle with a light spring overshoot.
+   Only transform changes, so nothing shifts layout. Large buttons are
+   not included. */
+
+:is(
+  .check-btn,
+  .subtask-check,
+  .today-period-board__quick-check,
+  .surface-filter,
+  .surface-filter-btn,
+  .segmented-btn,
+  .day-toggle-btn,
+  .sort-option-btn,
+  .filter-chip,
+  .calendar-views__button,
+  .calendar-month__chip,
+  .export-select-row,
+  .reality-outcome,
+  .today-timeline-toggle,
+  .today-depth-toggle,
+  .adm-theme-toggle,
+  .adm-switch,
+  .adm-chip,
+  .adm-search-chip,
+  .settings-check-row,
+  .capture-entity-chip,
+  .capture-facet-chip,
+  .estimate-suggestion-chip,
+  .teams-home__chip,
+  .unified-thought-chip,
+  .job-switcher-check
+) {
+  transition:
+    transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    opacity 140ms ease;
+}
+
+:is(
+  .check-btn,
+  .subtask-check,
+  .today-period-board__quick-check,
+  .surface-filter,
+  .surface-filter-btn,
+  .segmented-btn,
+  .day-toggle-btn,
+  .sort-option-btn,
+  .filter-chip,
+  .calendar-views__button,
+  .calendar-month__chip,
+  .export-select-row,
+  .reality-outcome,
+  .today-timeline-toggle,
+  .today-depth-toggle,
+  .adm-theme-toggle,
+  .adm-switch,
+  .adm-chip,
+  .adm-search-chip,
+  .settings-check-row,
+  .capture-entity-chip,
+  .capture-facet-chip,
+  .estimate-suggestion-chip,
+  .teams-home__chip,
+  .unified-thought-chip,
+  .job-switcher-check
+):active {
+  transform: scale(0.92, 0.86);
+  transition-duration: 70ms;
+}
+
+/* Native checkboxes used in capture, incoming and settings review. */
+input[type='checkbox'],
+input[type='radio'] {
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+input[type='checkbox']:active,
+input[type='radio']:active,
+label:active > input[type='checkbox'],
+label:active > input[type='radio'] {
+  transform: scale(0.86, 0.8);
+  transition-duration: 70ms;
+}
+
+/* Switch knob: compress with the row press, then overshoot into place. */
+.prefs-switch {
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.prefs-switch-row:active .prefs-switch {
+  transform: scale(0.94, 0.84);
+  transition-duration: 70ms;
+}
+
+/* ── 2. Hold to confirm ───────────────────────────────────────────────
+   A short press keeps the normal control. Press and hold fills the ring
+   around the button, then fires. Keyboard activation keeps the existing
+   confirmation path. */
+
+.hold-confirm {
+  position: relative;
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
+
+.hold-confirm__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2px;
+  pointer-events: none;
+  background: conic-gradient(
+    currentColor calc(var(--hold-progress, 0) * 1turn),
+    transparent 0
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.hold-confirm.is-holding .hold-confirm__ring {
+  opacity: 1;
+}
+
+.hold-confirm__label {
+  display: contents;
+}
+
+.hold-confirm__hint {
+  display: inline-block;
+  margin-left: 4px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  opacity: 0.72;
+  white-space: nowrap;
+}
+
+.hold-confirm.is-holding {
+  filter: saturate(1.06);
+}
+
+@media (max-width: 480px) {
+  .hold-confirm__hint {
+    font-size: 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(
+    .check-btn,
+    .subtask-check,
+    .today-period-board__quick-check,
+    .surface-filter,
+    .surface-filter-btn,
+    .segmented-btn,
+    .day-toggle-btn,
+    .sort-option-btn,
+    .filter-chip,
+    .calendar-views__button,
+    .calendar-month__chip,
+    .export-select-row,
+    .reality-outcome,
+    .today-timeline-toggle,
+    .today-depth-toggle,
+    .adm-theme-toggle,
+    .adm-switch,
+    .adm-chip,
+    .adm-search-chip,
+    .settings-check-row,
+    .capture-entity-chip,
+    .capture-facet-chip,
+    .estimate-suggestion-chip,
+    .teams-home__chip,
+    .unified-thought-chip,
+    .job-switcher-check,
+    input[type='checkbox'],
+    input[type='radio'],
+    .prefs-switch
+  ),
+  :is(
+    .check-btn,
+    .subtask-check,
+    .today-period-board__quick-check,
+    .surface-filter,
+    .surface-filter-btn,
+    .segmented-btn,
+    .day-toggle-btn,
+    .sort-option-btn,
+    .filter-chip,
+    .calendar-views__button,
+    .calendar-month__chip,
+    .export-select-row,
+    .reality-outcome,
+    .today-timeline-toggle,
+    .today-depth-toggle,
+    .adm-theme-toggle,
+    .adm-switch,
+    .adm-chip,
+    .adm-search-chip,
+    .settings-check-row,
+    .capture-entity-chip,
+    .capture-facet-chip,
+    .estimate-suggestion-chip,
+    .teams-home__chip,
+    .unified-thought-chip,
+    .job-switcher-check
+  ):active,
+  input[type='checkbox']:active,
+  input[type='radio']:active,
+  label:active > input[type='checkbox'],
+  label:active > input[type='radio'],
+  .prefs-switch-row:active .prefs-switch {
+    transform: none !important;
+    transition: none !important;
+  }
+}
