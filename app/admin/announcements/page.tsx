@@ -1,5 +1,6 @@
 'use client';
 
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useCallback, useEffect, useState } from 'react';
 import { useAdminSession } from '../AdminContext';
 import { apiUrl } from '@/lib/authedFetch';
@@ -182,7 +183,7 @@ export default function AdminAnnouncementsPage() {
       </section>
 
       {error && <div className="adm-notice adm-notice-error" role="alert">{error}</div>}
-      {loading && items.length === 0 && <div className="adm-panel"><div className="adm-loading" aria-label="Loading announcements" /></div>}
+      {loading && items.length === 0 && <div className="adm-panel"><InstrumentLoadingState label="Loading announcements" variant="panel" rows={3} /></div>}
 
       {!loading && items.length === 0 && !error && (
         <div className="adm-panel">

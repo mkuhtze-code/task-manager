@@ -1,4 +1,5 @@
 'use client';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 
 import { useDialogA11y } from '@/hooks/useDialogA11y';
@@ -65,7 +66,7 @@ export default function NearbySheet(props: {
           ))}
         </div>
 
-        {loading && <p className="settings-help">Checking real drive times…</p>}
+        {loading && <InstrumentLoadingState label="Checking real drive times" variant="panel" rows={2} />}
 
         {!loading && error && (
           <p className="settings-help" style={{ color: 'var(--danger-text, var(--danger))' }}>

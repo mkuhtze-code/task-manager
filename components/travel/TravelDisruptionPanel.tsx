@@ -1,5 +1,6 @@
 'use client';
 
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { TravelDocument } from '@/lib/travel/travelDocuments';
 import TravelRecoveryComparison from '@/components/travel/TravelRecoveryComparison';
@@ -229,7 +230,7 @@ export default function TravelDisruptionPanel({
           <p style={{ margin: 0, fontSize: 11, color: 'var(--ink-muted)' }}>This records user-reported information, not a live provider update. Timing is assessed against linked fixed stops; transfer time remains unverified. Nothing is rescheduled.</p>
         </div>
       ) : null}
-      {loading ? <p style={{ fontSize: 12, color: 'var(--ink-muted)' }}>Loading disruption history…</p> : items.length === 0 ? (
+      {loading ? <InstrumentLoadingState label="Loading disruption history" variant="panel" rows={2} /> : items.length === 0 ? (
         <p style={{ fontSize: 12, color: 'var(--ink-muted)', marginBottom: 0 }}>No disruptions have been recorded for this trip. Use Report disruption above if a delay, closure or change affects it.</p>
       ) : (
         <div style={{ display: 'grid', gap: 9, marginTop: 12 }}>

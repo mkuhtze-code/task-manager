@@ -74,7 +74,7 @@ describe('C0 foundation ownership', () => {
       expect(page).not.toMatch(/Desktop(?:Jobs|Meetings|Travel)Header/);
     }
     for (const page of [jobs, meetings, travel]) {
-      expect(page).toContain('className="surface-search"');
+      expect(page).toContain('inputClassName="surface-search"');
       expect(page).toContain('<ExperienceFilterBar');
     }
     expect(surfaces).toContain('.ins-surface-instrument');

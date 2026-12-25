@@ -1,5 +1,6 @@
 'use client';
 
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAdminSession } from '../AdminContext';
@@ -121,7 +122,7 @@ export default function AdminSupportPage() {
             Support is handled through the Feedback inbox. Message content is only available on the Feedback page (admin API, audited).
           </p>
           {error && <p className="adm-error" role="alert">{error}</p>}
-          {loading && !fb && <div className="adm-loading" aria-label="Loading feedback summary" />}
+          {loading && !fb && <InstrumentLoadingState label="Loading feedback summary" variant="panel" rows={3} />}
           {fb && (
             <div className="adm-stat-row">
               <div className="adm-stat"><span className="adm-stat-value">{fb.total}</span><span className="adm-stat-label">Total</span></div>

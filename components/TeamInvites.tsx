@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { authedFetch, authedGet } from '@/lib/authedFetch';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import type { PendingTeamInvite } from '@/lib/teams/readModel';
 
 type InviteListResponse = {
@@ -110,7 +111,7 @@ export default function TeamInvites({ onAccepted }: TeamInvitesProps) {
         join, or decline it.
       </p>
 
-      {loading && <p className="account-muted">Loading invites…</p>}
+      {loading && <InstrumentLoadingState label="Loading invites" rows={2} />}
 
       {!loading && invites.length > 0 && (
         <ul className="account-invite-list">

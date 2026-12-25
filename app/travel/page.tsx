@@ -10,7 +10,7 @@ import '../surface-hero.css';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { HoldToConfirm } from '@/lib/ui/motion';
+import { HoldToConfirm, SearchExpand, SkeletonSwap } from '@/lib/ui/motion';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import { CloseIcon, TrashIcon } from '@/components/icons';
@@ -475,7 +475,7 @@ export default function TravelHome() {
               </header>
               <label className="desk-travel-register__search">
                 <span>Find a trip</span>
-                <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Trip name or date" />
+                <SearchExpand className="search-expand--register" value={search} onChange={setSearch} ariaLabel="Search trips" placeholder="Trip name or date" clearLabel="Clear trip search" />
               </label>
               <div className="desk-travel-register__filters" aria-label="Trip filters">
                 {([['all', 'All', trips.length], ['active', 'Active', surface.active.length], ['upcoming', 'Ahead', surface.upcoming.length], ['past', 'Past', surface.past.length]] as const).map(([key, label, count]) => (
@@ -551,27 +551,26 @@ export default function TravelHome() {
             ]}
           />
 
-        <input className="surface-search" type="search" aria-label="Search trips" placeholder="Search trips" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <SearchExpand className="search-expand--surface" inputClassName="surface-search" value={search} onChange={setSearch} ariaLabel="Search trips" placeholder="Search trips" clearLabel="Clear trip search" />
       </div> : null}
 
 
+      <SkeletonSwap loading={loading && !loadError} label="Loading trips" skeleton={<InstrumentLoadingState label="Loading trips" rows={6} />}>
       {loadError ? (
         <button type="button" className="ins-surface-state ins-surface-state--error ins-surface-state--retry" onClick={() => void loadTrips()} aria-live="assertive" data-state-action="retry">
           {loadError}
         </button>
-      ) : loading ? (
-        <InstrumentLoadingState label="Loading trips" />
       ) : trips.length === 0 ? (
         <div className="empty-state travel-empty ins-surface-state ins-surface-state--empty"><span className="ins-surface-state__mark" aria-hidden="true" />
           <div className="empty-state-title">No trips yet</div>
           <div className="empty-state-sub">Your trips and their movement context will appear here.</div>
         </div>
       ) : totalVisible === 0 ? (
-        <div className="empty-state ins-surface-state ins-surface-state--filtered"><span className="ins-surface-state__mark" aria-hidden="true" /><div className="empty-state-title">Nothing in this view</div>
+        <div className={`empty-state ins-surface-state ins-surface-state--filtered${search.trim() ? ' search-results-fade' : ''}`}><span className="ins-surface-state__mark" aria-hidden="true" /><div className="empty-state-title">Nothing in this view</div>
           <div className="empty-state-sub">Try another filter, or clear search.</div>
         </div>
       ) : (
-        <div className="travel-workspace">
+        <div className={`travel-workspace${search.trim() ? ' search-results-fade' : ''}`}>
           {sections.map((sec) => (
             <section key={sec.key} className="trip-section ins-list-section">
               <header>
@@ -584,6 +583,7 @@ export default function TravelHome() {
           ))}
         </div>
       )}
+      </SkeletonSwap>
 
       <DailyMobilityPanel date={selectedDate || todayStr} />
 

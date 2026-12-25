@@ -34,6 +34,7 @@ import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
 import { MeetingsInstrument } from '@/components/meetings/MeetingsInstrument';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
+import { SearchExpand, SkeletonSwap } from '@/lib/ui/motion';
 import VirtualList from '@/components/VirtualList';
 import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAssessment';
 import SurfaceTransitionPanel from '@/components/transitions/SurfaceTransitionPanel';
@@ -546,7 +547,7 @@ export default function MeetingsHome() {
           <DesktopWorkspaceSlot region="navigator">
             <aside className="desk-meetings-register">
               <header className="desk-meetings-register__heading"><span>OBJECT REGISTER</span><strong>Meetings</strong><small>{registerMeetings.length} records in this view</small></header>
-              <label className="desk-meetings-register__search"><span>Find a meeting</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Title, Job or place" /></label>
+              <label className="desk-meetings-register__search"><span>Find a meeting</span><SearchExpand className="search-expand--register" value={search} onChange={setSearch} ariaLabel="Search meetings" placeholder="Title, Job or place" clearLabel="Clear meeting search" /></label>
               <div className="desk-meetings-register__filters" aria-label="Meeting register filters">
                 {([['all', 'All', filterCounts.all], ['upcoming', 'Ahead', filterCounts.upcoming], ['past', 'Past', filterCounts.past]] as const).map(([key, label, count]) => <button key={key} type="button" className={listFilter === key ? 'is-active' : ''} aria-pressed={listFilter === key} onClick={() => setListFilter(key)}><strong>{count}</strong><span>{label}</span></button>)}
               </div>
@@ -613,7 +614,7 @@ export default function MeetingsHome() {
             ]}
           />
 
-        <input className="surface-search" type="search" aria-label="Search meetings" placeholder="Search meetings" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <SearchExpand className="search-expand--surface" inputClassName="surface-search" value={search} onChange={setSearch} ariaLabel="Search meetings" placeholder="Search meetings" clearLabel="Clear meeting search" />
       </div> : null}
 
       {notice ? (
@@ -639,9 +640,8 @@ export default function MeetingsHome() {
         </button>
       ) : null}
 
-      {loading ? (
-        <InstrumentLoadingState label="Loading conversations" />
-      ) : meetings.length === 0 && !hasVisibleCalendar ? (
+      <SkeletonSwap loading={loading} label="Loading conversations" skeleton={<InstrumentLoadingState label="Loading conversations" rows={6} />}>
+      {meetings.length === 0 && !hasVisibleCalendar ? (
         <div className="empty-state meetings-empty ins-surface-state ins-surface-state--empty"><span className="ins-surface-state__mark" aria-hidden="true" />
           <div className="empty-state-title">No conversations yet</div>
           <div className="empty-state-sub">
@@ -650,14 +650,14 @@ export default function MeetingsHome() {
           </div>
         </div>
       ) : totalVisible === 0 ? (
-        <div className="empty-state ins-surface-state ins-surface-state--filtered"><span className="ins-surface-state__mark" aria-hidden="true" /><div className="empty-state-title">Nothing in this view</div>
+        <div className={`empty-state ins-surface-state ins-surface-state--filtered${search.trim() ? ' search-results-fade' : ''}`}><span className="ins-surface-state__mark" aria-hidden="true" /><div className="empty-state-title">Nothing in this view</div>
           <div className="empty-state-sub">
             No conversation matches this filter, day or search. Clear the search
             or choose another view.
           </div>
         </div>
       ) : (
-        <div className="meetings-workspace">
+        <div className={`meetings-workspace${search.trim() ? ' search-results-fade' : ''}`}>
           {sections.map((sec) => (
             <section key={sec.key} className="meeting-section ins-list-section">
               <header>
@@ -695,6 +695,7 @@ export default function MeetingsHome() {
           ) : null}
         </div>
       )}
+      </SkeletonSwap>
 
       {!isDesktop ? <SurfaceTransitionPanel assessment={transitionContext.assessment} loading={transitionContext.loading} error={transitionContext.error} day={transitionDay} surface="meetings" /> : null}
       </div>

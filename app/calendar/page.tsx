@@ -11,6 +11,7 @@
  * Provider events are read-only. A Dokkit meeting opens its canonical record.
  */
 
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import './calendar.css';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -1079,17 +1080,8 @@ export default function CalendarPage() {
 
   if (session && !loadedOnce) {
     return (
-      <div className="app-shell calendar-shell" data-loading="true" role="status" aria-label="Loading calendar">
-        <div className="calendar-skeleton" aria-hidden="true">
-          <span className="calendar-skeleton__title" />
-          <span className="calendar-skeleton__bar" />
-          <div className="calendar-skeleton__rail">
-            {Array.from({ length: 7 }, (_, index) => <span key={index} />)}
-          </div>
-          <div className="calendar-skeleton__stage">
-            <span /><span /><span /><span />
-          </div>
-        </div>
+      <div className="app-shell calendar-shell" data-loading="true">
+        <InstrumentLoadingState label="Loading calendar" variant="panel" rows={6} />
       </div>
     );
   }

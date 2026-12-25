@@ -1,5 +1,6 @@
 'use client';
 
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import { CloseIcon } from '@/components/icons';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
@@ -452,7 +453,7 @@ function MapView(props: {
           </button>
         </div>
 
-        {loading && <p className="settings-help">Loading map…</p>}
+        {loading && <InstrumentLoadingState label="Loading map" variant="panel" rows={2} />}
         {error && (
           <p className="settings-help" style={{ color: 'var(--danger-text, var(--danger))' }}>
             {error}

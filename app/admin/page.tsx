@@ -1,5 +1,6 @@
 'use client';
 
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAdminSession } from './AdminContext';
 import { apiUrl } from '@/lib/authedFetch';
@@ -108,7 +109,7 @@ export default function AdminOverview() {
         </div>
         <AdminPanel title={error ? 'Could not load the overview' : 'Loading the overview…'}>
           {error && <p className="adm-error">{error}</p>}
-          {!error && <div className="adm-loading" aria-label="Loading overview" />}
+          {!error && <InstrumentLoadingState label="Loading overview" variant="panel" rows={3} />}
         </AdminPanel>
       </div>
     );

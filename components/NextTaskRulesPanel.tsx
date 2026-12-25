@@ -7,6 +7,7 @@
  * reverse or remove it. A conflicting automatic signal never reaches this
  * edit: it keeps the old row and reports the conflict.
  */
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useEffect, useState } from 'react';
 import { HoldToConfirm } from '@/lib/ui/motion';
 import { supabase } from '@/lib/supabaseClient';
@@ -98,7 +99,7 @@ export default function NextTaskRulesPanel({ userId }: { userId: string | null }
       {!userId ? (
         <p className="settings-help">Sign in to see your work-order rules.</p>
       ) : loading ? (
-        <p className="settings-help">Loading your work-order rules…</p>
+        <InstrumentLoadingState label="Loading your work-order rules" variant="panel" rows={2} />
       ) : rules.length === 0 ? (
         <p className="settings-help">
           Nothing learned yet. Use “Not this one” on Today and it appears here.

@@ -1,5 +1,6 @@
 'use client';
 
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useState } from 'react';
 import { useAdminSession } from '../AdminContext';
 import { useAdminFetch } from '@/lib/admin/useAdminFetch';
@@ -78,7 +79,7 @@ function UsageAnalytics() {
           {error} <button type="button" className="adm-action-link" onClick={reload} style={{ border: 0, background: 'none', cursor: 'pointer' }}>Try again</button>
         </div>
       )}
-      {loading && !data && <div className="adm-panel"><div className="adm-loading" aria-label="Loading analytics" /></div>}
+      {loading && !data && <div className="adm-panel"><InstrumentLoadingState label="Loading analytics" variant="panel" rows={3} /></div>}
 
       {data && (
         <>
@@ -148,7 +149,7 @@ export default function AdminUsagePage() {
 
       <section className="adm-panel" aria-label="Product snapshot">
         <h2 className="adm-panel-title">Product snapshot</h2>
-        {loading && !data && <div className="adm-loading" aria-label="Loading usage" />}
+        {loading && !data && <InstrumentLoadingState label="Loading usage" variant="panel" rows={3} />}
         {error && <p className="adm-error" role="alert">{error}</p>}
         {data && (
           <>
@@ -175,7 +176,7 @@ export default function AdminUsagePage() {
         <h2 className="adm-panel-title">Hosted file storage (system)</h2>
         <p className="adm-panel-subtitle">Aggregate Dokkit-hosted media only. No individual accounts or file contents.</p>
         {storageError && <p className="adm-error" role="alert">{storageError}</p>}
-        {storageLoading && !storage && <div className="adm-loading" aria-label="Loading storage" />}
+        {storageLoading && !storage && <InstrumentLoadingState label="Loading storage" variant="panel" rows={3} />}
         {storage && (
           <>
             <SimpleMetricGrid

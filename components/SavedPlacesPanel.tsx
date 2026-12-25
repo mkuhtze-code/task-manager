@@ -1,5 +1,6 @@
 'use client';
 
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { validateSavedPlaceDraft, type SavedPlace } from '@/lib/capture/savedPlaces';
@@ -103,7 +104,7 @@ export default function SavedPlacesPanel({ userId }: { userId: string | null }) 
       <p className="settings-help">Reusable destinations for project sites, suppliers and regular stops. Coordinates are stored only after you select and confirm a place.</p>
       {message && <p className="settings-status" role={/^Could/.test(message) ? 'alert' : 'status'}>{message}</p>}
       {!userId ? <p className="settings-help">Sign in to manage saved places.</p> : loading ? (
-        <p className="settings-help">Loading saved places…</p>
+        <InstrumentLoadingState label="Loading saved places" variant="panel" rows={2} />
       ) : places.length === 0 && !formOpen ? (
         <p className="settings-help">No saved destinations yet. Choose Add destination to save a regular site, supplier or depot.</p>
       ) : (

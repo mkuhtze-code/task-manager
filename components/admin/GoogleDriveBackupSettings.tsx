@@ -1,5 +1,6 @@
 'use client';
 
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { apiUrl } from '@/lib/authedFetch';
@@ -205,7 +206,7 @@ export default function GoogleDriveBackupSettings({ accessToken }: { accessToken
 
       {error && <div className="adm-notice adm-notice-error" role="alert">{error}</div>}
       {notice && <div className="adm-notice adm-notice-success" role="status">{notice}</div>}
-      {loading && !data && <div className="adm-loading" aria-label="Loading Google Drive backup settings" />}
+      {loading && !data && <InstrumentLoadingState label="Loading Google Drive backup settings" variant="panel" rows={3} />}
 
       {data && (
         <>

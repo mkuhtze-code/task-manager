@@ -1,5 +1,6 @@
 'use client';
 
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useEffect, useState } from 'react';
 import { authedFetch, authedGet } from '@/lib/authedFetch';
 
@@ -97,7 +98,7 @@ export function ClaudeProposalReview({ proposalId }: { proposalId: string }) {
     }
   }
 
-  if (loading) return <section className="claude-review-page"><p>Loading proposal…</p></section>;
+  if (loading) return <section className="claude-review-page"><InstrumentLoadingState label="Loading proposal" variant="detail" /></section>;
   if (!record) return <section className="claude-review-page"><h1>Proposal unavailable</h1><p role="alert">{error || 'This proposal is not available in your workspace.'}</p></section>;
 
   return (

@@ -1,5 +1,6 @@
 'use client';
 
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import Link from 'next/link';
 import { useAdminSession } from '@/app/admin/AdminContext';
 import { useAdminFetch } from '@/lib/admin/useAdminFetch';
@@ -24,9 +25,7 @@ export default function BusinessStatus() {
         </Link>
       }
     >
-      {loading && (
-        <p style={{ fontSize: 13, color: 'var(--ink-muted)', margin: 0 }}>Loading…</p>
-      )}
+      {loading && <InstrumentLoadingState label="Loading business status" variant="panel" rows={2} />}
       {error && (
         <p style={{ color: 'var(--danger)', fontSize: 13, margin: 0 }}>{error}</p>
       )}

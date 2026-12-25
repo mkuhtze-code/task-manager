@@ -1,10 +1,11 @@
 'use client';
 
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { authedFetch, authedGet, apiUrl } from '@/lib/authedFetch';
 import { supabase } from '@/lib/supabaseClient';
-import { HoldToConfirm } from '@/lib/ui/motion';
+import { HoldToConfirm, SkeletonSwap } from '@/lib/ui/motion';
 
 type OAuthGrant = { id: string; client_id: string; client_name: string; scopes: string[]; created_at: string; updated_at: string };
 
@@ -226,7 +227,8 @@ export function ClaudeIntegrationSettings() {
           <div><span>02 / ACTIVE CONNECTIONS</span><h2>Integration keys</h2></div>
           <button type="button" className="btn btn-secondary" onClick={() => void loadKeys()} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh'}</button>
         </div>
-        {loading ? <p>Loading keys…</p> : keys.length ? (
+        <SkeletonSwap loading={loading && keys.length === 0} label="Loading keys" skeleton={<InstrumentLoadingState label="Loading keys" variant="panel" rows={2} />}>
+        {keys.length ? (
           <div className="claude-settings-page__keys">
             {keys.map((key) => (
               <article key={key.id} className="claude-settings-page__key" data-revoked={!!key.revoked_at}>
@@ -244,6 +246,7 @@ export function ClaudeIntegrationSettings() {
             ))}
           </div>
         ) : <p>No Claude keys yet. Choose Create Claude key above to make one.</p>}
+        </SkeletonSwap>
       </section>
 
 
