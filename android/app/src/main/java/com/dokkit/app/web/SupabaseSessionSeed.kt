@@ -251,6 +251,26 @@ object AuthBootstrapPage {
             "</script></body></html>"
     }
 
+    /**
+     * Launch bridge for every cold start. It marks the web splash as seen on
+     * the Dokkit origin (sessionStorage) before the app loads, so the live web
+     * bundle (even an older deploy) paints app content directly after the
+     * Android system splash with no second splash.
+     */
+    fun buildLaunch(targetUrl: String): String {
+        val target = scriptQuote(targetUrl).replace("</", "<\\/")
+        return "<!doctype html><html><head><meta charset=\"utf-8\">" +
+            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
+            "<style>html,body{margin:0;padding:0;width:100%;height:100%;background:#05070F}</style>" +
+            "</head><body><script>" +
+            "(function(){var target=$target;" +
+            "try{sessionStorage.setItem('dokkit-splash-seen','1');}catch(e){}" +
+            "try{document.documentElement.setAttribute('data-dokkit-splash-seen','1');}catch(e){}" +
+            "try{location.replace(target);}catch(e){document.location=target;}" +
+            "})();" +
+            "</script></body></html>"
+    }
+
     private fun scriptQuote(value: String): String {
         val escaped = value
             .replace("\\", "\\\\")

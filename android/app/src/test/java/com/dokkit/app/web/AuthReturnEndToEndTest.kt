@@ -62,6 +62,16 @@ class AuthReturnEndToEndTest {
     }
 
     @Test
+    fun coldStartBridgeMarksTheWebSplashSeenBeforeLoadingTheApp() {
+        val html = AuthBootstrapPage.buildLaunch("https://www.dokkit.space/app")
+        assertTrue(html.contains("sessionStorage.setItem('dokkit-splash-seen','1')"))
+        assertTrue(html.contains("data-dokkit-splash-seen"))
+        assertTrue(html.contains("location.replace(target)"))
+        assertTrue(html.contains("\"https://www.dokkit.space/app\""))
+        assertTrue(html.contains("background:#05070F"))
+    }
+
+    @Test
     fun doverHandoffsUseTheSameSeedPath() {
         val token = jwt()
         val sessionUrl = "dover://session?access_token=$token&refresh_token=refresh-1" +

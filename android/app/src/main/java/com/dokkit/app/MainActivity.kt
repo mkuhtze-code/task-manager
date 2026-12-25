@@ -114,9 +114,12 @@ class MainActivity : Activity() {
             pendingAuthSeed = null
             authSeedLoading = true
             loadAuthSeed(seed, launchUrl)
-        } else {
+        } else if (pendingAuthPayload != null) {
             webView.loadUrl(launchUrl)
-            if (pendingAuthPayload != null) scheduleAuthInjection()
+            scheduleAuthInjection()
+        } else {
+            authSeedLoading = true
+            loadLaunchBridge(launchUrl)
         }
         scheduleLoadingTimeout()
     }
@@ -456,14 +459,21 @@ class MainActivity : Activity() {
      * white or light frame appears between the splash and the app.
      */
     private fun loadAuthSeed(seed: SupabaseSessionSeed, targetUrl: String) {
-        val origin = runCatching {
-            val uri = java.net.URI(targetUrl)
-            val port = if (uri.port > 0) ":${uri.port}" else ""
-            "${uri.scheme}://${uri.host}$port/"
-        }.getOrNull() ?: urlPolicy.startUrl
         val html = AuthBootstrapPage.build(seed, targetUrl)
-        webView.loadDataWithBaseURL(origin, html, "text/html", "utf-8", null)
+        webView.loadDataWithBaseURL(originFor(targetUrl), html, "text/html", "utf-8", null)
     }
+
+    /** Marks the web splash as seen before the app loads on a cold start. */
+    private fun loadLaunchBridge(targetUrl: String) {
+        val html = AuthBootstrapPage.buildLaunch(targetUrl)
+        webView.loadDataWithBaseURL(originFor(targetUrl), html, "text/html", "utf-8", null)
+    }
+
+    private fun originFor(targetUrl: String): String = runCatching {
+        val uri = java.net.URI(targetUrl)
+        val port = if (uri.port > 0) ":${uri.port}" else ""
+        "${uri.scheme}://${uri.host}$port/"
+    }.getOrNull() ?: urlPolicy.startUrl
 
     /** Hides the web app's own splash inside the native shell; the system
      * splash already showed the mark, so the app goes straight to content. */
