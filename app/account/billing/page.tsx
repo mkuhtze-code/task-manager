@@ -415,7 +415,7 @@ function BillingPageInner() {
 
       <p className="account-footnote">
         Card details are handled by Stripe. Dokkit does not store full card numbers.{' '}
-        <Link href="/account">Back to account</Link>
+        <Link href="/account">Back to Account</Link>
       </p>
     </div>
   );

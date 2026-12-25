@@ -108,10 +108,11 @@ export const CLOSE_DAY_PROMPT_LEAD_MINS = 30;
 export function shouldShowCloseDayOnToday(input: {
   isWorkDay: boolean;
   hasWorkEnd: boolean;
+  hasClosableWork: boolean;
   nowMinutesOfDay: number;
   workEndMinutes: number;
 }): boolean {
-  if (!input.isWorkDay || !input.hasWorkEnd) return false;
+  if (!input.isWorkDay || !input.hasWorkEnd || !input.hasClosableWork) return false;
   if (!Number.isFinite(input.nowMinutesOfDay) || !Number.isFinite(input.workEndMinutes)) return false;
   if (input.workEndMinutes <= 0) return false;
   return input.nowMinutesOfDay >= input.workEndMinutes - CLOSE_DAY_PROMPT_LEAD_MINS;

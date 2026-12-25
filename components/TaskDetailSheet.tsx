@@ -32,6 +32,7 @@ import { TaskJobField } from '@/components/TaskJobField';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import './task-detail.css';
 import { TeamItemAction } from '@/components/teams/TeamActionSheet';
+import { requestConfirm } from '@/lib/ui/confirm';
 
 type SubtaskFilter = 'all' | 'open' | 'done';
 type SubtaskSort = 'original' | 'alpha' | 'time_asc' | 'time_desc';
@@ -604,13 +605,13 @@ export function TaskDetailSheet(props: {
     }
   }
 
-  function handleSubtaskDelete(
+  async function handleSubtaskDelete(
     subtaskId: string,
     taskId: string,
     confirmed = false
   ) {
     const target = localSubs.find((item) => item.id === subtaskId);
-    if (!confirmed && !window.confirm(`Delete sub-task "${target?.text || 'this step'}"?`)) return;
+    if (!confirmed && !(await requestConfirm({ message: `Delete sub-task "${target?.text || 'this step'}"?`, title: 'Delete sub-task', confirmLabel: 'Delete sub-task', cancelLabel: 'Keep it' }))) return;
     if (editingSubtaskId === subtaskId) {
       cancelEditSubtask();
     }
@@ -1512,10 +1513,12 @@ export function TaskDetailSheet(props: {
               className="btn btn-danger"
               hint="Hold to delete"
               onClickFallback={() => {
-                if (confirm(`Delete "${task.text}"?`)) {
-                  onDelete(task.id);
-                  onClose();
-                }
+                void requestConfirm({ message: `Delete "${task.text}"?`, title: 'Delete task', confirmLabel: 'Delete task', cancelLabel: 'Keep task' }).then((ok) => {
+                  if (ok) {
+                    onDelete(task.id);
+                    onClose();
+                  }
+                });
               }}
               onConfirm={() => {
                 onDelete(task.id);
@@ -1753,10 +1756,12 @@ export function TaskDetailSheet(props: {
           className="btn btn-danger task-detail-delete"
           hint="Hold to delete"
           onClickFallback={() => {
-            if (confirm(`Delete "${task.text}"?`)) {
-              onDelete(task.id);
-              onClose();
-            }
+            void requestConfirm({ message: `Delete "${task.text}"?`, title: 'Delete task', confirmLabel: 'Delete task', cancelLabel: 'Keep task' }).then((ok) => {
+              if (ok) {
+                onDelete(task.id);
+                onClose();
+              }
+            });
           }}
           onConfirm={() => {
             onDelete(task.id);

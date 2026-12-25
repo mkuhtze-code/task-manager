@@ -2,6 +2,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+const confirmMock = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/ui/confirm', () => ({ requestConfirm: confirmMock }));
+
 const mocks = vi.hoisted(() => ({
   from: vi.fn(),
   order: vi.fn(),
@@ -30,6 +33,8 @@ const place = {
 };
 
 afterEach(() => {
+  confirmMock.mockReset();
+  confirmMock.mockResolvedValue(true);
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -52,11 +57,12 @@ describe('Preferences saved places', () => {
     setup();
     render(<SavedPlacesPanel userId="user-1" />);
     await screen.findByText('Brick yard');
-    vi.stubGlobal('confirm', vi.fn(() => false));
+    confirmMock.mockResolvedValueOnce(false);
 
     const button = screen.getByRole('button', { name: 'Delete Brick yard' });
     expect(button.className).toContain('btn-danger');
     fireEvent.click(button);
+    await waitFor(() => expect(confirmMock).toHaveBeenCalled());
 
     expect(mocks.remove).not.toHaveBeenCalled();
     expect(screen.getByText('Brick yard')).toBeTruthy();
@@ -66,7 +72,7 @@ describe('Preferences saved places', () => {
     setup();
     render(<SavedPlacesPanel userId="user-1" />);
     await screen.findByText('Brick yard');
-    vi.stubGlobal('confirm', vi.fn(() => true));
+    confirmMock.mockResolvedValueOnce(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete Brick yard' }));
 

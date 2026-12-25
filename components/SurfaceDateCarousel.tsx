@@ -148,7 +148,7 @@ export default function SurfaceDateCarousel({
         </label>
         {selectedDate && selectedDate !== today ? (
           <button type="button" className="surface-date-return" onClick={() => chooseDate(today)}>
-            Back to today
+            Back to Today
           </button>
         ) : null}
       </div>

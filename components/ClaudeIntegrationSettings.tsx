@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { authedFetch, authedGet, apiUrl } from '@/lib/authedFetch';
 import { supabase } from '@/lib/supabaseClient';
 import { HoldToConfirm, SkeletonSwap } from '@/lib/ui/motion';
+import { requestConfirm } from '@/lib/ui/confirm';
 
 type OAuthGrant = { id: string; client_id: string; client_name: string; scopes: string[]; created_at: string; updated_at: string };
 
@@ -106,7 +107,7 @@ export function ClaudeIntegrationSettings() {
 
   async function revokeOAuthGrant(clientId: string, clientName?: string) {
     const assistantName = clientName?.trim() || 'this assistant';
-    if (busy || !window.confirm(`Revoke ${assistantName}'s access to Dokkit? Its active sessions and refresh tokens will stop working.`)) return;
+    if (busy || !(await requestConfirm({ message: `Revoke ${assistantName}'s access to Dokkit? Its active sessions and refresh tokens will stop working.`, title: 'Revoke access', confirmLabel: 'Revoke access', cancelLabel: 'Keep access' }))) return;
     setBusy(true);
     setBusyAction('grant');
     setOauthError('');
@@ -151,7 +152,7 @@ export function ClaudeIntegrationSettings() {
 
   async function revokeKey(id: string, keyName: string, confirmed = false) {
     if (busy) return;
-    if (!confirmed && !window.confirm(`Revoke integration key "${keyName}"? This cannot be undone.`)) return;
+    if (!confirmed && !(await requestConfirm({ message: `Revoke integration key "${keyName}"? This cannot be undone.`, title: 'Revoke integration key', confirmLabel: 'Revoke key', cancelLabel: 'Keep key' }))) return;
     setConfirmRevokeId('');
     setBusy(true);
     setBusyAction('revoke');

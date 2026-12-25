@@ -10,6 +10,7 @@ import { AuthProvider } from '@/lib/auth/AuthContext';
 import { TodayHeaderProvider } from '@/components/today/TodayHeaderState';
 import { TeamsNavProvider } from '@/components/teams/TeamNavProvider';
 import { MotionCursorRing } from '@/lib/ui/motion';
+import { AppConfirmHost } from '@/lib/ui/confirm';
 
 /**
  * Client-side providers mounted from the root layout.
@@ -50,6 +51,7 @@ export default function AppProviders({
           <TeamsNavProvider>{children}</TeamsNavProvider>
         </TodayHeaderProvider>
         <MotionCursorRing />
+        <AppConfirmHost />
       </AuthProvider>
     </ErrorBoundary>
   );

@@ -31,7 +31,7 @@ export default function AppHeader({
         ) : upHref && upLabel ? (
           <UpLink href={upHref} label={upLabel} />
         ) : backHref ? (
-          <Link href={backHref} className="back-link" aria-label="Back">
+          <Link href={backHref} className="back-link" aria-label="Back to Today">
             <BackIcon />
           </Link>
         ) : null}

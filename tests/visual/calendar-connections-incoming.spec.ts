@@ -771,14 +771,13 @@ test('connections: saved state, leave prompt, Back and Done agree with the scree
   await expectAuditRules(page, 'Connections saved state');
 
   async function clickWithDialog(action: () => Promise<void>, accept: boolean) {
-    const dialogPromise = page.waitForEvent('dialog').then(async (dialog) => {
-      const message = dialog.message();
-      if (accept) await dialog.accept();
-      else await dialog.dismiss();
-      return message;
-    });
     await action();
-    return dialogPromise;
+    const sheet = page.locator('.confirm-sheet');
+    await sheet.waitFor({ timeout: 5000 });
+    const message = (await sheet.locator('.confirm-sheet__message').textContent()) ?? '';
+    if (accept) await sheet.locator('.confirm-sheet__confirm').click();
+    else await sheet.locator('.confirm-sheet__cancel').click();
+    return message;
   }
 
   // An unsaved change asks before Back leaves. Hold the background save so the
@@ -1021,13 +1020,11 @@ for (const theme of ['light', 'dark'] as const) {
       const remove = page.locator('.connections-page .drive-tree-node__row .btn-danger').first();
       expect(await remove.evaluate((el) => getComputedStyle(el).color)).toBe(danger);
       expect(await page.getByRole('button', { name: 'Disconnect' }).evaluate((el) => getComputedStyle(el).color)).toBe(danger);
-      let confirmText = '';
-      page.once('dialog', async (dialog) => {
-        confirmText = dialog.message();
-        await dialog.dismiss();
-      });
       await remove.click();
-      await page.waitForTimeout(200);
+      const confirmSheet = page.locator('.confirm-sheet');
+      await expect(confirmSheet).toBeVisible();
+      const confirmText = (await confirmSheet.locator('.confirm-sheet__message').textContent()) ?? '';
+      await confirmSheet.locator('.confirm-sheet__cancel').click();
       expect(confirmText).toContain('Remove');
       expect(await page.locator('.connections-page .drive-tree-node__row input').count()).toBeGreaterThan(0);
       await expectDisabledStyle(page, '.connections-page .drive-tree-node__row button');

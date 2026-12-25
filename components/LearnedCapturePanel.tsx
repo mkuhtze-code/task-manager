@@ -23,6 +23,7 @@ import { removeNameAlias, removeVocabularyEntry } from '@/lib/capture/learnedAli
 import { loadSpeechLanguageModel, saveSpeechLanguageModel } from '@/lib/speech/speechModelStore';
 import { syncSpeechLearnedRules } from '@/lib/speech/learnedRuleSync';
 import { TrashIcon } from '@/components/icons';
+import { requestConfirm } from '@/lib/ui/confirm';
 
 const KIND_LABEL: Record<LearnedLexiconKind, string> = {
   word: 'Word',
@@ -46,9 +47,9 @@ export default function LearnedCapturePanel({ userId }: { userId: string | null 
     return buildLearnedLexicon({ model: loadSpeechLanguageModel(userId) }).rules;
   }, [userId, version]);
 
-  function removeRule(spoken: string, confirmed = false) {
+  async function removeRule(spoken: string, confirmed = false) {
     if (!userId) return;
-    if (!confirmed && !window.confirm(`Remove the learned rule for "${spoken}"? Future captures will stop using it.`)) return;
+    if (!confirmed && !(await requestConfirm({ message: `Remove the learned rule for "${spoken}"? Future captures will stop using it.`, title: 'Remove learned rule', confirmLabel: 'Remove rule', cancelLabel: 'Keep rule' }))) return;
     const model = loadSpeechLanguageModel(userId);
     const next = removeVocabularyEntry(removeNameAlias(model, spoken), spoken);
     saveSpeechLanguageModel(next);
@@ -57,9 +58,9 @@ export default function LearnedCapturePanel({ userId }: { userId: string | null 
     setStatus(`Removed the learned rule for "${spoken}". Future captures will stop using it.`);
   }
 
-  function removeTime(phrase: string, confirmed = false) {
+  async function removeTime(phrase: string, confirmed = false) {
     if (!userId) return;
-    if (!confirmed && !window.confirm(`Remove the learned time "${phrase}"? Future captures will stop using it.`)) return;
+    if (!confirmed && !(await requestConfirm({ message: `Remove the learned time "${phrase}"? Future captures will stop using it.`, title: 'Remove learned time', confirmLabel: 'Remove time', cancelLabel: 'Keep it' }))) return;
     const next = removeTimePhrase(timePhrases, phrase);
     setTimePhrases(next);
     saveLearnedTimePhrases(userId, next);
@@ -91,7 +92,7 @@ export default function LearnedCapturePanel({ userId }: { userId: string | null 
                 className="btn btn-danger prefs-danger-compact"
                 aria-label={`Remove learned rule ${rule.spoken}`}
                 title="Hold to remove"
-                onClickFallback={() => removeRule(rule.spoken)}
+                onClickFallback={() => void removeRule(rule.spoken)}
                 onConfirm={() => removeRule(rule.spoken, true)}
               >
                 <TrashIcon size={14} /> Remove
@@ -108,7 +109,7 @@ export default function LearnedCapturePanel({ userId }: { userId: string | null 
                 className="btn btn-danger prefs-danger-compact"
                 aria-label={`Remove learned time ${entry.phrase}`}
                 title="Hold to remove"
-                onClickFallback={() => removeTime(entry.phrase)}
+                onClickFallback={() => void removeTime(entry.phrase)}
                 onConfirm={() => removeTime(entry.phrase, true)}
               >
                 <TrashIcon size={14} /> Remove

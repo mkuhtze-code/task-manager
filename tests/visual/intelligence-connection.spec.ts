@@ -882,11 +882,11 @@ test('a receiver declines incoming pushed tasks from Today, the sender sees the 
     await sheetA.getByRole('button', { name: 'Edit task details', exact: true }).click();
     const detail = pageB.getByRole('region', { name: 'Task detail' });
     await expect(detail).toBeVisible({ timeout: 10_000 });
-    pageB.once('dialog', async (dialog) => {
-      expect(dialog.message()).toContain(`Delete "${taskA.text}"`);
-      await dialog.accept();
-    });
     await detail.getByRole('button', { name: 'Delete task', exact: true }).click();
+    const confirmSheet = pageB.locator('.confirm-sheet');
+    await expect(confirmSheet).toBeVisible();
+    await expect(confirmSheet).toContainText(`Delete "${taskA.text}"`);
+    await confirmSheet.locator('.confirm-sheet__confirm').click();
     await expect(pageB.locator(`.today-period-board__task-line[data-task-id="${taskA.id}"]`)).toHaveCount(0, { timeout: 15_000 });
     await expect(taskRow(pageB, taskA.text)).toHaveCount(0);
 

@@ -7,6 +7,7 @@ import { useParams } from 'next/navigation';
 import { useAdminSession } from '../../AdminContext';
 import { apiUrl } from '@/lib/authedFetch';
 import { HoldToConfirm } from '@/lib/ui/motion';
+import { requestConfirm } from '@/lib/ui/confirm';
 
 type Member = {
   userId: string;
@@ -61,7 +62,7 @@ export default function AdminTeamDetailPage() {
 
   async function act(action: string, userId: string, role?: string, successText?: string, confirmed = false) {
     if (!session?.access_token) return;
-    if (action === 'remove_member' && !confirmed && !window.confirm('Remove this member from the team? They lose access to team work.')) return;
+    if (action === 'remove_member' && !confirmed && !(await requestConfirm({ message: 'Remove this member from the team? They lose access to team work.', title: 'Remove team member', confirmLabel: 'Remove member', cancelLabel: 'Keep member' }))) return;
     setBusy(`${action}-${userId}`);
     setNotice(null);
     try {

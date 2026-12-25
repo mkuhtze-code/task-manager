@@ -1,5 +1,7 @@
 'use client';
 
+import SharedEmptyState from '@/components/SharedEmptyState';
+
 /**
  * Meetings overview — Pro / Maybach surface.
  * Same tone as Today; intelligence is conversation → consequence.
@@ -648,20 +650,20 @@ export default function MeetingsHome() {
 
       <SkeletonSwap loading={loading} label="Loading conversations" skeleton={<InstrumentLoadingState label="Loading conversations" rows={6} />}>
       {meetings.length === 0 && !hasVisibleCalendar ? (
-        <div className="empty-state meetings-empty ins-surface-state ins-surface-state--empty"><span className="ins-surface-state__mark" aria-hidden="true" />
-          <div className="empty-state-title">No conversations yet</div>
-          <div className="empty-state-sub">
-            Capture what was said. Dokkit keeps the notes, decisions and actions
-            together so the follow-up lands in your task ledger.
-          </div>
-        </div>
+        <SharedEmptyState
+          className="meetings-empty"
+          title="No conversations yet"
+          description="Capture what was said so notes, decisions and actions stay together."
+          action={<button type="button" className="btn btn-steel" onClick={() => setNewMeetingOpen(true)}>Add meeting</button>}
+        />
       ) : totalVisible === 0 ? (
-        <div className={`empty-state ins-surface-state ins-surface-state--filtered${search.trim() ? ' search-results-fade' : ''}`}><span className="ins-surface-state__mark" aria-hidden="true" /><div className="empty-state-title">Nothing in this view</div>
-          <div className="empty-state-sub">
-            No conversation matches this filter, day or search. Clear the search
-            or choose another view.
-          </div>
-        </div>
+        <SharedEmptyState
+          filtered
+          className={search.trim() ? 'search-results-fade' : ''}
+          title="Nothing in this view"
+          description="No conversation matches this filter, day or search. Clear the search or choose another view."
+          action={<button type="button" className="btn btn-steel" onClick={() => { setSearch(''); setListFilter('all'); setSelectedDate(null); }}>Clear filters</button>}
+        />
       ) : (
         <div className={`meetings-workspace${search.trim() ? ' search-results-fade' : ''}`}>
           {sections.map((sec) => (

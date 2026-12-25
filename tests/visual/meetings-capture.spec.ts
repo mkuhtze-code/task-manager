@@ -613,11 +613,11 @@ test('calendar connections: toggles, feed validation, confirmations and error', 
   await addFeed.click();
   await expect(section.getByRole('status')).toContainText('Saved');
 
-  page.once('dialog', (prompt) => void prompt.dismiss());
   await section.getByRole('button', { name: 'Disconnect' }).click();
+  await page.locator('.confirm-sheet__cancel').click();
   await expect(section.getByRole('button', { name: 'Disconnect' })).toBeVisible();
-  page.once('dialog', (prompt) => void prompt.accept());
   await section.getByRole('button', { name: 'Disconnect' }).click();
+  await page.locator('.confirm-sheet__confirm').click();
   await expect(section.getByRole('status')).toContainText('Calendar disconnected.');
 
   await openConnections(page, { width: 360, height: 640, theme: 'dark', failLoad: true });

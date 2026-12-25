@@ -7,6 +7,7 @@ import LocationAutocomplete from '@/components/LocationAutocomplete';
 import { ChevronIcon, TrashIcon } from '@/components/icons';
 import { HoldToConfirm } from '@/lib/ui/motion';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import { requestConfirm } from '@/lib/ui/confirm';
 
 type Accommodation = {
   id: string;
@@ -173,7 +174,7 @@ export default function AccommodationSheet(props: {
   }
 
   async function deleteStay(stay: Accommodation, confirmed = false) {
-    if (!confirmed && !confirm(`Remove the stay at “${stay.location_text}” from this trip?`)) return;
+    if (!confirmed && !(await requestConfirm({ message: `Remove the stay at “${stay.location_text}” from this trip?`, title: 'Remove stay', confirmLabel: 'Remove stay', cancelLabel: 'Keep stay' }))) return;
     setError('');
     setNotice('');
     const { error: deleteError } = await supabase.from('accommodations').delete().eq('id', stay.id);

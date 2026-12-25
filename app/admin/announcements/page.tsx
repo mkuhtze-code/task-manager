@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAdminSession } from '../AdminContext';
 import { apiUrl } from '@/lib/authedFetch';
 import { HoldToConfirm } from '@/lib/ui/motion';
+import { requestConfirm } from '@/lib/ui/confirm';
 
 type Announcement = {
   id: string;
@@ -111,7 +112,7 @@ export default function AdminAnnouncementsPage() {
   }
 
   async function remove(item: Announcement, confirmed = false) {
-    if (!confirmed && !window.confirm(`Delete the announcement “${item.title}”? This cannot be undone.`)) return;
+    if (!confirmed && !(await requestConfirm({ message: `Delete the announcement “${item.title}”? This cannot be undone.`, title: 'Delete announcement', confirmLabel: 'Delete announcement', cancelLabel: 'Keep it' }))) return;
     setBusy(`delete-${item.id}`);
     setNotice(null);
     try {

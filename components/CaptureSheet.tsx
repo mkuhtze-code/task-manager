@@ -88,6 +88,7 @@ import { buildCaptureSpeechCorrectionMap, promoteAcceptedCaptureCorrections, typ
 import { loadSpeechLanguageModel, saveSpeechLanguageModel } from '@/lib/speech/speechModelStore';
 import { learnAcceptedTokenCorrections } from '@/lib/speech/learning';
 import { syncSpeechLearnedRules } from '@/lib/speech/learnedRuleSync';
+import { requestConfirm } from '@/lib/ui/confirm';
 import { commitCaptureProposals, type CaptureCommitOverrides, type CaptureMeetingCreate, type CaptureTripStopCreate, type CaptureWaitCreate } from '@/lib/capture/commit';
 import { commitmentKindLabel } from '@/lib/commitments/project';
 import type { CommitmentKind } from '@/lib/meetingTypes';
@@ -1634,9 +1635,9 @@ if (estimateHintVisible) {
 
 }
 
-function discardPendingCapture(confirmed = false) {
+async function discardPendingCapture(confirmed = false) {
     if (!pendingCaptureBatch) return;
-    if (!confirmed && !window.confirm('Discard this capture? Nothing will be added.')) return;
+    if (!confirmed && !(await requestConfirm({ message: 'Discard this capture? Nothing will be added.', title: 'Discard capture', confirmLabel: 'Discard', cancelLabel: 'Keep capture' }))) return;
     removePendingCaptureBatch(userId, pendingCaptureBatch.rawText);
     clearDraftText();
     setPendingCaptureBatch(null);
@@ -1876,7 +1877,7 @@ onClick={(e) => e.stopPropagation()}
                     )}
                     </div>
                     <label className="capture-proposal-info">Notes / Info<textarea aria-label={`Notes for ${proposal.summary || 'capture'}`} rows={2} value={proposal.info ?? ''} disabled={proposal.status === 'created'} placeholder="What this task needs to remember…" onChange={(event) => { const info = event.target.value; setPendingCaptureBatch((current) => current ? ({ ...current, proposals: current.proposals.map((item) => item.proposalId === proposal.proposalId ? { ...item, info } : item) }) : current); }} /></label>
-                    {proposal.status !== 'created' && !proposal.blocked ? <footer className="capture-review-item__footer"><div className="capture-proposal-actions"><label>Second action<input type="text" aria-label={`Second action from ${proposal.summary}`} placeholder="Enter another action to split out" value={splitDrafts[proposal.proposalId] ?? ''} onChange={(e)=>setSplitDrafts((c)=>({...c,[proposal.proposalId]:e.target.value}))} /></label><button type="button" className="btn btn-ghost" disabled={!splitDrafts[proposal.proposalId]?.trim()} onClick={()=>{const second=splitDrafts[proposal.proposalId]?.trim();if(!second)return;const splitItem:CaptureProposalItem={...proposal,proposalId:`${proposal.proposalId}-split-${createBatchTaskId()}`,operation:'create',summary:second,sourceText:second,existingTaskId:null,subtaskParentTaskId:null,subtaskParentName:null,idempotencyTaskId:createBatchTaskId(),createdTaskId:null,status:'pending',selected:true,error:null};setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.flatMap((p)=>p.proposalId===proposal.proposalId?[p,splitItem]:[p])}):c);setSplitDrafts((c)=>({...c,[proposal.proposalId]:''}));}}>Split action</button><HoldToConfirm className="btn btn-danger" hint="Hold" onClickFallback={()=>{const actionName=(proposal.summary || review.objectText || 'this action').trim();if(!window.confirm(`Remove proposed action "${actionName}" from the review?`))return;setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.filter((p)=>p.proposalId!==proposal.proposalId)}):c);}} onConfirm={()=>{setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.filter((p)=>p.proposalId!==proposal.proposalId)}):c);}}>Remove</HoldToConfirm></div></footer> : null}
+                    {proposal.status !== 'created' && !proposal.blocked ? <footer className="capture-review-item__footer"><div className="capture-proposal-actions"><label>Second action<input type="text" aria-label={`Second action from ${proposal.summary}`} placeholder="Enter another action to split out" value={splitDrafts[proposal.proposalId] ?? ''} onChange={(e)=>setSplitDrafts((c)=>({...c,[proposal.proposalId]:e.target.value}))} /></label><button type="button" className="btn btn-ghost" disabled={!splitDrafts[proposal.proposalId]?.trim()} onClick={()=>{const second=splitDrafts[proposal.proposalId]?.trim();if(!second)return;const splitItem:CaptureProposalItem={...proposal,proposalId:`${proposal.proposalId}-split-${createBatchTaskId()}`,operation:'create',summary:second,sourceText:second,existingTaskId:null,subtaskParentTaskId:null,subtaskParentName:null,idempotencyTaskId:createBatchTaskId(),createdTaskId:null,status:'pending',selected:true,error:null};setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.flatMap((p)=>p.proposalId===proposal.proposalId?[p,splitItem]:[p])}):c);setSplitDrafts((c)=>({...c,[proposal.proposalId]:''}));}}>Split action</button><HoldToConfirm className="btn btn-danger" hint="Hold" onClickFallback={()=>{const actionName=(proposal.summary || review.objectText || 'this action').trim();void requestConfirm({ message: `Remove proposed action "${actionName}" from the review?`, title: 'Remove action', confirmLabel: 'Remove', cancelLabel: 'Keep it' }).then((ok)=>{if(!ok)return;setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.filter((p)=>p.proposalId!==proposal.proposalId)}):c);});}} onConfirm={()=>{setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.filter((p)=>p.proposalId!==proposal.proposalId)}):c);}}>Remove</HoldToConfirm></div></footer> : null}
                   </div>
                 </div>
               </article></li>

@@ -1,5 +1,6 @@
 'use client';
 
+import SharedEmptyState from '@/components/SharedEmptyState';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PopNumber } from '@/lib/ui/motion';
 import Link from 'next/link';
@@ -649,21 +650,19 @@ export default function JobsHome() {
 
       <SkeletonSwap loading={loading || entLoading} label="Loading jobs" skeleton={<InstrumentLoadingState label="Loading jobs" rows={6} />}>
       {error && sorted.length === 0 ? null : sorted.length === 0 ? (
-        <div className="empty-state ins-surface-state ins-surface-state--empty"><span className="ins-surface-state__mark" aria-hidden="true" /><div className="empty-state-title">No jobs yet.
-          </div>
-
-          <div className="empty-state-sub">
-            Create a job to keep its work together.
-          </div>
-        </div>
+        <SharedEmptyState
+          title="No jobs yet."
+          description="Create a job to keep its work together."
+          action={<button type="button" className="btn btn-steel" onClick={() => setNewJobOpen(true)}>Create a job</button>}
+        />
       ) : filtered.length === 0 ? (
-        <div className={`empty-state ins-surface-state ins-surface-state--filtered${search.trim() ? ' search-results-fade' : ''}`}><span className="ins-surface-state__mark" aria-hidden="true" /><div className="empty-state-title">Nothing in this list.
-          </div>
-
-          <div className="empty-state-sub">
-            Try another filter or search.
-          </div>
-        </div>
+        <SharedEmptyState
+          filtered
+          className={search.trim() ? 'search-results-fade' : ''}
+          title="Nothing in this list."
+          description="Try another filter or search."
+          action={<button type="button" className="btn btn-steel" onClick={() => { setSearch(''); setListFilter('all'); setSelectedDate(null); }}>Clear filters</button>}
+        />
       ) : (
         <div className={`jobs-workspace${search.trim() ? ' search-results-fade' : ''}`}>
           {listFilter === 'all' ? (

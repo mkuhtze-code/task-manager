@@ -1,6 +1,9 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const confirmMock = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/ui/confirm', () => ({ requestConfirm: confirmMock }));
 
 const mocks = vi.hoisted(() => ({
   loadModel: vi.fn(),
@@ -42,6 +45,8 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+  confirmMock.mockReset();
+  confirmMock.mockResolvedValue(true);
 });
 
 function setup() {
@@ -58,11 +63,12 @@ describe('Preferences learned corrections', () => {
     setup();
     render(<LearnedCapturePanel userId="user-1" />);
     await screen.findByText('dozy');
-    vi.stubGlobal('confirm', vi.fn(() => false));
+    confirmMock.mockResolvedValueOnce(false);
 
     const button = screen.getByRole('button', { name: 'Remove learned rule dozy' });
     expect(button.className).toContain('btn-danger');
     fireEvent.click(button);
+    await waitFor(() => expect(confirmMock).toHaveBeenCalled());
 
     expect(mocks.saveModel).not.toHaveBeenCalled();
     expect(screen.getByText('dozy')).toBeTruthy();
@@ -72,11 +78,11 @@ describe('Preferences learned corrections', () => {
     setup();
     render(<LearnedCapturePanel userId="user-1" />);
     await screen.findByText('dozy');
-    vi.stubGlobal('confirm', vi.fn(() => true));
+    confirmMock.mockResolvedValueOnce(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove learned rule dozy' }));
 
-    expect(mocks.saveModel).toHaveBeenCalled();
+    await waitFor(() => expect(mocks.saveModel).toHaveBeenCalled());
     expect(mocks.syncRules).toHaveBeenCalled();
   });
 });

@@ -190,7 +190,7 @@ describe('TodayHeader compact day-object mode', () => {
     expect(revealed?.textContent).toContain('Planned vs actual');
   });
 
-  it('keeps the phone More menu entry while hiding the prompt when the day is closed', () => {
+  it('hides the phone prompt and More entry when the day has no work that can be closed', () => {
     render(
       <TodayHeader
         overloaded={false}
@@ -220,7 +220,7 @@ describe('TodayHeader compact day-object mode', () => {
     );
     expect(screen.getByTestId('today-header-utility-row').querySelector('.today-closeout-primary')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'More' }));
-    expect(screen.getByRole('button', { name: /Close the day/ }).closest('[data-testid="today-tools-panel"]')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Close the day/ })).toBeNull();
   });
 
   it('opens the Day dial from the desktop capacity ring button and returns focus on close', async () => {

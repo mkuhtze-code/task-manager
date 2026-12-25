@@ -33,8 +33,8 @@ describe('SurfaceDateCarousel mobile date navigation', () => {
     await waitFor(() => expect(dateInput.value).toBe('2030-02-03'));
     expect(await screen.findByRole('tab', { name: /Feb 3/ })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back to today' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Today' }));
     await waitFor(() => expect((dateInput as HTMLInputElement).value).toBe(localDateKey(new Date())));
-    expect(screen.queryByRole('button', { name: 'Back to today' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back to Today' })).toBeNull();
   });
 });

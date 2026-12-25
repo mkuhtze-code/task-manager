@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import { apiUrl } from '@/lib/authedFetch';
 import { driveActionErrorMessage, driveFolderDisplayName, driveRootDisplayName } from '@/lib/jobs/googleDriveConfig';
+import { requestConfirm } from '@/lib/ui/confirm';
 
 type DriveLink = {
   id: string;
@@ -264,7 +265,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
   async function provision() {
     if (!provisionRoot) { setError('Choose a Drive root for this Job.'); return; }
     const target = preview?.roots.find((root) => root.id === provisionRoot);
-    if (!window.confirm('Create this Job folder in ' + (target ? driveRootDisplayName(target.name, target.location_kind) : 'the selected root') + '?\n\nExisting folders with the same names are reused. Nothing is moved or deleted.')) return;
+    if (!(await requestConfirm({ title: 'Create Job folder', message: 'Create this Job folder in ' + (target ? driveRootDisplayName(target.name, target.location_kind) : 'the selected root') + '? Existing folders with the same names are reused. Nothing is moved or deleted.', confirmLabel: 'Create folder', cancelLabel: 'Cancel', danger: false }))) return;
     const headers = await authHeaders();
     if (!headers) { setError('Sign in again before creating the Job folder.'); return; }
     setBusy(true); setError(''); setNotice('');
@@ -290,7 +291,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
 
   async function unlink(link: DriveLink) {
     const linkName = driveFolderDisplayName(link.folder_name);
-    if (!window.confirm(`Remove the link to "${linkName}" from this Job? The Google Drive folder and its files will remain untouched.`)) return;
+    if (!(await requestConfirm({ message: `Remove the link to "${linkName}" from this Job? The Google Drive folder and its files will remain untouched.`, title: 'Unlink Drive folder', confirmLabel: 'Remove link', cancelLabel: 'Keep link' }))) return;
     const linkId = link.id;
     const headers = await authHeaders();
     if (!headers) return;

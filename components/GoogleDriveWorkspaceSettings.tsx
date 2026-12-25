@@ -6,6 +6,7 @@ import { apiUrl } from '@/lib/authedFetch';
 import { driveActionErrorMessage, driveRootDisplayName, validateDriveFolderLayout, type DriveFolderNode } from '@/lib/jobs/googleDriveConfig';
 import { useLeaveGuard } from '@/lib/ui/leaveGuard';
 import { HoldToConfirm } from '@/lib/ui/motion';
+import { requestConfirm } from '@/lib/ui/confirm';
 
 type Connection = { id: string; connected_email: string | null; connection_status: string; has_drive_scope?: boolean; token_stale?: boolean; needs_reconnect?: boolean; healthy?: boolean; reconnect_reason?: string | null };
 type Root = { id: string; name: string; folder_id: string; drive_id: string | null; location_kind: string; route_key: string | null; is_default: boolean; is_active: boolean };
@@ -294,7 +295,7 @@ export default function GoogleDriveWorkspaceSettings() {
     const headers = await authHeaders();
     if (!headers) return;
     const name = accountLabel || 'this Google account';
-    if (!confirmed && !window.confirm(`Disconnect ${name}? Existing Drive roots and Job links will be kept.`)) return;
+    if (!confirmed && !(await requestConfirm({ message: `Disconnect ${name}? Existing Drive roots and Job links will be kept.`, title: 'Disconnect Google Drive', confirmLabel: 'Disconnect', cancelLabel: 'Keep connected' }))) return;
     setDisconnectingId(connectionId);
     const response = await fetch(apiUrl('/api/auth/google-drive/disconnect'), { method: 'POST', headers, body: JSON.stringify({ connectionId }) });
     const data = await response.json().catch(() => ({}));
@@ -328,9 +329,11 @@ export default function GoogleDriveWorkspaceSettings() {
           hint="Hold"
           aria-label={'Remove ' + node.name}
           onClickFallback={() => {
-            if (!window.confirm(`Remove the folder "${node.name}" from this layout?`)) return;
-            setFolderLayout((current) => removeFolderNode(current, node.key));
-            markTemplateDirty();
+            void requestConfirm({ message: `Remove the folder "${node.name}" from this layout?`, title: 'Remove folder', confirmLabel: 'Remove folder', cancelLabel: 'Keep folder' }).then((ok) => {
+              if (!ok) return;
+              setFolderLayout((current) => removeFolderNode(current, node.key));
+              markTemplateDirty();
+            });
           }}
           onConfirm={() => {
             setFolderLayout((current) => removeFolderNode(current, node.key));

@@ -10,6 +10,7 @@ import CalendarConnections from '@/components/connections/CalendarConnections';
 import AutoSaveStatus from '@/components/AutoSaveStatus';
 import { useAutoSave } from '@/lib/ui/useAutoSave';
 import { confirmLeaveWithSave, useLeaveGuard } from '@/lib/ui/leaveGuard';
+import { requestConfirm } from '@/lib/ui/confirm';
 
 type Mailbox = { address: string; local_part?: string; allow_from?: string[] | null; created_at: string } | null;
 
@@ -129,7 +130,7 @@ export default function ConnectionsWorkspace() {
   }
 
   async function rotateMailbox() {
-    if (!window.confirm(`Rotate ${mailbox?.address ?? 'this inbound address'}? The old address will stop accepting email.`)) return;
+    if (!(await requestConfirm({ message: `Rotate ${mailbox?.address ?? 'this inbound address'}? The old address will stop accepting email.`, title: 'Rotate inbound address', confirmLabel: 'Rotate address', cancelLabel: 'Keep address' }))) return;
     setBusy(true); setError(''); setNotice('');
     try {
       const result = await authedFetch('/api/integrations/email/mailbox/rotate', {});

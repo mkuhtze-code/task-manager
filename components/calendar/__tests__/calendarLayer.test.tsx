@@ -118,7 +118,7 @@ describe('Calendar layer contract', () => {
     const css = read('app/calendar/calendar.css');
 
     expect(css).toMatch(/\.calendar-day-rail \{[^}]*grid-template-columns: repeat\(7, minmax\(0, 1fr\)\);/);
-    expect(css).toMatch(/\.calendar-shell \.calendar-row \{[^}]*min-height: 56px;/);
+    expect(css).toMatch(/\.calendar-shell \.calendar-row \{[^}]*min-height: 64px;/);
     expect(css).toMatch(/\.calendar-shell \.calendar-header \{[^}]*border-bottom: 1px solid/);
     expect(css).not.toContain('!important');
   });

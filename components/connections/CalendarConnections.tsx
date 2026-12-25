@@ -4,6 +4,7 @@ import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingSta
 import { useCallback, useEffect, useState } from 'react';
 import { authedFetch, authedGet, apiUrl } from '@/lib/authedFetch';
 import { HoldToConfirm, ShimmerText } from '@/lib/ui/motion';
+import { requestConfirm } from '@/lib/ui/confirm';
 
 type CalendarItem = {
   id: string;
@@ -140,7 +141,7 @@ export default function CalendarConnections() {
 
   async function disconnect(connection: Connection, confirmed = false) {
     const name = providerName(connection);
-    if (!confirmed && !window.confirm(`Disconnect ${name}? Imported events stop appearing in Today. Dokkit meetings stay, and events already in the calendar stay there.`)) return;
+    if (!confirmed && !(await requestConfirm({ message: `Disconnect ${name}? Imported events stop appearing in Today. Dokkit meetings stay, and events already in the calendar stay there.`, title: 'Disconnect calendar', confirmLabel: 'Disconnect', cancelLabel: 'Keep connected' }))) return;
     setBusy(connection.connection_id);
     setError('');
     setMessage('');

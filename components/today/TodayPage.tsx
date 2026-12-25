@@ -3072,6 +3072,7 @@ export function TodayPage() {
   const showCloseDayOnToday = selectedDate === todayStr && shouldShowCloseDayOnToday({
     isWorkDay,
     hasWorkEnd: workEndConfigured,
+    hasClosableWork: hasOpenRealityWork,
     nowMinutesOfDay,
     workEndMinutes,
   });

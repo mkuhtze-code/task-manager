@@ -1,5 +1,7 @@
 'use client';
 
+import SharedEmptyState from '@/components/SharedEmptyState';
+
 /**
  * Calendar — the time lens.
  *
@@ -1478,14 +1480,12 @@ export default function CalendarPage() {
                   {dayVisibleInside.map(renderRow)}
                 </div>
               ) : (
-                <div className="calendar-empty-state">
-                  <p className="calendar-empty ins-surface-state ins-surface-state--empty">
-                    No commitments on this day.
-                  </p>
-                  <button type="button" className="calendar-empty__add" onClick={() => openEntry(anchorKey)}>
-                    Add to this day
-                  </button>
-                </div>
+                <SharedEmptyState
+                  className="calendar-empty-state"
+                  title="No commitments on this day."
+                  description="Add a commitment or pick another day."
+                  action={<button type="button" className="btn btn-steel" onClick={() => openEntry(anchorKey)}>Add to this day</button>}
+                />
               )}
             </section>
           </>
