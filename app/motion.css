@@ -232,3 +232,351 @@ label:active > input[type='radio'] {
     transition: none !important;
   }
 }
+
+/* ── Part two: skeleton handoff and expanding search ─────────────────── */
+
+/* Shared skeleton handoff. The skeleton and real content share one grid
+   cell, so the fade does not move the page. */
+.skeleton-swap {
+  display: grid;
+  min-width: 0;
+}
+
+.skeleton-swap > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.skeleton-swap__skeleton {
+  pointer-events: none;
+  z-index: 1;
+  opacity: 1;
+  transition: opacity 220ms ease;
+}
+
+.skeleton-swap.is-ready .skeleton-swap__skeleton {
+  opacity: 0;
+}
+
+.skeleton-swap__content {
+  opacity: 1;
+  transition: opacity 220ms ease;
+}
+
+.skeleton-swap.is-loading .skeleton-swap__content {
+  opacity: 0;
+}
+
+.skeleton-swap .ins-loading-bar {
+  animation-duration: 2.4s;
+}
+
+/* Card and settings-panel skeleton shapes. */
+.ins-loading-cards {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.ins-loading-card {
+  display: grid;
+  gap: 10px;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+}
+
+.ins-loading-panel {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  padding: 4px 0;
+}
+
+.ins-loading-bar--row {
+  width: 100%;
+  height: 44px;
+  border-radius: var(--radius-sm);
+}
+
+/* Expanding search. The field keeps its slot and expands visually on
+   focus, so the layout around it does not jump. */
+.search-expand {
+  position: relative;
+  min-width: 0;
+}
+
+.search-expand--inline {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), filter 200ms ease;
+}
+
+.search-expand--inline.is-open {
+  z-index: 3;
+  transform: scale(1.02);
+}
+
+.search-expand--inline > .search-expand__input {
+  min-width: 0;
+  flex: 1 1 auto;
+  width: 100%;
+}
+
+.search-expand__clear {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  color: var(--ink-muted);
+  font-size: 18px;
+  line-height: 1;
+  transform: translateY(-50%);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.search-expand__clear:hover,
+.search-expand__clear:focus-visible {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+}
+
+.search-expand--inline.is-open > .search-expand__input {
+  padding-right: 34px;
+}
+
+.search-expand--trigger {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  overflow: hidden;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.search-expand--trigger .search-expand__input {
+  min-width: 0;
+  flex: 1 1 auto;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  animation: search-expand-grow 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.search-expand--trigger .search-expand__trigger {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.search-expand--trigger.is-open .search-expand__trigger {
+  color: var(--ink);
+}
+
+/* Results follow the field in with a short fade once search is active. */
+.search-results-fade {
+  animation: search-results-in 180ms ease both;
+}
+
+@keyframes search-expand-grow {
+  from { opacity: 0; transform: translateX(8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes search-results-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Keep focused mobile fields clear of the on-screen keyboard and safe area. */
+.search-expand__input {
+  scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 760px) {
+  .search-expand--inline {
+    scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+  .search-expand__clear {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-swap__skeleton,
+  .skeleton-swap__content {
+    transition: none !important;
+  }
+  .search-expand--inline {
+    transition: none !important;
+    transform: none !important;
+  }
+  .search-expand__clear,
+  .search-expand--trigger .search-expand__input,
+  .search-results-fade {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Keep the existing table search geometry when the shared field wraps it. */
+.search-expand--register {
+  display: flex;
+  width: 100%;
+}
+
+.search-expand--register > .search-expand__input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+.search-expand--surface {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 148px;
+  width: 148px;
+  min-width: 104px;
+}
+
+.search-expand--surface > .surface-search {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .jobs-shell .jobs-controls__utility .search-expand--surface {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+  .meetings-shell .surface-controls .search-expand--surface,
+  .travel-shell .surface-controls .search-expand--surface {
+    width: 100%;
+  }
+}
+
+.search-expand--admin {
+  display: flex;
+  width: 100%;
+}
+
+.search-expand--admin > .adm-input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+.search-expand--admin.is-open > .adm-input {
+  padding-right: 36px;
+}
+
+.search-expand-panel {
+  animation: search-results-in 180ms ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-expand-panel {
+    animation: none !important;
+  }
+}
+
+.search-expand--modal {
+  width: 100%;
+}
+
+.search-expand--modal > .search-expand--inline {
+  display: flex;
+  width: 100%;
+}
+
+/* Surface control grids place the wrapper where the input used to sit. */
+.meetings-shell .surface-controls--instrument > .search-expand--surface,
+.travel-shell .surface-controls--instrument > .search-expand--surface {
+  grid-column: 2;
+  grid-row: 1;
+  width: 100%;
+  min-width: 0;
+}
+
+.jobs-shell .jobs-controls__utility > .search-expand--surface {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+.meetings-shell .surface-controls .search-expand--surface > .surface-search,
+.travel-shell .surface-controls .search-expand--surface > .surface-search,
+.jobs-shell .jobs-controls__utility .search-expand--surface > .surface-search {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .search-expand__clear {
+    right: 0;
+    width: 44px;
+    height: 44px;
+  }
+  .search-expand--inline.is-open > .search-expand__input {
+    padding-right: 44px;
+  }
+  .search-expand--admin.is-open > .adm-input {
+    padding-right: 44px;
+  }
+}
+
+.search-expand__clear::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+}
+
+/* Shared place field (combobox) expands and clears like other searches. */
+.place-field-control > .search-expand--place {
+  display: flex;
+  width: 100%;
+}
+
+.search-expand--place > .place-field-input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+.search-expand--place.is-open > .place-field-input {
+  padding-right: 44px;
+}
+
+.search-expand--place.is-open + .place-field-status {
+  right: 44px;
+}
