@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -103,11 +103,16 @@ export default function GearMenu({
   const [isAdmin, setIsAdmin] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [menuPos, setMenuPos] = useState<GearMenuPosition | null>(null);
+  const [menuClosing, setMenuClosing] = useState(false);
+  const closingTimerRef = useRef<number | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setMounted(true);
+    return () => {
+      if (closingTimerRef.current !== null) window.clearTimeout(closingTimerRef.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -162,7 +167,7 @@ export default function GearMenu({
   }, [menuOpen]);
 
   useLayoutEffect(() => {
-    if (!menuOpen) {
+    if (!menuOpen && !menuClosing) {
       setMenuPos(null);
       return;
     }
@@ -180,7 +185,7 @@ export default function GearMenu({
       window.visualViewport?.removeEventListener('resize', onReposition);
       window.visualViewport?.removeEventListener('scroll', onReposition);
     };
-  }, [menuOpen, isAdmin]);
+  }, [menuOpen, menuClosing, isAdmin]);
 
   // Place the menu in the browser top layer so sticky app chrome cannot cover it.
   useLayoutEffect(() => {
@@ -195,7 +200,22 @@ export default function GearMenu({
   }, [menuOpen, menuPos]);
 
   function closeMenu({ back = false }: { back?: boolean } = {}) {
-    setMenuOpen(false);
+    if (!menuOpen) return;
+    if (closingTimerRef.current !== null) window.clearTimeout(closingTimerRef.current);
+    const reduced =
+      typeof window.matchMedia !== 'function' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      setMenuClosing(false);
+      setMenuOpen(false);
+    } else {
+      setMenuClosing(true);
+      setMenuOpen(false);
+      closingTimerRef.current = window.setTimeout(() => {
+        setMenuClosing(false);
+        closingTimerRef.current = null;
+      }, 150);
+    }
     if (!isGearHistoryEntry()) return;
     if (back) window.history.back();
     else stripGearHistoryEntry();
@@ -213,6 +233,7 @@ export default function GearMenu({
     }
     function handlePopState() {
       setMenuOpen(false);
+      setMenuClosing(false);
     }
     if (!menuOpen) return;
     if (!isGearHistoryEntry()) {
@@ -249,11 +270,11 @@ export default function GearMenu({
         : '/feedback';
 
   const dropdown =
-    menuOpen && mounted && menuPos
+    (menuOpen || menuClosing) && mounted && menuPos
       ? createPortal(
           <div
             ref={menuRef}
-            className="gear-dropdown gear-dropdown-portal"
+            className={`gear-dropdown gear-dropdown-portal motion-origin ${menuClosing ? 'motion-origin-out' : 'motion-origin-in'}`}
             role="menu"
             popover="manual"
             style={{
@@ -266,6 +287,20 @@ export default function GearMenu({
               maxWidth: 'calc(100vw - 16px)',
               overflowY: 'auto',
               overscrollBehavior: 'contain',
+              ...(btnRef.current
+                ? (() => {
+                    const rect = btnRef.current.getBoundingClientRect();
+                    const width = menuRef.current?.offsetWidth || 248;
+                    const height = menuRef.current?.offsetHeight || menuPos.maxHeight;
+                    const ox = Math.max(0, Math.min(width, rect.left + rect.width / 2 - menuPos.left));
+                    const oy = Math.max(0, Math.min(height, rect.top + rect.height / 2 - menuPos.top));
+                    return {
+                      transformOrigin: `${Math.round(ox)}px ${Math.round(oy)}px`,
+                      ['--motion-origin-x' as string]: `${Math.round(ox)}px`,
+                      ['--motion-origin-y' as string]: `${Math.round(oy)}px`,
+                    } as CSSProperties;
+                  })()
+                : {}),
             }}
           >
             {pathname !== '/analytics' && pathname !== '/preferences' && (
@@ -342,7 +377,7 @@ export default function GearMenu({
         ref={btnRef}
         type="button"
         className="gear-btn"
-        onClick={() => (menuOpen ? closeMenu({ back: true }) : setMenuOpen(true))}
+        onClick={() => (menuOpen ? closeMenu({ back: true }) : (closingTimerRef.current !== null && window.clearTimeout(closingTimerRef.current), setMenuClosing(false), setMenuOpen(true)))}
         aria-label="Settings and tools"
         title="Settings and tools"
         aria-expanded={menuOpen}

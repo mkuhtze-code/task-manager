@@ -10,7 +10,7 @@ import '../surface-hero.css';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { HoldToConfirm, SearchExpand, SkeletonSwap } from '@/lib/ui/motion';
+import { HoldToConfirm, SearchExpand, SkeletonSwap, VelocityTilt } from '@/lib/ui/motion';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import { CloseIcon, TrashIcon } from '@/components/icons';
@@ -578,7 +578,7 @@ export default function TravelHome() {
                 <span className="trip-section-count">{sec.items.length}</span>
               </header>
               {sec.lede ? <p className="trip-section-lede">{sec.lede}</p> : null}
-              <div className="trip-list-maybach ins-object-list">{sec.items.map(renderRow)}</div>
+              <VelocityTilt className="trip-list-maybach ins-object-list">{sec.items.map(renderRow)}</VelocityTilt>
             </section>
           ))}
         </div>

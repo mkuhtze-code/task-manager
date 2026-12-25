@@ -1,8 +1,8 @@
 'use client';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { HoldToConfirm } from '@/lib/ui/motion';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { HoldToConfirm, MagneticButton, useMotionOriginStyle } from '@/lib/ui/motion';
 import { createPortal } from 'react-dom';
 import type { Subtask, Task, TaskContext } from '@/lib/taskTypes';
 import type { Job } from '@/lib/jobTypes';
@@ -340,7 +340,7 @@ export function TaskDetailSheet(props: {
         setError('Your edits changed while a save was in progress. Save again to keep the latest changes.');
         return;
       }
-      onClose();
+      await finishClose();
     } finally {
       closeActionInFlightRef.current = false;
     }
@@ -361,18 +361,55 @@ export function TaskDetailSheet(props: {
         setError('Could not complete this task. It is still here; try again.');
         return;
       }
-      onClose();
+      await finishClose();
     } finally {
       closeActionInFlightRef.current = false;
     }
   }
 
+  const [sheetEl, setSheetEl] = useState<HTMLElement | null>(null);
+  const [sheetClosing, setSheetClosing] = useState(false);
+  const closeTimerRef = useRef<number | null>(null);
   const dialogRef = useDialogA11y(handleClose, { trapFocus: presentation === 'sheet' });
+  const setSheetRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (typeof dialogRef === 'function') dialogRef(node);
+      setSheetEl(node);
+    },
+    [dialogRef]
+  );
+  const sheetOriginStyle = useMotionOriginStyle(null, sheetEl, presentation === 'sheet');
 
   const startDisabled =
     anyActive && task.status !== 'active';
 
   const isPane = presentation === 'pane';
+
+  useEffect(
+    () => () => {
+      if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+    },
+    []
+  );
+
+  function finishClose() {
+    const reduced =
+      typeof window.matchMedia !== 'function' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (presentation !== 'sheet' || reduced) {
+      onClose();
+      return Promise.resolve();
+    }
+    setSheetClosing(true);
+    return new Promise<void>((resolve) => {
+      closeTimerRef.current = window.setTimeout(() => {
+        closeTimerRef.current = null;
+        setSheetClosing(false);
+        onClose();
+        resolve();
+      }, 140);
+    });
+  }
 
   const taskCreatedLabel = (() => {
     const raw = task.created_at;
@@ -1510,13 +1547,16 @@ export function TaskDetailSheet(props: {
   return (
     <div className="sheet-backdrop" onClick={handleClose}>
       <div
-        ref={dialogRef}
+        ref={setSheetRef}
+        style={sheetOriginStyle}
         className={[
           'sheet-panel',
           'act-sheet',
           'capture-sheet',
           'task-detail-sheet',
           'td-sheet',
+          'motion-origin',
+          sheetClosing ? 'motion-origin-out' : 'motion-origin-in',
           task.status === 'active' ? 'is-live' : '',
         ]
           .filter(Boolean)
@@ -1735,9 +1775,9 @@ export function TaskDetailSheet(props: {
         </HoldToConfirm>
 
         <div className="td-footer">
-          <button type="button" className="td-footer__primary" onClick={handleClose}>
+          <MagneticButton type="button" className="td-footer__primary" onClick={handleClose}>
             Save changes
-          </button>
+          </MagneticButton>
           <button type="button" className="td-footer__ghost" onClick={handleDone}>
             Done
           </button>

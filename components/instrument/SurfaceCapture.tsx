@@ -1,5 +1,7 @@
 'use client';
 
+import { MagneticButton } from '@/lib/ui/motion';
+
 /**
  * The one capture control for mobile surfaces.
  *
@@ -15,7 +17,7 @@ export default function SurfaceCapture({
   onOpen: () => void;
 }) {
   return (
-    <button
+    <MagneticButton
       type="button"
       className="surface-capture-fab"
       data-testid="surface-capture-primary"
@@ -29,6 +31,6 @@ export default function SurfaceCapture({
         </svg>
       </span>
       <span className="surface-capture-fab__label">{label}</span>
-    </button>
+    </MagneticButton>
   );
 }

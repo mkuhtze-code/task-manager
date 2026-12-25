@@ -13,6 +13,7 @@ import {
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
+import { MagneticButton } from '@/lib/ui/motion';
 
 export type MeetingRevision = {
   text: string;
@@ -282,7 +283,7 @@ export default function MeetingEditSheet(props: {
           {error ? <p className="commitment-edit-error" role="alert">{error}</p> : null}
         </div>
         <div className="capture-row commitment-edit-actions">
-          <button type="button" className="btn btn-steel" style={{ flex: 1 }} disabled={saving} onClick={() => void submit()}>{saving ? 'Saving…' : 'Save commitment'}</button>
+          <MagneticButton type="button" className="btn btn-steel" style={{ flex: 1 }} disabled={saving} onClick={() => void submit()}>{saving ? 'Saving…' : 'Save commitment'}</MagneticButton>
           <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
         </div>
       </div>

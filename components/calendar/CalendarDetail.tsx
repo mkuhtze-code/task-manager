@@ -10,7 +10,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { HoldToConfirm } from '@/lib/ui/motion';
+import { HoldToConfirm, MagneticButton, useMotionDismiss, useMotionOrigin } from '@/lib/ui/motion';
 import { fmtMins } from '@/lib/timeFormat';
 import type { CalendarLensItem, CalendarLensMeeting } from '@/lib/calendar/lens';
 import { TeamItemAction, teamActionLabel } from '@/components/teams/TeamActionSheet';
@@ -157,6 +157,8 @@ export default function CalendarDetail({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
+  const { closing, close } = useMotionDismiss(onClose);
+  const { ref: detailRef, style: detailStyle } = useMotionOrigin<HTMLElement>();
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState(item.title);
   const [dateValue, setDateValue] = useState(localDateValue(item.startAt));
@@ -240,14 +242,14 @@ export default function CalendarDetail({
         setConfirmDelete(false);
         return;
       }
-      onClose();
+      await close();
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <aside className="calendar-detail" role="dialog" aria-label="Commitment details" aria-modal="false">
+    <aside ref={detailRef} style={detailStyle} className={`calendar-detail motion-origin ${closing ? 'motion-origin-out' : 'motion-origin-in'}`} role="dialog" aria-label="Commitment details" aria-modal="false">
       <div className="calendar-detail__panel">
         <div className="calendar-detail__head">
           <p className="calendar-detail__kicker">
@@ -258,7 +260,7 @@ export default function CalendarDetail({
             type="button"
             className="calendar-detail__close"
             aria-label="Close details"
-            onClick={onClose}
+            onClick={close}
             autoFocus
           >
             Close
@@ -308,9 +310,9 @@ export default function CalendarDetail({
             </label>
             {error ? <p className="calendar-detail__error" role="alert">{error}</p> : null}
             <div className="calendar-detail__actions">
-              <button type="submit" className="calendar-detail__action" disabled={saving}>
+              <MagneticButton type="submit" className="calendar-detail__action" disabled={saving}>
                 {saving ? 'Saving…' : 'Save'}
-              </button>
+              </MagneticButton>
               <button
                 type="button"
                 className="calendar-detail__action calendar-detail__action--quiet"

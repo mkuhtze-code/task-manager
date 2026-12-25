@@ -6,7 +6,7 @@ import Link from 'next/link';
 import type { Job } from '@/lib/jobTypes';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
 import { TrashIcon } from '@/components/icons';
-import { HoldToConfirm } from '@/lib/ui/motion';
+import { HoldToConfirm, MagneticButton } from '@/lib/ui/motion';
 import { supabase } from '@/lib/supabaseClient';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import {
@@ -181,9 +181,9 @@ export function NewJobSheet(props: {
             {error}
           </p>
         )}
-        <button className="btn btn-steel" onClick={submit} disabled={saving}>
+        <MagneticButton type="button" className="btn btn-steel" onClick={submit} disabled={saving}>
           {saving ? 'Creating…' : 'Create job'}
-        </button>
+        </MagneticButton>
       </div>
     </div>
   );
@@ -456,9 +456,9 @@ export function JobEditSheet(props: {
           </p>
         )}
 
-        <button className="btn btn-steel" onClick={() => { void saveAndClose(); }} disabled={busy}>
+        <MagneticButton type="button" className="btn btn-steel" onClick={() => { void saveAndClose(); }} disabled={busy}>
           {busy ? 'Saving…' : 'Save'}
-        </button>
+        </MagneticButton>
 
         <div className="detail-delete">
           <HoldToConfirm

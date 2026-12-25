@@ -297,6 +297,7 @@ test.describe('refined calendar on a phone', () => {
     const sheet = page.getByRole('dialog', { name: 'New calendar entry' });
     await expect(sheet).toBeVisible();
     await expect(sheet.getByLabel('Day')).toHaveValue('2026-03-02');
+    await sheet.evaluate((node) => Promise.all(node.getAnimations().map((animation) => animation.finished)));
     await expectTapTargets(page, '.calendar-entry button, .calendar-entry__tabs button');
     await page.screenshot({ path: `${SHOTS}/entry-sheet.png` });
 

@@ -12,10 +12,12 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ButtonHTMLAttributes,
   type CSSProperties,
+  type HTMLAttributes,
   type PointerEvent as ReactPointerEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -258,6 +260,358 @@ export function SkeletonSwap({
       ) : null}
     </div>
   );
+}
+
+
+
+/** ── Part three: origin motion, magnetic press and velocity tilt ───── */
+
+type MotionOriginPoint = { x: number; y: number };
+export type MotionOriginAnchor = HTMLElement | null | (() => HTMLElement | null);
+/** Computes the origin style for a mounted element from its trigger. */
+export function useMotionOriginStyle(
+  trigger: MotionOriginAnchor,
+  element: HTMLElement | null,
+  active = true
+): CSSProperties | undefined {
+  const [style, setStyle] = useState<CSSProperties | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (!active || !element) return;
+    const point = resolveMotionOrigin(trigger);
+    if (!point) return;
+    const rect = element.getBoundingClientRect();
+    if (rect.width <= 0 && rect.height <= 0) return;
+    const x = Math.round((point.x - rect.left) * 10) / 10;
+    const y = Math.round((point.y - rect.top) * 10) / 10;
+    setStyle({
+      transformOrigin: `${x}px ${y}px`,
+      ['--motion-origin-x' as string]: `${x}px`,
+      ['--motion-origin-y' as string]: `${y}px`,
+    } as CSSProperties);
+    // Measure on open; menus keep their own placement after this point.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, element]);
+  return style;
+}
+
+
+let lastPointerOrigin: { x: number; y: number; t: number } | null = null;
+if (typeof window !== 'undefined') {
+  window.addEventListener(
+    'pointerdown',
+    (event) => {
+      lastPointerOrigin = { x: event.clientX, y: event.clientY, t: performance.now() };
+    },
+    { capture: true, passive: true }
+  );
+}
+
+export function resolveMotionOrigin(trigger?: MotionOriginAnchor): MotionOriginPoint | null {
+  if (typeof document === 'undefined') return null;
+  const target = typeof trigger === 'function' ? trigger() : trigger;
+  const el = target ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  if (el && el !== document.body && typeof el.getBoundingClientRect === 'function') {
+    const rect = el.getBoundingClientRect();
+    if (rect.width > 0 || rect.height > 0) {
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    }
+  }
+  if (lastPointerOrigin && performance.now() - lastPointerOrigin.t < 4000) {
+    return { x: lastPointerOrigin.x, y: lastPointerOrigin.y };
+  }
+  return null;
+}
+
+/** Sets the transform origin of a surface from the trigger that opened it. */
+export function useMotionOrigin<T extends HTMLElement>(
+  trigger?: MotionOriginAnchor,
+  active = true
+) {
+  const ref = useRef<T>(null);
+  const [style, setStyle] = useState<CSSProperties | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (!active) return;
+    const el = ref.current;
+    if (!el) return;
+    const point = resolveMotionOrigin(trigger);
+    if (!point) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 && rect.height <= 0) return;
+    const x = point.x - rect.left;
+    const y = point.y - rect.top;
+    setStyle({
+      transformOrigin: `${Math.round(x * 10) / 10}px ${Math.round(y * 10) / 10}px`,
+      ['--motion-origin-x' as string]: `${Math.round(x * 10) / 10}px`,
+      ['--motion-origin-y' as string]: `${Math.round(y * 10) / 10}px`,
+    } as CSSProperties);
+    // Measure once on mount; the surface owns its own placement from here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
+  return { ref, style };
+}
+
+/** Delays unmounting long enough to play the origin close animation. */
+export function useMotionDismiss(onClose: () => void, duration = 160) {
+  const [closing, setClosing] = useState(false);
+  const closingRef = useRef(false);
+  const timerRef = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    },
+    []
+  );
+  const close = useCallback(() => {
+    if (closingRef.current) return;
+    const reduced =
+      typeof window === 'undefined' ||
+      typeof window.matchMedia !== 'function' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || duration <= 0) {
+      onClose();
+      return;
+    }
+    closingRef.current = true;
+    setClosing(true);
+    timerRef.current = window.setTimeout(() => {
+      closingRef.current = false;
+      setClosing(false);
+      timerRef.current = null;
+      onClose();
+    }, duration);
+  }, [duration, onClose]);
+  const cancel = useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    closingRef.current = false;
+    setClosing(false);
+  }, []);
+  return { closing, close, cancel };
+}
+
+const MAGNET_LIMIT = 3.6;
+
+/**
+ * Magnetic primary button: fine-pointer presses pull it a few pixels toward
+ * the pointer and release springs it back. Keyboard and touch are untouched.
+ */
+export type MagneticButtonProps = ButtonHTMLAttributes<HTMLButtonElement>;
+
+export function MagneticButton({
+  className = '',
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+  onPointerCancel,
+  onPointerLeave,
+  onBlur,
+  disabled,
+  style,
+  children,
+  ...rest
+}: MagneticButtonProps) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const activeRef = useRef(false);
+
+  const enabled = () => {
+    if (typeof window === 'undefined') return false;
+    if (typeof window.matchMedia !== 'function') return false;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    return window.matchMedia('(pointer: fine)').matches;
+  };
+
+  const setPull = (x: number, y: number) => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.setProperty('--magnetic-x', `${x.toFixed(2)}px`);
+    el.style.setProperty('--magnetic-y', `${y.toFixed(2)}px`);
+  };
+
+  const pullFrom = (clientX: number, clientY: number) => {
+    const el = ref.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const dx = clientX - (rect.left + rect.width / 2);
+    const dy = clientY - (rect.top + rect.height / 2);
+    const length = Math.hypot(dx, dy);
+    const factor = length > 0 ? (MAGNET_LIMIT / Math.max(length, MAGNET_LIMIT)) : 0;
+    setPull(dx * factor, dy * factor);
+  };
+
+  const reset = () => {
+    activeRef.current = false;
+    ref.current?.classList.remove('is-magnetic');
+    setPull(0, 0);
+  };
+
+  return (
+    <button
+      {...rest}
+      ref={ref}
+      disabled={disabled}
+      className={`motion-magnetic${className ? ' ' + className : ''}`}
+      style={{ ...style, ['--magnetic-x' as string]: '0px', ['--magnetic-y' as string]: '0px' } as CSSProperties}
+      onPointerDown={(event) => {
+        onPointerDown?.(event);
+        if (disabled || event.button !== 0 || event.pointerType !== 'mouse' || !enabled()) return;
+        activeRef.current = true;
+        ref.current?.classList.add('is-magnetic');
+        pullFrom(event.clientX, event.clientY);
+      }}
+      onPointerMove={(event) => {
+        onPointerMove?.(event);
+        if (!activeRef.current || event.pointerType !== 'mouse') return;
+        pullFrom(event.clientX, event.clientY);
+      }}
+      onPointerUp={(event) => {
+        onPointerUp?.(event);
+        reset();
+      }}
+      onPointerCancel={(event) => {
+        onPointerCancel?.(event);
+        reset();
+      }}
+      onPointerLeave={(event) => {
+        onPointerLeave?.(event);
+        if (event.pointerType === 'mouse') reset();
+      }}
+      onBlur={(event) => {
+        onBlur?.(event);
+        reset();
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+/**
+ * Velocity tilt: tilts list cards a little with the direction and speed of
+ * scroll or a touch swipe, then eases back flat when movement stops.
+ * Off under reduced motion and landscape two-pane layouts.
+ */
+
+export function VelocityTilt({
+  className = '',
+  children,
+  ...rest
+}: HTMLAttributes<HTMLDivElement>) {
+  const ref = useVelocityTilt<HTMLDivElement>();
+  return (
+    <div {...rest} ref={ref} className={`${className ? className + ' ' : ''}velocity-tilt`}>
+      {children}
+    </div>
+  );
+}
+
+export function useVelocityTilt<T extends HTMLElement>(enabled = true) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !enabled || typeof window === 'undefined') return;
+    const reduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const landscapePane =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(orientation: landscape) and (max-height: 560px)').matches;
+    if (reduced || landscapePane) return;
+
+    let resetTimer: number | null = null;
+    let lastTarget: EventTarget | null = null;
+    let lastTop = 0;
+    let lastLeft = 0;
+    let lastTime = 0;
+    let touch: { id: number; x: number; y: number; t: number } | null = null;
+
+    const clamp = (value: number) => Math.max(-1.5, Math.min(1.5, value));
+    const setTilt = (x: number, y: number) => {
+      el.style.setProperty('--tilt-x', `${clamp(x).toFixed(2)}deg`);
+      el.style.setProperty('--tilt-y', `${clamp(y).toFixed(2)}deg`);
+    };
+    const scheduleReset = () => {
+      if (resetTimer !== null) window.clearTimeout(resetTimer);
+      resetTimer = window.setTimeout(() => {
+        setTilt(0, 0);
+        resetTimer = null;
+      }, 50);
+    };
+
+    const onScroll = (event: Event) => {
+      const target = event.target;
+      let top = 0;
+      let left = 0;
+      if (target === document || target === document.documentElement) {
+        top = window.scrollY;
+        left = window.scrollX;
+      } else if (target instanceof HTMLElement) {
+        top = target.scrollTop;
+        left = target.scrollLeft;
+      }
+      const now = performance.now();
+      if (target !== lastTarget || lastTime === 0) {
+        lastTarget = target;
+        lastTop = top;
+        lastLeft = left;
+        lastTime = now;
+        return;
+      }
+      const dt = Math.max(8, now - lastTime);
+      const dy = top - lastTop;
+      const dx = left - lastLeft;
+      lastTarget = target;
+      lastTop = top;
+      lastLeft = left;
+      lastTime = now;
+      if (Math.abs(dx) + Math.abs(dy) < 0.5) return;
+      const speedX = (dx / dt) * 16;
+      const speedY = (dy / dt) * 16;
+      const strength = Math.min(1, Math.hypot(speedX, speedY) / 24);
+      setTilt(-speedY * 0.09 * strength, speedX * 0.09 * strength);
+      scheduleReset();
+    };
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch') return;
+      touch = { id: event.pointerId, x: event.clientX, y: event.clientY, t: performance.now() };
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (!touch || event.pointerId !== touch.id) return;
+      const now = performance.now();
+      const dt = Math.max(8, now - touch.t);
+      const dx = event.clientX - touch.x;
+      const dy = event.clientY - touch.y;
+      touch = { id: event.pointerId, x: event.clientX, y: event.clientY, t: now };
+      if (Math.abs(dx) + Math.abs(dy) < 0.5) return;
+      const speedX = (dx / dt) * 16;
+      const speedY = (dy / dt) * 16;
+      const strength = Math.min(1, Math.hypot(speedX, speedY) / 26);
+      setTilt(-speedY * 0.085 * strength, speedX * 0.085 * strength);
+      scheduleReset();
+    };
+    const onPointerEnd = (event: PointerEvent) => {
+      if (touch && event.pointerId === touch.id) touch = null;
+      scheduleReset();
+    };
+
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    el.addEventListener('pointerdown', onPointerDown, { passive: true });
+    el.addEventListener('pointermove', onPointerMove, { passive: true });
+    el.addEventListener('pointerup', onPointerEnd, { passive: true });
+    el.addEventListener('pointercancel', onPointerEnd, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll, { capture: true } as EventListenerOptions);
+      el.removeEventListener('pointerdown', onPointerDown);
+      el.removeEventListener('pointermove', onPointerMove);
+      el.removeEventListener('pointerup', onPointerEnd);
+      el.removeEventListener('pointercancel', onPointerEnd);
+      if (resetTimer !== null) window.clearTimeout(resetTimer);
+      setTilt(0, 0);
+    };
+  }, [enabled]);
+  return ref;
 }
 
 export type SearchExpandProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange'> & {

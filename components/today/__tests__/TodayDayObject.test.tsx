@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import type { Task } from '@/lib/taskTypes';
@@ -99,22 +99,22 @@ describe('Today period board composition', () => {
     expect(actions.onStop).toHaveBeenCalledWith('task-1');
   });
 
-  it('closes the action sheet on Escape and restores focus to the task row', () => {
+  it('closes the action sheet on Escape and restores focus to the task row', async () => {
     renderToday(); expand();
     const taskRow=screen.getByRole('button',{name:/Email follow-up/});
     taskRow.focus();
     fireEvent.click(taskRow);
     expect(screen.getByRole('dialog',{name:'Actions for Email follow-up'})).toBeTruthy();
     fireEvent.keyDown(document,{key:'Escape'});
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(document.activeElement).toBe(taskRow);
   });
 
-  it('closes the action sheet when its backdrop is pressed', () => {
+  it('closes the action sheet when its backdrop is pressed', async () => {
     renderToday(); expand();
     fireEvent.click(screen.getByRole('button',{name:/Email follow-up/}));
     fireEvent.click(document.querySelector('.today-period-board__sheet-backdrop')!);
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('keeps Capture visible and connected', () => {

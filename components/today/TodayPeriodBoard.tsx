@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import type { TodayFigureMarksProps, TodayTaskRowModel } from '@/components/today/TodayFigureMarks';
@@ -21,6 +21,7 @@ import TeamActionSheet from '@/components/teams/TeamActionSheet';
 import { useTeamsNav } from '@/components/teams/TeamNavProvider';
 import { LONG_PRESS_MS, resolveSwipe } from '@/lib/gestures/swipe';
 import { formatEventTravelLabel, type EventTravelSummary } from '@/lib/mobility/eventTravel';
+import { MagneticButton, useMotionDismiss, useMotionOriginStyle, useVelocityTilt } from '@/lib/ui/motion';
 
 type Props = {
   taskLoadError: string | null;
@@ -142,6 +143,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   const allDayCommitments = commitments.filter(item => item.all_day && localDateStr(new Date(item.start_at)) === viewedDate);
   const dayItemCount = periods.reduce((sum, period) => sum + itemCount(period), 0) + allDayCommitments.length + allDayWorkRows.length + placementItemCount + futureDueRows.length;
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [sheetOriginEl, setSheetOriginEl] = useState<HTMLElement | null>(null);
   const [contextMenu, setContextMenu] = useState<{ taskId: string; x: number; y: number } | null>(null);
   const [sheetStatus, setSheetStatus] = useState('');
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);
@@ -357,8 +359,23 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   };
   const actionLockRef = useRef(false);
   const captureLockRef = useRef(false);
-  const actionDialogRef = useDialogA11y<HTMLElement>(() => setSelectedId(null));
+  const sheetDismiss = useMotionDismiss(() => {
+    setSelectedId(null);
+    setSheetStatus('');
+  }, 150);
+  const closeSheet = sheetDismiss.close;
+  const sheetClosing = sheetDismiss.closing;
+  const sheetOriginStyle = useMotionOriginStyle(null, sheetOriginEl);
+  const actionDialogRef = useDialogA11y<HTMLElement>(() => closeSheet());
+  const setSheetRef = useCallback(
+    (node: HTMLElement | null) => {
+      actionDialogRef(node);
+      setSheetOriginEl(node);
+    },
+    [actionDialogRef]
+  );
   useEffect(() => { actionLockRef.current = false; }, [selectedId]);
+  const tiltRef = useVelocityTilt<HTMLElement>();
   const selected = rowProps.rows.find(row => row.task.id === selectedId) ?? null;
   const contextRow = contextMenu ? rowProps.rows.find(row => row.task.id === contextMenu.taskId) ?? null : null;
   const quickTask = quickTaskId ? rowProps.rows.find(row => row.task.id === quickTaskId)?.task ?? null : null;
@@ -396,6 +413,8 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
       quickSuppressClickRef.current = null;
       return;
     }
+    sheetDismiss.cancel();
+    actionLockRef.current = false;
     setSheetStatus('');
     // In landscape the selected task opens in the right-hand pane instead of
     // the bottom action sheet.
@@ -487,10 +506,6 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
         return minute != null && minute >= period.range[0] && minute < period.range[1];
       })?.label ?? null
     : null;
-  const closeSheet = () => {
-    setSelectedId(null);
-    setSheetStatus('');
-  };
   const actionEvidence = selected?.nextEvidence ?? null;
   const actionEvidenceParts = actionEvidence
     ? [visibleEvidenceWindow(actionEvidence), ...visibleEvidenceWhy(actionEvidence)].filter(Boolean)
@@ -682,7 +697,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                     );
   };
   return (
-    <section className="today-period-board" aria-label="Today" data-day-state={taskLoadError ? 'error' : isLoading ? 'loading' : dayItemCount === 0 ? 'empty' : 'planned'} data-capacity-state={overloaded ? 'over' : 'within'} data-work-state={outsideWorkHours ? 'outside' : 'inside'} data-day-count={dayItemCount}>
+    <section ref={tiltRef} className="today-period-board velocity-tilt" aria-label="Today" data-day-state={taskLoadError ? 'error' : isLoading ? 'loading' : dayItemCount === 0 ? 'empty' : 'planned'} data-capacity-state={overloaded ? 'over' : 'within'} data-work-state={outsideWorkHours ? 'outside' : 'inside'} data-day-count={dayItemCount}>
       {taskLoadError ? <div className="empty-state" role="alert"><div className="empty-state-title">Couldn't load your tasks.</div><div className="empty-state-sub">{taskLoadError}</div></div> : null}
       {allDayWorkRows.length ? (
         <section className="today-period-board__all-day-work" aria-label="All-day and long-block work" data-count={allDayWorkRows.length}>
@@ -1020,10 +1035,10 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
           onClose={() => setTeamTask(null)}
         />
       ) : null}
-      {onCapture ? <div className="today-period-board__capture-float"><button type="button" data-testid="today-capture-primary" aria-label="Capture" onClick={(event) => { if (!captureLockRef.current) { captureLockRef.current = true; const rect = event.currentTarget.getBoundingClientRect(); onCapture({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }); } }} disabled={captureOpen} aria-busy={captureOpen}><span aria-hidden="true">+</span><strong>{captureOpen ? 'Opening…' : 'Capture'}</strong></button></div> : null}
+      {onCapture ? <div className="today-period-board__capture-float"><MagneticButton type="button" data-testid="today-capture-primary" aria-label="Capture" onClick={(event) => { if (!captureLockRef.current) { captureLockRef.current = true; const rect = event.currentTarget.getBoundingClientRect(); onCapture({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }); } }} disabled={captureOpen} aria-busy={captureOpen}><span aria-hidden="true">+</span><strong>{captureOpen ? 'Opening…' : 'Capture'}</strong></MagneticButton></div> : null}
       {actions && typeof document !== 'undefined' ? createPortal(
-        <div className="today-period-board__sheet-backdrop sheet-backdrop" onClick={closeSheet}>
-          <section role="dialog" aria-modal="true" aria-label={`Actions for ${actions.text}`} className={`today-period-board__sheet sheet-panel${isDesktop ? ' today-period-board__sheet--compact' : ''}`} ref={actionDialogRef} onClick={e => e.stopPropagation()} data-testid="today-task-action-sheet">
+        <div className={`today-period-board__sheet-backdrop sheet-backdrop${sheetClosing ? ' is-closing' : ''}`} onClick={closeSheet}>
+          <section role="dialog" aria-modal="true" aria-label={`Actions for ${actions.text}`} className={`today-period-board__sheet sheet-panel motion-origin ${sheetClosing ? 'motion-origin-out' : 'motion-origin-in'}${isDesktop ? ' today-period-board__sheet--compact' : ''}`} style={sheetOriginStyle} ref={setSheetRef} onClick={e => e.stopPropagation()} data-testid="today-task-action-sheet">
             <div className="today-period-board__sheet-handle" />
             <header className="today-task-sheet__header">
               <div className="today-task-sheet__identity">

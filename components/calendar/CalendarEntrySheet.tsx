@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { authedSend } from '@/lib/authedFetch';
 import type { CalendarLensItem } from '@/lib/calendar/lens';
 import { addDays, dateKey, parseDateKey } from '@/lib/calendar/grid';
+import { MagneticButton, useMotionDismiss, useMotionOrigin } from '@/lib/ui/motion';
 
 type JobOption = { id: string; name: string };
 
@@ -100,6 +101,8 @@ export default function CalendarEntrySheet({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [conflicts, setConflicts] = useState<string[]>([]);
+  const { closing, close } = useMotionDismiss(onClose);
+  const { ref: sheetRef, style: sheetStyle } = useMotionOrigin<HTMLDivElement>(undefined, open || closing);
 
   useEffect(() => {
     if (!open) return;
@@ -121,18 +124,18 @@ export default function CalendarEntrySheet({
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') close();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open, close]);
 
   const selectedDayItems = useMemo(
     () => (dateValue === dayKey ? dayItems : []),
     [dateValue, dayKey, dayItems],
   );
 
-  if (!open) return null;
+  if (!open && !closing) return null;
 
   async function submit() {
     const cleanTitle = title.trim();
@@ -215,15 +218,15 @@ export default function CalendarEntrySheet({
 
   return (
     <div className="calendar-entry" role="presentation" onMouseDown={(event) => {
-      if (event.target === event.currentTarget) onClose();
+      if (event.target === event.currentTarget) close();
     }}>
-      <div className="calendar-entry__sheet" role="dialog" aria-modal="true" aria-label="New calendar entry">
+      <div ref={sheetRef} style={sheetStyle} className={`calendar-entry__sheet motion-origin ${closing ? 'motion-origin-out' : 'motion-origin-in'}`} role="dialog" aria-modal="true" aria-label="New calendar entry">
         <div className="calendar-entry__head">
           <div>
             <p className="calendar-entry__kicker">Add to {parseDateKey(dayKey).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</p>
             <h2>New commitment</h2>
           </div>
-          <button type="button" className="calendar-entry__close" onClick={onClose} aria-label="Close new entry">Close</button>
+          <button type="button" className="calendar-entry__close" onClick={close} aria-label="Close new entry">Close</button>
         </div>
         <div className="calendar-entry__tabs" role="tablist" aria-label="Entry type">
           <button type="button" role="tab" aria-selected={mode === 'meeting'} onClick={() => setMode('meeting')}>
@@ -307,10 +310,10 @@ export default function CalendarEntrySheet({
               </div>
             ) : null}
             <div className="calendar-entry__actions">
-              <button type="submit" className="calendar-entry__primary" disabled={saving}>
+              <MagneticButton type="submit" className="calendar-entry__primary" disabled={saving}>
                 {saving ? 'Saving…' : 'Save meeting'}
-              </button>
-              <button type="button" className="calendar-entry__secondary" onClick={onClose} disabled={saving}>
+              </MagneticButton>
+              <button type="button" className="calendar-entry__secondary" onClick={close} disabled={saving}>
                 Cancel
               </button>
             </div>
