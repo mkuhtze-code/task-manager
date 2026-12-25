@@ -1638,3 +1638,149 @@ a.today-next-commitment strong { text-decoration: none; }
 .today-first-run__actions .btn,
 .today-first-run__actions .btn-text { min-height: 44px; border-radius: var(--radius-md); }
 .today-first-run__sync { margin: 0; color: var(--ink-muted); font-size: var(--text-sm); line-height: 1.45; }
+
+/* ── Part seven: on a phone the next work is the one clear focus ── */
+@media (max-width: 899px) {
+  :is(.today-redesign-mobile, .today-redesign-page) .today-hero,
+  :root[data-theme="dark"] :is(.today-redesign-mobile, .today-redesign-page) .today-hero {
+    --today-hero-ink: var(--ink);
+    --today-hero-muted: var(--ink-muted);
+    --today-hero-glow: var(--steel);
+    padding: 14px 16px 13px;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: none;
+  }
+
+  :is(.today-redesign-mobile, .today-redesign-page) .today-hero::after {
+    display: none;
+  }
+
+  :is(.today-redesign-mobile, .today-redesign-page) .today-hero__eyebrow {
+    letter-spacing: 0.12em;
+    opacity: 0.8;
+  }
+
+  :is(.today-redesign-mobile, .today-redesign-page) .today-hero .ins-today-instrument__reference-identity h1 {
+    font-size: 1.85rem;
+    letter-spacing: -0.05em;
+  }
+
+  :is(.today-redesign-mobile, .today-redesign-page) .today-hero .ins-today-instrument__date-control button,
+  :is(.today-redesign-mobile, .today-redesign-page) .today-hero .ins-today-instrument__date-control [role="button"] {
+    border-color: var(--line);
+    background: var(--paper);
+    color: var(--ink);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  :is(.today-redesign-mobile, .today-redesign-page) .today-hero .today-capacity-gauge {
+    opacity: 0.78;
+  }
+
+  :is(.today-redesign-mobile, .today-redesign-page) .today-hero .today-capacity-gauge__track {
+    stroke: color-mix(in srgb, var(--line) 70%, var(--surface));
+  }
+
+  :is(.today-redesign-mobile, .today-redesign-page) .today-hero .today-capacity-gauge__progress {
+    stroke: var(--steel);
+  }
+
+  :is(.today-redesign-mobile, .today-redesign-page) .today-hero .today-capacity-gauge__copy strong {
+    color: var(--ink);
+  }
+
+  :is(.today-redesign-mobile, .today-redesign-page) .today-hero .today-capacity-gauge[data-capacity-state="available"] .today-capacity-gauge__copy strong,
+  :is(.today-redesign-mobile, .today-redesign-page) .today-hero .today-capacity-gauge[data-capacity-state="clear"] .today-capacity-gauge__copy strong {
+    color: var(--ink);
+  }
+
+  :is(.today-redesign-mobile, .today-redesign-page) .today-hero__read {
+    color: var(--ink-muted);
+  }
+
+  :is(.today-redesign-mobile, .today-redesign-page) .today-hero__runway {
+    background: color-mix(in srgb, var(--line) 80%, var(--surface));
+  }
+
+  :is(.today-redesign-mobile, .today-redesign-page) .today-hero__runway::after {
+    background-image: repeating-linear-gradient(90deg, transparent 0, transparent calc(25% - 1px), color-mix(in srgb, var(--ink) 22%, transparent) calc(25% - 1px), color-mix(in srgb, var(--ink) 22%, transparent) 25%);
+  }
+
+  :is(.today-redesign-mobile, .today-redesign-page) .today-hero__runway-fill {
+    background: var(--steel);
+  }
+
+  :is(.today-redesign-mobile, .today-redesign-page) .today-hero .ins-today-instrument__capacity-detail {
+    gap: 8px;
+    padding-top: 8px;
+    border-top-color: var(--line);
+    opacity: 0.74;
+  }
+
+  :is(.today-redesign-mobile, .today-redesign-page) .today-hero .ins-today-instrument__capacity-detail span {
+    color: var(--ink-muted);
+    letter-spacing: 0.07em;
+  }
+
+  :is(.today-redesign-mobile, .today-redesign-page) .today-hero .ins-today-instrument__capacity-detail strong {
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 680;
+  }
+
+  :is(.today-redesign-mobile, .today-redesign-page) .today-redesign-mobile__quick-actions button,
+  :is(.today-redesign-mobile, .today-redesign-page) .today-redesign-mobile__quick-actions .today-more-btn,
+  :is(.today-redesign-mobile, .today-redesign-page) .today-redesign-mobile__quick-actions .today-teams-link {
+    border-color: var(--line);
+    background: transparent;
+    color: var(--ink-muted);
+    font-weight: 650;
+    box-shadow: none;
+  }
+
+  .today-redesign-page .today-period-board__task-line:not(.is-next):not(.is-focused) {
+    opacity: 0.72;
+  }
+
+  .today-redesign-page .today-period-board__period-heading h2 {
+    color: var(--ink-muted);
+  }
+
+  .today-redesign-page .today-period-board__task-line.is-next .today-period-board__task-row {
+    margin: 6px 0;
+    padding: 14px 12px;
+    border: 2px solid var(--steel);
+    background: var(--surface);
+    box-shadow: 0 12px 24px -20px rgba(8, 16, 24, 0.55);
+  }
+
+  .today-redesign-page .today-period-board__task-line.is-next .today-period-board__task-copy strong {
+    font-size: 17px;
+    font-weight: 760;
+    line-height: 1.22;
+  }
+
+  .today-redesign-page .today-period-board__task-line.is-next .today-period-board__next-flag {
+    font-size: 11px;
+    padding: 2px 8px;
+  }
+
+  .today-redesign-page .today-period-board__task-line.is-next .today-period-board__task-copy small {
+    color: var(--ink-muted);
+    font-size: 12px;
+  }
+
+  .today-redesign-page .today-period-board__capture-float > button {
+    width: 54px;
+    min-width: 54px;
+    height: 54px;
+    border: 1px solid color-mix(in srgb, var(--steel) 38%, var(--line));
+    background: var(--surface);
+    color: var(--steel);
+    box-shadow: 0 10px 22px -14px rgba(8, 16, 24, 0.48);
+  }
+}

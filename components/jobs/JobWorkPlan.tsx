@@ -1,5 +1,7 @@
 'use client';
 
+import SharedEmptyState from '@/components/SharedEmptyState';
+
 import type { Subtask, Task } from '@/lib/taskTypes';
 import { getTaskReadiness, taskReadinessMap } from '@/lib/taskReadiness';
 import type { JobTaskGroup } from '@/lib/jobUtils';
@@ -57,11 +59,12 @@ export default function JobWorkPlan(props: JobWorkPlanProps) {
 
   if (tasks.length === 0) {
     return (
-      <div className="empty-state ins-detail-empty">
-        <div className="empty-state-title">No tasks on this job yet.</div>
-        <div className="empty-state-sub">Add the first task for this job. It will show on Today when it is due.</div>
-        <button className="btn btn-steel" onClick={onAddTask}>Add a task</button>
-      </div>
+      <SharedEmptyState
+        className="ins-detail-empty"
+        title="No tasks on this job yet."
+        description="Add the first task for this job. It will show on Today when it is due."
+        action={<button type="button" className="btn btn-steel" onClick={onAddTask}>Add a task</button>}
+      />
     );
   }
 

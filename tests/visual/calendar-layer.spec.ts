@@ -797,3 +797,43 @@ test('phone: calendar event meta wraps to show the clash and read-only state', a
   expect(metrics.fontSize).toBeGreaterThanOrEqual(11);
   expect(metrics.fits).toBe(true);
 });
+
+test('phone 430: calendar keeps a 12px floor, no clipped labels and no overflow in every view', async ({ page }) => {
+  await openCalendar(page, 430, 900, 'light');
+
+  const minFont = await page.evaluate(() => {
+    const nodes = Array.from(document.querySelectorAll<HTMLElement>('.calendar-shell *'));
+    let smallest = { size: 16, tag: '', cls: '', text: '' };
+    for (const node of nodes) {
+      if (node.children.length !== 0
+        || (node.textContent ?? '').trim().length === 0
+        || node.getClientRects().length === 0
+        || getComputedStyle(node).visibility === 'hidden'
+        || node.closest('[aria-hidden="true"]')) continue;
+      const size = Number.parseFloat(getComputedStyle(node).fontSize);
+      if (Number.isFinite(size) && size < smallest.size) {
+        smallest = { size, tag: node.tagName.toLowerCase(), cls: node.className, text: (node.textContent ?? '').trim().slice(0, 40) };
+      }
+    }
+    return smallest;
+  });
+  expect(minFont.size, `${minFont.tag}.${minFont.cls} "${minFont.text}"`).toBeGreaterThanOrEqual(12);
+
+  for (const view of ['Day', 'Week', 'Month'] as const) {
+    await page.getByRole('button', { name: view, exact: true }).click();
+    await page.waitForTimeout(200);
+    const state = await page.evaluate(() => {
+      const clipped = Array.from(document.querySelectorAll<HTMLElement>('.calendar-shell .calendar-day-load, .calendar-shell .calendar-day-weekday, .calendar-shell .calendar-month__weekdays span'))
+        .filter((node) => node.getClientRects().length > 0
+          && node.scrollWidth > node.clientWidth + 1
+          && getComputedStyle(node).textOverflow === 'ellipsis')
+        .map((node) => node.textContent ?? '');
+      return {
+        overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+        clipped,
+      };
+    });
+    expect(state.overflow, `${view} overflow`).toBe(false);
+    expect(state.clipped, `${view} clipped labels`).toEqual([]);
+  }
+});

@@ -11190,3 +11190,75 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
     display: none;
   }
 }
+
+/* ── Part seven: one shared empty-state pattern ───────────────── */
+.empty-state.empty-state--shared {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  min-height: 0;
+  padding: 20px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+}
+
+.empty-state.empty-state--shared .empty-state-title {
+  display: block;
+  margin: 0;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 730;
+  letter-spacing: -0.035em;
+  line-height: 1.25;
+}
+
+.empty-state.empty-state--shared .empty-state-sub {
+  display: block;
+  max-width: 38ch;
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.empty-state.empty-state--shared .empty-state-action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.empty-state.empty-state--shared .empty-state-action .btn,
+.empty-state.empty-state--shared .empty-state-action button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.empty-state.empty-state--shared .empty-state-action .btn:hover,
+.empty-state.empty-state--shared .empty-state-action button:hover {
+  border-color: color-mix(in srgb, var(--steel) 45%, var(--line));
+}
+
+.jobs-shell .empty-state.empty-state--shared .empty-state-sub,
+.meetings-shell .empty-state.empty-state--shared .empty-state-sub,
+.travel-shell .empty-state.empty-state--shared .empty-state-sub {
+  display: block;
+}
+
+.ins-detail-empty.empty-state--shared,
+.library-empty.empty-state--shared {
+  padding: 18px 0;
+}
+
+.calendar-empty-state.empty-state--shared {
+  padding: 12px 0 4px;
+}

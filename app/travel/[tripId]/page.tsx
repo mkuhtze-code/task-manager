@@ -70,6 +70,8 @@ import { assessTravelDayWithMeetings, remainingMeetingMinutes } from '@/lib/trav
 import { clockInTimeZone, dateInTimeZone, zonedWallTimeToIso } from '@/lib/travel/travelTime';
 import { useTransitionImpactReview } from '@/hooks/useTransitionImpactReview';
 import { DesktopWorkspaceSlot } from '@/components/DesktopWorkspace';
+import { requestConfirm } from '@/lib/ui/confirm';
+import SharedEmptyState from '@/components/SharedEmptyState';
 
 type Trip = {
   id: string;
@@ -342,8 +344,8 @@ function ActivityDetailSheet(props: {
     });
   }
 
-  function handleDeleteClick() {
-    if (window.confirm(`Remove “${a.text}” from this day?`)) {
+  async function handleDeleteClick() {
+    if (await requestConfirm({ message: `Remove “${a.text}” from this day?`, title: 'Remove stop', confirmLabel: 'Remove stop', cancelLabel: 'Keep stop' })) {
       onDelete(a.id);
       onClose();
     }
@@ -884,9 +886,13 @@ export default function TripDayView() {
         const count = Number(result.orphanedCount || 0);
         const days = Number(result.removedDayCount || 0);
         const confirmationKey = String(result.confirmationKey || '');
-        const confirmed = window.confirm(
-          `This change removes ${days} day(s); ${count} stop(s) need a new day. Dokkit will move those stops to the nearest remaining day and preserve them; no stop will be deleted. Continue?`
-        );
+        const confirmed = await requestConfirm({
+          title: 'Change trip dates',
+          message: `This change removes ${days} day(s); ${count} stop(s) need a new day. Dokkit will move those stops to the nearest remaining day and preserve them; no stop will be deleted. Continue?`,
+          confirmLabel: 'Continue',
+          cancelLabel: 'Keep dates',
+          danger: false,
+        });
         if (!confirmed) return;
         result = await authedFetch(`/api/travel/${tripId}/date-range`, {
           startDate, endDate, confirmOrphans: true, confirmedPlanKey: confirmationKey,
@@ -1393,12 +1399,12 @@ export default function TripDayView() {
       const departureClock = flightDoc?.starts_at?.match(/T(\\d{2}:\\d{2})/)?.[1] || null;
 
       if (selectedDay.arrival_time && arrivalClock === selectedDay.arrival_time) {
-        if (confirm('This flight set the arrival anchor for this day. Clear that anchor too? Choose Cancel to keep it as a manual anchor.')) {
+        if (await requestConfirm({ title: 'Clear arrival anchor?', message: 'This flight set the arrival anchor for this day. Clear that anchor too? Choose Cancel to keep it as a manual anchor.', confirmLabel: 'Clear anchor', cancelLabel: 'Keep anchor' })) {
           clearAnchorPatch.arrival_time = null;
         }
       }
       if (selectedDay.departure_time && departureClock === selectedDay.departure_time) {
-        if (confirm('This flight set the departure anchor for this day. Clear that anchor too? Choose Cancel to keep it as a manual anchor.')) {
+        if (await requestConfirm({ title: 'Clear departure anchor?', message: 'This flight set the departure anchor for this day. Clear that anchor too? Choose Cancel to keep it as a manual anchor.', confirmLabel: 'Clear anchor', cancelLabel: 'Keep anchor' })) {
           clearAnchorPatch.departure_time = null;
         }
       }
@@ -2157,14 +2163,12 @@ export default function TripDayView() {
           </button>
         )}
         {!dayMeetingsLoading && !dayMeetingsError && activities.length === 0 && dayMeetings.length === 0 && (
-          <div className="empty-state ins-detail-empty">
-            <div className="empty-state-title">
-              Nothing planned for {selectedDay ? fmtDayLabel(selectedDay.date).weekday : 'this day'} yet
-            </div>
-            <div className="empty-state-sub">
-              Add a stop or schedule a meeting — Dokkit will assess how the day fits together.
-            </div>
-          </div>
+          <SharedEmptyState
+            className="ins-detail-empty"
+            title={`Nothing planned for ${selectedDay ? fmtDayLabel(selectedDay.date).weekday : 'this day'} yet`}
+            description="Add a stop or schedule a meeting — Dokkit will assess how the day fits together."
+            action={<button type="button" className="btn btn-steel" onClick={() => setCaptureOpen(true)}>Add a stop</button>}
+          />
         )}
 
         {selectedDay && selectedDay.base_location_text && meetingTravelAssessment.assessment.stops.length > 0 && (

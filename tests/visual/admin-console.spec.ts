@@ -611,8 +611,8 @@ test('teams list and team detail allow safe actions and protect the owner', asyn
   await expect(page.locator('.adm-notice-success')).toContainText('team admin');
   await expect(page.locator('tbody tr', { hasText: 'ben@dokkit.test' })).toContainText('admin');
 
-  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Remove' }).click();
+  await page.locator('.confirm-sheet__confirm').click();
   await expect(page.locator('.adm-notice-success')).toContainText('Member removed');
 });
 
@@ -686,8 +686,8 @@ test('settings, flags and announcements save and show feedback', async ({ page }
   await page.getByRole('button', { name: 'Create announcement' }).click();
   await expect(page.locator('.adm-notice-success')).toContainText('Announcement created.');
   await expect(page.getByRole('heading', { name: 'New feature' })).toBeVisible();
-  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('region', { name: 'New feature' }).getByRole('button', { name: 'Delete' }).click();
+  await page.locator('.confirm-sheet__confirm').click();
   await expect(page.locator('.adm-notice-success')).toContainText('Announcement deleted.');
 });
 

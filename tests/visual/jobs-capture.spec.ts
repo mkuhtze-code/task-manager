@@ -521,10 +521,11 @@ for (const theme of ['light', 'dark'] as const) {
         }
         const deleteJob = page.locator('.job-detail-sheet .btn-danger');
         expect(await deleteJob.evaluate((el) => getComputedStyle(el).color), `${theme} ${vp.name} delete job danger`).toBe(danger);
-        let deleteMessage = '';
-        page.once('dialog', async (dialog) => { deleteMessage = dialog.message(); await dialog.dismiss(); });
         await deleteJob.click();
-        await page.waitForTimeout(150);
+        const deleteSheet = page.locator('.confirm-sheet');
+        await expect(deleteSheet).toBeVisible();
+        const deleteMessage = (await deleteSheet.locator('.confirm-sheet__message').textContent()) ?? '';
+        await deleteSheet.locator('.confirm-sheet__cancel').click();
         expect(deleteMessage.toLowerCase(), `${theme} ${vp.name} delete job confirmation`).toContain('delete');
         await expect(page.locator('.job-detail-sheet')).toBeVisible();
         const nameInput = page.locator('#edit-job-name');
@@ -542,18 +543,20 @@ for (const theme of ['light', 'dark'] as const) {
         await page.getByRole('button', { name: 'Cancel' }).click();
         const removeFile = page.locator('.job-file-row__actions button', { hasText: 'Remove' }).first();
         expect(await removeFile.evaluate((el) => getComputedStyle(el).color), `${theme} ${vp.name} remove file danger`).toBe(danger);
-        let removeMessage = '';
-        page.once('dialog', async (dialog) => { removeMessage = dialog.message(); await dialog.dismiss(); });
         await removeFile.click();
-        await page.waitForTimeout(150);
+        const removeSheet = page.locator('.confirm-sheet');
+        await expect(removeSheet).toBeVisible();
+        const removeMessage = (await removeSheet.locator('.confirm-sheet__message').textContent()) ?? '';
+        await removeSheet.locator('.confirm-sheet__cancel').click();
         expect(removeMessage.toLowerCase(), `${theme} ${vp.name} remove file confirmation`).toContain('remove');
         await expect(page.locator('.job-file-row').first()).toBeVisible();
         const deleteFolder = page.getByRole('button', { name: 'Delete folder Plans' });
         expect(await deleteFolder.evaluate((el) => getComputedStyle(el).color), `${theme} ${vp.name} delete folder danger`).toBe(danger);
-        let folderMessage = '';
-        page.once('dialog', async (dialog) => { folderMessage = dialog.message(); await dialog.dismiss(); });
         await deleteFolder.click();
-        await page.waitForTimeout(150);
+        const folderSheet = page.locator('.confirm-sheet');
+        await expect(folderSheet).toBeVisible();
+        const folderMessage = (await folderSheet.locator('.confirm-sheet__message').textContent()) ?? '';
+        await folderSheet.locator('.confirm-sheet__cancel').click();
         expect(folderMessage.toLowerCase(), `${theme} ${vp.name} delete folder confirmation`).toContain('delete');
         await expect(page.getByRole('button', { name: 'Delete folder Plans' })).toBeVisible();
 
@@ -562,10 +565,11 @@ for (const theme of ['light', 'dark'] as const) {
         await page.locator('.job-drive-panel__options summary').first().click();
         const unlink = page.locator('.job-drive-panel__action--danger').first();
         expect(await unlink.evaluate((el) => getComputedStyle(el).color), `${theme} ${vp.name} unlink danger`).toBe(danger);
-        let unlinkMessage = '';
-        page.once('dialog', async (dialog) => { unlinkMessage = dialog.message(); await dialog.dismiss(); });
         await unlink.click();
-        await page.waitForTimeout(150);
+        const unlinkSheet = page.locator('.confirm-sheet');
+        await expect(unlinkSheet).toBeVisible();
+        const unlinkMessage = (await unlinkSheet.locator('.confirm-sheet__message').textContent()) ?? '';
+        await unlinkSheet.locator('.confirm-sheet__cancel').click();
         expect(unlinkMessage.toLowerCase(), `${theme} ${vp.name} unlink confirmation`).toContain('remove');
         await expect(page.locator('.job-drive-panel__action--danger').first()).toBeVisible();
       }

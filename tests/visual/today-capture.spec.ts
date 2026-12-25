@@ -612,10 +612,13 @@ for (const theme of ['light', 'dark'] as const) {
         await page.locator('.capture-review-item').first().waitFor({ timeout: 15000 });
         await expectAuditRules(page, `${tag} capture-review`);
         let discardConfirm = false;
-        page.once('dialog', async (dialog) => { discardConfirm = true; await dialog.accept(); });
         const discard = page.getByRole('button', { name: 'Discard capture' });
         if (await discard.isVisible().catch(() => false)) {
           await discard.click();
+          const discardSheet = page.locator('.confirm-sheet');
+          await discardSheet.waitFor({ timeout: 5000 });
+          discardConfirm = true;
+          await discardSheet.locator('.confirm-sheet__confirm').click();
           await page.waitForTimeout(250);
         }
         expect(discardConfirm, `${tag} discard confirmation`).toBe(true);
@@ -947,10 +950,11 @@ for (const theme of ['light', 'dark'] as const) {
       const removeAction = page.locator('.capture-proposal-actions .btn-danger').first();
       await expect(removeAction).toBeVisible();
       expect(await removeAction.evaluate((el) => getComputedStyle(el).color)).toBe(danger);
-      let removeMessage = '';
-      page.once('dialog', async (dialog) => { removeMessage = dialog.message(); await dialog.dismiss(); });
       await removeAction.click();
-      await page.waitForTimeout(150);
+      const removeSheet = page.locator('.confirm-sheet');
+      await expect(removeSheet).toBeVisible();
+      const removeMessage = (await removeSheet.locator('.confirm-sheet__message').textContent()) ?? '';
+      await removeSheet.locator('.confirm-sheet__cancel').click();
       expect(removeMessage.toLowerCase()).toContain('remove');
       expect(await page.locator('.capture-review-item').count()).toBeGreaterThan(0);
       const splitAction = page.locator('.capture-proposal-actions .btn.btn-ghost').first();
@@ -958,10 +962,11 @@ for (const theme of ['light', 'dark'] as const) {
       expect(await splitAction.isDisabled()).toBe(true);
       const discard = page.getByRole('button', { name: 'Discard capture' });
       expect(await discard.evaluate((el) => getComputedStyle(el).color)).toBe(danger);
-      let discardMessage = '';
-      page.once('dialog', async (dialog) => { discardMessage = dialog.message(); await dialog.dismiss(); });
       await discard.click();
-      await page.waitForTimeout(150);
+      const discardSheet = page.locator('.confirm-sheet');
+      await expect(discardSheet).toBeVisible();
+      const discardMessage = (await discardSheet.locator('.confirm-sheet__message').textContent()) ?? '';
+      await discardSheet.locator('.confirm-sheet__cancel').click();
       expect(discardMessage.toLowerCase()).toContain('discard');
       await closeDialogs(page);
 
@@ -973,20 +978,21 @@ for (const theme of ['light', 'dark'] as const) {
       const subtaskDelete = page.locator('.subtask-delete-btn').first();
       await expect(subtaskDelete).toBeVisible();
       expect(await subtaskDelete.evaluate((el) => getComputedStyle(el).color)).toBe(danger);
-      let subtaskMessage = '';
-      page.once('dialog', async (dialog) => { subtaskMessage = dialog.message(); await dialog.dismiss(); });
       await subtaskDelete.click();
-      await page.waitForTimeout(150);
+      const subtaskSheet = page.locator('.confirm-sheet');
+      await expect(subtaskSheet).toBeVisible();
+      const subtaskMessage = (await subtaskSheet.locator('.confirm-sheet__message').textContent()) ?? '';
+      await subtaskSheet.locator('.confirm-sheet__cancel').click();
       expect(subtaskMessage.toLowerCase()).toContain('delete');
       expect(await page.locator('.subtask-row').count()).toBeGreaterThan(0);
       const deleteTask = page.getByRole('button', { name: 'Delete task' }).first();
       expect(await deleteTask.evaluate((el) => getComputedStyle(el).color)).toBe(danger);
-      let taskMessage = '';
-      page.once('dialog', async (dialog) => { taskMessage = dialog.message(); await dialog.dismiss(); });
       await deleteTask.click();
-      await page.waitForTimeout(150);
+      const taskSheet = page.locator('.confirm-sheet');
+      await expect(taskSheet).toBeVisible();
+      const taskMessage = (await taskSheet.locator('.confirm-sheet__message').textContent()) ?? '';
+      await taskSheet.locator('.confirm-sheet__cancel').click();
       expect(taskMessage.toLowerCase()).toContain('delete');
-      await expect(page.locator('[role="dialog"]:visible').first()).toBeVisible();
       await closeDialogs(page);
 
       // Transition review dialog focus and close route.
@@ -1065,10 +1071,10 @@ for (const theme of ['light', 'dark'] as const) {
         await page.locator('.capture-review-item').first().waitFor({ timeout: 15000 });
         await settle(page);
         await expect(page).toHaveScreenshot(`capture-review-${theme}-${viewport.name}.png`);
-        page.once('dialog', async (dialog) => { await dialog.accept(); });
         const discardReview = page.getByRole('button', { name: 'Discard capture' });
         if (await discardReview.isVisible().catch(() => false)) {
           await discardReview.click();
+          await page.locator('.confirm-sheet__confirm').click();
           await page.waitForTimeout(250);
         }
         await closeDialogs(page);

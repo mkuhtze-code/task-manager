@@ -141,8 +141,8 @@ export function TodayHeader(props: {
   } = props;
 
   const [toolsOpen, setToolsOpen] = useState(false);
-  const closeDayMenuAvailable = Boolean(onRealityCheck) && !selectedDateView;
-  const closeDayPromptVisible = closeDayMenuAvailable && Boolean(showRealityCheck && showCloseDayOnToday);
+  const closeDayMenuAvailable = Boolean(onRealityCheck && showRealityCheck) && !selectedDateView;
+  const closeDayPromptVisible = closeDayMenuAvailable && Boolean(showCloseDayOnToday);
   const [depthOpen, setDepthOpen] = useState(false);
   const [headerCollapsed, setHeaderCollapsed] = useState(false);
   const [timelineOpen, setTimelineOpen] = useState(false);

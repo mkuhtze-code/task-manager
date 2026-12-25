@@ -13,6 +13,7 @@ import TravelDisruptionPanel from '@/components/travel/TravelDisruptionPanel';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import { requestConfirm } from '@/lib/ui/confirm';
 import { TRAVEL_BOOKING_STATUSES, validateTravelBookingTransition, type TravelBookingStatus } from '@/lib/travel/travelBookingLifecycle';
 import { PlusIcon, TrashIcon } from '@/components/icons';
 import {
@@ -508,7 +509,7 @@ export default function TravelVaultSheet({
     const msg = linkedActivityId
       ? `Remove “${label}” from the vault? The itinerary flight stop will stay unless you delete it separately.`
       : `Remove “${label}” from this trip vault?`;
-    if (!confirm(msg)) return;
+    if (!(await requestConfirm({ message: msg, title: 'Remove vault document', confirmLabel: 'Remove document', cancelLabel: 'Keep document' }))) return;
     if (storagePath) await removeTravelVaultFile(supabase, storagePath);
     await supabase.from('travel_documents').delete().eq('id', id);
     setDocs((prev) => prev.filter((d) => d.id !== id));

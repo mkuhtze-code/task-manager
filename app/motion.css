@@ -1757,3 +1757,62 @@ input[type="checkbox"].motion-checkbox:disabled {
     transition: none !important;
   }
 }
+
+/* ── Part seven: one app confirm sheet ─────────────────────────── */
+.confirm-sheet-backdrop {
+  z-index: 1400;
+}
+
+.confirm-sheet {
+  display: grid;
+  gap: 12px;
+  width: min(420px, calc(100vw - 32px));
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 24px 70px rgba(8, 16, 24, 0.34);
+}
+
+.confirm-sheet__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 760;
+  letter-spacing: -0.02em;
+}
+
+.confirm-sheet__message {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.confirm-sheet__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.confirm-sheet__actions .btn {
+  min-height: 44px;
+}
+
+@media (max-width: 430px) {
+  .confirm-sheet {
+    width: calc(100vw - 24px);
+    padding: 18px;
+  }
+
+  .confirm-sheet__actions {
+    flex-direction: column-reverse;
+  }
+
+  .confirm-sheet__actions .btn {
+    width: 100%;
+  }
+}

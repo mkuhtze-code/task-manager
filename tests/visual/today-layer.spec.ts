@@ -236,3 +236,30 @@ test('phone: Today information labels are at least 11px', async ({ page }) => {
   expect(sizes.length).toBeGreaterThan(0);
   for (const size of sizes) expect(size).toBeGreaterThanOrEqual(11);
 });
+
+test('phone 430: next work is the one clear focus and nothing overflows', async ({ page }) => {
+  await page.setViewportSize({ width: 430, height: 900 });
+  await gotoSurface(page, '/app');
+
+  const next = page.locator('.today-period-board__task-line.is-next').first();
+  await expect(next).toBeVisible({ timeout: 20_000 });
+  const state = await page.evaluate(() => {
+    const row = document.querySelector<HTMLElement>('.today-period-board__task-line.is-next .today-period-board__task-row');
+    const title = document.querySelector<HTMLElement>('.today-period-board__task-line.is-next .today-period-board__task-copy strong');
+    const other = Array.from(document.querySelectorAll<HTMLElement>('.today-period-board__task-line:not(.is-next)'))
+      .find((node) => node.getClientRects().length > 0);
+    const hero = document.querySelector<HTMLElement>('.today-hero');
+    return {
+      overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+      titleSize: title ? Number.parseFloat(getComputedStyle(title).fontSize) : 0,
+      border: row ? Number.parseFloat(getComputedStyle(row).borderTopWidth) : 0,
+      otherOpacity: other ? Number.parseFloat(getComputedStyle(other).opacity) : 1,
+      heroShadow: hero ? getComputedStyle(hero).boxShadow : 'none',
+    };
+  });
+  expect(state.overflow).toBe(false);
+  expect(state.titleSize).toBeGreaterThanOrEqual(16);
+  expect(state.border).toBeGreaterThanOrEqual(2);
+  expect(state.otherOpacity).toBeLessThanOrEqual(0.8);
+  expect(state.heroShadow).toBe('none');
+});

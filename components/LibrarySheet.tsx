@@ -1,4 +1,6 @@
 'use client';
+
+import SharedEmptyState from '@/components/SharedEmptyState';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 
@@ -10,6 +12,7 @@ import { HoldToConfirm } from '@/lib/ui/motion';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { cacheTravelDayActivities, queueTravelMutation } from '@/lib/travel/travelOffline';
 import { flushSyncQueue } from '@/lib/offline';
+import { requestConfirm } from '@/lib/ui/confirm';
 
 type LibraryItem = {
   id: string;
@@ -198,7 +201,7 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
 
   async function deleteEditingItem(confirmed = false) {
     if (!editing) return;
-    if (!confirmed && !confirm(`Delete "${editing.name}" from the library? It can't be undone.`)) return;
+    if (!confirmed && !(await requestConfirm({ message: `Delete "${editing.name}" from the library? It can't be undone.`, title: 'Delete library item', confirmLabel: 'Delete item', cancelLabel: 'Keep item' }))) return;
     const { error } = await supabase.from('trip_library_items').delete().eq('id', editing.id);
     if (error) {
       console.error('Library delete failed', error);
@@ -322,16 +325,12 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
                 <button type="button" className="btn btn-ghost" onClick={() => void loadItems()}>Retry</button>
               </div>
             ) : items.length === 0 ? (
-              <div className="empty-state">
-                <div className="empty-state-title">Save places and things you might want to do on this trip.</div>
-                <div className="empty-state-sub">
-                  No dates, no decisions — just ideas you can schedule onto a day later.
-                </div>
-                <div className="library-actions">
-                  <button type="button" className="btn btn-steel" onClick={openAdd}>+ Add to library</button>
-                  <button type="button" className="btn btn-ghost" onClick={openPlaces}>Search places</button>
-                </div>
-              </div>
+              <SharedEmptyState
+                className="library-empty"
+                title="Save places and things for this trip."
+                description="No dates, no decisions — just ideas you can schedule onto a day later."
+                action={<button type="button" className="btn btn-steel" onClick={openAdd}>+ Add to library</button>}
+              />
             ) : (
               <>
                 <div className="library-list">

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from 'react';
 
+import { requestConfirm } from '@/lib/ui/confirm';
+
 export type LeaveGuard = {
   isDirty: () => boolean;
   save: () => Promise<boolean>;
@@ -46,7 +48,7 @@ export async function saveAllUnsaved(): Promise<boolean> {
 export async function confirmLeaveWithSave(): Promise<boolean> {
   if (!hasUnsavedChanges()) return true;
   if (typeof window === 'undefined') return false;
-  const wantsSave = window.confirm(LEAVE_SAVE_PROMPT);
+  const wantsSave = await requestConfirm({ title: 'Save before leaving?', message: LEAVE_SAVE_PROMPT, confirmLabel: 'Save and leave', cancelLabel: 'Stay on this page', danger: false });
   if (!wantsSave) return false;
   return saveAllUnsaved();
 }

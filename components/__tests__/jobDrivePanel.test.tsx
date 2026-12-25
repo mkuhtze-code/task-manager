@@ -2,6 +2,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+const confirmMock = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/ui/confirm', () => ({ requestConfirm: confirmMock }));
+
 const FOLDER = 'application/vnd.google-apps.folder';
 const JOB_ID = 'job-1';
 
@@ -20,6 +23,8 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+  confirmMock.mockReset();
+  confirmMock.mockResolvedValue(true);
 });
 
 function jsonResponse(payload: unknown, ok = true) {
@@ -106,7 +111,7 @@ describe('JobDrivePanel states', () => {
 
   it('shows a clear linked state with one Open in Drive link, contents, Refresh, and quiet unlink', async () => {
     const requests = stubDriveFetch({ links: [LINK], connections: [CONNECTION] });
-    window.confirm = vi.fn(() => true);
+    confirmMock.mockResolvedValueOnce(true);
     render(<JobDrivePanel jobId={JOB_ID} />);
 
     await screen.findByText('Drive folder linked');
@@ -122,7 +127,7 @@ describe('JobDrivePanel states', () => {
     fireEvent.click(screen.getByText('Folder options'));
     fireEvent.click(screen.getByRole('button', { name: 'Unlink' }));
     await waitFor(() => expect(requests.some((request) => request.method === 'DELETE' && request.body.linkId === 'dl1')).toBe(true));
-    expect(window.confirm).toHaveBeenCalled();
+    expect(confirmMock).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('Remove the link') }));
   });
 
   it('keeps the account choice only when more than one Google account is connected', async () => {

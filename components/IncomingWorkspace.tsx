@@ -1,5 +1,7 @@
 'use client';
 
+import SharedEmptyState from '@/components/SharedEmptyState';
+
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { authedFetch, authedGet } from '@/lib/authedFetch';
@@ -468,10 +470,12 @@ export default function IncomingWorkspace() {
             })}
           </div>
         ) : (
-          <div className="incoming-page__empty">
-            <strong>No work awaiting review.</strong>
-            <p>New actionable proposals will appear here. Information-only emails are kept in the section below.</p>
-          </div>
+          <SharedEmptyState
+            className="incoming-page__empty"
+            title="No work awaiting review."
+            description="New actionable proposals will appear here. Information-only emails are kept in the section below."
+            action={<button type="button" className="btn btn-steel" onClick={() => void loadBatches()}>Refresh</button>}
+          />
         )}
         </SkeletonSwap>
       </section>

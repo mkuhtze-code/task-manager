@@ -19,6 +19,7 @@ import { describeCalendarSync } from '@/lib/calendar/recovery';
 import { describeOnboardingAnswers, sanitizeOnboardingAnswers } from '@/lib/onboardingAnswers';
 import { ShimmerText } from '@/lib/ui/motion';
 import { getOnboardingDefaults } from '@/lib/onboardingDefaults';
+import { requestConfirm } from '@/lib/ui/confirm';
 
 const DAY_OPTIONS: { label: string; name: string; value: number }[] = [
   { label: 'M', name: 'Monday', value: 1 },
@@ -400,7 +401,7 @@ export default function Preferences() {
   }
 
   async function disconnectCalendar() {
-    if (!window.confirm('Disconnect Microsoft Calendar? External commitments from it will stop appearing in Today.')) return;
+    if (!(await requestConfirm({ message: 'Disconnect Microsoft Calendar? External commitments from it will stop appearing in Today.', title: 'Disconnect Microsoft Calendar', confirmLabel: 'Disconnect', cancelLabel: 'Keep it' }))) return;
     setDisconnecting(true);
     setCalendarMessage('');
     try {

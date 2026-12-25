@@ -1,5 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const confirmMock = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/ui/confirm', () => ({ requestConfirm: confirmMock }));
 import {
   confirmLeaveWithSave,
   hasUnsavedChanges,
@@ -10,9 +13,9 @@ import {
 } from '@/lib/ui/leaveGuard';
 
 function stubConfirm(value: boolean) {
-  const mock = vi.fn(() => value);
-  window.confirm = mock as unknown as typeof window.confirm;
-  return mock;
+  confirmMock.mockReset();
+  confirmMock.mockResolvedValue(value);
+  return confirmMock;
 }
 
 describe('leave guard', () => {
@@ -34,7 +37,7 @@ describe('leave guard', () => {
     const confirm = stubConfirm(true);
     expect(hasUnsavedChanges()).toBe(true);
     await expect(confirmLeaveWithSave()).resolves.toBe(true);
-    expect(confirm).toHaveBeenCalledWith(LEAVE_SAVE_PROMPT);
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ message: LEAVE_SAVE_PROMPT }));
     expect(save).toHaveBeenCalledTimes(1);
   });
 

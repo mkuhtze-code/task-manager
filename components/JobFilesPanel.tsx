@@ -13,6 +13,7 @@ import { formatStorageBytes } from '@/lib/storageQuota';
 import { checkStorageQuota, STORAGE_FULL_MESSAGE, isQuotaErrorMessage } from '@/lib/assertStorageQuota';
 import { PhotoImage } from '@/components/MediaRender';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
+import { requestConfirm } from '@/lib/ui/confirm';
 
 const UNFILED = '__unfiled__';
 
@@ -109,7 +110,7 @@ export default function JobFilesPanel(props: {
   }
 
   async function deleteFolder(folder: JobFolder, confirmed = false) {
-    if (!confirmed && !window.confirm(`Delete folder “${folder.name}”? Files move to Unfiled.`)) return;
+    if (!confirmed && !(await requestConfirm({ message: `Delete folder “${folder.name}”? Files move to Unfiled.`, title: 'Delete folder', confirmLabel: 'Delete folder', cancelLabel: 'Keep folder' }))) return;
     const { error: err } = await supabase
       .from('job_folders')
       .delete()
@@ -183,7 +184,7 @@ export default function JobFilesPanel(props: {
   }
 
   async function removeFile(m: JobMedia, confirmed = false) {
-    if (!confirmed && !window.confirm(`Remove “${jobMediaDisplayName(m)}” from this job?`)) return;
+    if (!confirmed && !(await requestConfirm({ message: `Remove “${jobMediaDisplayName(m)}” from this job?`, title: 'Remove file', confirmLabel: 'Remove file', cancelLabel: 'Keep file' }))) return;
     setError(null);
     const { error: delErr } = await supabase
       .from('job_media')

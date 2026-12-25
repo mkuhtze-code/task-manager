@@ -1,5 +1,7 @@
 'use client';
 
+import SharedEmptyState from '@/components/SharedEmptyState';
+
 /**
  * Travel overview — Pro / Maybach surface.
  * Same tone as Today & Meetings; intelligence is movement → what fits.
@@ -34,6 +36,7 @@ import DailyMobilityPanel from '@/components/today/DailyMobilityPanel';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { DesktopWorkspaceSlot } from '@/components/DesktopWorkspace';
 import VirtualList from '@/components/VirtualList';
+import { requestConfirm } from '@/lib/ui/confirm';
 
 type TravelListFilter = 'active' | 'upcoming' | 'past' | 'all';
 
@@ -320,7 +323,7 @@ export default function TravelHome() {
     e?.stopPropagation();
     e?.preventDefault();
     const tripName = trips.find((trip) => trip.id === id)?.name?.trim() || 'this unnamed trip';
-    if (!confirmed && !confirm(`Delete the trip "${tripName}" and everything planned in it? This cannot be undone.`)) return;
+    if (!confirmed && !(await requestConfirm({ message: `Delete the trip "${tripName}" and everything planned in it? This cannot be undone.`, title: 'Delete trip', confirmLabel: 'Delete trip', cancelLabel: 'Keep trip' }))) return;
     await supabase.from('trips').delete().eq('id', id);
     setTrips((prev) => prev.filter((t) => t.id !== id));
   }
@@ -561,14 +564,20 @@ export default function TravelHome() {
           {loadError}
         </button>
       ) : trips.length === 0 ? (
-        <div className="empty-state travel-empty ins-surface-state ins-surface-state--empty"><span className="ins-surface-state__mark" aria-hidden="true" />
-          <div className="empty-state-title">No trips yet</div>
-          <div className="empty-state-sub">Your trips and their movement context will appear here.</div>
-        </div>
+        <SharedEmptyState
+          className="travel-empty"
+          title="No trips yet"
+          description="Your trips and their movement context will appear here."
+          action={<button type="button" className="btn btn-steel" onClick={openCreate}>Plan trip</button>}
+        />
       ) : totalVisible === 0 ? (
-        <div className={`empty-state ins-surface-state ins-surface-state--filtered${search.trim() ? ' search-results-fade' : ''}`}><span className="ins-surface-state__mark" aria-hidden="true" /><div className="empty-state-title">Nothing in this view</div>
-          <div className="empty-state-sub">Try another filter, or clear search.</div>
-        </div>
+        <SharedEmptyState
+          filtered
+          className={search.trim() ? 'search-results-fade' : ''}
+          title="Nothing in this view"
+          description="Try another filter, or clear search."
+          action={<button type="button" className="btn btn-steel" onClick={() => { setSearch(''); setListFilter('all'); setSelectedDate(null); }}>Clear filters</button>}
+        />
       ) : (
         <div className={`travel-workspace${search.trim() ? ' search-results-fade' : ''}`}>
           {sections.map((sec) => (

@@ -13,6 +13,7 @@ import { HoldToConfirm } from '@/lib/ui/motion';
 import { supabase } from '@/lib/supabaseClient';
 import { fetchNextTaskRules, type NextTaskRule } from '@/lib/nextTaskRules';
 import { TrashIcon } from '@/components/icons';
+import { requestConfirm } from '@/lib/ui/confirm';
 
 export default function NextTaskRulesPanel({ userId }: { userId: string | null }) {
   const [rules, setRules] = useState<NextTaskRule[]>([]);
@@ -70,7 +71,7 @@ export default function NextTaskRulesPanel({ userId }: { userId: string | null }
 
   async function removeRule(rule: NextTaskRule, confirmed = false) {
     if (!userId || busyId) return;
-    if (!confirmed && !window.confirm(`Remove the order rule "${rule.before_label}" before "${rule.after_label}"? Dokkit will stop using it.`)) return;
+    if (!confirmed && !(await requestConfirm({ message: `Remove the order rule "${rule.before_label}" before "${rule.after_label}"? Dokkit will stop using it.`, title: 'Remove order rule', confirmLabel: 'Remove rule', cancelLabel: 'Keep rule' }))) return;
     setBusyId(rule.id);
     setBusyAction('remove');
     setStatus('Removing…');

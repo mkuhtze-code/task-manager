@@ -71,6 +71,7 @@ describe('shouldShowCloseDayOnToday', () => {
   const base = {
     isWorkDay: true,
     hasWorkEnd: true,
+    hasClosableWork: true,
     nowMinutesOfDay: 9 * 60,
     workEndMinutes: 16 * 60,
   };
@@ -86,6 +87,10 @@ describe('shouldShowCloseDayOnToday', () => {
   it('uses the configured workday end rather than a fixed clock', () => {
     expect(shouldShowCloseDayOnToday({ ...base, workEndMinutes: 17 * 60 + 30, nowMinutesOfDay: 17 * 60 })).toBe(true);
     expect(shouldShowCloseDayOnToday({ ...base, workEndMinutes: 17 * 60 + 30, nowMinutesOfDay: 16 * 60 + 59 })).toBe(false);
+  });
+
+  it('hides the prompt when there is no work that can be closed', () => {
+    expect(shouldShowCloseDayOnToday({ ...base, hasClosableWork: false, nowMinutesOfDay: 15 * 60 + 45 })).toBe(false);
   });
 
   it('keeps the prompt in the menu only when no workday end is set or the day is not a work day', () => {

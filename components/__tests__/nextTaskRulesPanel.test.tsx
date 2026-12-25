@@ -2,6 +2,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+const confirmMock = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/ui/confirm', () => ({ requestConfirm: confirmMock }));
+
 const mocks = vi.hoisted(() => ({
   from: vi.fn(),
   order: vi.fn(),
@@ -26,6 +29,8 @@ const initialRule = {
 };
 
 afterEach(() => {
+  confirmMock.mockReset();
+  confirmMock.mockResolvedValue(true);
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -97,7 +102,7 @@ describe('Preferences learned work-order rules', () => {
     setup();
     render(<NextTaskRulesPanel userId="user-1" />);
     await screen.findByText('Call supplier');
-    vi.stubGlobal('confirm', vi.fn(() => true));
+    confirmMock.mockResolvedValueOnce(true);
 
     const remove = screen.getByRole('button', { name: /Remove order rule Call supplier before Check quote/ });
     expect(remove.className).toContain('btn-danger');
@@ -112,9 +117,10 @@ describe('Preferences learned work-order rules', () => {
     setup();
     render(<NextTaskRulesPanel userId="user-1" />);
     await screen.findByText('Call supplier');
-    vi.stubGlobal('confirm', vi.fn(() => false));
+    confirmMock.mockResolvedValueOnce(false);
 
     fireEvent.click(screen.getByRole('button', { name: /Remove order rule Call supplier before Check quote/ }));
+    await waitFor(() => expect(confirmMock).toHaveBeenCalled());
 
     expect(mocks.remove).not.toHaveBeenCalled();
     expect(screen.getByText('Call supplier')).toBeTruthy();
@@ -129,7 +135,7 @@ describe('Preferences learned work-order rules', () => {
     });
     render(<NextTaskRulesPanel userId="user-1" />);
     await screen.findByText('Call supplier');
-    vi.stubGlobal('confirm', vi.fn(() => true));
+    confirmMock.mockResolvedValueOnce(true);
 
     fireEvent.click(screen.getByRole('button', { name: /Remove order rule Call supplier before Check quote/ }));
 

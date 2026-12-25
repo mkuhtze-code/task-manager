@@ -9,6 +9,7 @@ import { TrashIcon } from '@/components/icons';
 import { HoldToConfirm, MagneticButton, RollingLabel, ShimmerText, StateSwap, celebrateSuccess, useErrorShake } from '@/lib/ui/motion';
 import { supabase } from '@/lib/supabaseClient';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import { requestConfirm } from '@/lib/ui/confirm';
 import {
   dayIndexOnTrip,
   daysBetweenInclusive,
@@ -468,7 +469,7 @@ export function JobEditSheet(props: {
             className="btn btn-danger"
             hint="Hold to delete"
             onClickFallback={() => {
-              if (confirm(`Delete "${job.name}"? Its tasks stay — they're just not in a job anymore.`)) onDelete();
+              void requestConfirm({ message: `Delete "${job.name}"? Its tasks stay — they're just not in a job anymore.`, title: 'Delete job', confirmLabel: 'Delete job', cancelLabel: 'Keep job' }).then((ok) => { if (ok) onDelete(); });
             }}
             onConfirm={() => onDelete()}
           >

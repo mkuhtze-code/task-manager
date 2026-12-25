@@ -7,6 +7,7 @@ import { validateSavedPlaceDraft, type SavedPlace } from '@/lib/capture/savedPla
 import LocationAutocomplete from '@/components/LocationAutocomplete';
 import { TrashIcon } from '@/components/icons';
 import { HoldToConfirm } from '@/lib/ui/motion';
+import { requestConfirm } from '@/lib/ui/confirm';
 
 type LocationKind = 'project' | 'supplier' | 'depot' | 'other';
 const KIND_LABEL: Record<LocationKind, string> = {
@@ -87,7 +88,7 @@ export default function SavedPlacesPanel({ userId }: { userId: string | null }) 
 
   async function deletePlace(place: SavedPlace, confirmed = false) {
     if (!userId || busy) return;
-    if (!confirmed && !window.confirm(`Delete saved place "${place.name}"? This cannot be undone.`)) return;
+    if (!confirmed && !(await requestConfirm({ message: `Delete saved place "${place.name}"? This cannot be undone.`, title: 'Delete saved place', confirmLabel: 'Delete place', cancelLabel: 'Keep place' }))) return;
     setBusy(true); setMessage('');
     const { error } = await supabase.from('saved_places').delete().eq('id', place.id).eq('user_id', userId);
     setBusy(false);
