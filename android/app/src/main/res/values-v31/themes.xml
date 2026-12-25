@@ -7,8 +7,8 @@
         <item name="android:statusBarColor">@color/dokkit_bar</item>
         <item name="android:navigationBarColor">@color/dokkit_paper</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowSplashScreenBackground">@color/dokkit_paper</item>
+        <item name="android:windowSplashScreenBackground">@color/dokkit_night</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">@color/dokkit_paper</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/dokkit_night</item>
     </style>
 </resources>

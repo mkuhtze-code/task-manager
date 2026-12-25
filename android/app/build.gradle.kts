@@ -91,6 +91,7 @@ android {
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.swiperefreshlayout)
+    implementation(libs.androidx.browser)
 
     testImplementation(libs.junit)
 }

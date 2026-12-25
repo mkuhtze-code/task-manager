@@ -4,14 +4,23 @@
     android:height="120dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#2451D4"
-        android:pathData="M54,20a34,34 0 1,0 0.01,0z" />
-    <path
-        android:fillColor="#F1EFE6"
-        android:pathData="M46,54l6,6l12,-12l0,0l0,0l-2,-2l-10,10l-4,-4z"
-        android:strokeColor="#F1EFE6"
-        android:strokeWidth="4"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+    <!-- Dokkit mark for the splash screen and loading view, matching the app icon. -->
+    <group
+        android:scaleX="0.1328125"
+        android:scaleY="0.1328125"
+        android:translateX="20"
+        android:translateY="20">
+        <path
+            android:fillColor="#1E6BE6"
+            android:pathData="M100,0 H412 A100,100 0 0 1 512,100 V412 A100,100 0 0 1 412,512 H100 A100,100 0 0 1 0,412 V100 A100,100 0 0 1 100,0 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M166,126 H346 A40,40 0 0 1 386,166 V346 A40,40 0 0 1 346,386 H166 A40,40 0 0 1 126,346 V166 A40,40 0 0 1 166,126 Z" />
+        <path
+            android:fillColor="#1E6BE6"
+            android:pathData="M233,120 H279 A8,8 0 0 1 287,128 V135 A8,8 0 0 1 279,143 H233 A8,8 0 0 1 225,135 V128 A8,8 0 0 1 233,120 Z" />
+        <path
+            android:fillColor="#1E6BE6"
+            android:pathData="M197,216 H315 A25,25 0 0 1 340,241 A25,25 0 0 1 315,266 H197 A25,25 0 0 1 172,241 A25,25 0 0 1 197,216 Z" />
+    </group>
 </vector>
