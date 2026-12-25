@@ -8,6 +8,7 @@
  * capture, and the account mirror is reconciled by the existing sync.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { HoldToConfirm } from '@/lib/ui/motion';
 import {
   buildLearnedLexicon,
   type LearnedLexiconKind,
@@ -45,9 +46,9 @@ export default function LearnedCapturePanel({ userId }: { userId: string | null 
     return buildLearnedLexicon({ model: loadSpeechLanguageModel(userId) }).rules;
   }, [userId, version]);
 
-  function removeRule(spoken: string) {
+  function removeRule(spoken: string, confirmed = false) {
     if (!userId) return;
-    if (!window.confirm(`Remove the learned rule for "${spoken}"? Future captures will stop using it.`)) return;
+    if (!confirmed && !window.confirm(`Remove the learned rule for "${spoken}"? Future captures will stop using it.`)) return;
     const model = loadSpeechLanguageModel(userId);
     const next = removeVocabularyEntry(removeNameAlias(model, spoken), spoken);
     saveSpeechLanguageModel(next);
@@ -56,9 +57,9 @@ export default function LearnedCapturePanel({ userId }: { userId: string | null 
     setStatus(`Removed the learned rule for "${spoken}". Future captures will stop using it.`);
   }
 
-  function removeTime(phrase: string) {
+  function removeTime(phrase: string, confirmed = false) {
     if (!userId) return;
-    if (!window.confirm(`Remove the learned time "${phrase}"? Future captures will stop using it.`)) return;
+    if (!confirmed && !window.confirm(`Remove the learned time "${phrase}"? Future captures will stop using it.`)) return;
     const next = removeTimePhrase(timePhrases, phrase);
     setTimePhrases(next);
     saveLearnedTimePhrases(userId, next);
@@ -86,14 +87,15 @@ export default function LearnedCapturePanel({ userId }: { userId: string | null 
                 <strong>{rule.spoken}</strong> → {rule.preferred}
                 <small> · {KIND_LABEL[rule.kind]}</small>
               </span>
-              <button
-                type="button"
+              <HoldToConfirm
                 className="btn btn-danger prefs-danger-compact"
                 aria-label={`Remove learned rule ${rule.spoken}`}
-                onClick={() => removeRule(rule.spoken)}
+                title="Hold to remove"
+                onClickFallback={() => removeRule(rule.spoken)}
+                onConfirm={() => removeRule(rule.spoken, true)}
               >
                 <TrashIcon size={14} /> Remove
-              </button>
+              </HoldToConfirm>
             </li>
           ))}
           {timePhrases.map((entry) => (
@@ -102,14 +104,15 @@ export default function LearnedCapturePanel({ userId }: { userId: string | null 
                 <strong>{entry.phrase}</strong> → {entry.time}
                 <small> · {KIND_LABEL.time}</small>
               </span>
-              <button
-                type="button"
+              <HoldToConfirm
                 className="btn btn-danger prefs-danger-compact"
                 aria-label={`Remove learned time ${entry.phrase}`}
-                onClick={() => removeTime(entry.phrase)}
+                title="Hold to remove"
+                onClickFallback={() => removeTime(entry.phrase)}
+                onConfirm={() => removeTime(entry.phrase, true)}
               >
                 <TrashIcon size={14} /> Remove
-              </button>
+              </HoldToConfirm>
             </li>
           ))}
         </ul>

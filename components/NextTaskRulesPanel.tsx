@@ -8,6 +8,7 @@
  * edit: it keeps the old row and reports the conflict.
  */
 import { useEffect, useState } from 'react';
+import { HoldToConfirm } from '@/lib/ui/motion';
 import { supabase } from '@/lib/supabaseClient';
 import { fetchNextTaskRules, type NextTaskRule } from '@/lib/nextTaskRules';
 import { TrashIcon } from '@/components/icons';
@@ -66,9 +67,9 @@ export default function NextTaskRulesPanel({ userId }: { userId: string | null }
     setStatus(`Reversed. "${saved.before_label}" now comes before "${saved.after_label}".`);
   }
 
-  async function removeRule(rule: NextTaskRule) {
+  async function removeRule(rule: NextTaskRule, confirmed = false) {
     if (!userId || busyId) return;
-    if (!window.confirm(`Remove the order rule "${rule.before_label}" before "${rule.after_label}"? Dokkit will stop using it.`)) return;
+    if (!confirmed && !window.confirm(`Remove the order rule "${rule.before_label}" before "${rule.after_label}"? Dokkit will stop using it.`)) return;
     setBusyId(rule.id);
     setBusyAction('remove');
     setStatus('Removing…');
@@ -123,15 +124,16 @@ export default function NextTaskRulesPanel({ userId }: { userId: string | null }
                 >
                   {busyId === rule.id && busyAction === 'reverse' ? 'Reversing…' : 'Reverse'}
                 </button>{' '}
-                <button
-                  type="button"
+                <HoldToConfirm
                   className="btn btn-danger prefs-danger-compact"
                   disabled={busyId === rule.id}
                   aria-label={`Remove order rule ${rule.before_label} before ${rule.after_label}`}
-                  onClick={() => void removeRule(rule)}
+                  title="Hold to remove"
+                  onClickFallback={() => void removeRule(rule)}
+                  onConfirm={() => void removeRule(rule, true)}
                 >
                   <TrashIcon size={14} /> {busyId === rule.id && busyAction === 'remove' ? 'Removing…' : 'Remove'}
-                </button>
+                </HoldToConfirm>
               </span>
             </li>
           ))}

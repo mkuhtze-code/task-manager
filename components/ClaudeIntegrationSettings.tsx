@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { authedFetch, authedGet, apiUrl } from '@/lib/authedFetch';
 import { supabase } from '@/lib/supabaseClient';
+import { HoldToConfirm } from '@/lib/ui/motion';
 
 type OAuthGrant = { id: string; client_id: string; client_name: string; scopes: string[]; created_at: string; updated_at: string };
 
@@ -147,9 +148,9 @@ export function ClaudeIntegrationSettings() {
     }
   }
 
-  async function revokeKey(id: string, keyName: string) {
+  async function revokeKey(id: string, keyName: string, confirmed = false) {
     if (busy) return;
-    if (!window.confirm(`Revoke integration key "${keyName}"? This cannot be undone.`)) return;
+    if (!confirmed && !window.confirm(`Revoke integration key "${keyName}"? This cannot be undone.`)) return;
     setConfirmRevokeId('');
     setBusy(true);
     setBusyAction('revoke');
@@ -233,7 +234,7 @@ export function ClaudeIntegrationSettings() {
                 {key.revoked_at ? <span>Revoked</span> : confirmRevokeId === key.id ? (
                   <div className="claude-settings-page__key-actions">
                     <span>Revoke key “{key.name}”? Active sessions will stop.</span>
-                    <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void revokeKey(key.id, key.name)}>{busy && busyAction === 'revoke' ? 'Revoking…' : 'Confirm revoke'}</button>
+                    <HoldToConfirm className="btn btn-danger" disabled={busy} hint="Hold" onClickFallback={() => void revokeKey(key.id, key.name)} onConfirm={() => void revokeKey(key.id, key.name, true)}>{busy && busyAction === 'revoke' ? 'Revoking…' : 'Confirm revoke'}</HoldToConfirm>
                     <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setConfirmRevokeId('')}>Cancel</button>
                   </div>
                 ) : (
