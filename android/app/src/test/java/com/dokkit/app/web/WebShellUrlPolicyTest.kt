@@ -58,7 +58,10 @@ class WebShellUrlPolicyTest {
         assertEquals(inner, policy.resolveAppLink(fallback))
         val auth = "https://www.dokkit.space/app/api/auth/google-calendar/callback?code=1"
         assertEquals(auth, policy.resolveAppLink("dover://open?url=${URLEncoder.encode(auth, "UTF-8")}"))
-        assertNull(policy.resolveAppLink("dover://open?url=${URLEncoder.encode("https://example.com/app", "UTF-8")}"))
+        assertEquals(
+            policy.startUrl,
+            policy.resolveAppLink("dover://open?url=${URLEncoder.encode("https://example.com/app", "UTF-8")}"),
+        )
         assertNull(policy.resolveAppLink("dover://other"))
         assertEquals(ShellUrlAction.OPEN_EXTERNAL, policy.decisionFor("dover://other"))
         assertEquals(ShellUrlAction.OPEN_EXTERNAL, policy.decisionFor("https://example.com/app"))
