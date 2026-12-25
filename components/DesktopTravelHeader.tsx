@@ -9,6 +9,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import GearMenu from '@/components/GearMenu';
 import SurfaceHeaderIdentity from '@/components/SurfaceHeaderIdentity';
+import { SearchExpand } from '@/lib/ui/motion';
 
 export type TravelListFilter = 'active' | 'upcoming' | 'past' | 'all';
 
@@ -70,7 +71,6 @@ export default function DesktopTravelHeader({
   onCreate,
 }: Props) {
   const [depthOpen, setDepthOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(search.length > 0);
 
   const filters: {
     key: TravelListFilter;
@@ -168,30 +168,15 @@ export default function DesktopTravelHeader({
             </button>
           ))}
         </div>
-        <div className="surface-search">
-          {searchOpen ? (
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search trips…"
-              aria-label="Search trips"
-              autoFocus
-            />
-          ) : null}
-          <button
-            type="button"
-            className="surface-search-button"
-            aria-label={searchOpen ? 'Close trip search' : 'Search trips'}
-            aria-expanded={searchOpen}
-            onClick={() => {
-              if (searchOpen && search.length > 0) onSearchChange('');
-              setSearchOpen((v) => !v);
-            }}
-          >
-            <SearchGlyph />
-          </button>
-        </div>
+        <SearchExpand
+          triggerLabel="Search trips"
+          closeLabel="Close trip search"
+          ariaLabel="Search trips"
+          placeholder="Search trips…"
+          value={search}
+          onChange={onSearchChange}
+          initialOpen={search.length > 0}
+        />
       </div>
 
       {depthOpen ? (

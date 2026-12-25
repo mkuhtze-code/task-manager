@@ -1,5 +1,6 @@
 'use client';
 
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useCallback, useEffect, useState } from 'react';
 import { useAdminSession } from '../AdminContext';
 import { apiUrl } from '@/lib/authedFetch';
@@ -180,7 +181,7 @@ export default function AdminPlansPage() {
       )}
       {error && <div className="adm-notice adm-notice-error" role="alert">{error}</div>}
 
-      {loading && plans.length === 0 && <div className="adm-panel"><div className="adm-loading" aria-label="Loading plans" /></div>}
+      {loading && plans.length === 0 && <div className="adm-panel"><InstrumentLoadingState label="Loading plans" variant="panel" rows={3} /></div>}
 
       <div className="adm-action-grid">
         {plans.map((plan) => {

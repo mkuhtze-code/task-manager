@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { authedFetch } from '@/lib/authedFetch';
+import { SearchExpand } from '@/lib/ui/motion';
 
 type Prediction = {
   placeId: string;
@@ -208,24 +209,25 @@ export default function LocationAutocomplete(props: {
   return (
     <div className="place-field" ref={wrapRef}>
       <div className="place-field-control">
-        <input
+        <SearchExpand
           id={inputId}
-          type="text"
-          className="place-field-input"
+          className="search-expand--place"
+          inputClassName="place-field-input"
           value={value}
           placeholder={placeholder}
           disabled={disabled}
           autoComplete="off"
           autoCorrect="off"
           spellCheck={false}
+          ariaLabel={props['aria-label'] ?? placeholder}
+          clearLabel="Clear place search"
           role="combobox"
-          aria-label={props['aria-label'] ?? placeholder}
           aria-expanded={showList}
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={activeDesc}
           aria-busy={loading}
-          onChange={(e) => handleInputChange(e.target.value)}
+          onChange={handleInputChange}
           onFocus={() => {
             if (predictions.length > 0 || listError) setOpen(true);
           }}

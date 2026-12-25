@@ -353,7 +353,7 @@ export default function DesktopQuickSwitcher() {
             if (event.target === event.currentTarget) setOpen(false);
           }}
         >
-          <section className="desk-quick-switcher__dialog" role="dialog" aria-modal="true" aria-label="Quick navigation" onKeyDown={handleDialogKeyDown}>
+          <section className="desk-quick-switcher__dialog search-expand-panel" role="dialog" aria-modal="true" aria-label="Quick navigation" onKeyDown={handleDialogKeyDown}>
             <div className="desk-quick-switcher__search">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <circle cx="10.8" cy="10.8" r="6.8" />
@@ -376,7 +376,7 @@ export default function DesktopQuickSwitcher() {
                 aria-autocomplete="list"
               />
             </div>
-            <div className="desk-quick-switcher__list" id="desk-quick-switcher-results" role="listbox" aria-label="Actions, destinations and records">
+            <div className={`desk-quick-switcher__list${query.trim() ? ' search-results-fade' : ''}`} id="desk-quick-switcher-results" role="listbox" aria-label="Actions, destinations and records">
               {GROUPS.map((group) => {
                 const items = results.filter((item) => item.group === group);
                 if (!items.length) return null;

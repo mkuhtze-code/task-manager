@@ -1,5 +1,6 @@
 'use client';
 
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -205,7 +206,7 @@ export default function AdminUserDetailPage() {
             <p className="adm-page-description">Loading…</p>
           </div>
         </div>
-        <div className="adm-panel"><div className="adm-loading" aria-label="Loading user" /></div>
+        <div className="adm-panel"><InstrumentLoadingState label="Loading user" variant="panel" rows={3} /></div>
       </div>
     );
   }

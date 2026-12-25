@@ -10,6 +10,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import GearMenu from '@/components/GearMenu';
 import SurfaceHeaderIdentity from '@/components/SurfaceHeaderIdentity';
+import { SearchExpand } from '@/lib/ui/motion';
 
 export type MeetingsListFilter = 'all' | 'upcoming' | 'past';
 
@@ -83,7 +84,6 @@ export default function DesktopMeetingsHeader({
   filterCounts,
 }: Props) {
   const [depthOpen, setDepthOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
 
   const filters: { key: MeetingsListFilter; label: string; count: number }[] =
     [
@@ -175,32 +175,15 @@ export default function DesktopMeetingsHeader({
             </button>
           ))}
         </div>
-        <div className="surface-search">
-          {searchOpen ? (
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search conversations…"
-              aria-label="Search meetings"
-              autoFocus
-            />
-          ) : null}
-          <button
-            type="button"
-            className="surface-search-button"
-            aria-label={
-              searchOpen ? 'Close meeting search' : 'Search meetings'
-            }
-            aria-expanded={searchOpen}
-            onClick={() => {
-              if (searchOpen && search.length > 0) onSearchChange('');
-              setSearchOpen((v) => !v);
-            }}
-          >
-            <SearchGlyph />
-          </button>
-        </div>
+        <SearchExpand
+          triggerLabel="Search meetings"
+          closeLabel="Close meeting search"
+          ariaLabel="Search meetings"
+          placeholder="Search conversations…"
+          value={search}
+          onChange={onSearchChange}
+          initialOpen={false}
+        />
       </div>
 
       {depthOpen ? (

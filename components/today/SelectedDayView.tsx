@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import { localDateStr } from '@/lib/timeFormat';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
+import { SkeletonSwap } from '@/lib/ui/motion';
 import type { Task, Meeting } from '@/lib/taskTypes';
 import { getTaskReadiness } from '@/lib/taskReadiness';
 import type { HistoricalTask } from '@/lib/taskIntelligence';
@@ -480,6 +482,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
           <p>{relation === 'past' ? 'This is the record of what was assigned to the day.' : relation === 'future' ? 'Items assigned to this date will appear here.' : 'Only items explicitly assigned to this date appear here.'}</p>
         </div>
       ) : null}
+      <SkeletonSwap loading={loading} label="Loading selected day" skeleton={<InstrumentLoadingState label="Loading selected day" variant="panel" rows={4} />}>
       <div className="selected-day-view-list" data-testid="selected-day-ledger">
         {groups.map((group) => (
           <section key={group.id} className="selected-day-period" data-period={group.id}>
@@ -499,6 +502,7 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
           </section>
         ))}
       </div>
+      </SkeletonSwap>
     </section>
   );
 }

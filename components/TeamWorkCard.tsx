@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { authedGet, authedSend } from '@/lib/authedFetch';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
+import { SkeletonSwap } from '@/lib/ui/motion';
 import type { TeamMemberDetail } from '@/lib/teams/readModel';
 import type {
   AssignableWork,
@@ -255,9 +257,7 @@ export default function TeamWorkCard({
         </form>
       ) : null}
 
-      {loading ? (
-        <p className="team-empty">Loading team work…</p>
-      ) : (
+      <SkeletonSwap loading={loading} label="Loading team work" skeleton={<InstrumentLoadingState label="Loading team work" variant="panel" rows={3} />}>
         <>
           <h3 className="team-offer-heading">For you</h3>
           {incoming.length === 0 ? (
@@ -321,7 +321,7 @@ export default function TeamWorkCard({
             </ul>
           )}
         </>
-      )}
+      </SkeletonSwap>
     </section>
   );
 }

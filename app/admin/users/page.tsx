@@ -1,5 +1,7 @@
 'use client';
 
+import { SearchExpand } from '@/lib/ui/motion';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useAdminSession } from '../AdminContext';
@@ -131,13 +133,14 @@ export default function AdminUsersPage() {
         <div className="adm-filter-bar" role="search" aria-label="Filter users">
           <label className="adm-field">
             <span className="adm-field-label">Search</span>
-            <input
-              className="adm-input"
-              type="search"
+            <SearchExpand
+              className="search-expand--admin"
+              inputClassName="adm-input"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={setSearch}
               placeholder="Email or user id"
-              aria-label="Search users"
+              ariaLabel="Search users"
+              clearLabel="Clear user search"
             />
           </label>
           <label className="adm-field">
@@ -205,7 +208,7 @@ export default function AdminUsersPage() {
           </thead>
           <tbody>
             {loading && !data && (
-              <tr><td colSpan={7}><div className="adm-loading" aria-label="Loading users" /></td></tr>
+              <tr><td colSpan={7}><InstrumentLoadingState label="Loading users" variant="panel" rows={3} /></td></tr>
             )}
             {!loading && data && data.users.length === 0 && (
               <tr>

@@ -1,5 +1,6 @@
 'use client';
 
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
@@ -356,7 +357,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
         </p>
       ) : null}
 
-      {loading ? <p className="job-drive-panel__muted">Loading Drive…</p> : null}
+      {loading ? <InstrumentLoadingState label="Loading Drive" variant="panel" rows={2} /> : null}
 
       {!loading && loadFailed && !links.length ? (
         <div className="job-drive-panel__error-row" role="alert">
@@ -371,7 +372,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
             <strong>{links.length ? 'Create a new Job folder' : "Create this Job's folder"}</strong>
           </div>
 
-          {previewLoading && !preview ? <p className="job-drive-panel__muted">Loading folder settings…</p> : null}
+          {previewLoading && !preview ? <InstrumentLoadingState label="Loading folder settings" variant="panel" rows={2} /> : null}
 
           {previewError && !preview ? (
             <div className="job-drive-panel__error-row" role="alert">

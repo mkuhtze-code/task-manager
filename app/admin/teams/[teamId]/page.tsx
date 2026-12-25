@@ -1,5 +1,6 @@
 'use client';
 
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -84,7 +85,7 @@ export default function AdminTeamDetailPage() {
     return (
       <div className="adm-page">
         <div className="adm-page-head"><div><div className="adm-page-title">Team detail</div><p className="adm-page-description">Loading…</p></div></div>
-        <div className="adm-panel"><div className="adm-loading" aria-label="Loading team" /></div>
+        <div className="adm-panel"><InstrumentLoadingState label="Loading team" variant="panel" rows={3} /></div>
       </div>
     );
   }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { authedGet, authedSend } from '@/lib/authedFetch';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { supabase } from '@/lib/supabaseClient';
 import { MEDIA_BUCKET } from '@/lib/mediaCloud';
@@ -819,7 +820,7 @@ export default function TeamHomeView() {
   if (loading) {
     return (
       <div className="teams-home">
-        <p className="teams-home__empty">Loading teams…</p>
+        <InstrumentLoadingState label="Loading teams" rows={4} />
       </div>
     );
   }

@@ -1,5 +1,6 @@
 'use client';
 
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useAdminSession } from '../AdminContext';
@@ -190,7 +191,7 @@ export default function AdminActivity() {
       ) : loading ? (
         <div className="adm-panel">
           <h2 className="adm-panel-title">Loading activity…</h2>
-          <div className="adm-loading" aria-label="Loading activity" />
+          <InstrumentLoadingState label="Loading activity" variant="panel" rows={3} />
         </div>
       ) : events.length === 0 ? (
         <div className="adm-panel">

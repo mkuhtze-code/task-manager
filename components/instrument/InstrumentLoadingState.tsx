@@ -2,7 +2,7 @@
 
 type InstrumentLoadingStateProps = {
   label: string;
-  variant?: 'list' | 'detail';
+  variant?: 'list' | 'detail' | 'cards' | 'panel';
   rows?: number;
 };
 
@@ -33,6 +33,24 @@ export default function InstrumentLoadingState({
               <span className="ins-loading-bar ins-loading-bar--glance" />
             </div>
           ))
+        ) : variant === 'cards' ? (
+          <div className="ins-loading-cards">
+            {Array.from({ length: count }, (_, index) => (
+              <div className="ins-loading-card" key={index}>
+                <span className="ins-loading-bar ins-loading-bar--eyebrow" />
+                <span className="ins-loading-bar ins-loading-bar--title" />
+                <span className="ins-loading-bar ins-loading-bar--context" />
+                <span className="ins-loading-bar ins-loading-bar--glance" />
+              </div>
+            ))}
+          </div>
+        ) : variant === 'panel' ? (
+          <div className="ins-loading-panel">
+            <span className="ins-loading-bar ins-loading-bar--section-title" />
+            {Array.from({ length: count }, (_, index) => (
+              <span className="ins-loading-bar ins-loading-bar--row" key={index} />
+            ))}
+          </div>
         ) : (
           <>
             <div className="ins-loading-detail__identity">

@@ -31,6 +31,7 @@ import JobRow from '@/components/jobs/JobRow';
 import JobsDriveRegister from '@/components/jobs/JobsDriveRegister';
 import VirtualList from '@/components/VirtualList';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
+import { SearchExpand, SkeletonSwap } from '@/lib/ui/motion';
 import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAssessment';
 import SurfaceTransitionPanel from '@/components/transitions/SurfaceTransitionPanel';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
@@ -498,7 +499,7 @@ export default function JobsHome() {
               </div>
               <label className="desk-jobs-register__search">
                 <span>Find work</span>
-                <input type="search" aria-label="Search jobs, tasks and evidence" placeholder="Job, client, location…" value={search} onChange={(event) => setSearch(event.target.value)} />
+                <SearchExpand className="search-expand--register" value={search} onChange={setSearch} ariaLabel="Search jobs, tasks and evidence" placeholder="Job, client, location…" clearLabel="Clear job search" />
               </label>
               <div className="desk-jobs-register__filters" role="group" aria-label="Filter jobs">
                 {([
@@ -636,14 +637,13 @@ export default function JobsHome() {
           />
           <div className="jobs-controls__utility">
             <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} label="Choose date to filter jobs" />
-            <input className="surface-search" type="search" aria-label="Search jobs, tasks and evidence" placeholder="Search work, tasks or evidence" value={search} onChange={(event) => setSearch(event.target.value)} />
+            <SearchExpand className="search-expand--surface" inputClassName="surface-search" value={search} onChange={setSearch} ariaLabel="Search jobs, tasks and evidence" placeholder="Search work, tasks or evidence" clearLabel="Clear job search" />
           </div>
         </div>
       )}
 
-      {loading || entLoading ? (
-        <InstrumentLoadingState label="Loading jobs" />
-      ) : error && sorted.length === 0 ? null : sorted.length === 0 ? (
+      <SkeletonSwap loading={loading || entLoading} label="Loading jobs" skeleton={<InstrumentLoadingState label="Loading jobs" rows={6} />}>
+      {error && sorted.length === 0 ? null : sorted.length === 0 ? (
         <div className="empty-state ins-surface-state ins-surface-state--empty"><span className="ins-surface-state__mark" aria-hidden="true" /><div className="empty-state-title">No jobs yet.
           </div>
 
@@ -652,7 +652,7 @@ export default function JobsHome() {
           </div>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="empty-state ins-surface-state ins-surface-state--filtered"><span className="ins-surface-state__mark" aria-hidden="true" /><div className="empty-state-title">Nothing in this list.
+        <div className={`empty-state ins-surface-state ins-surface-state--filtered${search.trim() ? ' search-results-fade' : ''}`}><span className="ins-surface-state__mark" aria-hidden="true" /><div className="empty-state-title">Nothing in this list.
           </div>
 
           <div className="empty-state-sub">
@@ -660,7 +660,7 @@ export default function JobsHome() {
           </div>
         </div>
       ) : (
-        <div className="jobs-workspace">
+        <div className={`jobs-workspace${search.trim() ? ' search-results-fade' : ''}`}>
           {listFilter === 'all' ? (
             <>
               {renderJobGroup('Open work', openJobsInView)}
@@ -671,6 +671,7 @@ export default function JobsHome() {
           )}
         </div>
       )}
+      </SkeletonSwap>
 
       {!isDesktop && !loading && !entLoading ? <JobsDriveRegister /> : null}
 

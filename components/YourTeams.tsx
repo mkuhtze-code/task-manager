@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { authedGet } from '@/lib/authedFetch';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import CreateTeamForm from './CreateTeamForm';
 import type { ActiveTeam } from '@/lib/teams/readModel';
 
@@ -65,7 +66,7 @@ export default function YourTeams({
         Teams you own or belong to appear here.
       </p>
 
-      {loading && <p className="account-muted">Loading teams…</p>}
+      {loading && <InstrumentLoadingState label="Loading teams" rows={2} />}
 
       {!loading && teams.length > 0 && (
         <ul className="account-team-list">

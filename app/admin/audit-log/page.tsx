@@ -1,5 +1,6 @@
 'use client';
 
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAdminSession } from '../AdminContext';
 import { apiUrl } from '@/lib/authedFetch';
@@ -230,7 +231,7 @@ export default function AdminAuditLogPage() {
       ) : loading && events.length === 0 ? (
         <div className="adm-panel">
           <h2 className="adm-panel-title">Loading audit log…</h2>
-          <div className="adm-loading" aria-label="Loading audit log" />
+          <InstrumentLoadingState label="Loading audit log" variant="panel" rows={3} />
         </div>
       ) : events.length === 0 ? (
         <div className="adm-panel">

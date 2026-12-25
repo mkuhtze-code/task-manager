@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { authedFetch, authedGet } from '@/lib/authedFetch';
 import { supabase } from '@/lib/supabaseClient';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
+import { SkeletonSwap } from '@/lib/ui/motion';
 
 type InboundAttachment = {
   id: string;
@@ -394,7 +396,8 @@ export default function IncomingWorkspace() {
           <h2 id="incoming-queue-heading">Awaiting your review</h2>
           <span className="incoming-page__count">{batches.length} {batches.length === 1 ? 'batch' : 'batches'}</span>
         </div>
-        {loading ? <p className="incoming-page__loading">Loading incoming work…</p> : batches.length ? (
+        <SkeletonSwap loading={loading} label="Loading incoming work" skeleton={<InstrumentLoadingState label="Loading incoming work" variant="cards" rows={2} />}>
+        {batches.length ? (
           <div className="incoming-page__list">
             {batches.map((batch) => {
               const proposals = batch.proposals ?? [];
@@ -465,6 +468,7 @@ export default function IncomingWorkspace() {
             <p>New actionable proposals will appear here. Information-only emails are kept in the section below.</p>
           </div>
         )}
+        </SkeletonSwap>
       </section>
 
       <section aria-labelledby="incoming-information-heading">

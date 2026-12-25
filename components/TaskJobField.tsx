@@ -1,5 +1,6 @@
 'use client';
 
+import { SearchExpand } from '@/lib/ui/motion';
 import { useMemo, useState } from 'react';
 import type { Job } from '@/lib/jobTypes';
 import { ChevronIcon } from '@/components/icons';
@@ -92,27 +93,17 @@ export function TaskJobField(props: {
             </button>
           </div>
 
-          <div className="task-job-search">
-            <input
-              type="search"
+          <div className="task-job-search search-expand--modal">
+            <SearchExpand
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={setSearch}
+              ariaLabel="Search jobs"
               placeholder="Search jobs"
-              aria-label="Search jobs"
+              clearLabel="Clear job search"
+              collapseLabel="Close job search"
               autoComplete="off"
               autoFocus
             />
-
-            {search.length > 0 && (
-              <button
-                type="button"
-                className="task-job-search-clear"
-                onClick={() => setSearch('')}
-                aria-label="Clear job search"
-              >
-                ×
-              </button>
-            )}
           </div>
 
           <div className="task-job-options">

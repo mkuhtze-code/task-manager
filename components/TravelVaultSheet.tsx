@@ -1,4 +1,5 @@
 'use client';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 import TravelDisruptionPanel from '@/components/travel/TravelDisruptionPanel';
 
@@ -816,7 +817,7 @@ export default function TravelVaultSheet({
         <TravelDisruptionPanel tripId={tripId} timeZone={timeZone} records={docs} />
 
         {loading ? (
-          <p style={{ fontSize: 13, color: 'var(--ink-muted)' }}>Loading…</p>
+          <InstrumentLoadingState label="Loading trip documents" variant="panel" rows={3} />
         ) : docs.length === 0 ? (
           <p style={{ fontSize: 13, color: 'var(--ink-muted)', lineHeight: 1.4 }}>
             Nothing stored yet. Paste a confirmation, attach a PDF, or add a flight ref.

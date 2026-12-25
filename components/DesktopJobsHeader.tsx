@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import SurfaceHeaderIdentity from '@/components/SurfaceHeaderIdentity';
+import { SearchExpand } from '@/lib/ui/motion';
 
 export type JobsListFilter = 'open' | 'done' | 'all';
 
@@ -54,7 +55,6 @@ export default function DesktopJobsHeader({
   onSearchChange,
   onCreate,
 }: Props) {
-  const [searchOpen, setSearchOpen] = useState(search.length > 0);
   const [depthOpen, setDepthOpen] = useState(false);
 
   const filterItems = useMemo(
@@ -133,30 +133,15 @@ export default function DesktopJobsHeader({
           ))}
         </div>
 
-        <div className="surface-search">
-          {searchOpen ? (
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search jobs…"
-              aria-label="Search jobs"
-              autoFocus
-            />
-          ) : null}
-          <button
-            type="button"
-            className="surface-search-button"
-            aria-label={searchOpen ? 'Close job search' : 'Search jobs'}
-            aria-expanded={searchOpen}
-            onClick={() => {
-              if (searchOpen && search.length > 0) onSearchChange('');
-              setSearchOpen((v) => !v);
-            }}
-          >
-            <SearchGlyph />
-          </button>
-        </div>
+        <SearchExpand
+          triggerLabel="Search jobs"
+          closeLabel="Close job search"
+          ariaLabel="Search jobs"
+          placeholder="Search jobs…"
+          value={search}
+          onChange={onSearchChange}
+          initialOpen={search.length > 0}
+        />
       </div>
 
       {depthOpen ? (

@@ -1,4 +1,5 @@
 'use client';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 
 import { useEffect, useRef, useState } from 'react';
@@ -314,7 +315,7 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
             {notice ? <p className="settings-status" role="status">{notice}</p> : null}
 
             {loading ? (
-              <p className="settings-help" role="status">Loading library…</p>
+              <InstrumentLoadingState label="Loading library" variant="panel" rows={3} />
             ) : loadError ? (
               <div role="alert">
                 <p className="settings-status">{loadError}</p>

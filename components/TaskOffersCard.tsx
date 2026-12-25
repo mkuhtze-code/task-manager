@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { authedGet, authedSend } from '@/lib/authedFetch';
 import type { TeamMemberDetail } from '@/lib/teams/readModel';
 import type { TaskOfferView } from '@/lib/teams/taskOffers';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
+import { SkeletonSwap } from '@/lib/ui/motion';
 
 type OffersResponse = {
   incoming?: TaskOfferView[];
@@ -243,9 +245,7 @@ export default function TaskOffersCard({
         </form>
       ) : null}
 
-      {loading ? (
-        <p className="team-empty">Loading task offers…</p>
-      ) : (
+      <SkeletonSwap loading={loading} label="Loading task offers" skeleton={<InstrumentLoadingState label="Loading task offers" variant="panel" rows={3} />}>
         <>
           <h3 className="team-offer-heading">For you</h3>
           {incoming.length === 0 ? (
@@ -336,7 +336,7 @@ export default function TaskOffersCard({
             </ul>
           )}
         </>
-      )}
+      </SkeletonSwap>
     </section>
   );
 }

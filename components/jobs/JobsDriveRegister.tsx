@@ -1,5 +1,6 @@
 'use client';
 
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -197,7 +198,7 @@ export default function JobsDriveRegister() {
         </button>
       ) : null}
 
-      {loading ? <p className="jobs-drive__muted">Reading Drive configuration…</p> : null}
+      {loading ? <InstrumentLoadingState label="Reading Drive configuration" variant="panel" rows={2} /> : null}
       {error ? <p className="jobs-drive__error" role="alert">{error}</p> : null}
 
       {!loading && reconnectConnections.length ? (
