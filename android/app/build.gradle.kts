@@ -46,6 +46,13 @@ android {
         releaseKeyAlias.isNotEmpty() &&
         releaseKeyPassword.isNotEmpty()
 
+    // CI supplies an explicit debug keystore path. Without it AGP resolves the
+    // default debug keystore from XDG_CONFIG_HOME on some runners, which does
+    // not match the cached ~/.android/debug.keystore and changes the key.
+    val ciDebugKeystorePath = System.getenv("DOKKIT_DEBUG_KEYSTORE")?.trim().orEmpty()
+    val hasCiDebugKeystore = ciDebugKeystorePath.isNotEmpty() &&
+        file(ciDebugKeystorePath).exists()
+
     signingConfigs {
         if (hasReleaseSigning) {
             create("release") {
@@ -55,14 +62,27 @@ android {
                 keyPassword = releaseKeyPassword
             }
         }
+        if (hasCiDebugKeystore) {
+            create("ciDebug") {
+                storeFile = file(ciDebugKeystorePath)
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
     }
 
     buildTypes {
+        getByName("debug") {
+            if (hasCiDebugKeystore) {
+                signingConfig = signingConfigs.getByName("ciDebug")
+            }
+        }
         release {
-            signingConfig = if (hasReleaseSigning) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            signingConfig = when {
+                hasReleaseSigning -> signingConfigs.getByName("release")
+                hasCiDebugKeystore -> signingConfigs.getByName("ciDebug")
+                else -> signingConfigs.getByName("debug")
             }
             isMinifyEnabled = false
             proguardFiles(
