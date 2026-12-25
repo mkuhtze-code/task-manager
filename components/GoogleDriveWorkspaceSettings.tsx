@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { apiUrl } from '@/lib/authedFetch';
 import { driveActionErrorMessage, driveRootDisplayName, validateDriveFolderLayout, type DriveFolderNode } from '@/lib/jobs/googleDriveConfig';
 import { useLeaveGuard } from '@/lib/ui/leaveGuard';
+import { HoldToConfirm } from '@/lib/ui/motion';
 
 type Connection = { id: string; connected_email: string | null; connection_status: string; has_drive_scope?: boolean; token_stale?: boolean; needs_reconnect?: boolean; healthy?: boolean; reconnect_reason?: string | null };
 type Root = { id: string; name: string; folder_id: string; drive_id: string | null; location_kind: string; route_key: string | null; is_default: boolean; is_active: boolean };
@@ -289,11 +290,11 @@ export default function GoogleDriveWorkspaceSettings() {
     },
   });
 
-  async function disconnect(connectionId: string, accountLabel?: string | null) {
+  async function disconnect(connectionId: string, accountLabel?: string | null, confirmed = false) {
     const headers = await authHeaders();
     if (!headers) return;
     const name = accountLabel || 'this Google account';
-    if (!window.confirm(`Disconnect ${name}? Existing Drive roots and Job links will be kept.`)) return;
+    if (!confirmed && !window.confirm(`Disconnect ${name}? Existing Drive roots and Job links will be kept.`)) return;
     setDisconnectingId(connectionId);
     const response = await fetch(apiUrl('/api/auth/google-drive/disconnect'), { method: 'POST', headers, body: JSON.stringify({ connectionId }) });
     const data = await response.json().catch(() => ({}));
@@ -322,16 +323,20 @@ export default function GoogleDriveWorkspaceSettings() {
           }}
         />
         <button type="button" disabled={depth >= 5} onClick={() => addFolder(node.key)}>Add subfolder</button>
-        <button
-          type="button"
+        <HoldToConfirm
           className="btn btn-danger"
+          hint="Hold"
           aria-label={'Remove ' + node.name}
-          onClick={() => {
+          onClickFallback={() => {
             if (!window.confirm(`Remove the folder "${node.name}" from this layout?`)) return;
             setFolderLayout((current) => removeFolderNode(current, node.key));
             markTemplateDirty();
           }}
-        >Remove</button>
+          onConfirm={() => {
+            setFolderLayout((current) => removeFolderNode(current, node.key));
+            markTemplateDirty();
+          }}
+        >Remove</HoldToConfirm>
       </div>
       {node.children?.length ? <div className="drive-tree-node__children">{renderFolderNodes(node.children, depth + 1)}</div> : null}
     </div>
@@ -350,7 +355,7 @@ export default function GoogleDriveWorkspaceSettings() {
               {needsReconnect(connection) ? (
                 <button className="btn btn-steel ux-button ux-button--primary" type="button" disabled={busy} onClick={() => void connect()}>Reconnect</button>
               ) : null}
-              <button className="btn btn-danger" type="button" disabled={busy || disconnectingId === connection.id} onClick={() => void disconnect(connection.id, connection.connected_email)}>{disconnectingId === connection.id ? 'Disconnecting…' : 'Disconnect'}</button>
+              <HoldToConfirm className="btn btn-danger" hint="Hold" disabled={busy || disconnectingId === connection.id} onClickFallback={() => void disconnect(connection.id, connection.connected_email)} onConfirm={() => void disconnect(connection.id, connection.connected_email, true)}>{disconnectingId === connection.id ? 'Disconnecting…' : 'Disconnect'}</HoldToConfirm>
             </div>
             {needsReconnect(connection) ? <p className="settings-help" role="status">{reconnectMessage(connection)}</p> : null}
           </Fragment>

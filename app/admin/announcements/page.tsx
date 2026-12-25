@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAdminSession } from '../AdminContext';
 import { apiUrl } from '@/lib/authedFetch';
+import { HoldToConfirm } from '@/lib/ui/motion';
 
 type Announcement = {
   id: string;
@@ -108,8 +109,8 @@ export default function AdminAnnouncementsPage() {
     }
   }
 
-  async function remove(item: Announcement) {
-    if (!window.confirm(`Delete the announcement “${item.title}”? This cannot be undone.`)) return;
+  async function remove(item: Announcement, confirmed = false) {
+    if (!confirmed && !window.confirm(`Delete the announcement “${item.title}”? This cannot be undone.`)) return;
     setBusy(`delete-${item.id}`);
     setNotice(null);
     try {
@@ -210,9 +211,9 @@ export default function AdminAnnouncementsPage() {
               <span className={`adm-switch-track${item.active ? ' adm-switch-track-on' : ''}`}><span className="adm-switch-knob" /></span>
               {item.active ? 'On' : 'Off'}
             </button>
-            <button type="button" className="adm-btn adm-btn-sm adm-btn-danger" onClick={() => remove(item)} disabled={busy === `delete-${item.id}`}>
+            <HoldToConfirm className="adm-btn adm-btn-sm adm-btn-danger" hint="Hold to delete" onClickFallback={() => void remove(item)} onConfirm={() => void remove(item, true)} disabled={busy === `delete-${item.id}`}>
               Delete
-            </button>
+            </HoldToConfirm>
           </div>
         </section>
       ))}

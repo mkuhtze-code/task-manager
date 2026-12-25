@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import { HoldToConfirm } from '@/lib/ui/motion';
 import type {
   Meeting,
   MeetingAction,
@@ -429,17 +430,21 @@ function DeletePanel({
       ) : (
         <div className="commitment-confirm" role="group" aria-label="Delete commitment confirmation">
           <span>Delete this {text} permanently?</span>
-          <button
-            type="button"
+          <HoldToConfirm
             className="commitment-btn commitment-btn--danger"
+            hint="Hold to delete"
             disabled={saving}
-            onClick={() => {
+            onClickFallback={() => {
+              setError(null);
+              void onDelete().catch((e) => setError(e instanceof Error ? e.message : "Couldn't delete this commitment."));
+            }}
+            onConfirm={() => {
               setError(null);
               void onDelete().catch((e) => setError(e instanceof Error ? e.message : "Couldn't delete this commitment."));
             }}
           >
             {saving ? 'Deleting…' : 'Delete permanently'}
-          </button>
+          </HoldToConfirm>
           <button type="button" className="commitment-btn commitment-btn--quiet" disabled={saving} onClick={() => setConfirming(false)}>
             Cancel
           </button>

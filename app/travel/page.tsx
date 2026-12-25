@@ -10,6 +10,7 @@ import '../surface-hero.css';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { HoldToConfirm } from '@/lib/ui/motion';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import { CloseIcon, TrashIcon } from '@/components/icons';
@@ -315,11 +316,11 @@ export default function TravelHome() {
     router.push(`/travel/${tripRow.id}`);
   }
 
-  async function deleteTrip(id: string, e?: React.MouseEvent) {
+  async function deleteTrip(id: string, e?: React.MouseEvent, confirmed = false) {
     e?.stopPropagation();
     e?.preventDefault();
     const tripName = trips.find((trip) => trip.id === id)?.name?.trim() || 'this unnamed trip';
-    if (!confirm(`Delete the trip "${tripName}" and everything planned in it? This cannot be undone.`)) return;
+    if (!confirmed && !confirm(`Delete the trip "${tripName}" and everything planned in it? This cannot be undone.`)) return;
     await supabase.from('trips').delete().eq('id', id);
     setTrips((prev) => prev.filter((t) => t.id !== id));
   }
@@ -423,9 +424,15 @@ export default function TravelHome() {
           relativeLine={row?.relativeLine ?? null}
           dayCount={row?.dayCount ?? null}
         />
-        <button type="button" className="travel-row__delete" onClick={(e) => deleteTrip(tr.id, e)} aria-label={'Delete ' + tr.name}>
+        <HoldToConfirm
+          className="travel-row__delete"
+          hint="Hold"
+          onClickFallback={(e) => void deleteTrip(tr.id, e)}
+          onConfirm={() => void deleteTrip(tr.id)}
+          aria-label={'Delete ' + tr.name}
+        >
           <TrashIcon />
-        </button>
+        </HoldToConfirm>
       </div>
     );
   }

@@ -10,6 +10,7 @@ import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
   */
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { HoldToConfirm } from '@/lib/ui/motion';
 import { supabase } from '@/lib/supabaseClient';
 import type {
 EstimateSuggestion,
@@ -1623,7 +1624,19 @@ if (estimateHintVisible) {
 
 }
 
-return ( <div className="sheet-overlay day-act-backdrop capture-act-backdrop" data-capture-origin={captureOrigin ? 'board' : 'other'} data-capture-closing={isClosing ? 'true' : undefined} onClick={requestClose}>
+function discardPendingCapture(confirmed = false) {
+    if (!pendingCaptureBatch) return;
+    if (!confirmed && !window.confirm('Discard this capture? Nothing will be added.')) return;
+    removePendingCaptureBatch(userId, pendingCaptureBatch.rawText);
+    clearDraftText();
+    setPendingCaptureBatch(null);
+    setCollectionFeedback(null);
+    clearSpeechStatus();
+    setPendingClarification(null);
+    onClose();
+  }
+
+  return ( <div className="sheet-overlay day-act-backdrop capture-act-backdrop" data-capture-origin={captureOrigin ? 'board' : 'other'} data-capture-closing={isClosing ? 'true' : undefined} onClick={requestClose}>
 <div
 className="sheet-panel act-sheet capture-sheet day-act-sheet"
 data-capture-origin={captureOrigin ? 'board' : 'other'}
@@ -1852,30 +1865,22 @@ onClick={(e) => e.stopPropagation()}
                     )}
                     </div>
                     <label className="capture-proposal-info">Notes / Info<textarea aria-label={`Notes for ${proposal.summary || 'capture'}`} rows={2} value={proposal.info ?? ''} disabled={proposal.status === 'created'} placeholder="What this task needs to remember…" onChange={(event) => { const info = event.target.value; setPendingCaptureBatch((current) => current ? ({ ...current, proposals: current.proposals.map((item) => item.proposalId === proposal.proposalId ? { ...item, info } : item) }) : current); }} /></label>
-                    {proposal.status !== 'created' && !proposal.blocked ? <footer className="capture-review-item__footer"><div className="capture-proposal-actions"><label>Second action<input type="text" aria-label={`Second action from ${proposal.summary}`} placeholder="Enter another action to split out" value={splitDrafts[proposal.proposalId] ?? ''} onChange={(e)=>setSplitDrafts((c)=>({...c,[proposal.proposalId]:e.target.value}))} /></label><button type="button" className="btn btn-ghost" disabled={!splitDrafts[proposal.proposalId]?.trim()} onClick={()=>{const second=splitDrafts[proposal.proposalId]?.trim();if(!second)return;const splitItem:CaptureProposalItem={...proposal,proposalId:`${proposal.proposalId}-split-${createBatchTaskId()}`,operation:'create',summary:second,sourceText:second,existingTaskId:null,subtaskParentTaskId:null,subtaskParentName:null,idempotencyTaskId:createBatchTaskId(),createdTaskId:null,status:'pending',selected:true,error:null};setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.flatMap((p)=>p.proposalId===proposal.proposalId?[p,splitItem]:[p])}):c);setSplitDrafts((c)=>({...c,[proposal.proposalId]:''}));}}>Split action</button><button type="button" className="btn btn-danger" onClick={()=>{const actionName=(proposal.summary || review.objectText || 'this action').trim();if(!window.confirm(`Remove proposed action "${actionName}" from the review?`))return;setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.filter((p)=>p.proposalId!==proposal.proposalId)}):c);}}>Remove</button></div></footer> : null}
+                    {proposal.status !== 'created' && !proposal.blocked ? <footer className="capture-review-item__footer"><div className="capture-proposal-actions"><label>Second action<input type="text" aria-label={`Second action from ${proposal.summary}`} placeholder="Enter another action to split out" value={splitDrafts[proposal.proposalId] ?? ''} onChange={(e)=>setSplitDrafts((c)=>({...c,[proposal.proposalId]:e.target.value}))} /></label><button type="button" className="btn btn-ghost" disabled={!splitDrafts[proposal.proposalId]?.trim()} onClick={()=>{const second=splitDrafts[proposal.proposalId]?.trim();if(!second)return;const splitItem:CaptureProposalItem={...proposal,proposalId:`${proposal.proposalId}-split-${createBatchTaskId()}`,operation:'create',summary:second,sourceText:second,existingTaskId:null,subtaskParentTaskId:null,subtaskParentName:null,idempotencyTaskId:createBatchTaskId(),createdTaskId:null,status:'pending',selected:true,error:null};setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.flatMap((p)=>p.proposalId===proposal.proposalId?[p,splitItem]:[p])}):c);setSplitDrafts((c)=>({...c,[proposal.proposalId]:''}));}}>Split action</button><HoldToConfirm className="btn btn-danger" hint="Hold" onClickFallback={()=>{const actionName=(proposal.summary || review.objectText || 'this action').trim();if(!window.confirm(`Remove proposed action "${actionName}" from the review?`))return;setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.filter((p)=>p.proposalId!==proposal.proposalId)}):c);}} onConfirm={()=>{setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.filter((p)=>p.proposalId!==proposal.proposalId)}):c);}}>Remove</HoldToConfirm></div></footer> : null}
                   </div>
                 </div>
               </article></li>
             );
           })}
         </ul>
-        <button
-          type="button"
+        <HoldToConfirm
           className="btn btn-danger"
+          hint="Hold to discard"
           disabled={dockBusy}
-          onClick={() => {
-            if (!window.confirm('Discard this capture? Nothing will be added.')) return;
-            removePendingCaptureBatch(userId, pendingCaptureBatch.rawText);
-            clearDraftText();
-            setPendingCaptureBatch(null);
-            setCollectionFeedback(null);
-            clearSpeechStatus();
-            setPendingClarification(null);
-            onClose();
-          }}
+          onClickFallback={() => discardPendingCapture()}
+          onConfirm={() => discardPendingCapture(true)}
         >
           Discard capture
-        </button>
+        </HoldToConfirm>
       </section>
     ) : null}
 

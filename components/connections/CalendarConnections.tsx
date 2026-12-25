@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { authedFetch, authedGet, apiUrl } from '@/lib/authedFetch';
+import { HoldToConfirm } from '@/lib/ui/motion';
 
 type CalendarItem = {
   id: string;
@@ -136,9 +137,9 @@ export default function CalendarConnections() {
     }
   }
 
-  async function disconnect(connection: Connection) {
+  async function disconnect(connection: Connection, confirmed = false) {
     const name = providerName(connection);
-    if (!window.confirm(`Disconnect ${name}? Imported events stop appearing in Today. Dokkit meetings stay, and events already in the calendar stay there.`)) return;
+    if (!confirmed && !window.confirm(`Disconnect ${name}? Imported events stop appearing in Today. Dokkit meetings stay, and events already in the calendar stay there.`)) return;
     setBusy(connection.connection_id);
     setError('');
     setMessage('');
@@ -204,9 +205,9 @@ export default function CalendarConnections() {
                 {plainSyncDetail(connection.sync.detail) ? ` — ${plainSyncDetail(connection.sync.detail)}` : ''}
               </small>
             </div>
-            <button type="button" className="btn btn-danger" disabled={busy === connection.connection_id} onClick={() => void disconnect(connection)}>
+            <HoldToConfirm className="btn btn-danger" hint="Hold" disabled={busy === connection.connection_id} onClickFallback={() => void disconnect(connection)} onConfirm={() => void disconnect(connection, true)}>
               {busy === connection.connection_id ? 'Disconnecting…' : 'Disconnect'}
-            </button>
+            </HoldToConfirm>
           </div>
           {connection.provider === 'google' && connection.needs_reconnect ? (
             <p className="settings-help calendar-connections__reconnect" role="status">Reconnect needed to grant read-only Google Calendar access.</p>
