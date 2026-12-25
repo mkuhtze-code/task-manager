@@ -115,7 +115,7 @@ export default function AdminQuickSearch({ accessToken }: { accessToken: string 
       {open && (
         <div className="adm-search-layer" role="dialog" aria-modal="true" aria-label="Quick search">
           <button type="button" className="adm-search-scrim" onClick={close} aria-label="Close quick search" />
-          <div className="adm-search-panel">
+          <div className="adm-search-panel search-expand-panel">
             <div className="adm-search-input-row">
               <SearchGlyph />
               <input
@@ -137,7 +137,7 @@ export default function AdminQuickSearch({ accessToken }: { accessToken: string 
                 Close
               </button>
             </div>
-            <div className="adm-search-results" aria-live="polite">
+            <div className={`adm-search-results${query.trim() ? ' search-results-fade' : ''}`} aria-live="polite">
               {!query.trim() && <p className="adm-empty-note">Type to search. Press Enter to open the first result.</p>}
               {query.trim() && loading && <p className="adm-empty-note">Searching…</p>}
               {query.trim() && !loading && !hasResults && (

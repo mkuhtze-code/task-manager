@@ -1,5 +1,7 @@
 'use client';
 
+import { SearchExpand } from '@/lib/ui/motion';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAdminSession } from '../AdminContext';
@@ -49,7 +51,7 @@ export default function AdminTeamsPage() {
         <div className="adm-filter-bar-teams" style={{ display: 'grid', gap: 10 }}>
           <label className="adm-field">
             <span className="adm-field-label">Search teams</span>
-            <input className="adm-input" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Team or owner email" aria-label="Search teams" />
+            <SearchExpand className="search-expand--admin" inputClassName="adm-input" value={search} onChange={setSearch} placeholder="Team or owner email" ariaLabel="Search teams" clearLabel="Clear team search" />
           </label>
         </div>
       </div>
@@ -60,7 +62,7 @@ export default function AdminTeamsPage() {
         </div>
       )}
 
-      {loading && !data && <div className="adm-panel"><div className="adm-loading" aria-label="Loading teams" /></div>}
+      {loading && !data && <div className="adm-panel"><InstrumentLoadingState label="Loading teams" variant="panel" rows={3} /></div>}
 
       {!loading && data && teams.length === 0 && (
         <div className="adm-panel">

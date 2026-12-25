@@ -1,4 +1,6 @@
 'use client';
+import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
+import { SearchExpand } from '@/lib/ui/motion';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 
 import { useEffect, useRef, useState } from 'react';
@@ -81,7 +83,17 @@ export default function FindPlaceSheet({ onClose, onAddStop, contexts, initialBi
       <div className="task-detail-header"><div className="settings-panel-title">Find place</div><SheetDismiss onDismiss={onClose} label="Close" /></div>
       {contextLabel && <p className="find-place-context">{contextLabel}</p>}
       <label className="settings-label" htmlFor="find-place-query">Place or address</label>
-      <input id="find-place-query" className="task-detail-name" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search near your trip context" autoComplete="off" />
+      <SearchExpand
+        id="find-place-query"
+        className="search-expand--admin"
+        inputClassName="task-detail-name"
+        value={query}
+        onChange={setQuery}
+        ariaLabel="Place or address"
+        placeholder="Search near your trip context"
+        autoComplete="off"
+        clearLabel="Clear place search"
+      />
       <div className="find-place-bias" aria-label="Search area">
         {BIASES.map((item) => {
           const available = !!contexts[item.value];
@@ -92,10 +104,10 @@ export default function FindPlaceSheet({ onClose, onAddStop, contexts, initialBi
       <div className="find-place-categories" aria-label="Place category">
         {CATEGORIES.map((item, i) => <button type="button" key={item.label} className={category === i ? 'day-toggle-btn pill active' : 'day-toggle-btn pill'} aria-pressed={category === i} onClick={() => setCategory(i)}>{item.label}</button>)}
       </div>
-      {loading && <p className="settings-help">Searching places…</p>}
+      {loading && <InstrumentLoadingState label="Searching places" variant="panel" rows={2} />}
       {error && <p role="alert" className="find-place-error">{error}</p>}
       {!loading && query.trim().length >= 2 && results.length === 0 && !error && <p className="settings-help">No matching places.</p>}
-      <div className="find-place-results">{results.map((place) => {
+      <div className={`find-place-results${query.trim() ? ' search-results-fade' : ''}`}>{results.map((place) => {
         const directions = buildGoogleMapsDirectionsUrl({ lat: null, lng: null, locationText: place.text, label: place.mainText });
         return <article className="find-place-result" key={place.placeId}>
           <div className="find-place-result-copy"><strong>{place.mainText || place.text}</strong>{place.secondaryText && <span>{place.secondaryText}</span>}{formatDistance(place.distanceMeters) && <small>{formatDistance(place.distanceMeters)}</small>}{remainingMins != null && <small>Day window remaining: {Math.max(0, Math.round(remainingMins))} min</small>}</div>
