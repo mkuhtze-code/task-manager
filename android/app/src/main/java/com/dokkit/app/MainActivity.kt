@@ -38,6 +38,10 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.dokkit.app.data.voice.VoiceSourcesBridgeController
 import com.dokkit.app.data.voice.VoiceSourcesBridgeScript
 import com.dokkit.app.data.voice.VoiceSourcesJsInterface
+import com.dokkit.app.share.ShareFilePolicy
+import com.dokkit.app.share.ShareFilesBridgeController
+import com.dokkit.app.share.ShareFilesJsInterface
+import com.dokkit.app.share.SharedAttachment
 import com.dokkit.app.web.BackHandlerPolicy
 import com.dokkit.app.web.ShellUrlAction
 import com.dokkit.app.web.WebBackAction
@@ -63,6 +67,7 @@ class MainActivity : Activity() {
     private lateinit var shellContent: FrameLayout
     private lateinit var urlPolicy: WebShellUrlPolicy
     private lateinit var voiceBridge: VoiceSourcesBridgeController
+    private lateinit var shareFilesBridge: ShareFilesBridgeController
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var pendingWebPermission: PermissionRequest? = null
@@ -82,6 +87,7 @@ class MainActivity : Activity() {
 
         setContentView(R.layout.activity_main)
         bindViews()
+        shareFilesBridge = ShareFilesBridgeController()
         setupWindow()
         setupInsets()
         setupWebView()
@@ -165,6 +171,10 @@ class MainActivity : Activity() {
         webView.addJavascriptInterface(
             VoiceSourcesJsInterface(voiceBridge),
             VoiceSourcesBridgeController.JS_INTERFACE_NAME,
+        )
+        webView.addJavascriptInterface(
+            ShareFilesJsInterface(shareFilesBridge),
+            ShareFilesBridgeController.JS_INTERFACE_NAME,
         )
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -276,7 +286,7 @@ class MainActivity : Activity() {
             }
         }
         if (intent != null && isShareIntent(intent)) {
-            shareUrlFor(intent)?.let { return it }
+            shareIntentUrl(intent)?.let { return it }
         }
         return urlPolicy.startUrl
     }
@@ -297,7 +307,7 @@ class MainActivity : Activity() {
                 }
             }
             isShareIntent(intent) -> {
-                shareUrlFor(intent)?.let {
+                shareIntentUrl(intent)?.let {
                     showLoading()
                     webView.loadUrl(it)
                 }
@@ -331,14 +341,18 @@ class MainActivity : Activity() {
     private fun isShareIntent(intent: Intent?): Boolean =
         intent?.action == Intent.ACTION_SEND || intent?.action == Intent.ACTION_SEND_MULTIPLE
 
-    private fun shareUrlFor(intent: Intent): String? {
+    private fun shareIntentUrl(intent: Intent): String? {
+        shareFilesBridge.clear()
+        clearSharedCache()
         val type = intent.type.orEmpty()
         var title = intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString()?.trim().orEmpty()
         var text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim().orEmpty()
         val attachments = mutableListOf<String>()
+        val files = mutableListOf<SharedAttachment>()
+        var uploadError: String? = null
 
         val uris = collectStreamUris(intent)
-        for (uri in uris) {
+        for ((index, uri) in uris.withIndex()) {
             val mime = (contentResolver.getType(uri) ?: type).ifBlank { "application/octet-stream" }
             val name = displayName(uri)
                 ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
@@ -351,10 +365,67 @@ class MainActivity : Activity() {
             attachments += "$kind: $name ($mime)"
             if (title.isBlank()) title = name
             if (text.isBlank()) text = "Shared $kind: $name"
+            if (files.size >= ShareFilePolicy.MAX_FILES) {
+                if (uploadError == null) uploadError = ShareFilePolicy.TOO_MANY_MESSAGE
+                continue
+            }
+            val declaredSize = displaySize(uri)
+            if (declaredSize != null && ShareFilePolicy.isTooLarge(declaredSize)) {
+                if (uploadError == null) uploadError = ShareFilePolicy.TOO_LARGE_MESSAGE
+                continue
+            }
+            val cached = cacheSharedFile(uri, index, name, mime)
+            when {
+                cached.first != null -> files += cached.first!!
+                cached.second != null -> if (uploadError == null) uploadError = cached.second
+            }
         }
+        shareFilesBridge.setFiles(files)
         if (title.isBlank() && text.isBlank() && attachments.isEmpty()) return null
         val attachment = attachments.joinToString("; ").takeIf { it.isNotBlank() }
-        return urlPolicy.shareUrl(title, text, null, attachment)
+        return urlPolicy.shareUrl(title, text, null, attachment, uploadError)
+    }
+
+    private fun cacheSharedFile(
+        uri: Uri,
+        index: Int,
+        name: String,
+        mime: String,
+    ): Pair<SharedAttachment?, String?> {
+        val dir = File(cacheDir, "shared").apply { mkdirs() }
+        val temp = File(dir, "share_${System.currentTimeMillis()}_$index.tmp")
+        return try {
+            val input = contentResolver.openInputStream(uri)
+            if (input == null) {
+                temp.delete()
+                return Pair(null, ShareFilePolicy.UNREADABLE_MESSAGE)
+            }
+            val copied = input.use { inp ->
+                temp.outputStream().use { out ->
+                    ShareFilePolicy.copyBounded(inp, out, ShareFilePolicy.MAX_FILE_BYTES)
+                }
+            }
+            when {
+                copied == null -> {
+                    temp.delete()
+                    Pair(null, ShareFilePolicy.TOO_LARGE_MESSAGE)
+                }
+                copied <= 0L -> {
+                    temp.delete()
+                    Pair(null, ShareFilePolicy.UNREADABLE_MESSAGE)
+                }
+                else -> Pair(SharedAttachment(temp, name, mime, copied), null)
+            }
+        } catch (_: Exception) {
+            temp.delete()
+            Pair(null, ShareFilePolicy.UNREADABLE_MESSAGE)
+        }
+    }
+
+    private fun clearSharedCache() {
+        val dir = File(cacheDir, "shared")
+        if (!dir.exists()) return
+        dir.listFiles()?.forEach { it.delete() }
     }
 
     @Suppress("DEPRECATION")
@@ -399,6 +470,20 @@ class MainActivity : Activity() {
             } else {
                 null
             }
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun displaySize(uri: Uri): Long? = try {
+        contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.SIZE),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null
         }
     } catch (_: Exception) {
         null
@@ -634,6 +719,9 @@ class MainActivity : Activity() {
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = null
         webView.removeJavascriptInterface(VoiceSourcesBridgeController.JS_INTERFACE_NAME)
+        webView.removeJavascriptInterface(ShareFilesBridgeController.JS_INTERFACE_NAME)
+        shareFilesBridge.clear()
+        clearSharedCache()
         webView.stopLoading()
         (webView.parent as? ViewGroup)?.removeView(webView)
         webView.destroy()

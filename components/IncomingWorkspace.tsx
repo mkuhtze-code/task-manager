@@ -56,6 +56,7 @@ type ProposalBatch = {
   expires_at: string;
   updated_at?: string;
   email?: EmailRecord | null;
+  attachments?: InboundAttachment[];
 };
 type JobOption = { id: string; name: string };
 
@@ -110,7 +111,7 @@ function enumLabel(value: string | null | undefined, labels: Record<string, stri
 function AttachmentList({ attachments }: { attachments?: InboundAttachment[] }) {
   if (!attachments?.length) return null;
   return (
-    <div className="incoming-page__attachments" aria-label="Email attachments">
+    <div className="incoming-page__attachments" aria-label="Attachments">
       <strong>Attachments · {attachments.length}</strong>
       <ul>
         {attachments.map((attachment) => (
@@ -406,7 +407,12 @@ export default function IncomingWorkspace() {
                     <span className="incoming-page__status">{enumLabel(batch.status, BATCH_STATUS_LABELS, 'Needs review')}</span>
                   </div>
                   {formatReceived(batch.created_at) ? <time dateTime={batch.created_at}>{formatReceived(batch.created_at)}</time> : null}
-                  {batch.email ? <EmailOverview email={batch.email} /> : <p className="incoming-page__raw">{batch.raw_text}</p>}
+                  {batch.email ? <EmailOverview email={batch.email} /> : (
+                    <>
+                      <p className="incoming-page__raw">{batch.raw_text}</p>
+                      {batch.attachments?.length ? <AttachmentList attachments={batch.attachments} /> : null}
+                    </>
+                  )}
                   <ul className="incoming-page__proposals">
                     {proposals.map((item) => (
                       <li key={item.proposalId} data-blocked={item.blocked ? 'true' : 'false'}>

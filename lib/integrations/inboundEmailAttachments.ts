@@ -8,6 +8,32 @@ const MAX_ATTACHMENTS = 5;
 const MAX_TOTAL_BYTES = 20 * 1024 * 1024;
 const MAX_EXTRACTED_CHARS = 30000;
 
+export const SHARED_CAPTURE_MAX_FILES = MAX_ATTACHMENTS;
+export const SHARED_CAPTURE_MAX_BYTES = INBOUND_ATTACHMENT_MAX_BYTES;
+export const SHARED_CAPTURE_MAX_TOTAL_BYTES = MAX_TOTAL_BYTES;
+export const SHARED_TOO_LARGE_MESSAGE =
+  'That file is too big for Dokkit. Share a photo or PDF up to 10 MB.';
+export const SHARED_TOO_MANY_MESSAGE =
+  'Dokkit can add up to 5 shared files at once. Share fewer files and try again.';
+export const SHARED_UNSUPPORTED_MESSAGE =
+  'Dokkit can add photos and PDFs from a share. That file type is not supported.';
+export const SHARED_UPLOAD_FAILED_MESSAGE =
+  'Dokkit could not upload that file. Your share text is still here; try again.';
+export const SHARED_CAPTURE_ALLOWED_TYPES = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'image/heif',
+]);
+
+export class CaptureAttachmentError extends Error {}
+
+export function isAllowedSharedCaptureType(rawType: string): boolean {
+  return SHARED_CAPTURE_ALLOWED_TYPES.has(rawType.toLowerCase().split(';')[0].trim());
+}
+
 type ResendAttachment = {
   id?: string;
   filename?: string;
@@ -32,6 +58,22 @@ export type StoredAttachmentsResult = {
   failures: string[];
 };
 
+export type SharedCaptureFile = {
+  filename: string;
+  contentType: string;
+  bytes: Uint8Array;
+};
+
+export type PendingSharedAttachment = {
+  provider_attachment_id: string;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  storage_path: string;
+  extraction_status: 'extracted' | 'unsupported' | 'failed';
+  extracted_text: string;
+};
+
 const ALLOWED_TYPES = new Set([
   'application/pdf',
   'image/jpeg',
@@ -48,7 +90,7 @@ const ALLOWED_TYPES = new Set([
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ]);
 
-function safeFilename(value: string): string {
+export function safeFilename(value: string): string {
   const name = value.split(/[\\/]/).pop() ?? 'attachment';
   return name.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 120) || 'attachment';
 }
@@ -169,4 +211,82 @@ export async function storeInboundEmailAttachments(args: {
   }
 
   return { attachments: stored, failures };
+}
+
+/** Upload shared image/PDF bytes to the existing private capture attachment bucket. */
+export async function uploadSharedCaptureFiles(args: {
+  userId: string;
+  files: SharedCaptureFile[];
+}): Promise<PendingSharedAttachment[]> {
+  const uploaded: PendingSharedAttachment[] = [];
+  const group = randomUUID();
+  try {
+    for (const file of args.files) {
+      const filename = safeFilename(file.filename || 'shared-file');
+      const contentType = file.contentType.toLowerCase().split(';')[0].trim();
+      const extracted = await extractAttachmentText(file.bytes, filename, contentType, {
+        maxChars: MAX_EXTRACTED_CHARS,
+      });
+      const storagePath = args.userId + '/shared/' + group + '/' + randomUUID() + '_' + filename;
+      const { error: uploadError } = await supabaseAdmin.storage.from(INBOUND_ATTACHMENT_BUCKET).upload(
+        storagePath,
+        file.bytes,
+        { contentType, cacheControl: '3600', upsert: false },
+      );
+      if (uploadError) throw new CaptureAttachmentError(SHARED_UPLOAD_FAILED_MESSAGE);
+      uploaded.push({
+        provider_attachment_id: 'shared-' + randomUUID(),
+        filename,
+        content_type: contentType,
+        size_bytes: file.bytes.byteLength,
+        storage_path: storagePath,
+        extraction_status: extracted.status,
+        extracted_text: extracted.text,
+      });
+    }
+    return uploaded;
+  } catch (error) {
+    if (uploaded.length) await removeSharedCaptureFiles(uploaded.map((item) => item.storage_path));
+    if (error instanceof CaptureAttachmentError) throw error;
+    throw new CaptureAttachmentError(SHARED_UPLOAD_FAILED_MESSAGE);
+  }
+}
+
+async function removeSharedCaptureFiles(paths: string[]): Promise<void> {
+  if (!paths.length) return;
+  try {
+    await supabaseAdmin.storage.from(INBOUND_ATTACHMENT_BUCKET).remove(paths);
+  } catch {
+    // Best-effort cleanup only.
+  }
+}
+
+/** Link uploaded shared files to the staged capture batch that Incoming loads. */
+export async function recordSharedCaptureAttachments(args: {
+  userId: string;
+  batchId: string;
+  attachments: PendingSharedAttachment[];
+}): Promise<StoredAttachment[]> {
+  if (!args.attachments.length) return [];
+  const rows = args.attachments.map((attachment) => ({
+    user_id: args.userId,
+    inbound_message_id: null,
+    proposal_batch_id: args.batchId,
+    provider_attachment_id: attachment.provider_attachment_id,
+    filename: attachment.filename,
+    content_type: attachment.content_type,
+    size_bytes: attachment.size_bytes,
+    storage_path: attachment.storage_path,
+    extraction_status: attachment.extraction_status,
+    extracted_text: attachment.extracted_text,
+  }));
+  const { data, error } = await supabaseAdmin
+    .from('inbound_email_attachments')
+    .insert(rows)
+    .select('id,filename,content_type,size_bytes,storage_path,extraction_status,extracted_text');
+  if (error || !data) {
+    await removeSharedCaptureFiles(args.attachments.map((item) => item.storage_path));
+    throw new CaptureAttachmentError(SHARED_UPLOAD_FAILED_MESSAGE);
+  }
+  return data as StoredAttachment[];
 }

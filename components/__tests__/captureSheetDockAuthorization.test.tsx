@@ -826,33 +826,41 @@ describe('Capture Dock UI authorization boundary', () => {
 
 
   it('saves a Friday reminder with a clean title and the next Friday due date', async () => {
-    const today = new Date();
-    const daysUntilFriday = (5 - today.getDay() + 7) % 7 || 7;
-    const nextFriday = new Date(today.getFullYear(), today.getMonth(), today.getDate() + daysUntilFriday);
-    const expectedFridayDate = [
-      nextFriday.getFullYear(),
-      String(nextFriday.getMonth() + 1).padStart(2, '0'),
-      String(nextFriday.getDate()).padStart(2, '0'),
-    ].join('-');
+    // Wednesday 23 Dec 2026, midday: "Friday" is deterministically 25 Dec 2026
+    // and the test does not change behavior when the suite runs on a Friday.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 23, 12, 0, 0));
+    try {
+      const today = new Date();
+      const daysUntilFriday = (5 - today.getDay() + 7) % 7 || 7;
+      const nextFriday = new Date(today.getFullYear(), today.getMonth(), today.getDate() + daysUntilFriday);
+      const expectedFridayDate = [
+        nextFriday.getFullYear(),
+        String(nextFriday.getMonth() + 1).padStart(2, '0'),
+        String(nextFriday.getDate()).padStart(2, '0'),
+      ].join('-');
 
-    renderCaptureSheet();
-    const input = screen.getByPlaceholderText('Dump the whole day — calls, jobs, places, timings, loose ends…') as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'Remind me to call Ben on Friday' } });
+      renderCaptureSheet();
+      const input = screen.getByPlaceholderText('Dump the whole day — calls, jobs, places, timings, loose ends…') as HTMLInputElement;
+      fireEvent.change(input, { target: { value: 'Remind me to call Ben on Friday' } });
 
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (1)' }));
-    await waitFor(() => expect(mocks.createMeeting).toHaveBeenCalledTimes(1));
-    expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
-    expect(mocks.createMeeting).toHaveBeenCalledWith(expect.objectContaining({
-      text: 'Call Ben',
-      kind: 'call',
-      person: 'Ben',
-      date: expectedFridayDate,
-      time: null,
-      originalInput: 'Remind me to call Ben on Friday',
-    }));
-    expect(screen.getByText(/1 item added/i)).toBeTruthy();
+      await waitFor(() => expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (1)' }));
+      await waitFor(() => expect(mocks.createMeeting).toHaveBeenCalledTimes(1));
+      expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
+      expect(mocks.createMeeting).toHaveBeenCalledWith(expect.objectContaining({
+        text: 'Call Ben',
+        kind: 'call',
+        person: 'Ben',
+        date: expectedFridayDate,
+        time: null,
+        originalInput: 'Remind me to call Ben on Friday',
+      }));
+      expect(screen.getByText(/1 item added/i)).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
 

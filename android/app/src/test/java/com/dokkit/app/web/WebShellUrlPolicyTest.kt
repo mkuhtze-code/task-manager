@@ -86,4 +86,24 @@ class WebShellUrlPolicyTest {
             ShareUrlBuilder.build("https://www.dokkit.space/app", null, "Call Ben", null),
         )
     }
+
+    @Test
+    fun shareTargetCarriesUploadErrorsOnlyWhenPresent() {
+        val clean = policy.shareUrl(title = "quote.pdf", text = "Shared PDF: quote.pdf", url = null)
+        assertFalse(clean.contains("uploadError"))
+        val guarded = policy.shareUrl(
+            title = "huge.pdf",
+            text = "Shared PDF: huge.pdf",
+            url = null,
+            attachment = "PDF: huge.pdf (application/pdf)",
+            uploadError = "That file is too big for Dokkit. Share a photo or PDF up to 10 MB.",
+        )
+        assertEquals(
+            "https://www.dokkit.space/app/share?title=huge.pdf" +
+                "&text=Shared%20PDF%3A%20huge.pdf" +
+                "&attachment=PDF%3A%20huge.pdf%20%28application%2Fpdf%29" +
+                "&uploadError=That%20file%20is%20too%20big%20for%20Dokkit.%20Share%20a%20photo%20or%20PDF%20up%20to%2010%20MB.",
+            guarded,
+        )
+    }
 }
