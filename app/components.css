@@ -1764,6 +1764,44 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
 .gear-dropdown-divider { height: 1px; margin: 5px 4px; background: var(--line); }
 .gear-dropdown-item:focus-visible { outline: 2px solid var(--steel); outline-offset: -2px; }
 
+/* Android browser return: offer the installed app instead of stranding the
+   signed-in session in Chrome while App Links finish verifying. */
+.open-in-dokkit {
+  position: fixed;
+  z-index: 3000;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  left: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  background: #05070f;
+  color: #f1efe6;
+  box-shadow: 0 14px 36px rgba(5, 7, 15, 0.34);
+}
+.open-in-dokkit p {
+  flex: 1 1 180px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.open-in-dokkit .btn {
+  flex: 0 0 auto;
+  min-height: 44px;
+  border-color: #1e6be6;
+  background: #1e6be6;
+  color: #fff;
+  font-weight: 650;
+  text-decoration: none;
+}
+
 /* Incoming is a review signal, not a fifth primary surface tab. */
 .incoming-attention {
   display: flex;

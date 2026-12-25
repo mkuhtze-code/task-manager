@@ -1,6 +1,7 @@
 package com.dokkit.app.web
 
 import java.net.URI
+import java.net.URLDecoder
 
 enum class ShellUrlAction {
     LOAD_IN_APP,
@@ -35,10 +36,55 @@ class WebShellUrlPolicy(appUrl: String) {
         if (scheme == "about" || scheme == "blob" || scheme == "data") {
             return ShellUrlAction.LOAD_IN_APP
         }
+        if (scheme == "dover") {
+            val host = runCatching { URI(value) }.getOrNull()?.host?.lowercase()
+            return if (host == "app" || host == "open") {
+                ShellUrlAction.LOAD_IN_APP
+            } else {
+                ShellUrlAction.OPEN_EXTERNAL
+            }
+        }
         if (scheme == "http" || scheme == "https") {
             return if (isInternal(value)) ShellUrlAction.LOAD_IN_APP else ShellUrlAction.OPEN_EXTERNAL
         }
         return ShellUrlAction.OPEN_EXTERNAL
+    }
+
+    /**
+     * Map an incoming App Link or the `dover://` fallback to the URL the
+     * WebView should load. Magic-link hash fragments stay intact.
+     */
+    fun resolveAppLink(rawUrl: String?): String? {
+        val value = rawUrl?.trim().orEmpty()
+        if (value.isEmpty()) return null
+        val uri = runCatching { URI(value) }.getOrNull() ?: return null
+        if (uri.scheme?.lowercase() == "dover") {
+            return when (uri.host?.lowercase()) {
+                "app" -> startUrl
+                "open" -> {
+                    val encoded = queryParam(uri.rawQuery, "url")
+                    val decoded = encoded?.let {
+                        runCatching { URLDecoder.decode(it, "UTF-8") }.getOrNull()
+                    }
+                    if (decoded != null && isInternal(decoded)) decoded else startUrl
+                }
+                else -> null
+            }
+        }
+        return if (decisionFor(value) == ShellUrlAction.LOAD_IN_APP) value else null
+    }
+
+    /** App Links and auth callbacks on the Dokkit hosts belong in the app. */
+    fun isReturnUrl(rawUrl: String?): Boolean = isInternal(rawUrl)
+
+    private fun queryParam(rawQuery: String?, key: String): String? {
+        val query = rawQuery ?: return null
+        for (part in query.split('&')) {
+            val index = part.indexOf('=')
+            val name = if (index >= 0) part.substring(0, index) else part
+            if (name == key) return if (index >= 0) part.substring(index + 1) else ""
+        }
+        return null
     }
 
     fun isInternal(rawUrl: String): Boolean {

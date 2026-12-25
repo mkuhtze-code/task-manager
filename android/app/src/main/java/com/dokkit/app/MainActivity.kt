@@ -30,6 +30,7 @@ import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -185,6 +186,17 @@ class MainActivity : Activity() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
                 offlineOverlay.visibility = View.GONE
+                val value = url ?: return
+                if (urlPolicy.isAuthUrl(value)) {
+                    view?.stopLoading()
+                    openInCustomTab(value)
+                    return
+                }
+                if (urlPolicy.isReturnUrl(value)) {
+                    lastFailedUrl = null
+                    hideLoading()
+                    swipeRefresh.isRefreshing = false
+                }
             }
 
             override fun onPageCommitVisible(view: WebView?, url: String?) {
@@ -278,6 +290,8 @@ class MainActivity : Activity() {
         if (intent?.action == Intent.ACTION_VIEW) {
             val data = intent.data?.toString()
             if (!data.isNullOrBlank()) {
+                val resolved = urlPolicy.resolveAppLink(data)
+                if (resolved != null) return resolved
                 when (urlPolicy.decisionFor(data)) {
                     ShellUrlAction.LOAD_IN_APP -> return data
                     ShellUrlAction.OPEN_EXTERNAL -> openExternal(data)
@@ -297,6 +311,12 @@ class MainActivity : Activity() {
         when {
             intent.action == Intent.ACTION_VIEW -> {
                 val url = intent.data?.toString() ?: return
+                val resolved = urlPolicy.resolveAppLink(url)
+                if (resolved != null) {
+                    showLoading()
+                    webView.loadUrl(resolved)
+                    return
+                }
                 when (urlPolicy.decisionFor(url)) {
                     ShellUrlAction.LOAD_IN_APP -> {
                         showLoading()
@@ -315,8 +335,12 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun handleNavigation(url: String): Boolean =
-        when (urlPolicy.decisionFor(url)) {
+    private fun handleNavigation(url: String): Boolean {
+        if (urlPolicy.isAuthUrl(url)) {
+            openInCustomTab(url)
+            return true
+        }
+        return when (urlPolicy.decisionFor(url)) {
             ShellUrlAction.LOAD_IN_APP -> false
             ShellUrlAction.OPEN_EXTERNAL -> {
                 openExternal(url)
@@ -324,6 +348,22 @@ class MainActivity : Activity() {
             }
             ShellUrlAction.BLOCK -> true
         }
+    }
+
+    /**
+     * Google and Supabase sign-in must not run inside the WebView. Open them
+     * in a Custom Tab (or the system browser), then let the App Link return
+     * the callback URL to the WebView's own session.
+     */
+    private fun openInCustomTab(url: String) {
+        try {
+            val intent = CustomTabsIntent.Builder().build().intent
+            intent.data = Uri.parse(url)
+            startActivity(intent)
+        } catch (_: Exception) {
+            openExternal(url)
+        }
+    }
 
     private fun openExternal(url: String) {
         try {

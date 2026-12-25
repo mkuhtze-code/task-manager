@@ -48,9 +48,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Auth callbacks and magic links return to the app through the
-                 existing web app URL, then load in the WebView with its
-                 cookies and session storage. -->
+            <!-- Verified App Links for the app and its auth callbacks. The
+                 /app prefix covers /app, magic-link fragments and
+                 /app/api/auth/... (Google, calendar and Drive callbacks). -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -60,9 +60,27 @@
                     android:pathPrefix="/app"
                     android:scheme="https" />
                 <data
+                    android:host="www.dokkit.space"
+                    android:pathPrefix="/app/api/auth/"
+                    android:scheme="https" />
+                <data
                     android:host="dokkit.space"
                     android:pathPrefix="/app"
                     android:scheme="https" />
+                <data
+                    android:host="dokkit.space"
+                    android:pathPrefix="/app/api/auth/"
+                    android:scheme="https" />
+            </intent-filter>
+
+            <!-- Custom scheme fallback for a fresh install while Chrome is
+                 still verifying the App Links. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="dover" android:host="app" />
+                <data android:scheme="dover" android:host="open" />
             </intent-filter>
 
             <!-- PR #866 share target: text, images and PDFs stage in Incoming. -->

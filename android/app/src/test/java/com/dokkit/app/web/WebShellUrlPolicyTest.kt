@@ -1,7 +1,9 @@
 package com.dokkit.app.web
 
+import java.net.URLEncoder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -26,6 +28,40 @@ class WebShellUrlPolicyTest {
         assertTrue(policy.isInternal("https://www.dokkit.space/app/api/auth/google-calendar/callback?code=1"))
         assertTrue(policy.isInternal("https://dokkit.space/app/meetings/42"))
         assertEquals(ShellUrlAction.LOAD_IN_APP, policy.decisionFor("https://www.dokkit.space/app"))
+    }
+
+    @Test
+    fun keepsAuthCallbacksMagicLinksAndShareInsideTheApp() {
+        val magic = "https://www.dokkit.space/app#access_token=abc&refresh_token=def&type=magiclink"
+        val calendar = "https://www.dokkit.space/app/api/auth/google-calendar/callback?code=1&state=2"
+        val drive = "https://www.dokkit.space/app/api/auth/google-drive/callback?code=1&state=2"
+        val microsoft = "https://www.dokkit.space/app/api/auth/microsoft/callback?code=1&state=2"
+        val share = "https://dokkit.space/app/share?text=Call%20Ben"
+        for (url in listOf(magic, calendar, drive, microsoft, share)) {
+            assertTrue(url, policy.isInternal(url))
+            assertTrue(url, policy.isReturnUrl(url))
+            assertEquals(url, ShellUrlAction.LOAD_IN_APP, policy.decisionFor(url))
+            assertEquals(url, url, policy.resolveAppLink(url))
+        }
+        assertEquals(magic, policy.resolveAppLink(magic))
+        assertEquals(calendar, policy.resolveAppLink(calendar))
+    }
+
+    @Test
+    fun resolvesTheDoverCustomSchemeFallback() {
+        assertEquals(ShellUrlAction.LOAD_IN_APP, policy.decisionFor("dover://app"))
+        assertEquals(policy.startUrl, policy.resolveAppLink("dover://app"))
+        val inner = "https://dokkit.space/app?code=one-time#access_token=abc"
+        val encoded = URLEncoder.encode(inner, "UTF-8")
+        val fallback = "dover://open?url=$encoded"
+        assertEquals(ShellUrlAction.LOAD_IN_APP, policy.decisionFor(fallback))
+        assertEquals(inner, policy.resolveAppLink(fallback))
+        val auth = "https://www.dokkit.space/app/api/auth/google-calendar/callback?code=1"
+        assertEquals(auth, policy.resolveAppLink("dover://open?url=${URLEncoder.encode(auth, "UTF-8")}"))
+        assertNull(policy.resolveAppLink("dover://open?url=${URLEncoder.encode("https://example.com/app", "UTF-8")}"))
+        assertNull(policy.resolveAppLink("dover://other"))
+        assertEquals(ShellUrlAction.OPEN_EXTERNAL, policy.decisionFor("dover://other"))
+        assertEquals(ShellUrlAction.OPEN_EXTERNAL, policy.decisionFor("https://example.com/app"))
     }
 
     @Test

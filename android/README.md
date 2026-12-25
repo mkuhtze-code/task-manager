@@ -16,10 +16,16 @@ features and data. Parity with the PWA is automatic on every web deploy.
   chosen app or starts Standard Android voice input and returns the text.
 - ACTION_SEND share target for text, images and PDFs. Shared items open the
   web app's `/app/share` page and stage into Incoming for review.
-- Auth return: Google/Supabase auth pages open in the system browser. The web
-  app redirects back to `/app`, the app link filter reopens the app, and the
-  WebView loads the callback URL with its existing cookies and session
-  storage.
+- Auth return: Google/Supabase auth pages open in a Custom Tab (or the system
+  browser). Verified App Links for `www.dokkit.space` and `dokkit.space` under
+  `/app` (including `/app/api/auth/...`) return the callback to the app, with a
+  `dover://` custom scheme as fallback. The WebView loads the callback URL,
+  including magic-link hash fragments, with its existing cookies and session
+  storage. While Chrome verifies a fresh install, the web app shows an
+  "Open in Dokkit" button.
+- Launcher and splash icons use the real Dokkit mark on the dark brand
+  background, with adaptive foreground/background, round and Android 13
+  monochrome layers for every density.
 - Back moves back in the WebView, then exits. Internal `/app` links stay in
   the app; `mailto:`, `tel:`, maps, Google Picker and other hosts open outside.
 - Dokkit splash and token colours, pull to refresh, offline message with
