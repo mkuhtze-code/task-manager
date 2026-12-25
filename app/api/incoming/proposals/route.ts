@@ -86,19 +86,35 @@ export async function GET(request: NextRequest) {
 
   const messages = [...(linkedResult.data ?? []), ...(informationalResult.data ?? [])];
   const messageIds = [...new Set(messages.map((row) => row.id))];
-  const { data: attachmentRows, error: attachmentError } = messageIds.length
-    ? await supabaseAdmin.from('inbound_email_attachments')
-        .select('id,inbound_message_id,filename,content_type,size_bytes,storage_path,extraction_status,extracted_text')
-        .eq('user_id', auth.userId).in('inbound_message_id', messageIds)
-        .order('created_at', { ascending: true })
-    : { data: [], error: null };
-  if (attachmentError) return NextResponse.json({ error: 'Could not load inbound attachments.' }, { status: 500 });
+  const [messageAttachmentResult, batchAttachmentResult] = await Promise.all([
+    messageIds.length
+      ? supabaseAdmin.from('inbound_email_attachments')
+          .select('id,inbound_message_id,filename,content_type,size_bytes,storage_path,extraction_status,extracted_text')
+          .eq('user_id', auth.userId).in('inbound_message_id', messageIds)
+          .order('created_at', { ascending: true })
+      : Promise.resolve({ data: [], error: null }),
+    ids.length
+      ? supabaseAdmin.from('inbound_email_attachments')
+          .select('id,proposal_batch_id,filename,content_type,size_bytes,storage_path,extraction_status,extracted_text')
+          .eq('user_id', auth.userId).in('proposal_batch_id', ids)
+          .order('created_at', { ascending: true })
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (messageAttachmentResult.error || batchAttachmentResult.error) {
+    return NextResponse.json({ error: 'Could not load inbound attachments.' }, { status: 500 });
+  }
 
   const attachmentsByMessage = new Map<string, any[]>();
-  for (const row of attachmentRows ?? []) {
+  for (const row of messageAttachmentResult.data ?? []) {
     const list = attachmentsByMessage.get(row.inbound_message_id) ?? [];
     list.push(row);
     attachmentsByMessage.set(row.inbound_message_id, list);
+  }
+  const attachmentsByBatch = new Map<string, any[]>();
+  for (const row of batchAttachmentResult.data ?? []) {
+    const list = attachmentsByBatch.get(row.proposal_batch_id) ?? [];
+    list.push(row);
+    attachmentsByBatch.set(row.proposal_batch_id, list);
   }
   const messagesWithAttachments = await Promise.all(messages.map(async (message) => {
     const parsed = parseInboundEmail({
@@ -122,8 +138,14 @@ export async function GET(request: NextRequest) {
   );
   const informationalEmails = messagesWithAttachments.filter((row) => row.status === 'informational');
 
+  const proposals = await Promise.all(batches.map(async (batch) => ({
+    ...batch,
+    email: emailByBatch.get(batch.id) ?? null,
+    attachments: await withAttachmentLinks(attachmentsByBatch.get(batch.id) ?? []),
+  })));
+
   return NextResponse.json({
-    proposals: batches.map((batch) => ({ ...batch, email: emailByBatch.get(batch.id) ?? null })),
+    proposals,
     informationalEmails,
   });
 }

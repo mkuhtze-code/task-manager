@@ -69,7 +69,8 @@ class WebShellUrlPolicy(appUrl: String) {
         text: String?,
         url: String?,
         attachment: String? = null,
-    ): String = ShareUrlBuilder.build(startUrl, title, text, url, attachment)
+        uploadError: String? = null,
+    ): String = ShareUrlBuilder.build(startUrl, title, text, url, attachment, uploadError)
 
     companion object {
         const val DEFAULT_APP_URL = "https://www.dokkit.space/app"
@@ -100,6 +101,7 @@ object ShareUrlBuilder {
         text: String?,
         url: String?,
         attachment: String? = null,
+        uploadError: String? = null,
     ): String {
         val start = WebShellUrlPolicy.normalizeStartUrl(baseUrl)
         val base = URI(start)
@@ -110,6 +112,7 @@ object ShareUrlBuilder {
             "text" to text?.trim().orEmpty(),
             "url" to url?.trim().orEmpty(),
             "attachment" to attachment?.trim().orEmpty(),
+            "uploadError" to uploadError?.trim().orEmpty(),
         )
             .filter { it.second.isNotEmpty() }
             .joinToString("&") { (key, value) -> "$key=${encode(value)}" }
