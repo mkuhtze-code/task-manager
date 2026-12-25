@@ -3,7 +3,7 @@
     <!-- Native shell chrome only. All app screens and theme styling come
          from the live Dokkit web app. -->
     <style name="Theme.Dokkit" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/dokkit_paper</item>
+        <item name="android:windowBackground">@color/dokkit_night</item>
         <item name="android:colorPrimary">@color/dokkit_steel</item>
         <item name="android:colorAccent">@color/dokkit_steel</item>
         <item name="android:statusBarColor">@color/dokkit_bar</item>
