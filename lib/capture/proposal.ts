@@ -69,6 +69,8 @@ export type CaptureProposalItem = {
     jobId?: string | null;
     reason: 'similar_text' | 'similar_text_different_job' | 'prefilled_mismatch';
   } | null;
+  /** Items for a captured list; the commit creates a marked list task with these subtasks. */
+  listItems?: string[] | null;
   /** Existing task this card adds a subtask to, when a list append matched. */
   subtaskParentTaskId?: string | null;
   /** Name of that task, so review can show where the subtask will attach. */

@@ -56,6 +56,7 @@ import {
   type TaskListOps,
   type ListTaskCandidate,
 } from '@/lib/speech/taskListBridge';
+import { buildListTaskInsert } from '@/lib/today/listTaskRow';
 import { TodayHeaderBridge } from '@/components/today/TodayHeaderState';
 import type { EmailMeetingSeed, EmailJobSeed } from '@/components/EmailDropReviewSheet';
 import type { NewMeetingPayload } from '@/components/MeetingSheets';
@@ -2691,46 +2692,74 @@ export function TodayPage() {
         createListTask: async (title: string, itemTexts: string[], opts) => {
           const userId = session.user.id;
           const maxOrder = tasks.reduce((m, t) => Math.max(m, t.order_index), 0);
+          // A real Dokkit list is a task marked as a list and placed on Today.
+          const todayKey = localDateStr(new Date());
           const { data, error } = await supabase
             .from('tasks')
-            .insert({
-              user_id: userId,
-              text: title,
-              estimate_mins: 0,
-              due_today: false,
-              source: 'came_up',
-              order_index: maxOrder + 1,
-              original_input: opts?.originalInput ?? title,
-              job_id: opts?.jobId ?? null,
-              location_text: opts?.locationText ?? null,
-            })
+            .insert(buildListTaskInsert({
+              userId,
+              title,
+              orderIndex: maxOrder + 1,
+              today: todayKey,
+              jobId: opts?.jobId ?? null,
+              locationText: opts?.locationText ?? null,
+              originalInput: opts?.originalInput ?? null,
+              idempotencyTaskId: opts?.idempotencyTaskId,
+            }))
             .select()
             .single();
-          if (error || !data) {
-            console.error(error);
-            return null;
-          }
-          setTasks((prev) => [...prev, data]);
-          refreshDayModel();
-          if (itemTexts.length > 0) {
-            const rows = itemTexts.map((text, i) => ({
-              user_id: userId,
-              task_id: data.id,
-              text,
-              mins: 0,
-              order_index: i,
-            }));
-            const { data: subData, error: subErr } = await supabase
-              .from('subtasks')
-              .insert(rows)
-              .select();
-            if (subErr) {
-              console.error(subErr);
-            } else if (subData) {
-              setSubtasksByTask((prev) => ({ ...prev, [data.id]: subData }));
+          let createdTask = (data as Task | null) ?? null;
+          let insertError = error;
+          let reusedExisting = false;
+          if (insertError?.code === '23505' && opts?.idempotencyTaskId) {
+            const { data: existing, error: lookupError } = await supabase
+              .from('tasks')
+              .select()
+              .eq('id', opts.idempotencyTaskId)
+              .eq('user_id', userId)
+              .maybeSingle();
+            if (!lookupError && existing) {
+              createdTask = existing as Task;
+              insertError = null;
+              reusedExisting = true;
             }
           }
-          return { taskId: data.id, title: data.text };
+          if (insertError || !createdTask) {
+            console.error(insertError);
+            return null;
+          }
+          const savedTask = createdTask;
+          setTasks((prev) => (prev.some((item) => item.id === savedTask.id) ? prev : [...prev, savedTask]));
+          refreshDayModel();
+          if (itemTexts.length > 0) {
+            let itemsToInsert = itemTexts;
+            if (reusedExisting) {
+              const { data: existingSubs } = await supabase
+                .from('subtasks')
+                .select('id')
+                .eq('task_id', savedTask.id);
+              if (Array.isArray(existingSubs) && existingSubs.length > 0) itemsToInsert = [];
+            }
+            if (itemsToInsert.length > 0) {
+              const rows = itemsToInsert.map((text, i) => ({
+                user_id: userId,
+                task_id: savedTask.id,
+                text,
+                mins: 0,
+                order_index: i,
+              }));
+              const { data: subData, error: subErr } = await supabase
+                .from('subtasks')
+                .insert(rows)
+                .select();
+              if (subErr) {
+                console.error(subErr);
+              } else if (subData) {
+                setSubtasksByTask((prev) => ({ ...prev, [savedTask.id]: subData }));
+              }
+            }
+          }
+          return { taskId: savedTask.id, title: savedTask.text };
         },
         appendSubtasks: async (taskId: string, itemTexts: string[]) => {
           const userId = session.user.id;
