@@ -19,7 +19,7 @@ JobSuggestion,
 LocationMemorySuggestion,
 } from '@/lib/taskIntelligence';
 import type { CaptureContextDecision } from '@/lib/thinking/types';
-import { fmtMins, minsToInput, fmtClock, parseMins } from '@/lib/timeFormat';
+import { fmtMins, minsToInput, fmtClock, parseMins, localDateStr } from '@/lib/timeFormat';
 import type { Job } from '@/lib/jobTypes';
 import { parseThought, type ThoughtParts } from '@/lib/unifiedInput/parse';
 import {
@@ -36,6 +36,7 @@ detectCaptureCollection,
 type CaptureProposal,
 } from '@/lib/speech';
 import type { CollectionIntent } from '@/lib/collections';
+import { collapseWhitespace, normalizeKey } from '@/lib/collections/normalize';
 import type { TranscriptionEvidence } from '@/lib/speech/transcriptionEvidence';
 import {
 applyListIntent,
@@ -177,6 +178,44 @@ function createBatchTaskId(): string {
     const r = Math.floor(Math.random() * 16);
     return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
   });
+}
+
+function buildListReviewProposal(
+  intent: Extract<CollectionIntent, { type: 'create_collection' }>,
+  rawText: string,
+  todayIso?: string,
+): CaptureProposalItem {
+  let title = (intent.title || 'List').trim() || 'List';
+  const items = intent.items.map((item) => item.content.trim()).filter(Boolean);
+  const jobId = intent.contextType === 'job' && intent.contextId ? intent.contextId : null;
+  const unresolvedHint = !jobId && intent.contextHint ? collapseWhitespace(intent.contextHint) : null;
+  if (unresolvedHint && !normalizeKey(title).includes(normalizeKey(unresolvedHint))) {
+    title = `${title} — ${unresolvedHint}`;
+  }
+  return {
+    proposalId: `list-${createBatchTaskId()}`,
+    operation: 'create',
+    summary: title,
+    sourceText: rawText,
+    info: null,
+    surfaceDate: todayIso || localDateStr(new Date()),
+    dueDate: null,
+    intendedTime: null,
+    timeRole: 'unknown',
+    bookingAsAct: false,
+    estimateMins: 0,
+    jobId,
+    locationText: unresolvedHint,
+    listItems: items,
+    blocked: false,
+    blockReason: null,
+    selected: true,
+    status: 'pending',
+    confidence: 1,
+    reason: 'list_create',
+    idempotencyTaskId: createBatchTaskId(),
+    legacyFields: { kind: 'list', actionConfidence: 'high' },
+  };
 }
 
 function captureBatchStorageKey(userId: string | null, rawText: string): string {
@@ -508,6 +547,7 @@ function flushDraftText() {
 function clearDraftText() {
   draftTextRef.current = '';
   draftControllerRef.current?.clear();
+  setDraftHasText(false);
   setTaskText('');
 }
 
@@ -516,6 +556,10 @@ const [showTimeField, setShowTimeField] = useState(false);
 const [moreOpen, setMoreOpen] = useState(false);
 const [estimateHintVisible, setEstimateHintVisible] = useState(false);
 const [collectionFeedback, setCollectionFeedback] = useState<string | null>(null);
+const [draftHasText, setDraftHasText] = useState(() => taskText.trim().length > 0);
+useEffect(() => {
+  setDraftHasText(draftTextRef.current.trim().length > 0 || taskText.trim().length > 0);
+}, [taskText]);
 const [savedPlaces, setSavedPlaces] = useState<SavedPlace[]>([]);
 // People the workspace already holds: job clients, meeting participants and
 // team members. Empty until a real source supplies them.
@@ -1081,6 +1125,7 @@ liveListIntent.type === 'query_collection' ||
 liveListIntent.type === 'clarification_required');
 
 async function applyListDock(intent: CollectionIntent) {
+  // Creates from a day dump always go through the review cards above.
 if (!listOps) {
 setCollectionFeedback('List actions need an active session.');
 return;
@@ -1119,7 +1164,13 @@ try {
     // Preserve the user's words when a list mutation was not confirmed.
     if (applied.ok) {
       clearDraftText();
-      if (applied.openTaskId) onClose();
+      if (applied.openTaskId) {
+        onClose();
+      } else {
+        // Never leave a cleared draft under a dead Review button.
+        setCollectionFeedback(null);
+        setCommitConfirmation(applied.message || 'List updated.');
+      }
     }
   }
 } finally {
@@ -1178,6 +1229,17 @@ async function executeReviewedCaptureBatch(batchOverride?: PendingCaptureBatch) 
     updateMeeting,
     createTripStop,
     createWait,
+    createList: listOps
+      ? async (list) => {
+          const created = await listOps.createListTask(list.title, list.items, {
+            jobId: list.jobId,
+            locationText: list.locationText,
+            originalInput: list.originalInput,
+            idempotencyTaskId: list.idempotencyTaskId,
+          });
+          return created?.taskId ?? null;
+        }
+      : undefined,
     appendSubtask: listOps
       ? async (parentTaskId, text) => {
           const added = await listOps.appendSubtasks(parentTaskId, [text]);
@@ -1490,6 +1552,11 @@ async function tryDock(options: { reviewOnly?: boolean } = {}) {
       !captureLocation.trim() && !currentThought?.locationHint ? safeProposedLocation : null;
     const enrichedJobFallback = !effectiveCaptureJobId && proposedJob ? proposedJob.id : null;
 
+    const listReviewProposal =
+      isListIntent && collectionIntent?.type === 'create_collection' && !hasListAppendAttachment && listOps
+        ? buildListReviewProposal(collectionIntent, line, captureSurfaceDate)
+        : null;
+
     if (isListIntent && collectionIntent && !hasIndependentTaskProposal && !hasListAppendAttachment) {
       if (options.reviewOnly) {
         setCollectionFeedback('A list action was detected but has not been applied. Use the explicit list action path to continue.');
@@ -1499,6 +1566,20 @@ async function tryDock(options: { reviewOnly?: boolean } = {}) {
         setCollectionFeedback('Sign in to use lists.');
         return;
       }
+      if (collectionIntent.type === 'create_collection' && listReviewProposal) {
+        // A day-dump list is a review card first. Nothing is saved until Add.
+        const review: PendingCaptureBatch = {
+          ownerUserId: userId,
+          rawText: line,
+          transcription: speechOriginRef.current ? speechEvidenceRef.current : null,
+          proposals: [listReviewProposal],
+        };
+        savePendingCaptureBatch(userId, review);
+        setPendingCaptureBatch(review);
+        setTranscriptNeedsInterpretation(false);
+        setCollectionFeedback('Review the list and its items, then add the selected ones to Today.');
+        return;
+      }
       await applyListDock(collectionIntent);
       return;
     }
@@ -1506,11 +1587,14 @@ async function tryDock(options: { reviewOnly?: boolean } = {}) {
     // Every capture is kept. The gates mark confidence; they never throw his
     // words away. When nothing is ready, the raw dump becomes one draft card
     // that he can tidy in review.
+    const proposalsBeforeReview = listReviewProposal
+      ? [...attachedInterpretation.proposals, listReviewProposal]
+      : attachedInterpretation.proposals;
     const keptProposals = ensureCaptureKept({
       rawText: line,
-      proposals: attachedInterpretation.proposals,
+      proposals: proposalsBeforeReview,
     });
-    const keptInterpretation = keptProposals === attachedInterpretation.proposals
+    const keptInterpretation = keptProposals === proposalsBeforeReview
       ? attachedInterpretation
       : { ...attachedInterpretation, proposals: keptProposals, outcome: 'single' as const };
     const keptReviewableCount = keptProposals.filter(canReview).length;
@@ -1705,6 +1789,7 @@ onClick={(e) => e.stopPropagation()}
             );
             if (correction) speechCorrectionsRef.current[correction.source] = correction.target;
           }
+          setDraftHasText(next.trim().length > 0);
           if (pendingCaptureBatch || speechOriginRef.current) setTranscriptNeedsInterpretation(true);
           prefetchCaptureEnrichment(next);
           speechOriginRef.current = false;
@@ -1774,7 +1859,7 @@ onClick={(e) => e.stopPropagation()}
                       }}
                     />
                     <span className="capture-proposal-origin">DETERMINISTIC BASE</span>
-                    <span> · Role: {captureTimeRoleLabel(proposal.timeRole)}</span>
+                    <span> · Role: {proposal.listItems ? 'List' : captureTimeRoleLabel(proposal.timeRole)}</span>
                     {proposal.legacyFields?.geminiSuggested === true && geminiSuggestions.length === 0 ? <span> · Earlier Gemini advice — inspect fields</span> : null}
                     {proposal.operation === 'update' && proposal.existingTaskId ? <span> · Updates existing task</span> : null}
                     {proposal.subtaskParentTaskId && proposal.subtaskParentName ? <span> · Subtask of: {proposal.subtaskParentName}</span> : null}
@@ -1854,7 +1939,57 @@ onClick={(e) => e.stopPropagation()}
                       </section>
                     ) : null}
                     <div className="capture-review-item__facets">
-                    {proposal.meetingKind ? (
+                    {proposal.listItems ? (
+                      <section className="capture-list-items" aria-label={`List items for ${proposal.summary || 'list'}`}>
+                        <div className="capture-list-items__head">
+                          <strong>List items</strong>
+                          <span>{proposal.listItems.length} {proposal.listItems.length === 1 ? 'item' : 'items'}</span>
+                        </div>
+                        {proposal.listItems.length === 0 ? (
+                          <p className="settings-help">This list has no items yet.</p>
+                        ) : (
+                          <ul className="capture-list-items__list">
+                            {proposal.listItems.map((item, itemIndex) => (
+                              <li key={itemIndex} className="capture-list-items__row">
+                                <input
+                                  type="text"
+                                  aria-label={`List item ${itemIndex + 1} for ${proposal.summary || 'list'}`}
+                                  value={item}
+                                  disabled={proposal.status === 'created' || proposal.status === 'excluded'}
+                                  onChange={(event) => {
+                                    const nextValue = event.target.value;
+                                    setPendingCaptureBatch((current) => current ? ({
+                                      ...current,
+                                      proposals: current.proposals.map((entry) =>
+                                        entry.proposalId === proposal.proposalId
+                                          ? { ...entry, listItems: (entry.listItems ?? []).map((value, index) => index === itemIndex ? nextValue : value) }
+                                          : entry
+                                      ),
+                                    }) : current);
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  className="btn-text capture-list-items__remove"
+                                  aria-label={`Remove ${item || `item ${itemIndex + 1}`} from ${proposal.summary || 'list'}`}
+                                  disabled={proposal.status === 'created' || proposal.status === 'excluded'}
+                                  onClick={() => {
+                                    setPendingCaptureBatch((current) => current ? ({
+                                      ...current,
+                                      proposals: current.proposals.map((entry) =>
+                                        entry.proposalId === proposal.proposalId
+                                          ? { ...entry, listItems: (entry.listItems ?? []).filter((_, index) => index !== itemIndex) }
+                                          : entry
+                                      ),
+                                    }) : current);
+                                  }}
+                                >Remove</button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </section>
+                    ) : proposal.meetingKind ? (
                       <div className="capture-proposal-facets capture-meeting-fields" aria-label={`Meeting details for ${proposal.summary}`}>
                         <label>Kind<select aria-label={`Kind for ${proposal.summary}`} value={proposal.meetingKind} disabled={proposal.status === 'created'} onChange={(e)=>setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.map((p)=>p.proposalId===proposal.proposalId?{...p,meetingKind:e.target.value as CommitmentKind}:p)}):c)}>{(['call','meeting','appointment','inspection','booking','event','other'] as CommitmentKind[]).map((kind)=><option key={kind} value={kind}>{commitmentKindLabel(kind)}</option>)}</select></label>
                         <label>Title<input type="text" aria-label={`Meeting title for ${proposal.summary}`} value={proposal.summary} disabled={proposal.status === 'created'} onChange={(e)=>{const summary=e.target.value;setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.map((p)=>p.proposalId===proposal.proposalId?{...p,summary}:p)}):c);}} /></label>
@@ -1876,8 +2011,8 @@ onClick={(e) => e.stopPropagation()}
                     </div>
                     )}
                     </div>
-                    <label className="capture-proposal-info">Notes / Info<textarea aria-label={`Notes for ${proposal.summary || 'capture'}`} rows={2} value={proposal.info ?? ''} disabled={proposal.status === 'created'} placeholder="What this task needs to remember…" onChange={(event) => { const info = event.target.value; setPendingCaptureBatch((current) => current ? ({ ...current, proposals: current.proposals.map((item) => item.proposalId === proposal.proposalId ? { ...item, info } : item) }) : current); }} /></label>
-                    {proposal.status !== 'created' && !proposal.blocked ? <footer className="capture-review-item__footer"><div className="capture-proposal-actions"><label>Second action<input type="text" aria-label={`Second action from ${proposal.summary}`} placeholder="Enter another action to split out" value={splitDrafts[proposal.proposalId] ?? ''} onChange={(e)=>setSplitDrafts((c)=>({...c,[proposal.proposalId]:e.target.value}))} /></label><button type="button" className="btn btn-ghost" disabled={!splitDrafts[proposal.proposalId]?.trim()} onClick={()=>{const second=splitDrafts[proposal.proposalId]?.trim();if(!second)return;const splitItem:CaptureProposalItem={...proposal,proposalId:`${proposal.proposalId}-split-${createBatchTaskId()}`,operation:'create',summary:second,sourceText:second,existingTaskId:null,subtaskParentTaskId:null,subtaskParentName:null,idempotencyTaskId:createBatchTaskId(),createdTaskId:null,status:'pending',selected:true,error:null};setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.flatMap((p)=>p.proposalId===proposal.proposalId?[p,splitItem]:[p])}):c);setSplitDrafts((c)=>({...c,[proposal.proposalId]:''}));}}>Split action</button><HoldToConfirm className="btn btn-danger" hint="Hold" onClickFallback={()=>{const actionName=(proposal.summary || review.objectText || 'this action').trim();void requestConfirm({ message: `Remove proposed action "${actionName}" from the review?`, title: 'Remove action', confirmLabel: 'Remove', cancelLabel: 'Keep it' }).then((ok)=>{if(!ok)return;setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.filter((p)=>p.proposalId!==proposal.proposalId)}):c);});}} onConfirm={()=>{setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.filter((p)=>p.proposalId!==proposal.proposalId)}):c);}}>Remove</HoldToConfirm></div></footer> : null}
+                    {proposal.listItems ? null : (<label className="capture-proposal-info">Notes / Info<textarea aria-label={`Notes for ${proposal.summary || 'capture'}`} rows={2} value={proposal.info ?? ''} disabled={proposal.status === 'created'} placeholder="What this task needs to remember…" onChange={(event) => { const info = event.target.value; setPendingCaptureBatch((current) => current ? ({ ...current, proposals: current.proposals.map((item) => item.proposalId === proposal.proposalId ? { ...item, info } : item) }) : current); }} /></label>)}
+                    {proposal.status !== 'created' && !proposal.blocked ? <footer className="capture-review-item__footer"><div className="capture-proposal-actions"><label>Second action<input type="text" aria-label={`Second action from ${proposal.summary}`} placeholder="Enter another action to split out" value={splitDrafts[proposal.proposalId] ?? ''} onChange={(e)=>setSplitDrafts((c)=>({...c,[proposal.proposalId]:e.target.value}))} /></label>{proposal.listItems ? null : <button type="button" className="btn btn-ghost" disabled={!splitDrafts[proposal.proposalId]?.trim()} onClick={()=>{const second=splitDrafts[proposal.proposalId]?.trim();if(!second)return;const splitItem:CaptureProposalItem={...proposal,proposalId:`${proposal.proposalId}-split-${createBatchTaskId()}`,operation:'create',summary:second,sourceText:second,existingTaskId:null,subtaskParentTaskId:null,subtaskParentName:null,idempotencyTaskId:createBatchTaskId(),createdTaskId:null,status:'pending',selected:true,error:null};setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.flatMap((p)=>p.proposalId===proposal.proposalId?[p,splitItem]:[p])}):c);setSplitDrafts((c)=>({...c,[proposal.proposalId]:''}));}}>Split action</button>}<HoldToConfirm className="btn btn-danger" hint="Hold" onClickFallback={()=>{const actionName=(proposal.summary || review.objectText || 'this action').trim();void requestConfirm({ message: `Remove proposed action "${actionName}" from the review?`, title: 'Remove action', confirmLabel: 'Remove', cancelLabel: 'Keep it' }).then((ok)=>{if(!ok)return;setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.filter((p)=>p.proposalId!==proposal.proposalId)}):c);});}} onConfirm={()=>{setPendingCaptureBatch((c)=>c?({...c,proposals:c.proposals.filter((p)=>p.proposalId!==proposal.proposalId)}):c);}}>Remove</HoldToConfirm></div></footer> : null}
                   </div>
                 </div>
               </article></li>
@@ -2355,6 +2490,7 @@ onClick={(e) => e.stopPropagation()}
         !engineStateReady ||
         listBusy ||
         dockBusy ||
+        (!commitConfirmation && !draftHasText && !pendingCaptureBatch) ||
         (!!pendingCaptureBatch?.completed && !transcriptNeedsInterpretation)
       }
       onClick={() => commitConfirmation ? onClose() : tryDock()}

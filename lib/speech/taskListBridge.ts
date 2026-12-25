@@ -370,6 +370,8 @@ export type CreateListTaskOpts = {
   locationText?: string | null;
   /** Verbatim capture line. */
   originalInput?: string | null;
+  /** Stable row ID so a retried list save cannot create a duplicate. */
+  idempotencyTaskId?: string;
 };
 
 export type TaskListOps = {
