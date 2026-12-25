@@ -34,7 +34,7 @@ import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
 import { MeetingsInstrument } from '@/components/meetings/MeetingsInstrument';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
-import { SearchExpand, SkeletonSwap } from '@/lib/ui/motion';
+import { SearchExpand, SkeletonSwap, VelocityTilt } from '@/lib/ui/motion';
 import VirtualList from '@/components/VirtualList';
 import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAssessment';
 import SurfaceTransitionPanel from '@/components/transitions/SurfaceTransitionPanel';
@@ -665,7 +665,7 @@ export default function MeetingsHome() {
                 <span className="meeting-section-count">{sec.items.length}</span>
               </header>
               {sec.lede ? <p className="meeting-section-lede">{sec.lede}</p> : null}
-              <div className="meeting-list ins-object-list">{sec.items.map(renderRow)}</div>
+              <VelocityTilt className="meeting-list ins-object-list">{sec.items.map(renderRow)}</VelocityTilt>
             </section>
           ))}
           {hasVisibleCalendar ? (
@@ -675,7 +675,7 @@ export default function MeetingsHome() {
                 <span className="meeting-section-count">{visibleCalendarEvents.length}</span>
               </header>
               <p className="meeting-section-lede">Provider-owned · read-only in Dokkit</p>
-              <div className="meeting-list ins-object-list">
+              <VelocityTilt className="meeting-list ins-object-list">
                 {visibleCalendarEvents.map((event) => {
                   const start = new Date(event.start_at);
                   const end = new Date(event.end_at);
@@ -690,7 +690,7 @@ export default function MeetingsHome() {
                     </div>
                   );
                 })}
-              </div>
+              </VelocityTilt>
             </section>
           ) : null}
         </div>

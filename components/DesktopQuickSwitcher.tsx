@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
@@ -60,6 +60,8 @@ function formatTripDate(value: string | null): string | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed.toLocaleDateString();
 }
 
+import { useMotionOrigin } from '@/lib/ui/motion';
+
 const DESTINATIONS: Destination[] = [
   { label: 'Today', description: 'Your day, commitments and available time', path: '/', group: 'Workspace', keywords: 'day plan tasks schedule home', glyph: 'T' },
   { label: 'Incoming', description: 'Review items waiting to be placed', path: '/incoming', group: 'Workspace', keywords: 'inbox capture email approvals', glyph: 'I' },
@@ -79,6 +81,31 @@ export default function DesktopQuickSwitcher() {
   const pathname = usePathname() || '/';
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const closeTimerRef = useRef<number | null>(null);
+  const close = useCallback(() => {
+    const reduced =
+      typeof window.matchMedia !== 'function' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+    setOpen(false);
+    if (reduced) {
+      setClosing(false);
+      return;
+    }
+    setClosing(true);
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null;
+      setClosing(false);
+    }, 150);
+  }, []);
+  useEffect(
+    () => () => {
+      if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+    },
+    []
+  );
+  const { ref: dialogRef, style: originStyle } = useMotionOrigin<HTMLElement>(() => triggerRef.current, open || closing);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [recordResults, setRecordResults] = useState<RecordResult[]>([]);
@@ -244,15 +271,20 @@ export default function DesktopQuickSwitcher() {
       }
       if (open && event.key === 'Escape') {
         event.preventDefault();
-        setOpen(false);
+        close();
       }
     }
     document.addEventListener('keydown', handleGlobalKeyDown);
     return () => document.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [open]);
+  }, [open, close]);
 
   useEffect(() => {
     if (open) {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+      setClosing(false);
       wasOpenRef.current = true;
       setQuery('');
       setActiveIndex(0);
@@ -268,14 +300,14 @@ export default function DesktopQuickSwitcher() {
   }, [results.length]);
 
   function navigate(path: string) {
-    setOpen(false);
+    close();
     if (path !== pathname) router.push(path);
   }
 
   function selectResult(item: LauncherResult | undefined) {
     if (!item) return;
     if (isAction(item)) {
-      setOpen(false);
+      close();
       item.run();
       return;
     }
@@ -345,15 +377,15 @@ export default function DesktopQuickSwitcher() {
         </button>
       </div>
 
-      {open && typeof document !== 'undefined'
+      {(open || closing) && typeof document !== 'undefined'
         ? createPortal(
         <div
           className="desk-quick-switcher__backdrop"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setOpen(false);
+            if (event.target === event.currentTarget) close();
           }}
         >
-          <section className="desk-quick-switcher__dialog search-expand-panel" role="dialog" aria-modal="true" aria-label="Quick navigation" onKeyDown={handleDialogKeyDown}>
+          <section ref={dialogRef} style={originStyle} inert={closing || undefined} className={`desk-quick-switcher__dialog search-expand-panel motion-origin ${closing ? 'motion-origin-out' : 'motion-origin-in'}`} role={closing ? undefined : 'dialog'} aria-modal="true" aria-label="Quick navigation" onKeyDown={handleDialogKeyDown}>
             <div className="desk-quick-switcher__search">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <circle cx="10.8" cy="10.8" r="6.8" />

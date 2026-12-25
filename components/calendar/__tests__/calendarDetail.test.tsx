@@ -94,7 +94,7 @@ describe('CalendarDetail', () => {
     expect(onDeleteMeeting).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Delete meeting' }));
     await waitFor(() => expect(onDeleteMeeting).toHaveBeenCalledWith('meeting-1'));
-    expect(onClose).toHaveBeenCalled();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
   it('gives a Google event a working provider link and no fake edit controls', () => {

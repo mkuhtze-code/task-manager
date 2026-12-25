@@ -1,10 +1,11 @@
 'use client';
 
-import { useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
+import { useMotionDismiss, useMotionOriginStyle } from '@/lib/ui/motion';
 
 export type QuickAction = {
   label: string;
@@ -26,8 +27,18 @@ export default function QuickActions({
   actions: QuickAction[];
   onClose: () => void;
 }) {
-  const dialogRef = useDialogA11y<HTMLElement>(onClose);
+  const { closing, close } = useMotionDismiss(onClose);
+  const dialogRef = useDialogA11y<HTMLElement>(close);
   const openedAtRef = useRef(Date.now());
+  const [originEl, setOriginEl] = useState<HTMLElement | null>(null);
+  const originStyle = useMotionOriginStyle(null, originEl);
+  const setSectionRef = useCallback(
+    (node: HTMLElement | null) => {
+      dialogRef(node);
+      setOriginEl(node);
+    },
+    [dialogRef]
+  );
   if (typeof document === 'undefined') return null;
 
   return createPortal(
@@ -38,12 +49,13 @@ export default function QuickActions({
         // A long hold opens this menu before the finger lifts. Ignore the
         // click that belongs to the opening gesture; a fresh tap closes it.
         if (Date.now() - openedAtRef.current < 450) return;
-        onClose();
+        close();
       }}
     >
       <section
-        ref={dialogRef}
-        className="quick-actions sheet-panel"
+        ref={setSectionRef}
+        className={`quick-actions sheet-panel motion-origin ${closing ? 'motion-origin-out' : 'motion-origin-in'}`}
+        style={originStyle}
         role="dialog"
         aria-modal="true"
         aria-label={`Quick actions for ${title}`}
@@ -55,7 +67,7 @@ export default function QuickActions({
             <span className="quick-actions__eyebrow">{eyebrow}</span>
             <h2>{title}</h2>
           </div>
-          <SheetDismiss onDismiss={onClose} label="Close quick actions" autoFocus />
+          <SheetDismiss onDismiss={close} label="Close quick actions" autoFocus />
         </header>
         <div className="quick-actions__list">
           {actions.map((action) =>
@@ -65,7 +77,7 @@ export default function QuickActions({
                 href={action.href}
                 className={`quick-actions__button${action.primary ? ' is-primary' : ''}`}
                 data-testid={action.testId}
-                onClick={onClose}
+                onClick={close}
               >
                 {action.label}
               </Link>
@@ -79,7 +91,7 @@ export default function QuickActions({
                 onClick={() => {
                   if (action.disabled) return;
                   action.onSelect?.();
-                  onClose();
+                  close();
                 }}
               >
                 {action.label}

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { authedFetch, authedGet } from '@/lib/authedFetch';
 import { supabase } from '@/lib/supabaseClient';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
-import { SkeletonSwap } from '@/lib/ui/motion';
+import { MagneticButton, SkeletonSwap } from '@/lib/ui/motion';
 
 type InboundAttachment = {
   id: string;
@@ -286,7 +286,7 @@ function ProposalEditor({
             </label>
           </div>
           <div className="incoming-page__edit-actions">
-            <button type="button" className="btn btn-steel" disabled={saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Save changes'}</button>
+            <MagneticButton type="button" className="btn btn-steel" disabled={saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Save changes'}</MagneticButton>
             <button type="button" className="btn btn-ghost" disabled={saving} onClick={() => setOpen(false)}>Cancel</button>
           </div>
         </div>
