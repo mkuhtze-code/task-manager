@@ -74,5 +74,6 @@ describe('Dokkit initial app-open splash', () => {
     expect(css).toContain('@media (prefers-reduced-motion: reduce)');
     expect(css).toContain('html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop');
     expect(layout).toContain('data-dokkit-splash-seen');
+    expect(layout).toContain('DokkitShareFilesNative');
   });
 });

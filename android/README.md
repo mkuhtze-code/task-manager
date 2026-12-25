@@ -17,18 +17,25 @@ features and data. Parity with the PWA is automatic on every web deploy.
 - ACTION_SEND share target for text, images and PDFs. Shared items open the
   web app's `/app/share` page and stage into Incoming for review.
 - Auth return: Google/Supabase auth pages open in a Custom Tab (or the system
-  browser). Verified App Links for `www.dokkit.space` and `dokkit.space` under
-  `/app` (including `/app/api/auth/...`) return the callback to the app, with a
-  `dover://` custom scheme as fallback. The WebView loads the callback URL,
-  including magic-link hash fragments, with its existing cookies and session
-  storage. While Chrome verifies a fresh install, the web app shows an
-  "Open in Dokkit" button.
+  browser). Verified App Links for `www.dokkit.space` under `/app` (including
+  `/app/api/auth/...`) return the callback to the app, with a `dover://` custom
+  scheme as fallback. Only the `www` host is declared, because the apex domain
+  redirects to `www` and Android rejects a redirected assetlinks.json. Native
+  code reads the Supabase tokens from the App Link hash/query (or `dover://session`)
+  and writes the `sb-<project-ref>-auth-token` localStorage entry into the
+  WebView on the Dokkit origin before the web app boots, so sign-in works even
+  when the deployed web bundle has no native bridge. The session survives app
+  restarts. While Chrome verifies a fresh install, the web app shows an
+  "Open in Dokkit" button that carries the session to the app.
 - Launcher and splash icons use the real Dokkit mark on the dark brand
   background, with adaptive foreground/background, round and Android 13
   monochrome layers for every density.
 - Back moves back in the WebView, then exits. Internal `/app` links stay in
   the app; `mailto:`, `tel:`, maps, Google Picker and other hosts open outside.
-- Dokkit splash and token colours, pull to refresh, offline message with
+- One launch splash: the Android 12+ system splash (dark brand background,
+  Dokkit mark) flows straight into the WebView on the same dark background.
+  The native shell draws no second logo/wordmark overlay, and the web app's own
+  splash is suppressed inside the shell. Pull to refresh, offline message with
   Retry, safe areas for notch/gesture bar, unlocked landscape and resized
   keyboard handling.
 - No "add to home screen" banners are shown in the shell.

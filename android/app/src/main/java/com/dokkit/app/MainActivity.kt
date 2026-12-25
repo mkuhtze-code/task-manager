@@ -43,7 +43,10 @@ import com.dokkit.app.share.ShareFilePolicy
 import com.dokkit.app.share.ShareFilesBridgeController
 import com.dokkit.app.share.ShareFilesJsInterface
 import com.dokkit.app.share.SharedAttachment
+import com.dokkit.app.web.AuthBootstrapPage
 import com.dokkit.app.web.AuthReturn
+import com.dokkit.app.web.SupabaseSessionSeed
+import com.dokkit.app.web.SupabaseSessionSeedBuilder
 import com.dokkit.app.web.BackHandlerPolicy
 import com.dokkit.app.web.ShellUrlAction
 import com.dokkit.app.web.WebBackAction
@@ -82,7 +85,9 @@ class MainActivity : Activity() {
     private var pendingCameraFile: File? = null
     private var lastFailedUrl: String? = null
     private var pendingAuthPayload: String? = null
+    private var pendingAuthSeed: SupabaseSessionSeed? = null
     private var authTabOpen = false
+    private var authSeedLoading = false
 
     private val hideLoadingRunnable = Runnable { hideLoading() }
 
@@ -104,7 +109,15 @@ class MainActivity : Activity() {
         }
 
         val launchUrl = initialLoadUrl(intent)
-        webView.loadUrl(launchUrl)
+        val seed = pendingAuthSeed
+        if (seed != null) {
+            pendingAuthSeed = null
+            authSeedLoading = true
+            loadAuthSeed(seed, launchUrl)
+        } else {
+            webView.loadUrl(launchUrl)
+            if (pendingAuthPayload != null) scheduleAuthInjection()
+        }
         scheduleLoadingTimeout()
     }
 
@@ -156,7 +169,7 @@ class MainActivity : Activity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
-        webView.setBackgroundColor(getColor(R.color.dokkit_paper))
+        webView.setBackgroundColor(getColor(R.color.dokkit_night))
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -208,15 +221,21 @@ class MainActivity : Activity() {
                 injectPendingAuth()
                 hideLoading()
                 swipeRefresh.isRefreshing = false
+                hideWebSplash(view)
                 view?.evaluateJavascript(VoiceSourcesBridgeScript.SCRIPT, null)
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 lastFailedUrl = null
+                if (authSeedLoading && urlPolicy.isReturnUrl(url)) {
+                    authSeedLoading = false
+                    webView.clearHistory()
+                }
                 injectPendingAuth()
                 hideLoading()
                 swipeRefresh.isRefreshing = false
+                hideWebSplash(view)
                 view?.evaluateJavascript(VoiceSourcesBridgeScript.SCRIPT, null)
             }
 
@@ -297,10 +316,7 @@ class MainActivity : Activity() {
             val data = intent.data?.toString()
             if (!data.isNullOrBlank()) {
                 val authUrl = authRedirectFor(data)
-                if (authUrl != null) {
-                    scheduleAuthInjection()
-                    return authUrl
-                }
+                if (authUrl != null) return authUrl
                 val resolved = urlPolicy.resolveAppLink(data)
                 if (resolved != null) return resolved
                 when (urlPolicy.decisionFor(data)) {
@@ -324,10 +340,7 @@ class MainActivity : Activity() {
                 val url = intent.data?.toString() ?: return
                 val authUrl = authRedirectFor(url)
                 if (authUrl != null) {
-                    showLoading()
-                    webView.loadUrl(authUrl)
-                    injectPendingAuth()
-                    scheduleAuthInjection()
+                    presentAuthReturn(authUrl)
                     return
                 }
                 val resolved = urlPolicy.resolveAppLink(url)
@@ -357,9 +370,7 @@ class MainActivity : Activity() {
     private fun handleNavigation(url: String): Boolean {
         val authUrl = authRedirectFor(url)
         if (authUrl != null) {
-            webView.loadUrl(authUrl)
-            injectPendingAuth()
-            scheduleAuthInjection()
+            presentAuthReturn(authUrl)
             return true
         }
         if (urlPolicy.isAuthUrl(url)) {
@@ -394,15 +405,79 @@ class MainActivity : Activity() {
     }
 
     /**
-     * Turn an auth callback into session tokens plus a clean in-app URL.
+     * Turn an auth callback into a Supabase session seed plus a clean in-app URL.
      * Tokens never load as a page URL: the WebView would treat a hash-only
-     * change as the same page and never re-run Supabase URL detection.
+     * change as the same page and never re-run Supabase URL detection. The
+     * session is written straight into the WebView's Supabase localStorage key
+     * before the web app boots, so sign-in works even when the deployed web
+     * bundle has no native bridge.
      */
     private fun authRedirectFor(url: String): String? {
         val handoff = urlPolicy.authReturnFor(url) ?: return null
-        pendingAuthPayload = authPayloadJson(handoff)
         lastFailedUrl = null
+        authTabOpen = false
+        if (handoff.hasTokens) {
+            val seed = SupabaseSessionSeedBuilder.build(
+                accessToken = handoff.accessToken.orEmpty(),
+                refreshToken = handoff.refreshToken,
+                expiresIn = handoff.expiresIn,
+                tokenType = handoff.tokenType,
+            )
+            if (seed != null) {
+                pendingAuthSeed = seed
+                pendingAuthPayload = null
+                return handoff.fallbackUrl
+            }
+        }
+        pendingAuthSeed = null
+        pendingAuthPayload = authPayloadJson(handoff)
         return handoff.fallbackUrl
+    }
+
+    private fun presentAuthReturn(authUrl: String) {
+        val seed = pendingAuthSeed
+        if (seed != null) {
+            pendingAuthSeed = null
+            authSeedLoading = true
+            showLoading()
+            loadAuthSeed(seed, authUrl)
+            return
+        }
+        showLoading()
+        webView.loadUrl(authUrl)
+        injectPendingAuth()
+        scheduleAuthInjection()
+    }
+
+    /**
+     * Loads a tiny page on the Dokkit origin (via loadDataWithBaseURL) that
+     * stores the session in localStorage, then replaces itself with the real
+     * app URL. The page uses the same dark brand colour as the app shell so no
+     * white or light frame appears between the splash and the app.
+     */
+    private fun loadAuthSeed(seed: SupabaseSessionSeed, targetUrl: String) {
+        val origin = runCatching {
+            val uri = java.net.URI(targetUrl)
+            val port = if (uri.port > 0) ":${uri.port}" else ""
+            "${uri.scheme}://${uri.host}$port/"
+        }.getOrNull() ?: urlPolicy.startUrl
+        val html = AuthBootstrapPage.build(seed, targetUrl)
+        webView.loadDataWithBaseURL(origin, html, "text/html", "utf-8", null)
+    }
+
+    /** Hides the web app's own splash inside the native shell; the system
+     * splash already showed the mark, so the app goes straight to content. */
+    private fun hideWebSplash(view: WebView?) {
+        view?.evaluateJavascript(
+            "(function(){try{if(typeof window.DokkitShareFilesNative!=='undefined')" +
+                "{try{sessionStorage.setItem('dokkit-splash-seen','1')}catch(e){};" +
+                "document.documentElement.setAttribute('data-dokkit-splash-seen','1');" +
+                "if(document.head&&!document.getElementById('dokkit-native-no-splash'))" +
+                "{var s=document.createElement('style');s.id='dokkit-native-no-splash';" +
+                "s.textContent='.dokkit-splash-backdrop{display:none!important}';" +
+                "document.head.appendChild(s);}}}catch(e){}})()",
+            null,
+        )
     }
 
     private fun authPayloadJson(handoff: AuthReturn): String = JSONObject().apply {
@@ -819,10 +894,15 @@ class MainActivity : Activity() {
         if (authTabOpen) {
             authTabOpen = false
             webView.post {
+                // Tell the web client the auth tab closed. Then reload the app
+                // shell: if the WebView already holds a Supabase session in its
+                // own localStorage it boots signed in, and if the person
+                // cancelled, the login screen resets the "Signing in..." state.
                 webView.evaluateJavascript(
                     "window.dispatchEvent(new Event('dokkit-auth-return'));",
                     null,
                 )
+                webView.reload()
             }
         }
     }

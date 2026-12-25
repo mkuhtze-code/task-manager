@@ -48,8 +48,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Verified App Links for the app and its auth callbacks. The
-                 /app prefix covers /app, magic-link fragments and
+            <!-- Verified App Links for the canonical www host only. The
+                 apex domain redirects to www, and Android rejects a host whose
+                 assetlinks.json is behind a redirect, which breaks verification
+                 for the whole filter (and on Android 11 and lower, all links).
+                 The /app prefix covers /app, magic-link fragments and
                  /app/api/auth/... (Google, calendar and Drive callbacks). -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
@@ -58,18 +61,6 @@
                 <data
                     android:host="www.dokkit.space"
                     android:pathPrefix="/app"
-                    android:scheme="https" />
-                <data
-                    android:host="www.dokkit.space"
-                    android:pathPrefix="/app/api/auth/"
-                    android:scheme="https" />
-                <data
-                    android:host="dokkit.space"
-                    android:pathPrefix="/app"
-                    android:scheme="https" />
-                <data
-                    android:host="dokkit.space"
-                    android:pathPrefix="/app/api/auth/"
                     android:scheme="https" />
             </intent-filter>
 

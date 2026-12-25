@@ -44,7 +44,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             __html: `
               (function () {
                 try {
-                  if (sessionStorage.getItem('dokkit-splash-seen') === '1') {
+                  var nativeShell = typeof window.DokkitShareFilesNative !== 'undefined';
+                  if (nativeShell) {
+                    try {
+                      sessionStorage.setItem('dokkit-splash-seen', '1');
+                    } catch (e) {}
+                  }
+                  if (nativeShell || sessionStorage.getItem('dokkit-splash-seen') === '1') {
                     document.documentElement.setAttribute('data-dokkit-splash-seen', '1');
                   }
                 } catch (e) {}

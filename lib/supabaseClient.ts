@@ -11,7 +11,15 @@ function getSupabase(): SupabaseClient {
         'Missing Supabase public environment variables (NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY)'
       );
     }
-    instance = createClient(supabaseUrl, supabaseAnonKey);
+    // Explicit implicit flow keeps Google OAuth tokens in the callback URL
+    // fragment so the Android shell can carry the session into its WebView.
+    instance = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        flowType: 'implicit',
+        persistSession: true,
+        detectSessionInUrl: true,
+      },
+    });
   }
   return instance;
 }
