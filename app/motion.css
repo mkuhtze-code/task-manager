@@ -523,10 +523,12 @@ label:active > input[type='radio'] {
   min-width: 0;
 }
 
-.jobs-shell .jobs-controls__utility > .search-expand--surface {
-  flex: 1 1 auto;
-  width: 100%;
-  min-width: 0;
+@media (max-width: 760px) {
+  .jobs-shell .jobs-controls__utility > .search-expand--surface {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
 }
 
 .meetings-shell .surface-controls .search-expand--surface > .surface-search,

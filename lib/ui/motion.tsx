@@ -206,6 +206,7 @@ export function SkeletonSwap({
   className?: string;
 }) {
   const [ready, setReady] = useState(!loading);
+  const [settled, setSettled] = useState(!loading);
   const [fading, setFading] = useState(false);
   const readyRef = useRef(!loading);
 
@@ -217,11 +218,21 @@ export function SkeletonSwap({
       typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) return;
+    if (reduced) {
+      setSettled(true);
+      return;
+    }
     setFading(true);
-    const timer = window.setTimeout(() => setFading(false), 240);
+    const timer = window.setTimeout(() => {
+      setFading(false);
+      setSettled(true);
+    }, 240);
     return () => window.clearTimeout(timer);
   }, [loading]);
+
+  // Once the handoff settles, drop the wrapper so the real content sits in
+  // the exact layout slot it had before loading started.
+  if (settled) return <>{children}</>;
 
   const showContent = ready || !loading;
   const showSkeleton = !ready || fading;

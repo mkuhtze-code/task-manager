@@ -190,7 +190,7 @@ export default function CalendarConnections() {
 
       <p className="settings-help">Calendar switches save as you change them. Read-only feeds save when you choose Add read-only feed.</p>
       <div className="calendar-connections__list" style={{ minHeight: 64 }} aria-busy={loading}>
-      {loading ? <InstrumentLoadingState label="Checking calendars" variant="panel" rows={2} /> : null}
+      {loading && connections.length === 0 ? <InstrumentLoadingState label="Checking calendars" variant="panel" rows={2} /> : null}
       {!loading && connections.length === 0 ? (
         <p className="settings-help">No calendars connected yet. Connect Google Calendar or add a read-only .ics feed below.</p>
       ) : null}
