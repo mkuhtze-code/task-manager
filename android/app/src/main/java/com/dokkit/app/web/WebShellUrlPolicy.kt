@@ -75,7 +75,7 @@ class WebShellUrlPolicy(appUrl: String) {
     }
 
     /** App Links and auth callbacks on the Dokkit hosts belong in the app. */
-    fun isReturnUrl(rawUrl: String?): Boolean = isInternal(rawUrl)
+    fun isReturnUrl(rawUrl: String?): Boolean = rawUrl != null && isInternal(rawUrl)
 
     private fun queryParam(rawQuery: String?, key: String): String? {
         val query = rawQuery ?: return null
