@@ -6,6 +6,7 @@ import Link from 'next/link';
 import type { Job } from '@/lib/jobTypes';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
 import { TrashIcon } from '@/components/icons';
+import { HoldToConfirm } from '@/lib/ui/motion';
 import { supabase } from '@/lib/supabaseClient';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import {
@@ -460,21 +461,16 @@ export function JobEditSheet(props: {
         </button>
 
         <div className="detail-delete">
-          <button
-            type="button"
+          <HoldToConfirm
             className="btn btn-danger"
-            onClick={() => {
-              if (
-                confirm(
-                  `Delete "${job.name}"? Its tasks stay — they're just not in a job anymore.`
-                )
-              ) {
-                onDelete();
-              }
+            hint="Hold to delete"
+            onClickFallback={() => {
+              if (confirm(`Delete "${job.name}"? Its tasks stay — they're just not in a job anymore.`)) onDelete();
             }}
+            onConfirm={() => onDelete()}
           >
             <TrashIcon /> Delete job
-          </button>
+          </HoldToConfirm>
         </div>
       </div>
     </div>

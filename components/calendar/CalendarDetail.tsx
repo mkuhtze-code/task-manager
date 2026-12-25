@@ -10,6 +10,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { HoldToConfirm } from '@/lib/ui/motion';
 import { fmtMins } from '@/lib/timeFormat';
 import type { CalendarLensItem, CalendarLensMeeting } from '@/lib/calendar/lens';
 import { TeamItemAction, teamActionLabel } from '@/components/teams/TeamActionSheet';
@@ -368,14 +369,15 @@ export default function CalendarDetail({
               <div className="calendar-detail__confirm" role="alertdialog" aria-label="Confirm delete meeting">
                 <p>Delete “{meeting.text}”? This removes it from Today, Meetings and the calendar.</p>
                 <div className="calendar-detail__actions">
-                  <button
-                    type="button"
+                  <HoldToConfirm
                     className="calendar-detail__action calendar-detail__action--danger"
-                    onClick={() => void deleteMeeting()}
+                    hint="Hold"
+                    onClickFallback={() => void deleteMeeting()}
+                    onConfirm={() => void deleteMeeting()}
                     disabled={saving}
                   >
                     {saving ? 'Deleting…' : 'Delete meeting'}
-                  </button>
+                  </HoldToConfirm>
                   <button
                     type="button"
                     className="calendar-detail__action calendar-detail__action--quiet"

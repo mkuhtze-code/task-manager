@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useAdminSession } from '../../AdminContext';
 import { apiUrl } from '@/lib/authedFetch';
+import { HoldToConfirm } from '@/lib/ui/motion';
 
 type Member = {
   userId: string;
@@ -57,9 +58,9 @@ export default function AdminTeamDetailPage() {
     load();
   }, [load]);
 
-  async function act(action: string, userId: string, role?: string, successText?: string) {
+  async function act(action: string, userId: string, role?: string, successText?: string, confirmed = false) {
     if (!session?.access_token) return;
-    if (action === 'remove_member' && !window.confirm('Remove this member from the team? They lose access to team work.')) return;
+    if (action === 'remove_member' && !confirmed && !window.confirm('Remove this member from the team? They lose access to team work.')) return;
     setBusy(`${action}-${userId}`);
     setNotice(null);
     try {
@@ -166,14 +167,15 @@ export default function AdminTeamDetailPage() {
                             >
                               {m.teamRole === 'admin' ? 'Make member' : 'Make admin'}
                             </button>
-                            <button
-                              type="button"
+                            <HoldToConfirm
                               className="adm-btn adm-btn-sm adm-btn-danger"
+                              hint="Hold to delete"
                               disabled={busy === `remove_member-${m.userId}`}
-                              onClick={() => act('remove_member', m.userId, undefined, 'Member removed.')}
+                              onClickFallback={() => void act('remove_member', m.userId, undefined, 'Member removed.')}
+                              onConfirm={() => void act('remove_member', m.userId, undefined, 'Member removed.', true)}
                             >
                               Remove
-                            </button>
+                            </HoldToConfirm>
                           </>
                         )}
                         {m.status === 'invited' && (

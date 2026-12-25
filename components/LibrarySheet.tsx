@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
 import { TrashIcon } from '@/components/icons';
+import { HoldToConfirm } from '@/lib/ui/motion';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { cacheTravelDayActivities, queueTravelMutation } from '@/lib/travel/travelOffline';
 import { flushSyncQueue } from '@/lib/offline';
@@ -194,9 +195,9 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
     await loadItems();
   }
 
-  async function deleteEditingItem() {
+  async function deleteEditingItem(confirmed = false) {
     if (!editing) return;
-    if (!confirm(`Delete "${editing.name}" from the library? It can't be undone.`)) return;
+    if (!confirmed && !confirm(`Delete "${editing.name}" from the library? It can't be undone.`)) return;
     const { error } = await supabase.from('trip_library_items').delete().eq('id', editing.id);
     if (error) {
       console.error('Library delete failed', error);
@@ -386,13 +387,14 @@ export default function LibrarySheet({ tripId, tripName, tripDays, onClose, onSc
             {addEditForm}
             {mode === 'edit' && (
               <div className="detail-delete">
-                <button
-                  type="button"
+                <HoldToConfirm
                   className="btn btn-danger"
-                  onClick={() => void deleteEditingItem()}
+                  hint="Hold to delete"
+                  onClickFallback={() => void deleteEditingItem()}
+                  onConfirm={() => void deleteEditingItem(true)}
                 >
                   <TrashIcon /> Delete from library
-                </button>
+                </HoldToConfirm>
               </div>
             )}
           </>

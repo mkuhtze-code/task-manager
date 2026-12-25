@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { HoldToConfirm } from '@/lib/ui/motion';
 import InviteMemberForm from './InviteMemberForm';
 import { authedSend } from '@/lib/authedFetch';
 import type {
@@ -277,17 +278,20 @@ export default function TeamDetailView({
                     </button>
                     {confirmId === member.userId ? (
                       <>
-                        <button
-                          type="button"
+                        <HoldToConfirm
                           className="team-action team-action-danger"
                           disabled={busyId !== null}
                           aria-label={`Confirm remove ${nameText(member)}`}
-                          onClick={() =>
+                          hint="Hold"
+                          onClickFallback={() =>
+                            run(member, 'DELETE', undefined, 'Member removed.')
+                          }
+                          onConfirm={() =>
                             run(member, 'DELETE', undefined, 'Member removed.')
                           }
                         >
                           Confirm remove
-                        </button>
+                        </HoldToConfirm>
                         <button
                           type="button"
                           className="team-action"

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { HoldToConfirm } from '@/lib/ui/motion';
 import { supabase } from '@/lib/supabaseClient';
 import type { JobFolder, JobMedia } from '@/lib/jobMediaTypes';
 import { jobMediaDisplayName } from '@/lib/jobMediaTypes';
@@ -107,8 +108,8 @@ export default function JobFilesPanel(props: {
     setUploadFolderId(data.id);
   }
 
-  async function deleteFolder(folder: JobFolder) {
-    if (!window.confirm(`Delete folder “${folder.name}”? Files move to Unfiled.`)) return;
+  async function deleteFolder(folder: JobFolder, confirmed = false) {
+    if (!confirmed && !window.confirm(`Delete folder “${folder.name}”? Files move to Unfiled.`)) return;
     const { error: err } = await supabase
       .from('job_folders')
       .delete()
@@ -181,8 +182,8 @@ export default function JobFilesPanel(props: {
     setSaving(false);
   }
 
-  async function removeFile(m: JobMedia) {
-    if (!window.confirm(`Remove “${jobMediaDisplayName(m)}” from this job?`)) return;
+  async function removeFile(m: JobMedia, confirmed = false) {
+    if (!confirmed && !window.confirm(`Remove “${jobMediaDisplayName(m)}” from this job?`)) return;
     setError(null);
     const { error: delErr } = await supabase
       .from('job_media')
@@ -351,14 +352,15 @@ export default function JobFilesPanel(props: {
                 >
                   {folder.name} ({countInFolder(folder.id)})
                 </button>
-                <button
-                  type="button"
+                <HoldToConfirm
                   className="meeting-pill meeting-pill--quiet meeting-pill--danger meeting-pill--icon"
                   aria-label={`Delete folder ${folder.name}`}
-                  onClick={() => void deleteFolder(folder)}
+                  title="Hold to delete folder"
+                  onClickFallback={() => void deleteFolder(folder)}
+                  onConfirm={() => void deleteFolder(folder, true)}
                 >
                   ×
-                </button>
+                </HoldToConfirm>
               </span>
             ))}
           </div>
@@ -523,13 +525,13 @@ export default function JobFilesPanel(props: {
                   >
                     Open
                   </button>
-                  <button
-                    type="button"
+                  <HoldToConfirm
                     className="meeting-pill meeting-pill--quiet meeting-pill--danger"
-                    onClick={() => void removeFile(m)}
+                    onClickFallback={() => void removeFile(m)}
+                    onConfirm={() => void removeFile(m, true)}
                   >
                     Remove
-                  </button>
+                  </HoldToConfirm>
                 </span>
               </li>
             ))}

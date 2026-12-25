@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
 import { ChevronIcon, TrashIcon } from '@/components/icons';
+import { HoldToConfirm } from '@/lib/ui/motion';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 
 type Accommodation = {
@@ -171,8 +172,8 @@ export default function AccommodationSheet(props: {
     onSynced();
   }
 
-  async function deleteStay(stay: Accommodation) {
-    if (!confirm(`Remove the stay at “${stay.location_text}” from this trip?`)) return;
+  async function deleteStay(stay: Accommodation, confirmed = false) {
+    if (!confirmed && !confirm(`Remove the stay at “${stay.location_text}” from this trip?`)) return;
     setError('');
     setNotice('');
     const { error: deleteError } = await supabase.from('accommodations').delete().eq('id', stay.id);
@@ -210,7 +211,7 @@ export default function AccommodationSheet(props: {
                   {fmtDate(s.check_out_date)}{s.departure_time ? ` at ${fmtClock(s.departure_time)}` : ''}
                 </div>
               </div>
-              <button type="button" className="icon-btn stay-row__remove" onClick={() => void deleteStay(s)} aria-label={`Remove stay at ${s.location_text}`}><TrashIcon /></button>
+              <HoldToConfirm className="icon-btn stay-row__remove" hint="Hold" onClickFallback={() => void deleteStay(s)} onConfirm={() => void deleteStay(s, true)} aria-label={`Remove stay at ${s.location_text}`}><TrashIcon /></HoldToConfirm>
             </div>
           ))}
         </div>

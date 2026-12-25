@@ -2,6 +2,7 @@
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { HoldToConfirm } from '@/lib/ui/motion';
 import { createPortal } from 'react-dom';
 import type { Subtask, Task, TaskContext } from '@/lib/taskTypes';
 import type { Job } from '@/lib/jobTypes';
@@ -569,10 +570,11 @@ export function TaskDetailSheet(props: {
 
   function handleSubtaskDelete(
     subtaskId: string,
-    taskId: string
+    taskId: string,
+    confirmed = false
   ) {
     const target = localSubs.find((item) => item.id === subtaskId);
-    if (!window.confirm(`Delete sub-task "${target?.text || 'this step'}"?`)) return;
+    if (!confirmed && !window.confirm(`Delete sub-task "${target?.text || 'this step'}"?`)) return;
     if (editingSubtaskId === subtaskId) {
       cancelEditSubtask();
     }
@@ -1149,19 +1151,15 @@ export function TaskDetailSheet(props: {
               {fmtMins(s.mins)}
             </button>
 
-            <button
-              type="button"
+            <HoldToConfirm
               className="btn btn-danger subtask-delete-btn"
-              onClick={() =>
-                handleSubtaskDelete(
-                  s.id,
-                  task.id
-                )
-              }
+              title="Hold to delete"
+              onClickFallback={() => handleSubtaskDelete(s.id, task.id)}
+              onConfirm={() => handleSubtaskDelete(s.id, task.id, true)}
               aria-label={`Delete sub-task "${s.text}"`}
             >
               ×
-            </button>
+            </HoldToConfirm>
           </div>
         );
       })}
@@ -1481,18 +1479,22 @@ export function TaskDetailSheet(props: {
               }}
               label="Send task to a teammate"
             />
-            <button
-              type="button"
+            <HoldToConfirm
               className="btn btn-danger"
-              onClick={() => {
+              hint="Hold to delete"
+              onClickFallback={() => {
                 if (confirm(`Delete "${task.text}"?`)) {
                   onDelete(task.id);
                   onClose();
                 }
               }}
+              onConfirm={() => {
+                onDelete(task.id);
+                onClose();
+              }}
             >
               Delete task
-            </button>
+            </HoldToConfirm>
           </div>
         </div>
       </div>
@@ -1715,18 +1717,22 @@ export function TaskDetailSheet(props: {
           className="btn btn-ghost task-detail-team"
         />
 
-        <button
-          type="button"
+        <HoldToConfirm
           className="btn btn-danger task-detail-delete"
-          onClick={() => {
+          hint="Hold to delete"
+          onClickFallback={() => {
             if (confirm(`Delete "${task.text}"?`)) {
               onDelete(task.id);
               onClose();
             }
           }}
+          onConfirm={() => {
+            onDelete(task.id);
+            onClose();
+          }}
         >
           Delete task
-        </button>
+        </HoldToConfirm>
 
         <div className="td-footer">
           <button type="button" className="td-footer__primary" onClick={handleClose}>

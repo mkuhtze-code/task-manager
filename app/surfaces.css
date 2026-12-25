@@ -1,4 +1,5 @@
 /* C0 surfaces: minimum structure for Today, Jobs, Meetings and Travel. */
+@import './motion.css';
 .surface-header {
   display: flex;
   flex-direction: column;
@@ -6719,7 +6720,7 @@ a.selected-day-item:focus-visible {
 .prefs-page .day-toggle-btn,
 .prefs-page .settings-check-row {
   -webkit-tap-highlight-color: transparent;
-  transition: transform 180ms cubic-bezier(.2,.8,.2,1), color 150ms ease, background-color 150ms ease, border-color 150ms ease, box-shadow 180ms ease;
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), color 150ms ease, background-color 150ms ease, border-color 150ms ease, box-shadow 180ms ease;
 }
 .prefs-page :is(button, a, input, select, textarea):focus-visible {
   outline: 2px solid var(--steel);
@@ -6731,7 +6732,8 @@ a.selected-day-item:focus-visible {
   .prefs-page .settings-check-row:hover { transform: translateY(-1px); }
 }
 .prefs-page :is(.segmented-btn, .sort-option-btn, .day-toggle-btn, .settings-check-row):active {
-  transform: translateY(1px) scale(.99);
+  transform: scale(0.92, 0.86);
+  transition-duration: 70ms;
 }
 
 :root[data-theme="dark"] .claude-settings-page,
