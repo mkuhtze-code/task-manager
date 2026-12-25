@@ -403,6 +403,7 @@ export function SearchExpand({
         <button
           type="button"
           className="search-expand__clear"
+          tabIndex={value ? undefined : -1}
           aria-label={value ? clearLabel : collapseLabel}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
