@@ -89,11 +89,12 @@ class WebShellUrlPolicyTest {
 
     @Test
     fun shareTargetCarriesUploadErrorsOnlyWhenPresent() {
-        val clean = policy.shareUrl(title = "quote.pdf", text = "Shared PDF: quote.pdf")
+        val clean = policy.shareUrl(title = "quote.pdf", text = "Shared PDF: quote.pdf", url = null)
         assertFalse(clean.contains("uploadError"))
         val guarded = policy.shareUrl(
             title = "huge.pdf",
             text = "Shared PDF: huge.pdf",
+            url = null,
             attachment = "PDF: huge.pdf (application/pdf)",
             uploadError = "That file is too big for Dokkit. Share a photo or PDF up to 10 MB.",
         )
