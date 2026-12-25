@@ -5,6 +5,7 @@ import { useEffect, type ReactNode } from 'react';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import DokkitSplash from '@/components/DokkitSplash';
 import OpenInDokkitBanner from '@/components/OpenInDokkitBanner';
+import NativeSessionBridge from '@/components/NativeSessionBridge';
 import { AuthProvider } from '@/lib/auth/AuthContext';
 import { TodayHeaderProvider } from '@/components/today/TodayHeaderState';
 import { TeamsNavProvider } from '@/components/teams/TeamNavProvider';
@@ -41,6 +42,7 @@ export default function AppProviders({
   return (
     <ErrorBoundary>
       <AuthProvider>
+        <NativeSessionBridge />
         <DokkitSplash />
         <OpenInDokkitBanner />
         <TodayHeaderProvider>

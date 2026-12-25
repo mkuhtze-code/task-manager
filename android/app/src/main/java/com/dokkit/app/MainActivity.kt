@@ -43,11 +43,13 @@ import com.dokkit.app.share.ShareFilePolicy
 import com.dokkit.app.share.ShareFilesBridgeController
 import com.dokkit.app.share.ShareFilesJsInterface
 import com.dokkit.app.share.SharedAttachment
+import com.dokkit.app.web.AuthReturn
 import com.dokkit.app.web.BackHandlerPolicy
 import com.dokkit.app.web.ShellUrlAction
 import com.dokkit.app.web.WebBackAction
 import com.dokkit.app.web.WebShellUrlPolicy
 import java.io.File
+import org.json.JSONObject
 
 /**
  * Thin, polished Android shell that loads the live Dokkit web app.
@@ -79,6 +81,8 @@ class MainActivity : Activity() {
     private var pendingCameraUri: Uri? = null
     private var pendingCameraFile: File? = null
     private var lastFailedUrl: String? = null
+    private var pendingAuthPayload: String? = null
+    private var authTabOpen = false
 
     private val hideLoadingRunnable = Runnable { hideLoading() }
 
@@ -201,6 +205,7 @@ class MainActivity : Activity() {
 
             override fun onPageCommitVisible(view: WebView?, url: String?) {
                 super.onPageCommitVisible(view, url)
+                injectPendingAuth()
                 hideLoading()
                 swipeRefresh.isRefreshing = false
                 view?.evaluateJavascript(VoiceSourcesBridgeScript.SCRIPT, null)
@@ -209,6 +214,7 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 lastFailedUrl = null
+                injectPendingAuth()
                 hideLoading()
                 swipeRefresh.isRefreshing = false
                 view?.evaluateJavascript(VoiceSourcesBridgeScript.SCRIPT, null)
@@ -290,6 +296,11 @@ class MainActivity : Activity() {
         if (intent?.action == Intent.ACTION_VIEW) {
             val data = intent.data?.toString()
             if (!data.isNullOrBlank()) {
+                val authUrl = authRedirectFor(data)
+                if (authUrl != null) {
+                    scheduleAuthInjection()
+                    return authUrl
+                }
                 val resolved = urlPolicy.resolveAppLink(data)
                 if (resolved != null) return resolved
                 when (urlPolicy.decisionFor(data)) {
@@ -311,6 +322,14 @@ class MainActivity : Activity() {
         when {
             intent.action == Intent.ACTION_VIEW -> {
                 val url = intent.data?.toString() ?: return
+                val authUrl = authRedirectFor(url)
+                if (authUrl != null) {
+                    showLoading()
+                    webView.loadUrl(authUrl)
+                    injectPendingAuth()
+                    scheduleAuthInjection()
+                    return
+                }
                 val resolved = urlPolicy.resolveAppLink(url)
                 if (resolved != null) {
                     showLoading()
@@ -336,6 +355,13 @@ class MainActivity : Activity() {
     }
 
     private fun handleNavigation(url: String): Boolean {
+        val authUrl = authRedirectFor(url)
+        if (authUrl != null) {
+            webView.loadUrl(authUrl)
+            injectPendingAuth()
+            scheduleAuthInjection()
+            return true
+        }
         if (urlPolicy.isAuthUrl(url)) {
             openInCustomTab(url)
             return true
@@ -360,8 +386,48 @@ class MainActivity : Activity() {
             val intent = CustomTabsIntent.Builder().build().intent
             intent.data = Uri.parse(url)
             startActivity(intent)
+            authTabOpen = true
         } catch (_: Exception) {
             openExternal(url)
+            authTabOpen = true
+        }
+    }
+
+    /**
+     * Turn an auth callback into session tokens plus a clean in-app URL.
+     * Tokens never load as a page URL: the WebView would treat a hash-only
+     * change as the same page and never re-run Supabase URL detection.
+     */
+    private fun authRedirectFor(url: String): String? {
+        val handoff = urlPolicy.authReturnFor(url) ?: return null
+        pendingAuthPayload = authPayloadJson(handoff)
+        lastFailedUrl = null
+        return handoff.fallbackUrl
+    }
+
+    private fun authPayloadJson(handoff: AuthReturn): String = JSONObject().apply {
+        handoff.accessToken?.let { put("access_token", it) }
+        handoff.refreshToken?.let { put("refresh_token", it) }
+        handoff.expiresIn?.let { put("expires_in", it) }
+        handoff.tokenType?.let { put("token_type", it) }
+        handoff.code?.let { put("code", it) }
+    }.toString()
+
+    private fun scheduleAuthInjection() {
+        mainHandler.postDelayed({ injectPendingAuth() }, 350)
+        mainHandler.postDelayed({ injectPendingAuth() }, 1_200)
+        mainHandler.postDelayed({ injectPendingAuth() }, 2_500)
+    }
+
+    private fun injectPendingAuth() {
+        val payload = pendingAuthPayload ?: return
+        val script = "(function(){try{if(window.DokkitAuth&&typeof window.DokkitAuth.applySession==='function'){window.DokkitAuth.applySession($payload);return '1';}}catch(e){}return '0';})()"
+        webView.evaluateJavascript(script) { result ->
+            if (result?.contains("1") == true) {
+                pendingAuthPayload = null
+                hideLoading()
+                swipeRefresh.isRefreshing = false
+            }
         }
     }
 
@@ -750,6 +816,15 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         webView.onResume()
+        if (authTabOpen) {
+            authTabOpen = false
+            webView.post {
+                webView.evaluateJavascript(
+                    "window.dispatchEvent(new Event('dokkit-auth-return'));",
+                    null,
+                )
+            }
+        }
     }
 
     override fun onDestroy() {

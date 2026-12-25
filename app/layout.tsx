@@ -6,7 +6,10 @@ import './surfaces.css';
 import AppChrome from '@/components/AppChrome';
 import AppProviders from '@/components/providers/AppProviders';
 import CalendarAutoSync from '@/components/connections/CalendarAutoSync';
-import { ANDROID_AUTH_RETURN_SCRIPT } from '@/lib/android/openInApp';
+import {
+  ANDROID_AUTH_RETURN_SCRIPT,
+  ANDROID_NATIVE_AUTH_SCRIPT,
+} from '@/lib/android/openInApp';
 
 export const metadata = {
   title: 'Dokkit',
@@ -60,6 +63,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   }
                 } catch (e) {}
               })();
+              ${ANDROID_NATIVE_AUTH_SCRIPT}
               ${ANDROID_AUTH_RETURN_SCRIPT}
             `,
           }}

@@ -68,6 +68,67 @@ class WebShellUrlPolicyTest {
     }
 
     @Test
+    fun parsesMagicLinkTokensFromTheHashAndDropsThemFromTheLoadUrl() {
+        val magic = "https://www.dokkit.space/app#access_token=abc&refresh_token=def&expires_in=3600&token_type=bearer&type=magiclink"
+        val parsed = policy.authReturnFor(magic)
+        assertTrue(parsed != null)
+        assertEquals("abc", parsed!!.accessToken)
+        assertEquals("def", parsed.refreshToken)
+        assertEquals(3600L, parsed.expiresIn)
+        assertEquals("bearer", parsed.tokenType)
+        assertNull(parsed.code)
+        assertEquals("https://www.dokkit.space/app", parsed.fallbackUrl)
+    }
+
+    @Test
+    fun parsesOAuthTokensAndKeepsNonAuthQueryValues() {
+        val callback = "https://www.dokkit.space/app/account?section=teams#access_token=abc&refresh_token=def&provider_token=ghi&type=magiclink"
+        val parsed = policy.authReturnFor(callback)
+        assertTrue(parsed != null)
+        assertEquals("abc", parsed!!.accessToken)
+        assertEquals("def", parsed.refreshToken)
+        assertEquals("https://www.dokkit.space/app/account?section=teams", parsed.fallbackUrl)
+    }
+
+    @Test
+    fun parsesPkceCodeOnAppAndAccountPathsButNotResetPassword() {
+        val appCode = policy.authReturnFor("https://www.dokkit.space/app?code=one-time")
+        assertTrue(appCode != null)
+        assertEquals("one-time", appCode!!.code)
+        assertNull(appCode.accessToken)
+        assertEquals("https://www.dokkit.space/app", appCode.fallbackUrl)
+
+        val accountCode = policy.authReturnFor("https://www.dokkit.space/app/account?section=teams&code=one-time")
+        assertTrue(accountCode != null)
+        assertEquals("one-time", accountCode!!.code)
+        assertEquals("https://www.dokkit.space/app/account?section=teams", accountCode.fallbackUrl)
+
+        assertNull(policy.authReturnFor("https://www.dokkit.space/app/reset-password?code=one-time"))
+    }
+
+    @Test
+    fun parsesDoverSessionHandoffAndIgnoresNormalLinks() {
+        val handoff = "dover://session?access_token=abc&refresh_token=def&expires_in=1800&token_type=bearer&type=magiclink"
+        assertEquals(ShellUrlAction.LOAD_IN_APP, policy.decisionFor(handoff))
+        assertEquals(policy.startUrl, policy.resolveAppLink(handoff))
+        val parsed = policy.authReturnFor(handoff)
+        assertTrue(parsed != null)
+        assertEquals("abc", parsed!!.accessToken)
+        assertEquals("def", parsed.refreshToken)
+        assertEquals(1800L, parsed.expiresIn)
+        assertEquals(policy.startUrl, parsed.fallbackUrl)
+
+        val viaOpen = "dover://open?url=" + URLEncoder.encode(handoff, "UTF-8")
+        assertEquals("abc", policy.authReturnFor(viaOpen)?.accessToken)
+        assertEquals("abc", policy.authReturnFor("dover://open?url=" + URLEncoder.encode("https://www.dokkit.space/app#access_token=abc&refresh_token=def", "UTF-8"))?.accessToken)
+
+        assertNull(policy.authReturnFor("https://www.dokkit.space/app"))
+        assertNull(policy.authReturnFor("https://www.dokkit.space/app/jobs?tab=open"))
+        assertNull(policy.authReturnFor("https://example.com/app#access_token=abc&refresh_token=def"))
+        assertNull(policy.authReturnFor("https://www.dokkit.space/app#access_token=only-one"))
+    }
+
+    @Test
     fun sendsOtherHostsAndOutsidePathsToTheBrowser() {
         assertFalse(policy.isInternal("https://www.dokkit.space/"))
         assertFalse(policy.isInternal("https://www.dokkit.space/privacy"))

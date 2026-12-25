@@ -4,12 +4,13 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Single-colour Dokkit dock mark for Android 13 themed icons. -->
+    <!-- Single-colour Dokkit dock mark for Android 13 themed icons, scaled to
+         the same 72dp visible area as the colour icon. -->
     <group
-        android:scaleX="0.11328125"
-        android:scaleY="0.11328125"
-        android:translateX="25"
-        android:translateY="25">
+        android:scaleX="0.140625"
+        android:scaleY="0.140625"
+        android:translateX="18"
+        android:translateY="18">
         <path
             android:fillColor="#FFFFFF"
             android:fillType="evenOdd"

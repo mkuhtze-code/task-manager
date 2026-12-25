@@ -4,8 +4,9 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Dokkit night brand background (#05070F). -->
+    <!-- Dokkit mark blue (#1E6BE6) fills the whole adaptive canvas so no dark
+         ring shows around the tile inside any launcher mask. -->
     <path
-        android:fillColor="#05070F"
+        android:fillColor="#1E6BE6"
         android:pathData="M0,0h108v108h-108z" />
 </vector>

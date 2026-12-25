@@ -10,6 +10,23 @@ enum class ShellUrlAction {
 }
 
 /**
+ * Session data returned from Google OAuth or a magic link. Native code hands
+ * these tokens to the WebView's Supabase client so the session is stored in the
+ * WebView, not in the browser that ran the sign-in.
+ */
+data class AuthReturn(
+    val accessToken: String? = null,
+    val refreshToken: String? = null,
+    val expiresIn: Long? = null,
+    val tokenType: String? = null,
+    val code: String? = null,
+    val fallbackUrl: String,
+) {
+    val hasTokens: Boolean get() = !accessToken.isNullOrBlank() && !refreshToken.isNullOrBlank()
+    val hasCode: Boolean get() = !code.isNullOrBlank()
+}
+
+/**
  * URL rules for the Dokkit Android shell.
  *
  * The live web app is the single source of truth. Keep app paths inside the
@@ -38,7 +55,7 @@ class WebShellUrlPolicy(appUrl: String) {
         }
         if (scheme == "dover") {
             val host = runCatching { URI(value) }.getOrNull()?.host?.lowercase()
-            return if (host == "app" || host == "open") {
+            return if (host == "app" || host == "open" || host == "session") {
                 ShellUrlAction.LOAD_IN_APP
             } else {
                 ShellUrlAction.OPEN_EXTERNAL
@@ -60,7 +77,7 @@ class WebShellUrlPolicy(appUrl: String) {
         val uri = runCatching { URI(value) }.getOrNull() ?: return null
         if (uri.scheme?.lowercase() == "dover") {
             return when (uri.host?.lowercase()) {
-                "app" -> startUrl
+                "app", "session" -> startUrl
                 "open" -> {
                     val encoded = queryParam(uri.rawQuery, "url")
                     val decoded = encoded?.let {
@@ -72,6 +89,87 @@ class WebShellUrlPolicy(appUrl: String) {
             }
         }
         return if (decisionFor(value) == ShellUrlAction.LOAD_IN_APP) value else null
+    }
+
+    /**
+     * Parse a Supabase sign-in return: an App Link with tokens in the query or
+     * hash, a PKCE `code` on the app or account path, or a `dover://session`
+     * handoff from the browser. Returns null for normal in-app URLs.
+     */
+    fun authReturnFor(rawUrl: String?): AuthReturn? {
+        val value = rawUrl?.trim().orEmpty()
+        if (value.isEmpty()) return null
+        val uri = runCatching { URI(value) }.getOrNull() ?: return null
+        val scheme = uri.scheme?.lowercase().orEmpty()
+        if (scheme == "dover") {
+            return when (uri.host?.lowercase()) {
+                "session" -> {
+                    val params = paramsFrom(uri.rawQuery) + paramsFrom(uri.rawFragment)
+                    val access = params["access_token"]?.takeIf { it.isNotBlank() }
+                    val refresh = params["refresh_token"]?.takeIf { it.isNotBlank() }
+                    val code = params["code"]?.takeIf { it.isNotBlank() }
+                    if (access == null && code == null) null
+                    else AuthReturn(
+                        accessToken = access,
+                        refreshToken = refresh,
+                        expiresIn = params["expires_in"]?.toLongOrNull(),
+                        tokenType = params["token_type"]?.takeIf { it.isNotBlank() },
+                        code = code,
+                        fallbackUrl = startUrl,
+                    )
+                }
+                "open" -> {
+                    val encoded = queryParam(uri.rawQuery, "url") ?: return null
+                    val decoded = runCatching { URLDecoder.decode(encoded, "UTF-8") }.getOrNull()
+                        ?: return null
+                    authReturnFor(decoded)
+                }
+                else -> null
+            }
+        }
+        if (scheme != "http" && scheme != "https") return null
+        if (!isInternal(value)) return null
+        val params = paramsFrom(uri.rawQuery) + paramsFrom(uri.rawFragment)
+        val access = params["access_token"]?.takeIf { it.isNotBlank() }
+        val refresh = params["refresh_token"]?.takeIf { it.isNotBlank() }
+        val code = params["code"]?.takeIf { it.isNotBlank() }
+        val path = uri.path.orEmpty().ifBlank { basePath }
+        val tokenReturn = access != null && refresh != null
+        val codeReturn = code != null && (path == basePath || path == "$basePath/account")
+        if (!tokenReturn && !codeReturn) return null
+        val keptQuery = uri.rawQuery.orEmpty()
+            .split('&')
+            .filter { part ->
+                val key = part.substringBefore('=', missingDelimiterValue = "")
+                key.isNotBlank() && key !in AUTH_QUERY_KEYS
+            }
+            .joinToString("&")
+        val portPart = if (uri.port > 0) ":${uri.port}" else ""
+        val clean = "$scheme://${uri.host}$portPart$path" +
+            if (keptQuery.isNotBlank()) "?$keptQuery" else ""
+        return AuthReturn(
+            accessToken = if (tokenReturn) access else null,
+            refreshToken = if (tokenReturn) refresh else null,
+            expiresIn = params["expires_in"]?.toLongOrNull(),
+            tokenType = params["token_type"]?.takeIf { it.isNotBlank() },
+            code = if (tokenReturn) null else code,
+            fallbackUrl = clean,
+        )
+    }
+
+    private fun paramsFrom(raw: String?): Map<String, String> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        val result = mutableMapOf<String, String>()
+        val clean = raw.removePrefix("#").removePrefix("?")
+        for (part in clean.split('&')) {
+            if (part.isBlank()) continue
+            val index = part.indexOf('=')
+            val name = if (index >= 0) part.substring(0, index) else part
+            val value = if (index >= 0) part.substring(index + 1) else ""
+            val decoded = runCatching { URLDecoder.decode(value, "UTF-8") }.getOrDefault(value)
+            result[name] = decoded
+        }
+        return result
     }
 
     /** App Links and auth callbacks on the Dokkit hosts belong in the app. */
@@ -120,6 +218,17 @@ class WebShellUrlPolicy(appUrl: String) {
 
     companion object {
         const val DEFAULT_APP_URL = "https://www.dokkit.space/app"
+
+        private val AUTH_QUERY_KEYS = setOf(
+            "access_token",
+            "refresh_token",
+            "expires_in",
+            "token_type",
+            "provider_token",
+            "provider_refresh_token",
+            "type",
+            "code",
+        )
 
         fun normalizeStartUrl(raw: String): String {
             val clean = raw.trim().ifBlank { DEFAULT_APP_URL }

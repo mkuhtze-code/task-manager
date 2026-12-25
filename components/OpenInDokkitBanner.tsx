@@ -6,8 +6,8 @@ import {
   ANDROID_AUTH_RETURN_KEY,
   DOKKIT_APP_URL,
   buildOpenInDokkitHref,
+  buildSessionHandoffHref,
   isAndroidBrowser,
-  sessionHandoffUrl,
 } from '@/lib/android/openInApp';
 
 /**
@@ -36,8 +36,8 @@ export default function OpenInDokkitBanner() {
   if (!target || typeof window === 'undefined') return null;
 
   const appUrl = `${window.location.origin}/app`;
-  const handoff = sessionHandoffUrl(appUrl, session);
-  const href = buildOpenInDokkitHref(handoff || target, appUrl || DOKKIT_APP_URL);
+  const handoff = buildSessionHandoffHref(session, appUrl || DOKKIT_APP_URL);
+  const href = handoff || buildOpenInDokkitHref(target, appUrl || DOKKIT_APP_URL);
   const signedIn = Boolean(session?.access_token);
 
   return (
