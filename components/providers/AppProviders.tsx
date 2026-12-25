@@ -9,6 +9,7 @@ import NativeSessionBridge from '@/components/NativeSessionBridge';
 import { AuthProvider } from '@/lib/auth/AuthContext';
 import { TodayHeaderProvider } from '@/components/today/TodayHeaderState';
 import { TeamsNavProvider } from '@/components/teams/TeamNavProvider';
+import { MotionCursorRing } from '@/lib/ui/motion';
 
 /**
  * Client-side providers mounted from the root layout.
@@ -48,6 +49,7 @@ export default function AppProviders({
         <TodayHeaderProvider>
           <TeamsNavProvider>{children}</TeamsNavProvider>
         </TodayHeaderProvider>
+        <MotionCursorRing />
       </AuthProvider>
     </ErrorBoundary>
   );

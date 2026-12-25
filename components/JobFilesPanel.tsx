@@ -443,7 +443,7 @@ export default function JobFilesPanel(props: {
             {visibleFiles.map((m) => (
               <li
                 key={m.id}
-                className="job-file-row"
+                className="job-file-row motion-lift-tilt"
                 style={{
                   display: 'flex',
                   alignItems: 'center',

@@ -1019,3 +1019,150 @@ export function useToastPresence(open: boolean, exitMs = 170) {
 
   return { show: open || mounted, closing: !open && mounted };
 }
+/* ── Part six: eleven micro-interactions. Motion lives in app/motion.css. ── */
+
+/**
+ * Letter roll: each letter rolls up out of view and back in with a small
+ * stagger. Desktop plays on hover (fine pointer); phone plays on press.
+ * The accessible name stays the full label through aria-label.
+ */
+export function RollingLabel({ label, className = '' }: { label: string; className?: string }) {
+  const chars = Array.from(label);
+  return (
+    <span className={`motion-roll-label${className ? ' ' + className : ''}`} aria-label={label}>
+      {chars.map((char, index) => (
+        <span
+          key={`${char}-${index}`}
+          className="motion-roll-char"
+          aria-hidden="true"
+          style={{ '--motion-roll-index': index } as CSSProperties}
+        >
+          {char === ' ' ? '\u00a0' : char}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * To sent: a clear check state shown only after a real request succeeds.
+ * The check draws in, then the label stays settled until the surface resets.
+ */
+export function SentState({ label = 'Sent', className = '' }: { label?: string; className?: string }) {
+  return (
+    <span className={`motion-to-sent${className ? ' ' + className : ''}`} role="status">
+      <svg className="motion-to-sent__check" viewBox="0 0 20 20" aria-hidden="true">
+        <circle cx="10" cy="10" r="8.25" />
+        <path d="m6.2 10.2 2.5 2.5 5.2-5.3" />
+      </svg>
+      <span>{label}</span>
+    </span>
+  );
+}
+
+/**
+ * Selection hop: returns true for a short beat after the active key changes,
+ * so CSS can hop the active marker instead of jumping to its new place.
+ */
+export function useSelectionHop(activeKey: string | null | undefined): boolean {
+  const first = useRef(true);
+  const previous = useRef(activeKey);
+  const [hop, setHop] = useState(false);
+
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      previous.current = activeKey;
+      return;
+    }
+    if (previous.current === activeKey) return;
+    previous.current = activeKey;
+    setHop(true);
+    const timer = window.setTimeout(() => setHop(false), 440);
+    return () => window.clearTimeout(timer);
+  }, [activeKey]);
+
+  return hop;
+}
+
+const CURSOR_RING_SELECTOR = [
+  'button',
+  'a[href]',
+  'input:not([type="hidden"])',
+  'select',
+  'textarea',
+  'summary',
+  '[role="button"]',
+  '[role="tab"]',
+  '[role="menuitem"]',
+  '[role="option"]',
+  '[role="checkbox"]',
+  '[role="switch"]',
+  '.desk-nav-item',
+  '.ins-object-row',
+  '.meeting-row',
+  '.job-file-row',
+  '.vault-doc-toggle',
+  '.incoming-page__item',
+  '.team-member',
+  '.today-period-board__task-row',
+  '.calendar-day-rail button',
+].join(',');
+
+/**
+ * Cursor ring: a soft ring opens around the pointer when it presses a control
+ * and closes on release. Fine pointers only; hidden for reduced motion and on
+ * touch. It is fixed and pointer-events none, so layout never moves.
+ */
+export function MotionCursorRing() {
+  const ringRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const ring = ringRef.current;
+    if (!ring) return;
+    const fine = typeof window.matchMedia === 'function'
+      ? window.matchMedia('(hover: hover) and (pointer: fine)')
+      : null;
+    const reduced = typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)')
+      : null;
+    if (reduced?.matches || (fine && !fine.matches)) return;
+
+    let active = false;
+    const place = (event: PointerEvent) => {
+      ring.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0)`;
+    };
+    const close = () => {
+      active = false;
+      ring.dataset.open = 'false';
+    };
+    const down = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return;
+      const target = event.target instanceof Element ? event.target : null;
+      const control = target?.closest(CURSOR_RING_SELECTOR) as HTMLElement | null;
+      if (!control) return;
+      if (control.matches(':disabled, [aria-disabled="true"]') || control.closest('[disabled]')) return;
+      place(event);
+      active = true;
+      ring.dataset.open = 'true';
+    };
+    const move = (event: PointerEvent) => {
+      if (active) place(event);
+    };
+
+    document.addEventListener('pointerdown', down, true);
+    document.addEventListener('pointermove', move, true);
+    document.addEventListener('pointerup', close, true);
+    document.addEventListener('pointercancel', close, true);
+    window.addEventListener('blur', close);
+    return () => {
+      document.removeEventListener('pointerdown', down, true);
+      document.removeEventListener('pointermove', move, true);
+      document.removeEventListener('pointerup', close, true);
+      document.removeEventListener('pointercancel', close, true);
+      window.removeEventListener('blur', close);
+    };
+  }, []);
+
+  return <div ref={ringRef} className="motion-cursor-ring" data-open="false" aria-hidden="true" />;
+}

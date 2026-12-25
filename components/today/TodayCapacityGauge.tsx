@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { TodayCapacityPresentation } from '@/lib/todayCapacityPresentation';
 
 type TodayCapacityGaugeProps = { capacity: TodayCapacityPresentation; progress01?: number | null; hidden?: boolean; className?: string; };
@@ -29,7 +30,7 @@ export function TodayCapacityGauge({ capacity, progress01 = null, hidden = false
       <svg className="today-capacity-gauge__ring" viewBox={`0 0 ${DIAL_SIZE} ${DIAL_SIZE}`} aria-hidden="true">
         <circle className="today-capacity-gauge__track" cx={DIAL_CENTER} cy={DIAL_CENTER} r={RING_RADIUS} strokeWidth={DIAL_STROKE} />
         {validProgress != null && validProgress > 0 ? <g transform={`rotate(-90 ${DIAL_CENTER} ${DIAL_CENTER})`}>
-          <circle className="today-capacity-gauge__progress" cx={DIAL_CENTER} cy={DIAL_CENTER} r={RING_RADIUS} strokeWidth={DIAL_STROKE} strokeDasharray={`${RING_CIRCUMFERENCE} ${RING_CIRCUMFERENCE}`} strokeDashoffset={RING_CIRCUMFERENCE * (1 - validProgress)} />
+          <circle className="today-capacity-gauge__progress" cx={DIAL_CENTER} cy={DIAL_CENTER} r={RING_RADIUS} strokeWidth={DIAL_STROKE} strokeDasharray={`${RING_CIRCUMFERENCE} ${RING_CIRCUMFERENCE}`} strokeDashoffset={RING_CIRCUMFERENCE * (1 - validProgress)} style={{ '--motion-ring-circumference': RING_CIRCUMFERENCE, '--motion-ring-offset': RING_CIRCUMFERENCE * (1 - validProgress) } as CSSProperties} />
         </g> : null}
       </svg>
       <span className="today-capacity-gauge__copy" data-capacity-state={capacity.state}><span className="today-capacity-gauge__kicker" aria-hidden="true">{capacity.state === 'over' ? 'OVER' : capacity.state === 'clear' ? 'CLEAR' : capacity.state === 'outside' ? 'HOURS' : 'TIME'}</span><strong>{label}</strong></span>

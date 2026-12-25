@@ -26,6 +26,7 @@ import { hasProAccess } from '@/lib/billing/planGates';
 import { NAVIGATION_SPINE, lensForPath } from '@/lib/navigation/spine';
 import { useTeamsNav } from '@/components/teams/TeamNavProvider';
 import { SectionGlyph } from '@/components/SurfaceNav';
+import { useSelectionHop } from '@/lib/ui/motion';
 import { formatNavCount } from '@/lib/desktopSidebar';
 
 // The four lenses come from the shared spine. Incoming is a queue, not a
@@ -172,6 +173,7 @@ export default function DesktopProductNav({
   todayCount?: number;
 }) {
   const pathname = usePathname() || '/';
+  const selectionHop = useSelectionHop(pathname);
   const router = useRouter();
 
   const primary =
@@ -390,7 +392,7 @@ export default function DesktopProductNav({
     const railItems = showRailTeams ? [...railMain, teamsItem] : railMain;
 
     return (
-      <div className="desk-product-nav desk-product-nav--rail" aria-label="Dokkit">
+      <div className="desk-product-nav desk-product-nav--rail" data-hop={selectionHop ? 'true' : undefined} aria-label="Dokkit">
         <nav className="desk-rail-nav" aria-label="Products">
           <div className="desk-rail-group">
             {railItems.map((item) => {
@@ -488,6 +490,7 @@ export default function DesktopProductNav({
   return (
     <header
       className="desk-product-nav"
+      data-hop={selectionHop ? 'true' : undefined}
       aria-label="Dokkit"
     >
       <div className="desk-product-nav-inner">

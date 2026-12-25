@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { authedFetch, authedGet } from '@/lib/authedFetch';
 import { supabase } from '@/lib/supabaseClient';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
-import { MagneticButton, SkeletonSwap } from '@/lib/ui/motion';
+import { MagneticButton, RollingLabel, SentState, SkeletonSwap } from '@/lib/ui/motion';
 
 type InboundAttachment = {
   id: string;
@@ -302,6 +302,7 @@ export default function IncomingWorkspace() {
   const [selectionByBatch, setSelectionByBatch] = useState<Record<string, string[]>>({});
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
+  const [sentBatchId, setSentBatchId] = useState('');
   const [error, setError] = useState('');
   const [batchErrors, setBatchErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState('');
@@ -356,7 +357,7 @@ export default function IncomingWorkspace() {
       setError('Select at least one proposal before adding work to Dokkit.');
       return;
     }
-    setBusyId(batch.id); setError(''); setNotice('');
+    setBusyId(batch.id); setSentBatchId(''); setError(''); setNotice('');
     setBatchErrors((current) => ({ ...current, [batch.id]: '' }));
     try {
       const approval = await authedFetch('/api/incoming/proposals/' + batch.id + '/approve', { selectedProposalIds: selectedIds });
@@ -369,7 +370,10 @@ export default function IncomingWorkspace() {
       } else {
         throw new Error(plainError(result?.error, 'The approved work could not be added. Check the items and try again.'));
       }
+      setSentBatchId(batch.id);
+      await new Promise((resolve) => window.setTimeout(resolve, 550));
       await loadBatches();
+      window.setTimeout(() => setSentBatchId((current) => current === batch.id ? '' : current), 900);
     } catch (cause) {
       const message = plainError(cause instanceof Error ? cause.message : '', 'Could not add this incoming work. Try again.');
       setBatchErrors((current) => ({ ...current, [batch.id]: message }));
@@ -404,7 +408,7 @@ export default function IncomingWorkspace() {
               const selectedIds = selectedProposalIds(batch);
               const actionable = proposals.filter((item) => selectedIds.includes(item.proposalId));
               return (
-                <article className="incoming-page__item" key={batch.id}>
+                <article className="incoming-page__item motion-lift-tilt" key={batch.id}>
                   <div className="incoming-page__item-top">
                     <span className="incoming-page__source">{enumLabel(batch.source, SOURCE_LABELS, 'Connected tool')} · {proposals.length} {proposals.length === 1 ? 'proposal' : 'proposals'}</span>
                     <span className="incoming-page__status">{enumLabel(batch.status, BATCH_STATUS_LABELS, 'Needs review')}</span>
@@ -455,8 +459,8 @@ export default function IncomingWorkspace() {
                   {batchErrors[batch.id] ? <p className="incoming-page__error" role="alert">{batchErrors[batch.id]}</p> : null}
                   <div className="incoming-page__item-footer">
                     <span className="incoming-page__count">{actionable.length} selected · {proposals.filter((item) => item.blocked && item.selected !== false).length} need clarification · {formatDay(batch.expires_at) ? `Expires ${formatDay(batch.expires_at)}` : 'No expiry date'}</span>
-                    <button type="button" className="btn btn-steel" disabled={!!busyId || selectedIds.length === 0 || batch.status === 'expired' || batch.status === 'cancelled'} onClick={() => void approveAndCommit(batch)}>
-                      {busyId === batch.id ? 'Adding approved work…' : batch.status === 'approved' ? 'Add approved work to Dokkit' : 'Approve & add to Dokkit'}
+                    <button type="button" className="btn btn-steel" disabled={!!busyId || sentBatchId === batch.id || selectedIds.length === 0 || batch.status === 'expired' || batch.status === 'cancelled'} onClick={() => void approveAndCommit(batch)}>
+                      {busyId === batch.id ? 'Adding approved work…' : sentBatchId === batch.id ? <SentState label="Sent" /> : <RollingLabel label={batch.status === 'approved' ? 'Add approved work to Dokkit' : 'Approve & add to Dokkit'} />}
                     </button>
                   </div>
                 </article>

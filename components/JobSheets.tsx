@@ -6,7 +6,7 @@ import Link from 'next/link';
 import type { Job } from '@/lib/jobTypes';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
 import { TrashIcon } from '@/components/icons';
-import { HoldToConfirm, MagneticButton, ShimmerText, StateSwap, celebrateSuccess, useErrorShake } from '@/lib/ui/motion';
+import { HoldToConfirm, MagneticButton, RollingLabel, ShimmerText, StateSwap, celebrateSuccess, useErrorShake } from '@/lib/ui/motion';
 import { supabase } from '@/lib/supabaseClient';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import {
@@ -460,7 +460,7 @@ export function JobEditSheet(props: {
         )}
 
         <MagneticButton type="button" className="btn btn-steel" onClick={() => { void saveAndClose(); }} disabled={busy}>
-          <StateSwap swapKey={busy}>{busy ? <ShimmerText>Saving…</ShimmerText> : 'Save'}</StateSwap>
+          <StateSwap swapKey={busy}>{busy ? <ShimmerText>Saving…</ShimmerText> : <RollingLabel label="Save" />}</StateSwap>
         </MagneticButton>
 
         <div className="detail-delete">

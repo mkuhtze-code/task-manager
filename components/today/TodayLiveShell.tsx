@@ -6,7 +6,7 @@ import { TodayDayObject } from '@/components/today/TodayDayObject';
 import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAssessment';
 import TravelDisruptionSignals from '@/components/transitions/TravelDisruptionSignals';
 import { commitmentKindLabel } from '@/lib/commitments/project';
-import { PopNumber, StateSwap } from '@/lib/ui/motion';
+import { PopNumber, RollingLabel, StateSwap } from '@/lib/ui/motion';
 import { authedFetch, authedSend } from '@/lib/authedFetch';
 import { waitDisplayTitle, type WaitingItem, type WaitingOnResult } from '@/lib/intelligence/waitingOn';
 
@@ -216,7 +216,7 @@ export function TodayLiveShell({
                           onClick={() => void addWaitTask(item)}
                           disabled={busy}
                         >
-                          {busy ? 'Adding…' : 'Add task'}
+                          {busy ? 'Adding…' : <RollingLabel label="Add task" />}
                         </button>
                       ) : null}
                       {draftText && item.followUp?.kind !== 'task' ? (

@@ -12,7 +12,7 @@
  */
 
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
-import { PopNumber, useToastPresence } from '@/lib/ui/motion';
+import { PopNumber, useSelectionHop, useToastPresence } from '@/lib/ui/motion';
 import './calendar.css';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -235,6 +235,7 @@ export default function CalendarPage() {
   const [viewMorphing, setViewMorphing] = useState(false);
   const firstViewRender = useRef(true);
   const [anchorKey, setAnchorKey] = useState(() => dateKey(new Date()));
+  const selectionHop = useSelectionHop(`${view}:${anchorKey}`);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [quickItem, setQuickItem] = useState<CalendarLensItem | null>(null);
   const [teamItem, setTeamItem] = useState<CalendarLensItem | null>(null);
@@ -1181,7 +1182,7 @@ export default function CalendarPage() {
     : 0;
 
   return (
-    <div className={`app-shell calendar-shell${isPhoneLandscape ? ' is-phone-landscape' : ''}${selectedItem ? ' has-calendar-detail' : ''}`} data-surface-root="calendar" data-calendar-view={view}>
+    <div className={`app-shell calendar-shell${isPhoneLandscape ? ' is-phone-landscape' : ''}${selectedItem ? ' has-calendar-detail' : ''}`} data-surface-root="calendar" data-calendar-view={view} data-hop={selectionHop ? 'true' : undefined}>
       <header className="calendar-header">
         <div className="calendar-header__identity">
           <p className="calendar-kicker">Time lens</p>
@@ -1310,7 +1311,8 @@ export default function CalendarPage() {
         </div>
       ) : null}
 
-      <nav className="calendar-day-rail" aria-label="Days this week">
+      <nav className="calendar-day-rail" data-hop={selectionHop ? 'true' : undefined} aria-label="Days this week">
+        <span className="calendar-day-rail__relay" aria-hidden="true" />
         {rail.map(({ key, date, blockedMins, itemCount }) => {
           const loadText = blockedMins
             ? fmtMins(blockedMins)

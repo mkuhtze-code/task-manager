@@ -21,7 +21,7 @@ import TeamActionSheet from '@/components/teams/TeamActionSheet';
 import { useTeamsNav } from '@/components/teams/TeamNavProvider';
 import { LONG_PRESS_MS, resolveSwipe } from '@/lib/gestures/swipe';
 import { formatEventTravelLabel, type EventTravelSummary } from '@/lib/mobility/eventTravel';
-import { MagneticButton, PopNumber, StateSwap, TimerStateIcon, useMotionDismiss, useMotionOriginStyle, useVelocityTilt } from '@/lib/ui/motion';
+import { MagneticButton, PopNumber, RollingLabel, StateSwap, TimerStateIcon, useMotionDismiss, useMotionOriginStyle, useVelocityTilt } from '@/lib/ui/motion';
 
 type Props = {
   taskLoadError: string | null;
@@ -1037,7 +1037,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
           onClose={() => setTeamTask(null)}
         />
       ) : null}
-      {onCapture ? <div className="today-period-board__capture-float"><MagneticButton type="button" className="gooey-add" data-testid="today-capture-primary" aria-label="Capture" onClick={(event) => { if (!captureLockRef.current) { captureLockRef.current = true; const rect = event.currentTarget.getBoundingClientRect(); onCapture({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }); } }} disabled={captureOpen} aria-busy={captureOpen}><span aria-hidden="true" className="gooey-plus">+</span><strong><StateSwap swapKey={captureOpen}>{captureOpen ? 'Opening…' : 'Capture'}</StateSwap></strong></MagneticButton></div> : null}
+      {onCapture ? <div className="today-period-board__capture-float"><MagneticButton type="button" className="gooey-add" data-testid="today-capture-primary" aria-label="Capture" onClick={(event) => { if (!captureLockRef.current) { captureLockRef.current = true; const rect = event.currentTarget.getBoundingClientRect(); onCapture({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }); } }} disabled={captureOpen} aria-busy={captureOpen} aria-expanded={captureOpen}><span aria-hidden="true" className="gooey-plus">+</span><strong><StateSwap swapKey={captureOpen}>{captureOpen ? 'Opening…' : <RollingLabel label="Capture" />}</StateSwap></strong></MagneticButton></div> : null}
       {actions && typeof document !== 'undefined' ? createPortal(
         <div className={`today-period-board__sheet-backdrop sheet-backdrop${sheetClosing ? ' is-closing' : ''}`} onClick={closeSheet}>
           <section role="dialog" aria-modal="true" aria-label={`Actions for ${actions.text}`} className={`today-period-board__sheet sheet-panel motion-origin ${sheetClosing ? 'motion-origin-out' : 'motion-origin-in'}${isDesktop ? ' today-period-board__sheet--compact' : ''}`} style={sheetOriginStyle} ref={setSheetRef} onClick={e => e.stopPropagation()} data-testid="today-task-action-sheet">

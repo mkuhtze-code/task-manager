@@ -5,6 +5,7 @@ import { getTaskReadiness, taskReadinessMap } from '@/lib/taskReadiness';
 import type { JobTaskGroup } from '@/lib/jobUtils';
 import { TaskCard } from '@/components/TaskCard';
 import { CheckIcon } from '@/components/icons';
+import { RollingLabel } from '@/lib/ui/motion';
 
 export type JobWorkPlanProps = {
   isDesktop: boolean;
@@ -69,7 +70,7 @@ export default function JobWorkPlan(props: JobWorkPlanProps) {
       <div className="ins-detail-section__header">
         <h2 className="ins-detail-section__title">Tasks</h2>
         <span className="ins-detail-section__meta">{tasks.filter((task) => task.status !== 'done').length} open</span>
-        <button type="button" className="btn btn-steel" onClick={onAddTask}>Add task</button>
+        <button type="button" className="btn btn-steel" onClick={onAddTask}><RollingLabel label="Add task" /></button>
       </div>
       {groups.map((group) => (
         <div key={group.label}>

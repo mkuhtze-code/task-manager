@@ -511,6 +511,7 @@ export function TodayHeader(props: {
           <div className="today-timebar" role="img" aria-label={`Workday from ${fmtClock(workStart)} to ${fmtClock(workEnd)}, current time position ${Math.round(clockPct)} percent`}>
             <span className="today-timebar-elapsed" style={{ width: `${clockPct}%` }} />
             <span className="today-timebar-plan" style={{ left: `${clockPct}%`, width: `${planPct}%` }} />
+            {planPct > 0 ? <span className="today-timeline-relay" style={{ left: `${clockPct}%`, width: `${planPct}%` }} aria-hidden="true" /> : null}
             {timeMarkers.map((marker) => (
               <span key={marker.id} className={`today-timebar-event ${marker.kind === 'meeting' ? 'is-meeting' : 'is-calendar'}`} style={{ left: `${marker.left}%`, width: `${marker.width}%` }} title={`${marker.time} · ${marker.title}`} />
             ))}

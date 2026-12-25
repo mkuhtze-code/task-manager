@@ -10,7 +10,7 @@ import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
   */
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { HoldToConfirm, ShimmerText, StateSwap, useDissolveGhost, useErrorShake } from '@/lib/ui/motion';
+import { HoldToConfirm, RollingLabel, SentState, ShimmerText, StateSwap, useDissolveGhost, useErrorShake } from '@/lib/ui/motion';
 import { supabase } from '@/lib/supabaseClient';
 import type {
 EstimateSuggestion,
@@ -1733,7 +1733,7 @@ onClick={(e) => e.stopPropagation()}
             const geminiSuggestions = captureGeminiSuggestions(proposal);
             const confidenceLabel = proposal.confidence != null ? `${Math.round(Math.max(0, Math.min(1, proposal.confidence)) * 100)}% confidence` : proposal.legacyFields?.actionConfidence === 'high' ? 'High confidence' : proposal.legacyFields?.actionConfidence === 'medium' ? 'Review details' : proposal.legacyFields?.actionConfidence === 'low' ? 'Needs review' : null;
             return (
-              <li key={proposal.proposalId} className="capture-batch-review-item"><article className="capture-review-item" data-status={proposal.status} data-blocked={proposal.blocked ? "true" : "false"}>
+              <li key={proposal.proposalId} className="capture-batch-review-item"><article className="capture-review-item" data-status={proposal.status} data-selected={proposal.selected !== false ? "true" : "false"} data-blocked={proposal.blocked ? "true" : "false"}>
                 <div className="capture-batch-review-choice">
                   <label className="capture-batch-review-check">
                     <input
@@ -2358,7 +2358,7 @@ onClick={(e) => e.stopPropagation()}
       }
       onClick={() => commitConfirmation ? onClose() : tryDock()}
     >
-      {commitConfirmation ? 'Back to Today' : dockBusy ? (pendingCaptureBatch ? <ShimmerText>Saving…</ShimmerText> : <ShimmerText>Interpreting…</ShimmerText>) : transcriptNeedsInterpretation ? 'Re-interpret day' : pendingCaptureBatch?.completed ? 'Processed' : pendingCaptureBatch ? `Add selected to Today (${pendingCaptureBatch.proposals.filter((item) => item.selected !== false && (item.status === 'pending' || item.status === 'failed')).length})` : 'Review day dump'}
+      {commitConfirmation ? 'Back to Today' : dockBusy ? (pendingCaptureBatch ? <ShimmerText>Saving…</ShimmerText> : <ShimmerText>Interpreting…</ShimmerText>) : transcriptNeedsInterpretation ? 'Re-interpret day' : pendingCaptureBatch?.completed ? <SentState label="Sent" /> : pendingCaptureBatch ? <RollingLabel label={`Add selected to Today (${pendingCaptureBatch.proposals.filter((item) => item.selected !== false && (item.status === 'pending' || item.status === 'failed')).length})`} /> : 'Review day dump'}
     </button>
     </footer>
   </div>
