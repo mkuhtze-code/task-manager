@@ -13,7 +13,7 @@ import {
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
-import { MagneticButton, ShimmerText, StateSwap, celebrateSuccess, useErrorShake } from '@/lib/ui/motion';
+import { MagneticButton, RollingLabel, SentState, ShimmerText, StateSwap, celebrateSuccess, useErrorShake } from '@/lib/ui/motion';
 
 export type MeetingRevision = {
   text: string;
@@ -136,7 +136,7 @@ export default function MeetingEditSheet(props: {
   jobs: Job[];
   saving: boolean;
   onClose: () => void;
-  onSave: (revision: MeetingRevision) => Promise<void>;
+  onSave: (revision: MeetingRevision) => Promise<boolean | void>;
 }) {
   const { meeting, jobs, saving, onClose, onSave } = props;
   const dialogRef = useDialogA11y(onClose);
@@ -155,6 +155,7 @@ export default function MeetingEditSheet(props: {
   // fields; hidden values stay here and are still sent with the save.
   const [details, setDetails] = useState<CommitmentDetails>(() => readCommitmentDetails(meeting.details));
   const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
   const errorShake = useErrorShake(error);
   const kindLabels = useMemo(() => ({
     appointment: 'Appointment', meeting: 'Meeting', call: 'Call',
@@ -176,7 +177,7 @@ export default function MeetingEditSheet(props: {
     if (!checked.ok) return setError(checked.error);
     setError('');
     const hasFixedTime = Boolean(dateValue && timeValue);
-    await onSave({
+    const saved = await onSave({
       text: text.trim(),
       kind,
       status,
@@ -189,7 +190,10 @@ export default function MeetingEditSheet(props: {
       lng: coords?.lng ?? null,
       details: checked.value,
     });
+    if (saved === false) return;
     celebrateSuccess();
+    setSent(true);
+    window.setTimeout(() => onClose(), 600);
   }
 
   return (
@@ -285,7 +289,7 @@ export default function MeetingEditSheet(props: {
           {error ? <p className={`commitment-edit-error ${errorShake}`} role="alert">{error}</p> : null}
         </div>
         <div className="capture-row commitment-edit-actions">
-          <MagneticButton type="button" className="btn btn-steel" style={{ flex: 1 }} disabled={saving} onClick={() => void submit()}><StateSwap swapKey={saving}>{saving ? <ShimmerText>Saving…</ShimmerText> : 'Save commitment'}</StateSwap></MagneticButton>
+          <MagneticButton type="button" className="btn btn-steel" style={{ flex: 1 }} disabled={saving || sent} onClick={() => void submit()}><StateSwap swapKey={saving ? 'saving' : sent ? 'sent' : 'idle'}>{saving ? <ShimmerText>Saving…</ShimmerText> : sent ? <SentState label="Saved" /> : <RollingLabel label="Save commitment" />}</StateSwap></MagneticButton>
           <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
         </div>
       </div>

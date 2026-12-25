@@ -6,6 +6,7 @@ import { prefetchNavRoutes } from '@/lib/navigation/prefetchRoutes';
 import { authedGet } from '@/lib/authedFetch';
 import { SectionGlyph, useSurfaceNavController, type NavSurface } from '@/components/SurfaceNav';
 import { useTravellingIndicator } from '@/hooks/useTravellingIndicator';
+import { useSelectionHop } from '@/lib/ui/motion';
 import { lensForPath } from '@/lib/navigation/spine';
 import type { InstrumentLens } from '@/components/instrument/AppShell';
 type QueueResponse = { proposals?: Array<{ proposals?: Array<{ status?: string }> }> };
@@ -23,6 +24,7 @@ export default function SystemDock({ lens, onAdd, addLabel, settings }: { lens: 
   const activeKey = (onTeams ? 'teams' : onIncomingRoute ? 'incoming' : utilityLens) as NavSurface;
   const { ordered, isPro, onTab } = useSurfaceNavController(activeKey);
   const { containerRef, registerTab } = useTravellingIndicator(activeKey);
+  const selectionHop = useSelectionHop(activeKey);
   const [incomingCount, setIncomingCount] = useState(0);
 
   // Warm the other tabs only after the first screen has loaded and the main
@@ -80,6 +82,7 @@ export default function SystemDock({ lens, onAdd, addLabel, settings }: { lens: 
     <nav className="ins-system-dock" aria-label="Primary navigation" data-instrument-dock data-active-lens={lens}
       data-current-lens={onTeams ? 'teams' : onIncomingRoute ? 'none' : utilityLens}
       data-tab-count={ordered.length}
+      data-hop={selectionHop ? 'true' : undefined}
       data-has-primary={onAdd ? 'true' : 'false'} data-has-incoming={showIncoming ? 'true' : 'false'}>
       <div className="ins-system-dock__tabs" role="tablist" aria-orientation="horizontal" ref={containerRef}>
         <span className="ins-system-dock__indicator" aria-hidden="true" role="presentation" />

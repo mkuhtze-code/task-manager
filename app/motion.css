@@ -780,8 +780,8 @@ label:active > input[type='radio'] {
 @keyframes gooey-plus {
   0% { transform: scale(1, 1); filter: blur(0); }
   35% { transform: scale(1.45, 0.62); filter: blur(0.8px); }
-  62% { transform: scale(0.8, 1.28); filter: blur(0.5px); }
-  100% { transform: scale(1, 1); filter: blur(0); }
+  62% { transform: rotate(30deg) scale(0.8, 1.28); filter: blur(0.5px); }
+  100% { transform: rotate(45deg) scale(1, 1); filter: blur(0); }
 }
 
 .motion-timer-icon {
@@ -1225,5 +1225,535 @@ input[type="checkbox"].motion-checkbox:disabled {
   input[type="checkbox"].motion-checkbox {
     transition: none !important;
     transform: none !important;
+  }
+}
+/* ══════════════════════════════════════════════════════════════════════════
+   Part six: eleven micro-interactions.
+   Every effect is transform/opacity or pseudo-element only. None moves layout.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* 1. Arrow relay: a small marker hands off along a line, one step at a time. */
+.today-timebar { position: relative; }
+.today-timeline-relay {
+  position: absolute;
+  top: 50%;
+  height: 1px;
+  margin-top: -.5px;
+  pointer-events: none;
+  overflow: visible;
+}
+.today-timeline-relay::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--steel) 50%, transparent) 0 4px, transparent 4px 8px);
+  opacity: .7;
+}
+.today-timeline-relay::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 0;
+  height: 0;
+  border-top: 3.5px solid transparent;
+  border-bottom: 3.5px solid transparent;
+  border-left: 6px solid var(--steel);
+  transform: translateY(-50%);
+  animation: motion-arrow-relay-x 2400ms steps(6, end) infinite;
+}
+@keyframes motion-arrow-relay-x {
+  0% { left: 0; opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { left: 100%; opacity: 0; }
+}
+.calendar-day-rail { position: relative; }
+.calendar-day-rail__relay {
+  position: absolute;
+  left: 3%;
+  right: 3%;
+  bottom: 3px;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--steel) 42%, transparent) 12%, color-mix(in srgb, var(--steel) 42%, transparent) 88%, transparent);
+  opacity: .8;
+}
+.calendar-day-rail__relay::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 0;
+  height: 0;
+  border-top: 3.5px solid transparent;
+  border-bottom: 3.5px solid transparent;
+  border-left: 6px solid var(--steel);
+  transform: translateY(-50%);
+  animation: motion-rail-relay 3400ms steps(6, end) infinite;
+}
+@keyframes motion-rail-relay {
+  0% { left: 7.14%; opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { left: 92.86%; opacity: 0; }
+}
+
+/* 2. Letter roll: letters roll up and back in with a small stagger. */
+.motion-roll-label {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  max-width: 100%;
+  line-height: 1.15;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+.motion-roll-char {
+  display: inline-block;
+  white-space: pre;
+  will-change: transform;
+}
+@keyframes motion-letter-roll {
+  0% { transform: translateY(0); opacity: 1; }
+  42% { transform: translateY(-1.15em); opacity: 0; }
+  43% { transform: translateY(1.15em); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(button, a, [role="button"]):hover .motion-roll-char,
+  :is(button, a, [role="button"]):focus-visible .motion-roll-char {
+    animation: motion-letter-roll 480ms cubic-bezier(.22,.8,.28,1) both;
+    animation-delay: calc(var(--motion-roll-index, 0) * 22ms);
+  }
+}
+:is(button, a, [role="button"]):active .motion-roll-char {
+  animation: motion-letter-roll 480ms cubic-bezier(.22,.8,.28,1) both;
+  animation-delay: calc(var(--motion-roll-index, 0) * 22ms);
+}
+
+/* 3. Square fill: a filled square grows from one corner over selected controls. */
+.experience-filter-bar .segmented-btn,
+.calendar-views__button,
+.job-mobile-tab,
+.desk-job-inspector__tabs button,
+.commitment-inspector-tabs button,
+.meetings-mobile-tab,
+.travel-mobile-tab,
+.segmented-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+:is(.experience-filter-bar .segmented-btn,
+  .calendar-views__button,
+  .job-mobile-tab,
+  .desk-job-inspector__tabs button,
+  .commitment-inspector-tabs button,
+  .meetings-mobile-tab,
+  .travel-mobile-tab,
+  .segmented-btn)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--steel) 14%, transparent);
+  transform: scale(0);
+  transform-origin: 0 100%;
+  transition: transform 240ms cubic-bezier(.2,.8,.2,1);
+  pointer-events: none;
+}
+:is(.experience-filter-bar .segmented-btn.active,
+  .calendar-views__button[aria-pressed="true"],
+  .job-mobile-tab.is-active,
+  .desk-job-inspector__tabs button.is-active,
+  .desk-job-inspector__tabs button[aria-selected="true"],
+  .commitment-inspector-tabs button[aria-selected="true"],
+  .meetings-mobile-tab.is-active,
+  .travel-mobile-tab.is-active,
+  .segmented-btn.active)::before {
+  transform: scale(1);
+}
+:is(.experience-filter-bar .segmented-btn,
+  .calendar-views__button,
+  .job-mobile-tab,
+  .desk-job-inspector__tabs button,
+  .commitment-inspector-tabs button,
+  .segmented-btn):active::before {
+  transform: scale(1);
+}
+
+/* 4. Tracing line: a thin line draws itself along a path. */
+.today-capacity-gauge__progress {
+  animation: motion-ring-trace 680ms cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes motion-ring-trace {
+  from { stroke-dashoffset: var(--motion-ring-circumference, 300); }
+  to { stroke-dashoffset: var(--motion-ring-offset, 0); }
+}
+.job-detail-surface .job-head__progress > span {
+  animation: motion-line-trace 680ms cubic-bezier(.2,.8,.2,1) both;
+  transform-origin: 0 50%;
+}
+@keyframes motion-line-trace {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+.desk-product-nav .desk-nav-item { position: relative; }
+.desk-product-nav .desk-nav-item-active::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--steel);
+  transform-origin: 0 50%;
+  animation: motion-line-trace 360ms cubic-bezier(.2,.8,.2,1) both;
+  pointer-events: none;
+}
+.ins-system-dock__tab { position: relative; }
+.ins-system-dock__tab.is-active::after {
+  content: '';
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--steel);
+  transform-origin: 0 50%;
+  animation: motion-line-trace 360ms cubic-bezier(.2,.8,.2,1) both;
+  pointer-events: none;
+}
+
+/* 5. Lift and tilt: physical lift and tilt on rows/cards; returns cleanly. */
+.motion-lift-tilt {
+  transition:
+    transform 200ms cubic-bezier(.2,.8,.2,1),
+    box-shadow 200ms cubic-bezier(.2,.8,.2,1),
+    border-color 180ms ease;
+  transform-style: preserve-3d;
+}
+@media (hover: hover) and (pointer: fine) {
+  .motion-lift-tilt:hover {
+    transform: translateY(-2px) perspective(700px) rotateX(1.2deg);
+    box-shadow: 0 10px 24px -16px rgba(23, 43, 58, .5);
+  }
+}
+.motion-lift-tilt:active,
+.motion-lift-tilt:has(button:active, a:active, [role="button"]:active) {
+  transform: translateY(0) perspective(700px) rotateX(0deg) scale(.992);
+  box-shadow: 0 3px 10px -8px rgba(23, 43, 58, .45);
+  transition-duration: 90ms;
+}
+.motion-lift-tilt:focus-within {
+  transform: translateY(0) perspective(700px) rotateX(0deg);
+}
+
+/* 6. Brackets: camera-frame corner brackets around the focused or selected element. */
+.today-period-board__task-line.is-focused,
+.today-period-board__all-day-work-line.is-focused,
+.today-period-board__all-day-work-item.is-focused,
+.calendar-day-rail button[aria-current="date"],
+.calendar-month__chip[data-selected="true"],
+.calendar-week__allday-item[data-selected="true"],
+.capture-review-item[data-selected="true"] {
+  position: relative;
+}
+.today-period-board__task-line.is-focused::after,
+.today-period-board__all-day-work-line.is-focused::after,
+.today-period-board__all-day-work-item.is-focused::after,
+.calendar-day-rail button[aria-current="date"]::after,
+.calendar-month__chip[data-selected="true"]::after,
+.calendar-week__allday-item[data-selected="true"]::after,
+.capture-review-item[data-selected="true"]::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  z-index: 4;
+  pointer-events: none;
+  border-radius: 6px;
+  opacity: 0;
+  transform: scale(1.04);
+  transition: opacity 160ms ease, transform 220ms cubic-bezier(.2,.8,.2,1);
+  background:
+    linear-gradient(var(--steel), var(--steel)) left top / 9px 1.5px no-repeat,
+    linear-gradient(var(--steel), var(--steel)) left top / 1.5px 9px no-repeat,
+    linear-gradient(var(--steel), var(--steel)) right top / 9px 1.5px no-repeat,
+    linear-gradient(var(--steel), var(--steel)) right top / 1.5px 9px no-repeat,
+    linear-gradient(var(--steel), var(--steel)) left bottom / 9px 1.5px no-repeat,
+    linear-gradient(var(--steel), var(--steel)) left bottom / 1.5px 9px no-repeat,
+    linear-gradient(var(--steel), var(--steel)) right bottom / 9px 1.5px no-repeat,
+    linear-gradient(var(--steel), var(--steel)) right bottom / 1.5px 9px no-repeat;
+}
+:is(.today-period-board__task-line.is-focused,
+  .today-period-board__all-day-work-line.is-focused,
+  .today-period-board__all-day-work-item.is-focused,
+  .calendar-day-rail button[aria-current="date"],
+  .calendar-month__chip[data-selected="true"],
+  .calendar-week__allday-item[data-selected="true"],
+  .capture-review-item[data-selected="true"])::after {
+  opacity: 1;
+  transform: scale(1);
+}
+.calendar-day-rail button[aria-current="date"]::after { inset: 1px 0 2px; }
+.calendar-month__chip[data-selected="true"]::after { inset: -2px; }
+.calendar-week__allday-item[data-selected="true"]::after { inset: -2px; }
+.capture-review-item[data-selected="true"]::after { inset: 4px; }
+.today-period-board__task-line.is-focused::after { inset: 1px; }
+
+/* 7. To sent: check state draws in only after the request succeeds. */
+.motion-to-sent {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  line-height: 1.15;
+}
+.motion-to-sent__check {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.motion-to-sent__check circle {
+  opacity: .28;
+  stroke-dasharray: 54;
+  stroke-dashoffset: 54;
+  animation: motion-sent-circle 420ms ease-out both;
+}
+.motion-to-sent__check path {
+  stroke-dasharray: 18;
+  stroke-dashoffset: 18;
+  animation: motion-sent-check 320ms 140ms cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes motion-sent-circle {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes motion-sent-check {
+  to { stroke-dashoffset: 0; }
+}
+
+/* 8. Selection hop: active markers and selected items hop into place. */
+.ins-system-dock[data-hop="true"] .ins-system-dock__indicator,
+.ins-system-dock[data-hop="true"] .ins-system-dock__tab.is-active::after {
+  animation: motion-selection-hop 420ms cubic-bezier(.3,1.45,.5,1) both;
+}
+.desk-product-nav[data-hop="true"] .desk-nav-item-active,
+.desk-product-nav[data-hop="true"] .desk-nav-item-active::after {
+  animation: motion-selection-hop 420ms cubic-bezier(.3,1.45,.5,1) both;
+}
+.calendar-day-rail button[aria-current="date"],
+.calendar-month__chip[data-selected="true"],
+.calendar-week__allday-item[data-selected="true"] {
+  transform-origin: center bottom;
+}
+.calendar-day-rail[data-hop="true"] button[aria-current="date"],
+.calendar-shell[data-hop="true"] .calendar-month__chip[data-selected="true"],
+.calendar-shell[data-hop="true"] .calendar-week__allday-item[data-selected="true"],
+.job-mobile-tabs[data-hop="true"] .job-mobile-tab.is-active,
+.desk-job-inspector__tabs[data-hop="true"] button.is-active,
+.commitment-inspector-tabs[data-hop="true"] button[aria-selected="true"],
+.commitment-inspector-tabs[data-hop="true"] button.is-active {
+  animation: motion-selection-hop 420ms cubic-bezier(.3,1.45,.5,1) both;
+}
+@keyframes motion-selection-hop {
+  0% { transform: translateY(3px) scale(.94); }
+  55% { transform: translateY(-2px) scale(1.035); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+/* 9. Plus to cross: open controls rotate the plus into a cross; gooey stays on press. */
+@keyframes gooey-plus-open {
+  0% { transform: rotate(0deg) scale(1, 1); filter: blur(0); }
+  35% { transform: rotate(22deg) scale(1.45, .62); filter: blur(.8px); }
+  62% { transform: rotate(34deg) scale(.8, 1.28); filter: blur(.5px); }
+  100% { transform: rotate(45deg) scale(1, 1); filter: blur(0); }
+}
+.gooey-add[aria-busy="true"] .gooey-plus,
+.gooey-add[aria-expanded="true"] .gooey-plus,
+.gooey-add[data-open="true"] .gooey-plus,
+.gooey-add[data-opening="true"] .gooey-plus {
+  animation: gooey-plus-open 330ms cubic-bezier(.2,.8,.2,1) both;
+  transform: rotate(45deg);
+}
+.gooey-add[aria-expanded="false"] .gooey-plus {
+  transform: rotate(0deg);
+}
+
+/* 10. Pen underline: a hand-drawn stroke sweeps under titles, headings and links. */
+:is(.prefs-hero h1,
+  .prefs-content .settings-panel-title,
+  .prefs-section-label,
+  .account-portal .account-hero h1,
+  .account-portal .account-card-heading,
+  .welcome-page h1,
+  .welcome-page h2,
+  .ins-surface-instrument__identity h1,
+  .calendar-title) {
+  position: relative;
+  padding-bottom: .08em;
+}
+:is(.prefs-hero h1,
+  .prefs-content .settings-panel-title,
+  .prefs-section-label,
+  .account-portal .account-hero h1,
+  .account-portal .account-card-heading,
+  .welcome-page h1,
+  .welcome-page h2,
+  .ins-surface-instrument__identity h1,
+  .calendar-title)::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -.06em;
+  height: .24em;
+  min-height: 5px;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 12' preserveAspectRatio='none'%3E%3Cpath d='M2 7.2C38 2.6 76 10.4 114 5.6c36-4.6 72 4.4 124-1.2' fill='none' stroke='%232451d4' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  opacity: .72;
+  transform-origin: 0 50%;
+  animation: motion-pen-sweep 620ms 60ms cubic-bezier(.3,.8,.3,1) both;
+}
+@keyframes motion-pen-sweep {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+.motion-pen-link,
+.prefs-account-link,
+.calendar-return,
+.incoming-page__back {
+  position: relative;
+  display: inline-block;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 30%, transparent);
+  text-underline-offset: 3px;
+}
+.motion-pen-link::after,
+.prefs-account-link::after,
+.calendar-return::after,
+.incoming-page__back::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: 5px;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 12' preserveAspectRatio='none'%3E%3Cpath d='M2 7.2C38 2.6 76 10.4 114 5.6c36-4.6 72 4.4 124-1.2' fill='none' stroke='%232451d4' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  opacity: .8;
+  transition: transform 240ms cubic-bezier(.3,.8,.3,1);
+}
+.motion-pen-link:hover::after,
+.motion-pen-link:focus-visible::after,
+.prefs-account-link:hover::after,
+.prefs-account-link:focus-visible::after,
+.calendar-return:hover::after,
+.calendar-return:focus-visible::after,
+.incoming-page__back:hover::after,
+.incoming-page__back:focus-visible::after {
+  transform: scaleX(1);
+}
+
+/* 11. Cursor ring: a soft ring opens around the pointer on press, closes on release. */
+.motion-cursor-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2147483000;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  border: 1.5px solid color-mix(in srgb, var(--steel) 62%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--steel) 7%, transparent);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .28), 0 6px 18px -10px rgba(23, 43, 58, .5);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(-100px, -100px, 0);
+  transition: opacity 140ms ease, width 180ms cubic-bezier(.2,.8,.2,1), height 180ms cubic-bezier(.2,.8,.2,1), margin 180ms cubic-bezier(.2,.8,.2,1), border-color 180ms ease;
+}
+.motion-cursor-ring[data-open="true"] {
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-color: color-mix(in srgb, var(--steel) 86%, transparent);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .today-timeline-relay::after,
+  .calendar-day-rail__relay::after,
+  .motion-roll-char,
+  .motion-to-sent__check circle,
+  .motion-to-sent__check path,
+  .today-capacity-gauge__progress,
+  .job-detail-surface .job-head__progress > span,
+  .desk-product-nav .desk-nav-item-active::after,
+  .ins-system-dock__tab.is-active::after,
+  .ins-system-dock[data-hop="true"] .ins-system-dock__indicator,
+  .ins-system-dock[data-hop="true"] .ins-system-dock__tab.is-active::after,
+  .desk-product-nav[data-hop="true"] .desk-nav-item-active,
+  .desk-product-nav[data-hop="true"] .desk-nav-item-active::after,
+  .calendar-day-rail[data-hop="true"] button[aria-current="date"],
+  .calendar-shell[data-hop="true"] .calendar-month__chip[data-selected="true"],
+  .calendar-shell[data-hop="true"] .calendar-week__allday-item[data-selected="true"],
+  .job-mobile-tabs[data-hop="true"] .job-mobile-tab.is-active,
+  .desk-job-inspector__tabs[data-hop="true"] button.is-active,
+  .commitment-inspector-tabs[data-hop="true"] button[aria-selected="true"],
+  .commitment-inspector-tabs[data-hop="true"] button.is-active,
+  :is(.prefs-hero h1, .prefs-content .settings-panel-title, .prefs-section-label, .account-portal .account-hero h1, .account-portal .account-card-heading, .welcome-page h1, .welcome-page h2, .ins-surface-instrument__identity h1, .calendar-title)::after,
+  .gooey-add[aria-busy="true"] .gooey-plus,
+  .gooey-add[aria-expanded="true"] .gooey-plus,
+  .gooey-add[data-open="true"] .gooey-plus,
+  .gooey-add[data-opening="true"] .gooey-plus {
+    animation: none !important;
+  }
+  :is(.experience-filter-bar .segmented-btn,
+    .calendar-views__button,
+    .job-mobile-tab,
+    .desk-job-inspector__tabs button,
+    .commitment-inspector-tabs button,
+    .segmented-btn)::before,
+  .motion-lift-tilt,
+  .motion-pen-link::after,
+  .prefs-account-link::after,
+  .calendar-return::after,
+  .incoming-page__back::after,
+  .motion-cursor-ring,
+  .gooey-add .gooey-plus {
+    transition: none !important;
+  }
+  .motion-cursor-ring {
+    display: none !important;
+  }
+  .motion-lift-tilt:hover,
+  .motion-lift-tilt:active,
+  .motion-lift-tilt:has(button:active, a:active, [role="button"]:active),
+  .motion-lift-tilt:focus-within {
+    transform: none !important;
+    box-shadow: none !important;
+  }
+  .today-period-board__task-line.is-focused::after,
+  .today-period-board__all-day-work-line.is-focused::after,
+  .today-period-board__all-day-work-item.is-focused::after,
+  .calendar-day-rail button[aria-current="date"]::after,
+  .calendar-month__chip[data-selected="true"]::after,
+  .calendar-week__allday-item[data-selected="true"]::after,
+  .capture-review-item[data-selected="true"]::after {
+    transform: none !important;
+    transition: none !important;
   }
 }

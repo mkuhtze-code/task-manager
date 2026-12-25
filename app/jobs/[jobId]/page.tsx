@@ -39,7 +39,7 @@ import JobSiteDays from '@/components/JobSiteDays';
 import JobDrivePanel from '@/components/jobs/JobDrivePanel';
 import JobSupportNotice from '@/components/jobs/JobSupportNotice';
 import { TeamItemAction } from '@/components/teams/TeamActionSheet';
-import { celebrateSuccess } from '@/lib/ui/motion';
+import { celebrateSuccess, useSelectionHop } from '@/lib/ui/motion';
 import {
   buildClusters,
   suggestEstimate,
@@ -93,6 +93,7 @@ export default function JobDetailPage() {
   /** Mobile-only section focus: tasks | evidence | more */
   const [mobileTab, setMobileTab] = useState<'tasks' | 'evidence' | 'drive' | 'more'>('tasks');
   const [desktopInspectorTab, setDesktopInspectorTab] = useState<'evidence' | 'connections' | 'drive'>('evidence');
+  const selectionHop = useSelectionHop(`${mobileTab}:${desktopInspectorTab}`);
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [pendingCompletionDuration, setPendingCompletionDuration] = useState<{ taskId: string; text: string; estimateMins: number } | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -917,7 +918,7 @@ export default function JobDetailPage() {
                 <span className="desk-job-inspector__eyebrow">JOB CONTEXT</span>
                 <strong>{job.name}</strong>
               </div>
-              <div className="desk-job-inspector__tabs" role="tablist" aria-label="Job context panels">
+              <div className="desk-job-inspector__tabs" data-hop={selectionHop ? 'true' : undefined} role="tablist" aria-label="Job context panels">
                 <button type="button" role="tab" aria-selected={desktopInspectorTab === 'evidence'} className={desktopInspectorTab === 'evidence' ? 'is-active' : ''} onClick={() => setDesktopInspectorTab('evidence')}>Evidence</button>
                 <button type="button" role="tab" aria-selected={desktopInspectorTab === 'connections'} className={desktopInspectorTab === 'connections' ? 'is-active' : ''} onClick={() => setDesktopInspectorTab('connections')}>Connections</button>
                 <button type="button" role="tab" aria-selected={desktopInspectorTab === 'drive'} className={desktopInspectorTab === 'drive' ? 'is-active' : ''} onClick={() => setDesktopInspectorTab('drive')}>Drive</button>
@@ -1036,7 +1037,7 @@ export default function JobDetailPage() {
             </div>
             {tasks.length > 0 && (
               <div className="job-head__progress" role="progressbar" aria-label="Job task completion" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}>
-                <span style={{ width: (progress.total > 0 ? (progress.done / progress.total) * 100 : 0) + '%' }} />
+                <span key={progress.done} style={{ width: (progress.total > 0 ? (progress.done / progress.total) * 100 : 0) + '%' }} />
               </div>
             )}
           </section>
@@ -1053,7 +1054,7 @@ export default function JobDetailPage() {
           )}
 
           {!isDesktop && (
-            <div className="job-mobile-tabs" role="tablist" aria-label="Job sections">
+            <div className="job-mobile-tabs" data-hop={selectionHop ? 'true' : undefined} role="tablist" aria-label="Job sections">
               <button
                 type="button"
                 role="tab"

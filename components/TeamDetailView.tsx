@@ -244,7 +244,7 @@ export default function TeamDetailView({
         <h2 className="account-card-heading">Members</h2>
         <ul className="team-member-list">
           {team.members.map((member) => (
-            <li key={member.userId} className="team-member">
+            <li key={member.userId} className="team-member motion-lift-tilt">
               <div className="team-member-main">
                 <strong className="team-member-name">
                   {nameText(member)}
@@ -333,7 +333,7 @@ export default function TeamDetailView({
               {pendingInvites.map((invite) => {
                 const inviteName = nameText(invite);
                 return (
-                  <li key={invite.userId} className="team-member">
+                  <li key={invite.userId} className="team-member motion-lift-tilt">
                     <div className="team-member-main">
                       <strong className="team-member-name">{inviteName}</strong>
                       {invite.email && invite.email !== inviteName ? (

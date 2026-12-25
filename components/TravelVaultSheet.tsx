@@ -849,7 +849,7 @@ export default function TravelVaultSheet({
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                   <button
                     type="button"
-                    className="vault-doc-toggle"
+                    className="vault-doc-toggle motion-lift-tilt"
                     aria-expanded={open}
                     onClick={() => setExpandedId(open ? null : d.id)}
                     style={{ flex: 1 }}
