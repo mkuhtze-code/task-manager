@@ -68,6 +68,7 @@ export default function RequestAccessForm() {
       <label className="w-form-checkbox">
         <input
           type="checkbox"
+          className="motion-checkbox"
           checked={optIn}
           onChange={(e) => setOptIn(e.target.checked)}
           disabled={status === 'sending'}

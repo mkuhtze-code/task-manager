@@ -300,6 +300,7 @@ export default function ContactPage() {
               <label className="contact-anon feedback-anon-row">
                 <input
                   type="checkbox"
+                  className="motion-checkbox"
                   checked={anonymous}
                   onChange={(e) => setAnonymous(e.target.checked)}
                   disabled={loading}

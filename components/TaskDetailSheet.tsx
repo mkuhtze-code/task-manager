@@ -2,7 +2,7 @@
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { HoldToConfirm, MagneticButton, StateSwap, TimerStateIcon, celebrateSuccess, useErrorShake, useMotionOriginStyle } from '@/lib/ui/motion';
+import { HoldToConfirm, MagneticButton, ShimmerText, StateSwap, TimerStateIcon, celebrateSuccess, useErrorShake, useMotionOriginStyle } from '@/lib/ui/motion';
 import { createPortal } from 'react-dom';
 import type { Subtask, Task, TaskContext } from '@/lib/taskTypes';
 import type { Job } from '@/lib/jobTypes';
@@ -956,7 +956,9 @@ export function TaskDetailSheet(props: {
                     ? `Mark "${s.text}" incomplete`
                     : `Complete "${s.text}"`
                 }
-              />
+              >
+                <svg className="motion-tick" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.4 10.6l3.8 3.8 7.4-8.2" /></svg>
+              </button>
 
               <div
                 style={{
@@ -1074,7 +1076,7 @@ export function TaskDetailSheet(props: {
                   >
                     {savingSubtaskId ===
                     s.id
-                      ? 'Saving…'
+                      ? <ShimmerText>Saving…</ShimmerText>
                       : 'Save'}
                   </button>
 
@@ -1138,7 +1140,9 @@ export function TaskDetailSheet(props: {
                   ? `Mark "${s.text}" incomplete`
                   : `Complete "${s.text}"`
               }
-            />
+            >
+              <svg className="motion-tick" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.4 10.6l3.8 3.8 7.4-8.2" /></svg>
+            </button>
 
             <button
               type="button"

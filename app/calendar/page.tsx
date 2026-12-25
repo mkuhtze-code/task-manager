@@ -12,7 +12,7 @@
  */
 
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
-import { PopNumber } from '@/lib/ui/motion';
+import { PopNumber, useToastPresence } from '@/lib/ui/motion';
 import './calendar.css';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -232,6 +232,8 @@ export default function CalendarPage() {
 
   const todayKey = useMemo(() => dateKey(new Date()), []);
   const [view, setView] = useState<CalendarView>('day');
+  const [viewMorphing, setViewMorphing] = useState(false);
+  const firstViewRender = useRef(true);
   const [anchorKey, setAnchorKey] = useState(() => dateKey(new Date()));
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [quickItem, setQuickItem] = useState<CalendarLensItem | null>(null);
@@ -239,6 +241,10 @@ export default function CalendarPage() {
   const { managedTeams } = useTeamsNav();
   const canGiveTeamWork = managedTeams.length > 0;
   const [moveNotice, setMoveNotice] = useState<MoveNotice | null>(null);
+  const movePresence = useToastPresence(Boolean(moveNotice));
+  const lastMoveNoticeRef = useRef<MoveNotice | null>(null);
+  if (moveNotice) lastMoveNoticeRef.current = moveNotice;
+  const shownMoveNotice = moveNotice ?? lastMoveNoticeRef.current;
   const requestRef = useRef(0);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const movingRef = useRef(false);
@@ -248,6 +254,15 @@ export default function CalendarPage() {
   const wheelAccumRef = useRef(0);
   const wheelLockRef = useRef(0);
   anchorKeyRef.current = anchorKey;
+  useEffect(() => {
+    if (firstViewRender.current) {
+      firstViewRender.current = false;
+      return;
+    }
+    setViewMorphing(true);
+    const timer = window.setTimeout(() => setViewMorphing(false), 240);
+    return () => window.clearTimeout(timer);
+  }, [view]);
 
   // The calendar opens the normal capture sheet with the viewed day preset.
   useEffect(() => registerDesktopPrimaryAction('Capture', () => {
@@ -1184,7 +1199,7 @@ export default function CalendarPage() {
             <button
               key={option.value}
               type="button"
-              className="calendar-views__button"
+              className={`calendar-views__button${view === option.value && viewMorphing ? ' is-morphing' : ''}`}
               aria-pressed={view === option.value}
               onClick={() => setView(option.value)}
             >
@@ -1243,46 +1258,46 @@ export default function CalendarPage() {
         onRetry={() => void load()}
       />
 
-      {moveNotice ? (
-        <div className="calendar-move" data-status={moveNotice.status} role="status" aria-live="polite">
+      {movePresence.show && shownMoveNotice ? (
+        <div className={`calendar-move motion-toast${movePresence.closing ? ' is-closing' : ''}`} data-status={shownMoveNotice.status} role="status" aria-live="polite">
           <p>
-            {moveNotice.status === 'saving' ? (
+            {shownMoveNotice.status === 'saving' ? (
               <>
-                Moving <strong>{moveNotice.title}</strong> to{' '}
-                <strong>{clockLabel(moveNotice.to)}</strong>…
+                Moving <strong>{shownMoveNotice.title}</strong> to{' '}
+                <strong>{clockLabel(shownMoveNotice.to)}</strong>…
               </>
             ) : null}
-            {moveNotice.status === 'saved' ? (
+            {shownMoveNotice.status === 'saved' ? (
               <>
-                Saved. <strong>{moveNotice.title}</strong> moved to{' '}
-                <strong>{clockLabel(moveNotice.to)}</strong>.{' '}
-                {moveNotice.message ? (
-                  <span className="calendar-move__note">{moveNotice.message}</span>
+                Saved. <strong>{shownMoveNotice.title}</strong> moved to{' '}
+                <strong>{clockLabel(shownMoveNotice.to)}</strong>.{' '}
+                {shownMoveNotice.message ? (
+                  <span className="calendar-move__note">{shownMoveNotice.message}</span>
                 ) : null}
               </>
             ) : null}
-            {moveNotice.status === 'undoing' ? (
+            {shownMoveNotice.status === 'undoing' ? (
               <>
-                Moving <strong>{moveNotice.title}</strong> back to{' '}
-                <strong>{clockLabel(moveNotice.from)}</strong>…
+                Moving <strong>{shownMoveNotice.title}</strong> back to{' '}
+                <strong>{clockLabel(shownMoveNotice.from)}</strong>…
               </>
             ) : null}
-            {moveNotice.status === 'undone' ? (
+            {shownMoveNotice.status === 'undone' ? (
               <>
-                Move undone. <strong>{moveNotice.title}</strong> is back at{' '}
-                <strong>{clockLabel(moveNotice.from)}</strong>.
+                Move undone. <strong>{shownMoveNotice.title}</strong> is back at{' '}
+                <strong>{clockLabel(shownMoveNotice.from)}</strong>.
               </>
             ) : null}
-            {moveNotice.status === 'error' ? moveNotice.message : null}
+            {shownMoveNotice.status === 'error' ? shownMoveNotice.message : null}
           </p>
-          {moveNotice.status === 'saved' ? (
+          {shownMoveNotice.status === 'saved' ? (
             <button type="button" className="calendar-move__button" onClick={() => void undoMove()}>
               Undo
             </button>
           ) : null}
-          {moveNotice.status === 'saved' ||
-          moveNotice.status === 'undone' ||
-          moveNotice.status === 'error' ? (
+          {shownMoveNotice.status === 'saved' ||
+          shownMoveNotice.status === 'undone' ||
+          shownMoveNotice.status === 'error' ? (
             <button
               type="button"
               className="calendar-move__button calendar-move__button--quiet"

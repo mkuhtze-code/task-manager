@@ -12,6 +12,7 @@ export type TodayInstrumentProps = {
   weekdayLabel: string;
   dateOnlyLabel: string;
   isWorkDay: boolean;
+  loading?: boolean;
   minutesLeftToday: number;
   remainingWorkMins: number;
   overloaded: boolean;
@@ -36,6 +37,7 @@ export function TodayInstrument({
   weekdayLabel,
   dateOnlyLabel,
   isWorkDay,
+  loading = false,
   minutesLeftToday,
   remainingWorkMins,
   overloaded,
@@ -72,7 +74,7 @@ export function TodayInstrument({
         <div className="ins-today-instrument__reference-header">
           <div className="ins-today-instrument__reference-identity">
             <p className="today-hero__eyebrow">{selectedDateView ? 'Selected day' : isWorkDay ? 'Workday' : 'Day off'}</p>
-            <h1>{selectedDateView ? selectedDateLabel ?? 'Selected day' : 'Today'}</h1>
+            <h1 className="motion-text-reveal">{selectedDateView ? selectedDateLabel ?? 'Selected day' : 'Today'}</h1>
             <div className="ins-today-instrument__date-line">
               <p className="ins-today-instrument__reference-subdate">{weekdayLabel}, {dateOnlyLabel}</p>
               {datePickerControl ? <div className="ins-today-instrument__date-control">{datePickerControl}</div> : null}
@@ -83,7 +85,7 @@ export function TodayInstrument({
               <TodayCapacityGauge capacity={capacity} progress01={capacityProgress01} hidden />
             ) : (
               <DayDialLauncher
-                triggerClassName="today-hero__dial"
+                triggerClassName={`today-hero__dial${loading ? ' motion-organic-shimmer' : ''}`}
                 dial={dialData}
                 weekdayLabel={weekdayLabel}
                 dateOnlyLabel={dateOnlyLabel}
@@ -103,10 +105,10 @@ export function TodayInstrument({
         {!selectedDateView ? (
           <>
             {readLabel ? <p className="today-hero__read">{readLabel}</p> : null}
-            <div className="today-hero__runway" data-runway-state={capacity.state} aria-hidden="true">
+            <div className={`today-hero__runway${loading ? ' motion-organic-shimmer' : ''}`} data-runway-state={capacity.state} aria-hidden="true">
               <span className="today-hero__runway-fill" style={{ width: `${runwayPct}%` }} />
             </div>
-            <div className="ins-today-instrument__capacity-detail" aria-label="Committed demand and remaining workday time">
+            <div className={`ins-today-instrument__capacity-detail${loading ? ' motion-organic-shimmer' : ''}`} aria-label="Committed demand and remaining workday time">
               <div><span>Committed</span><PopNumber as="strong" value={fmtMins(Math.max(remainingWorkMins, 0))} /></div>
               <div><span>Workday left</span><PopNumber as="strong" value={isWorkDay ? fmtMins(Math.max(minutesLeftToday, 0)) : 'Outside hours'} /></div>
             </div>

@@ -3,7 +3,7 @@
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useCallback, useEffect, useState } from 'react';
 import { authedFetch, authedGet, apiUrl } from '@/lib/authedFetch';
-import { HoldToConfirm } from '@/lib/ui/motion';
+import { HoldToConfirm, ShimmerText } from '@/lib/ui/motion';
 
 type CalendarItem = {
   id: string;
@@ -226,7 +226,7 @@ export default function CalendarConnections() {
                   onClick={() => void toggleCalendar(calendar)}
                 >
                   <span>{calendar.name}{calendar.is_default ? ' (default)' : ''}</span>
-                  <span>{busy === calendar.id ? 'Saving…' : calendar.selected ? 'Shown in Today' : 'Hidden from Today'}</span>
+                  <span>{busy === calendar.id ? <ShimmerText>Saving…</ShimmerText> : calendar.selected ? 'Shown in Today' : 'Hidden from Today'}</span>
                 </button>
               ))}
             </div>
@@ -268,7 +268,7 @@ export default function CalendarConnections() {
           <small>Also refreshes when Today or Connections opens if the last sync is over five minutes old.</small>
         </div>
         <button type="button" className="btn btn-ghost" disabled={busy === 'sync' || connections.length === 0} onClick={() => { setBusy('sync'); setError(''); setMessage(''); void load(true).finally(() => { setBusy(''); }); }}>
-          {busy === 'sync' ? 'Syncing…' : 'Sync now'}
+          {busy === 'sync' ? <ShimmerText>Syncing…</ShimmerText> : 'Sync now'}
         </button>
       </div>
 

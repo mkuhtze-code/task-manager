@@ -230,9 +230,10 @@ function BillingPageInner() {
               href="https://dokkit.space"
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-text"
+              className="btn-text motion-learn-link"
             >
               Learn more on dokkit.space
+              <span className="motion-learn-arrow" aria-hidden="true">→</span>
             </a>
           </p>
         </section>

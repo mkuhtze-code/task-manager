@@ -198,7 +198,7 @@ export function ClaudeIntegrationSettings() {
         <p>Claude can read your operational ledger and create tasks, jobs and meetings you explicitly ask it to create. Dokkit applies its existing Capture, validation and entitlement paths. Incoming external information remains under your review.</p>
       </header>
 
-      <p className="claude-settings-page__notice">Incoming email and proposal review now live in Dokkit itself. <Link href="/incoming">Open Incoming →</Link></p>
+      <p className="claude-settings-page__notice">Incoming email and proposal review now live in Dokkit itself. <Link href="/incoming" className="motion-learn-link">Open Incoming <span className="motion-learn-arrow" aria-hidden="true">→</span></Link></p>
 
       <section className="claude-settings-page__panel">
         <div className="claude-settings-page__panel-heading">

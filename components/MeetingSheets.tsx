@@ -16,6 +16,7 @@ import { AudioNote, PhotoImage } from '@/components/MediaRender';
 import { ChevronIcon, CloseIcon, MapPinIcon, TrashIcon } from '@/components/icons';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
+import { ShimmerText } from '@/lib/ui/motion';
 
 export type NewMeetingPayload = {
   text: string;
@@ -461,7 +462,7 @@ export function NewMeetingSheet(props: {
           )}
           <div className="meeting-create-actions">
             <button type="button" className="meeting-create-primary" onClick={submit} disabled={saving}>
-              {saving ? 'Saving…' : `Add ${kindWord}`}
+              {saving ? <ShimmerText>Saving…</ShimmerText> : `Add ${kindWord}`}
             </button>
             <button type="button" className="meeting-create-secondary" onClick={onClose}>Cancel</button>
           </div>
@@ -656,7 +657,7 @@ export function ObservationCapture(props: {
 
       <div className="observation-capture-footer">
         <button type="button" className="meeting-pill meeting-pill--primary" onClick={submit} disabled={!canSave}>
-          {saving ? 'Saving…' : 'Save'}
+          {saving ? <ShimmerText>Saving…</ShimmerText> : 'Save'}
         </button>
         <button type="button" className="meeting-pill" onClick={onCancel} disabled={saving}>Cancel</button>
       </div>

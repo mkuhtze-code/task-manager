@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { requestCaptureOpen } from '@/lib/captureOpen';
+import { useDissolveGhost } from '@/lib/ui/motion';
 
 type Destination = {
   label: string;
@@ -107,6 +108,7 @@ export default function DesktopQuickSwitcher() {
   );
   const { ref: dialogRef, style: originStyle } = useMotionOrigin<HTMLElement>(() => triggerRef.current, open || closing);
   const [query, setQuery] = useState('');
+  const dissolveGhost = useDissolveGhost(query);
   const [activeIndex, setActiveIndex] = useState(0);
   const [recordResults, setRecordResults] = useState<RecordResult[]>([]);
   const [recordQuery, setRecordQuery] = useState('');
@@ -391,6 +393,11 @@ export default function DesktopQuickSwitcher() {
                 <circle cx="10.8" cy="10.8" r="6.8" />
                 <path d="m16 16 5 5" />
               </svg>
+              {dissolveGhost ? (
+                <span key={dissolveGhost.id} className="motion-dissolve-ghost desk-quick-switcher__ghost" aria-hidden="true">
+                  {dissolveGhost.text}
+                </span>
+              ) : null}
               <input
                 ref={inputRef}
                 type="search"

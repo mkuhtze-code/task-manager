@@ -13,7 +13,7 @@ import {
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
-import { MagneticButton, StateSwap, celebrateSuccess, useErrorShake } from '@/lib/ui/motion';
+import { MagneticButton, ShimmerText, StateSwap, celebrateSuccess, useErrorShake } from '@/lib/ui/motion';
 
 export type MeetingRevision = {
   text: string;
@@ -285,7 +285,7 @@ export default function MeetingEditSheet(props: {
           {error ? <p className={`commitment-edit-error ${errorShake}`} role="alert">{error}</p> : null}
         </div>
         <div className="capture-row commitment-edit-actions">
-          <MagneticButton type="button" className="btn btn-steel" style={{ flex: 1 }} disabled={saving} onClick={() => void submit()}><StateSwap swapKey={saving}>{saving ? 'Saving…' : 'Save commitment'}</StateSwap></MagneticButton>
+          <MagneticButton type="button" className="btn btn-steel" style={{ flex: 1 }} disabled={saving} onClick={() => void submit()}><StateSwap swapKey={saving}>{saving ? <ShimmerText>Saving…</ShimmerText> : 'Save commitment'}</StateSwap></MagneticButton>
           <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
         </div>
       </div>

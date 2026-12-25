@@ -84,6 +84,7 @@ export default function ErrorLogPage() {
         <label className="feedback-anon-row">
           <input
             type="checkbox"
+            className="motion-checkbox"
             checked={showResolved}
             onChange={(e) => setShowResolved(e.target.checked)}
           />
