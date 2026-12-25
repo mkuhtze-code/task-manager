@@ -4,14 +4,15 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Dokkit mark from the PWA manifest (dokkit-mark.png): blue rounded
-         square with the white dock shape and blue notch/slot. Placed inside
-         the adaptive icon safe zone on the dark brand background. -->
+    <!-- Dokkit mark from the PWA manifest (dokkit-mark.png): blue tile with the
+         white dock shape and blue notch/slot. The 512 mark is scaled to the full
+         72dp visible adaptive area (72/512) and centred, so the blue tile meets
+         the launcher mask edge to edge with no dark border. -->
     <group
-        android:scaleX="0.11328125"
-        android:scaleY="0.11328125"
-        android:translateX="25"
-        android:translateY="25">
+        android:scaleX="0.140625"
+        android:scaleY="0.140625"
+        android:translateX="18"
+        android:translateY="18">
         <path
             android:fillColor="#1E6BE6"
             android:pathData="M100,0 H412 A100,100 0 0 1 512,100 V412 A100,100 0 0 1 412,512 H100 A100,100 0 0 1 0,412 V100 A100,100 0 0 1 100,0 Z" />

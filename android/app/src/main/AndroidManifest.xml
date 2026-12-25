@@ -81,6 +81,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dover" android:host="app" />
                 <data android:scheme="dover" android:host="open" />
+                <data android:scheme="dover" android:host="session" />
             </intent-filter>
 
             <!-- PR #866 share target: text, images and PDFs stage in Incoming. -->

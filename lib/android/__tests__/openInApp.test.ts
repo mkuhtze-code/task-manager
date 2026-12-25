@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   ANDROID_AUTH_RETURN_KEY,
   ANDROID_AUTH_RETURN_SCRIPT,
+  ANDROID_NATIVE_AUTH_SCRIPT,
   DOKKIT_APP_PACKAGE,
+  NATIVE_SESSION_STORAGE_KEY,
   buildOpenInDokkitHref,
+  buildSessionHandoffHref,
   hasAuthReturnParams,
   isAndroidBrowser,
+  sessionHandoffDeepLink,
   sessionHandoffUrl,
 } from '@/lib/android/openInApp';
 
@@ -54,5 +58,33 @@ describe('Android browser sign-in return helpers', () => {
     expect(ANDROID_AUTH_RETURN_SCRIPT).toContain('access_token|refresh_token|code');
     expect(ANDROID_AUTH_RETURN_SCRIPT).toContain('DokkitShareFilesNative');
     expect(ANDROID_AUTH_RETURN_SCRIPT).toContain('/api/auth/');
+  });
+
+  it('builds a dover://session handoff and intent for a signed-in browser session', () => {
+    const session = {
+      access_token: 'access-1',
+      refresh_token: 'refresh-1',
+      expires_in: 1800,
+      token_type: 'bearer',
+    };
+    expect(sessionHandoffDeepLink(session)).toBe(
+      'dover://session?access_token=access-1&refresh_token=refresh-1&expires_in=1800&token_type=bearer&type=magiclink'
+    );
+    expect(sessionHandoffDeepLink(null)).toBeNull();
+    const href = buildSessionHandoffHref(session, 'https://www.dokkit.space/app');
+    expect(href).not.toBeNull();
+    expect(href!.startsWith('intent://session?')).toBe(true);
+    expect(href).toContain(`package=${DOKKIT_APP_PACKAGE}`);
+    expect(href).toContain('scheme=dover');
+    expect(href).toContain('S.browser_fallback_url=https%3A%2F%2Fwww.dokkit.space%2Fapp');
+    expect(href).toContain(';end');
+    expect(buildSessionHandoffHref(null)).toBeNull();
+  });
+
+  it('defines a native session bridge that queues tokens until React consumes them', () => {
+    expect(ANDROID_NATIVE_AUTH_SCRIPT).toContain('window.DokkitAuth');
+    expect(ANDROID_NATIVE_AUTH_SCRIPT).toContain('applySession');
+    expect(ANDROID_NATIVE_AUTH_SCRIPT).toContain('takePending');
+    expect(ANDROID_NATIVE_AUTH_SCRIPT).toContain(NATIVE_SESSION_STORAGE_KEY);
   });
 });

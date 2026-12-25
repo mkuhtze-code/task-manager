@@ -64,6 +64,39 @@ export function useTodayAuth(options: { returnPath?: string } = {}) {
     }
   }, []);
 
+  // The Google button opens a Custom Tab. If the person comes back without a
+  // session (cancel or failed sign-in), clear "Signing in..." instead of
+  // leaving the button stuck disabled.
+  useEffect(() => {
+    if (!signingInWithGoogle || typeof window === 'undefined') return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const checkReturn = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        supabase.auth
+          .getSession()
+          .then(({ data }) => {
+            if (!data.session) setSigningInWithGoogle(false);
+          })
+          .catch(() => setSigningInWithGoogle(false));
+      }, 900);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') checkReturn();
+    };
+    window.addEventListener('dokkit-auth-return', checkReturn);
+    window.addEventListener('focus', checkReturn);
+    window.addEventListener('pageshow', checkReturn);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener('dokkit-auth-return', checkReturn);
+      window.removeEventListener('focus', checkReturn);
+      window.removeEventListener('pageshow', checkReturn);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [signingInWithGoogle]);
+
   async function signInWithPassword(e: FormEvent) {
     e.preventDefault();
     setSignInError('');
