@@ -379,6 +379,34 @@ async function closeDialog(page: Page) {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
+/** The voice source chooser must be visible inside the viewport and above any open sheet. */
+async function expectVoiceChooserTopmost(page: Page) {
+  const chooser = page.getByRole('dialog', { name: 'Choose a voice source' });
+  await expect(chooser).toBeVisible();
+  const info = await chooser.evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const hit = document.elementFromPoint(cx, cy);
+    return {
+      hitInside: hit !== null && el.contains(hit),
+      hitName: hit instanceof HTMLElement ? hit.className || hit.tagName : String(hit),
+      left: rect.left,
+      top: rect.top,
+      right: rect.right,
+      bottom: rect.bottom,
+      vw: window.innerWidth,
+      vh: window.innerHeight,
+    };
+  });
+  expect(info.hitInside, `topmost element at chooser centre was: ${info.hitName}`).toBe(true);
+  expect(info.left).toBeGreaterThanOrEqual(0);
+  expect(info.top).toBeGreaterThanOrEqual(0);
+  expect(info.right).toBeLessThanOrEqual(info.vw + 1);
+  expect(info.bottom).toBeLessThanOrEqual(info.vh + 1);
+  return chooser;
+}
+
 /* ------------------------------------------------------------------ */
 /* List baselines stay as they were.                                  */
 /* ------------------------------------------------------------------ */
@@ -751,6 +779,166 @@ test('phone: an appointment puts People in More rows and keeps the people sheet 
   const dialog = await openMoreRow(page, 'People');
   await expect(dialog.getByRole('button', { name: 'Add person' })).toBeVisible();
   await closeDialog(page);
+});
+
+test('voice source chooser opens above the Notes & media sheet and its actions work', async ({ page }) => {
+  test.setTimeout(120_000);
+  const fixture = kindFixture('meeting');
+  const rows = rowsFor(fixture);
+  const beforeGoto = async (target: Page) => {
+    await target.addInitScript(() => {
+      const host = window as unknown as {
+        __voiceStarts?: string[];
+        DokkitVoiceSources?: { list: () => unknown; start: (sourceId: string) => unknown };
+      };
+      host.__voiceStarts = [];
+      host.DokkitVoiceSources = {
+        list: () => [
+          {
+            id: 'granola',
+            label: 'Granola',
+            kind: 'app',
+            packageName: 'ai.granola',
+            returnsText: false,
+            hint: 'Opens Granola. Copy the note text back into this note.',
+          },
+        ],
+        start: (sourceId: string) => {
+          host.__voiceStarts!.push(sourceId);
+          return { opened: true, message: `${sourceId} opened.` };
+        },
+      };
+    });
+  };
+  const voiceStarts = () =>
+    page.evaluate(
+      () => (window as unknown as { __voiceStarts?: string[] }).__voiceStarts ?? [],
+    );
+  const storedChoice = () =>
+    page.evaluate(() =>
+      JSON.parse(window.localStorage.getItem('dokkit-meeting-voice-source:v1') ?? 'null'),
+    );
+
+  // Phone 360: the chooser opens from inside the open Notes & media sheet.
+  await openDetail(page, rows.tables, {
+    width: 360,
+    height: 800,
+    theme: 'light',
+    title: fixture.title,
+    beforeGoto,
+  });
+  await page.locator('.commitment-more-row', { hasText: 'Notes & media' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Notes & media' });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('button', { name: '+ Note' }).click();
+  const phoneCapture = sheet.locator('.observation-capture');
+  await expect(phoneCapture.getByRole('button', { name: '+ Voice' })).toBeVisible();
+  await expect(phoneCapture.getByRole('button', { name: 'Change' })).toBeVisible();
+
+  // + Voice opens the chooser above the open sheet; Cancel closes only the chooser.
+  await phoneCapture.getByRole('button', { name: '+ Voice' }).click();
+  let chooser = await expectVoiceChooserTopmost(page);
+  await chooser.getByRole('button', { name: 'Cancel' }).click();
+  await expect(chooser).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+  expect(await voiceStarts()).toEqual([]);
+
+  // Change opens it again. "Just once" starts the source and does not remember it.
+  await phoneCapture.getByRole('button', { name: 'Change' }).click();
+  chooser = await expectVoiceChooserTopmost(page);
+  await chooser.getByRole('radio', { name: /Granola/ }).click();
+  await expect(chooser.getByRole('radio', { name: /Granola/ })).toHaveAttribute('aria-checked', 'true');
+  await chooser.getByRole('button', { name: 'Just once' }).click();
+  await expect(chooser).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+  await expect.poll(voiceStarts).toEqual(['granola']);
+  expect(await storedChoice()).toBeNull();
+
+  // "Always" remembers the choice on this device.
+  await phoneCapture.getByRole('button', { name: 'Change' }).click();
+  chooser = await expectVoiceChooserTopmost(page);
+  await chooser.getByRole('radio', { name: /Granola/ }).click();
+  await chooser.getByRole('button', { name: 'Always' }).click();
+  await expect(chooser).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+  await expect.poll(voiceStarts).toEqual(['granola', 'granola']);
+  expect(await storedChoice()).toEqual({ id: 'granola', label: 'Granola' });
+
+  // With a remembered choice, + Voice starts it directly without the chooser.
+  await phoneCapture.getByRole('button', { name: '+ Voice' }).click();
+  await expect.poll(voiceStarts).toEqual(['granola', 'granola', 'granola']);
+  await expect(page.getByRole('dialog', { name: 'Choose a voice source' })).toHaveCount(0);
+  await closeDialog(page);
+});
+
+test('desktop: voice source chooser opens from the Notes & media panel and its actions work', async ({ page }) => {
+  test.setTimeout(120_000);
+  const fixture = kindFixture('meeting');
+  const rows = rowsFor(fixture);
+  await openDetail(page, rows.tables, {
+    width: 1440,
+    height: 900,
+    theme: 'light',
+    title: fixture.title,
+    beforeGoto: async (target) => {
+      await target.addInitScript(() => {
+        const host = window as unknown as {
+          __voiceStarts?: string[];
+          DokkitVoiceSources?: { list: () => unknown; start: (sourceId: string) => unknown };
+        };
+        host.__voiceStarts = [];
+        host.DokkitVoiceSources = {
+          list: () => [
+            {
+              id: 'granola',
+              label: 'Granola',
+              kind: 'app',
+              packageName: 'ai.granola',
+              returnsText: false,
+              hint: 'Opens Granola. Copy the note text back into this note.',
+            },
+          ],
+          start: (sourceId: string) => {
+            host.__voiceStarts!.push(sourceId);
+            return { opened: true, message: `${sourceId} opened.` };
+          },
+        };
+      });
+    },
+  });
+  const voiceStarts = () =>
+    page.evaluate(
+      () => (window as unknown as { __voiceStarts?: string[] }).__voiceStarts ?? [],
+    );
+  const storedChoice = () =>
+    page.evaluate(() =>
+      JSON.parse(window.localStorage.getItem('dokkit-meeting-voice-source:v1') ?? 'null'),
+    );
+  await page.getByRole('tab', { name: 'Notes & media' }).click();
+  const panel = page.locator('#commitment-inspector-panel');
+  await panel.getByRole('button', { name: '+ Note' }).click();
+  const desktopCapture = panel.locator('.observation-capture');
+  await expect(desktopCapture.getByRole('button', { name: '+ Voice' })).toBeVisible();
+
+  await desktopCapture.getByRole('button', { name: 'Change' }).click();
+  let chooser = await expectVoiceChooserTopmost(page);
+  await chooser.getByRole('button', { name: 'Cancel' }).click();
+  await expect(chooser).toHaveCount(0);
+
+  await desktopCapture.getByRole('button', { name: '+ Voice' }).click();
+  chooser = await expectVoiceChooserTopmost(page);
+  await chooser.getByRole('radio', { name: /Granola/ }).click();
+  await chooser.getByRole('button', { name: 'Just once' }).click();
+  await expect(chooser).toHaveCount(0);
+  await expect.poll(voiceStarts).toEqual(['granola']);
+
+  await desktopCapture.getByRole('button', { name: 'Change' }).click();
+  chooser = await expectVoiceChooserTopmost(page);
+  await chooser.getByRole('radio', { name: /Granola/ }).click();
+  await chooser.getByRole('button', { name: 'Always' }).click();
+  await expect(chooser).toHaveCount(0);
+  await expect.poll(voiceStarts).toEqual(['granola', 'granola']);
+  expect(await storedChoice()).toEqual({ id: 'granola', label: 'Granola' });
 });
 
 test('phone: saved free notes show inline and a failed save stays next to the field', async ({ page }) => {
