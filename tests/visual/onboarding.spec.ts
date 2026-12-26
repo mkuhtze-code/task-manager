@@ -85,6 +85,10 @@ async function installStatefulBackend(page: Page, options: { failCompletion?: 'a
       work_days: [1, 2, 3, 4, 5],
       timezone: 'Europe/London',
       onboarded: false,
+      // The visual matrix uses a paid account so all product surfaces stay visible
+      // under the billing gate; onboarding itself does not change entitlement.
+      account_tier: 'premium',
+      billing_status: 'active',
     },
     tasks: [],
     failCompletion: options.failCompletion ?? null,
