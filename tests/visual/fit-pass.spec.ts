@@ -323,38 +323,42 @@ test.describe('fit pass: timeline hour labels', () => {
     await openAt(page, '/app/calendar', 360, 'light');
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: width >= 1000 ? 900 : width >= 700 ? 900 : 800 });
-      await page.waitForTimeout(80);
-      const result = await page.evaluate(() => {
-        const issues: string[] = [];
-        const gutters = Array.from(document.querySelectorAll<HTMLElement>('.calendar-gutter'));
-        if (!gutters.length) issues.push('no gutter');
-        for (const gutter of gutters) {
-          if (!gutter.getClientRects().length) continue;
-          const labels = Array.from(gutter.querySelectorAll<HTMLElement>('.calendar-gutter__label'));
-          const canvas = gutter.parentElement?.querySelector<HTMLElement>('.calendar-timeline__canvas, .calendar-week__column');
-          const g = gutter.getBoundingClientRect();
-          for (const label of labels) {
-            const text = label.textContent?.trim() ?? '';
-            if (!/^\d{1,2} (AM|PM)$/.test(text)) issues.push(`format: ${text}`);
-            const r = label.getBoundingClientRect();
-            if (r.left < g.left - 1 || (canvas && r.right > canvas.getBoundingClientRect().left + 1)) {
-              issues.push(`outside gutter: ${text}`);
+      // The calendar rebuilds its responsive timeline after a resize. Retry the
+      // audit until the new gutter is mounted and laid out, instead of sampling
+      // once after a fixed delay.
+      await expect(async () => {
+        const result = await page.evaluate(() => {
+          const issues: string[] = [];
+          const gutters = Array.from(document.querySelectorAll<HTMLElement>('.calendar-gutter'));
+          if (!gutters.length) issues.push('no gutter');
+          for (const gutter of gutters) {
+            if (!gutter.getClientRects().length) continue;
+            const labels = Array.from(gutter.querySelectorAll<HTMLElement>('.calendar-gutter__label'));
+            const canvas = gutter.parentElement?.querySelector<HTMLElement>('.calendar-timeline__canvas, .calendar-week__column');
+            const g = gutter.getBoundingClientRect();
+            for (const label of labels) {
+              const text = label.textContent?.trim() ?? '';
+              if (!/^\d{1,2} (AM|PM)$/.test(text)) issues.push(`format: ${text}`);
+              const r = label.getBoundingClientRect();
+              if (r.left < g.left - 1 || (canvas && r.right > canvas.getBoundingClientRect().left + 1)) {
+                issues.push(`outside gutter: ${text}`);
+              }
+              if (parseFloat(getComputedStyle(label).fontSize) < 12) issues.push('label under 12px');
             }
-            if (parseFloat(getComputedStyle(label).fontSize) < 12) issues.push('label under 12px');
-          }
-          for (let i = 0; i < labels.length; i += 1) {
-            for (let j = i + 1; j < labels.length; j += 1) {
-              const a = labels[i].getBoundingClientRect();
-              const b = labels[j].getBoundingClientRect();
-              if (a.top < b.bottom - 1 && b.top < a.bottom - 1 && a.left < b.right - 1 && b.left < a.right - 1) {
-                issues.push(`overlap: ${labels[i].textContent}/${labels[j].textContent}`);
+            for (let i = 0; i < labels.length; i += 1) {
+              for (let j = i + 1; j < labels.length; j += 1) {
+                const a = labels[i].getBoundingClientRect();
+                const b = labels[j].getBoundingClientRect();
+                if (a.top < b.bottom - 1 && b.top < a.bottom - 1 && a.left < b.right - 1 && b.left < a.right - 1) {
+                  issues.push(`overlap: ${labels[i].textContent}/${labels[j].textContent}`);
+                }
               }
             }
           }
-        }
-        return { ok: issues.length === 0, issues: issues.slice(0, 8), width: window.innerWidth };
-      });
-      expect(result.ok, JSON.stringify(result)).toBe(true);
+          return { ok: issues.length === 0, issues: issues.slice(0, 8), width: window.innerWidth };
+        });
+        expect(result.ok, JSON.stringify(result)).toBe(true);
+      }).toPass({ timeout: 10_000 });
     }
   });
 });

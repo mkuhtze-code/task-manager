@@ -530,8 +530,11 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(page.locator('.job-detail-sheet')).toBeVisible();
         const nameInput = page.locator('#edit-job-name');
         const originalName = await nameInput.inputValue();
+        const saveJob = page.locator('.job-detail-sheet .btn-steel');
+        await expect(saveJob, `${theme} ${vp.name} save job ready`).toBeEnabled({ timeout: 10_000 });
         await nameInput.fill('');
-        await page.locator('.job-detail-sheet .btn-steel').click();
+        await expect(saveJob, `${theme} ${vp.name} save job ready after edit`).toBeEnabled({ timeout: 10_000 });
+        await saveJob.click();
         await expect(page.locator('.job-detail-sheet [role="alert"]')).toBeVisible();
         await nameInput.fill(originalName);
         if (await page.locator('.job-detail-sheet').isVisible().catch(() => false)) await closeSheet(page);
