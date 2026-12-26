@@ -1260,3 +1260,147 @@ test('phone: the Add meeting control opens the meeting form on Meetings with the
   await expect.poll(() => deletedId).toBe('m4000000-0000-4000-8000-000000000001');
   await expect(page.getByText('Meeting removed.')).toBeVisible();
 });
+
+/* ------------------------------------------------------------------ */
+/* Phone row layout safety: long titles wrap by word, meta on its own */
+/* line, title and meta never overlap.                                */
+/* ------------------------------------------------------------------ */
+
+test('360: meeting rows wrap long titles by word and keep the meta line below the title', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 360, height: 800 });
+  const longTitle = 'Quarterly site walkthrough with the Bramble Close builder and surveyor';
+  const makeMeeting = (overrides: Record<string, unknown>) => ({
+    user_id: USER_ID,
+    source: 'manual',
+    created_at: CREATED,
+    updated_at: CREATED,
+    duration_mins: 45,
+    job_id: null,
+    location_text: null,
+    notes: null,
+    summary: null,
+    details: {},
+    kind: 'meeting',
+    status: 'scheduled',
+    ...overrides,
+  });
+  const meetings = [
+    makeMeeting({
+      id: 'm5000000-0000-4000-8000-000000000001',
+      text: longTitle,
+      start_time: null,
+      planned_date: '2026-03-01',
+      job_id: JOB_BRAMBLE,
+      location_text: 'Bramble Close, Bath',
+    }),
+    makeMeeting({
+      id: 'm5000000-0000-4000-8000-000000000002',
+      text: 'Test meeting',
+      start_time: null,
+      planned_date: '2026-03-01',
+    }),
+    makeMeeting({
+      id: 'm5000000-0000-4000-8000-000000000003',
+      text: 'Completed roof survey',
+      kind: 'inspection',
+      status: 'completed',
+      start_time: '2026-03-01T09:00:00.000Z',
+      duration_mins: 60,
+    }),
+    makeMeeting({
+      id: 'm5000000-0000-4000-8000-000000000004',
+      text: 'Zelo Roller Door',
+      kind: 'appointment',
+      start_time: '2026-03-04T10:00:00.000Z',
+      location_text: 'Bath Van Centre',
+    }),
+  ];
+  await stubBackend(page, { meetings, calendar_events: [] });
+  await preparePage(page, 'light');
+  await gotoSurface(page, '/app/meetings');
+  await expect(page.locator('body')).toContainText(longTitle);
+  await settleChrome(page, true);
+  await settle(page);
+
+  const rows = page.locator('.meeting-list .ins-object-row[data-experience-object="meeting"]');
+  await expect(rows).toHaveCount(4);
+  const report = await page.evaluate(() => {
+    const list = Array.from(document.querySelectorAll<HTMLElement>('.meeting-list .ins-object-row[data-experience-object="meeting"]'));
+    return {
+      innerWidth: window.innerWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+      rows: list.map((row) => {
+        const identity = row.querySelector<HTMLElement>('.ins-object-row__identity')!;
+        const glance = row.querySelector<HTMLElement>('.ins-object-row__glance')!;
+        const iR = identity.getBoundingClientRect();
+        const gR = glance.getBoundingClientRect();
+        const style = getComputedStyle(identity);
+        const lineHeight = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.28;
+        const overlapY = Math.min(iR.bottom, gR.bottom) - Math.max(iR.top, gR.top);
+        const overlapX = Math.min(iR.right, gR.right) - Math.max(iR.left, gR.left);
+        return {
+          title: identity.textContent ?? '',
+          titleWidth: iR.width,
+          titleHeight: iR.height,
+          lines: Math.round(iR.height / lineHeight),
+          titleBottom: iR.bottom,
+          glanceTop: gR.top,
+          glanceWidth: gR.width,
+          overlapX,
+          overlapY,
+          overflowWrap: style.overflowWrap,
+          wordBreak: style.wordBreak,
+          whiteSpace: style.whiteSpace,
+          rowOverflow: row.scrollWidth - row.clientWidth,
+          metaText: glance.textContent ?? '',
+          openPill: row.querySelector<HTMLElement>('.meeting-row__pill--open')?.textContent ?? null,
+          donePill: row.querySelector<HTMLElement>('.meeting-row__pill--done')?.textContent ?? null,
+        };
+      }),
+    };
+  });
+
+  expect(report.scrollWidth).toBeLessThanOrEqual(report.innerWidth + 1);
+  expect(report.rows).toHaveLength(4);
+
+  const byTitle = new Map(report.rows.map((row) => [row.title, row]));
+  const long = byTitle.get(longTitle)!;
+  const testMeeting = byTitle.get('Test meeting')!;
+  const done = byTitle.get('Completed roof survey')!;
+  const upcoming = byTitle.get('Zelo Roller Door')!;
+
+  for (const row of report.rows) {
+    // The title owns a real column and never wraps per character.
+    expect(row.titleWidth, row.title).toBeGreaterThanOrEqual(180);
+    expect(row.lines, row.title).toBeLessThanOrEqual(3);
+    expect(row.titleWidth, row.title).toBeGreaterThan(row.titleHeight);
+    expect(row.overflowWrap, row.title).not.toBe('anywhere');
+    expect(row.wordBreak, row.title).toBe('normal');
+    expect(row.whiteSpace, row.title).toBe('normal');
+    // The meta line sits under the title, on its own row, with no overlap.
+    expect(row.overlapY, row.title).toBeLessThanOrEqual(0.5);
+    if (row.overlapY > 0.5) expect(row.overlapX, row.title).toBeLessThanOrEqual(0);
+    expect(row.glanceTop, row.title).toBeGreaterThanOrEqual(row.titleBottom - 0.5);
+    expect(row.glanceWidth, row.title).toBeGreaterThanOrEqual(180);
+    expect(row.rowOverflow, row.title).toBeLessThanOrEqual(1);
+  }
+
+  // A short title stays a single line with room to spare.
+  expect(testMeeting.lines).toBe(1);
+  expect(testMeeting.metaText).toContain('Yesterday · No fixed time');
+  expect(testMeeting.metaText).toContain('Not marked done');
+  expect(testMeeting.openPill).toBe('Not marked done');
+
+  // A long title wraps across lines, not into a one-character column.
+  expect(long.lines).toBeGreaterThanOrEqual(2);
+  expect(long.lines).toBeLessThanOrEqual(3);
+  expect(long.titleWidth).toBeGreaterThan(200);
+
+  // Done records read as done; upcoming ones carry no status pill.
+  expect(done.donePill).toBe('Done');
+  expect(done.openPill).toBeNull();
+  expect(upcoming.donePill).toBeNull();
+  expect(upcoming.openPill).toBeNull();
+  expect(upcoming.metaText).toContain('Wed · 10:00');
+});

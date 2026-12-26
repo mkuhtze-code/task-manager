@@ -667,7 +667,7 @@ export default function MeetingsHome() {
       ) : (
         <div className={`meetings-workspace${search.trim() ? ' search-results-fade' : ''}`}>
           {sections.map((sec) => (
-            <section key={sec.key} className="meeting-section ins-list-section">
+            <section key={sec.key} className="meeting-section ins-list-section" data-section={sec.key}>
               <header>
                 <h2 className="meeting-section-title">{sec.title}</h2>
                 <PopNumber className="meeting-section-count" value={sec.items.length} />
@@ -689,7 +689,7 @@ export default function MeetingsHome() {
                   const end = new Date(event.end_at);
                   const time = event.all_day ? 'All day' : start.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' · ' + end.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
                   return (
-                    <div key={'calendar:' + event.id} className="meeting-row surface-object" data-commitment-origin="provider">
+                    <div key={'calendar:' + event.id} className="meeting-row surface-object" data-commitment-origin="provider" data-kind="event">
                       <div className="surface-object__main">
                         <div className="surface-object__identity">{event.title || 'Calendar event'}</div>
                         <div className="surface-object__glance">{time}{event.location ? ' · ' + event.location : ''}</div>
