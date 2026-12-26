@@ -140,6 +140,13 @@ async function openLandscapeAt(page: Page, path: string, theme: 'light' | 'dark'
   await page.setViewportSize({ width: 844, height: 390 });
   await stubBackend(page);
   await preparePage(page, theme);
+  await page.addInitScript(() => {
+    try {
+      for (const key of Object.keys(window.sessionStorage)) {
+        if (key.startsWith('dokkit.surface-return.')) window.sessionStorage.removeItem(key);
+      }
+    } catch { /* storage unavailable */ }
+  });
   await gotoSurface(page, path);
   await expect(page.locator('.experience-mobile-frame')).toHaveClass(/is-phone-landscape/);
   await page.waitForTimeout(200);
@@ -565,6 +572,7 @@ test.describe('fit pass: confirm sheet and phone landscape baselines', () => {
     });
   }
 });
+
 
 
 
