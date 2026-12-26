@@ -4,8 +4,8 @@ import './preferences.css';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { apiUrl, authedFetch } from '@/lib/authedFetch';
-import { registerWebPushSubscription } from '@/lib/fcm/client';
 import AppHeader from '@/components/AppHeader';
+import NotificationActions from '@/components/NotificationActions';
 import Link from 'next/link';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { normalizeTimeString, settingsFromRow, NOTIFICATION_SETTINGS_COLUMNS } from '@/lib/notifications/settings';
@@ -35,27 +35,6 @@ const DAY_OPTIONS: { label: string; name: string; value: number }[] = [
 // The existing read-only Microsoft Calendar journey is available now that
 // first-sync and selection-sync failures are surfaced without losing selection.
 const CALENDAR_CONNECT_ENABLED = true;
-
-function urlBase64ToUint8Array(base64String: string): Uint8Array {
-  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
-  const rawData = window.atob(base64);
-  const outputArray = new Uint8Array(rawData.length);
-  for (let i = 0; i < rawData.length; ++i) {
-    outputArray[i] = rawData.charCodeAt(i);
-  }
-  return outputArray;
-}
-
-function InfoIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.75" />
-      <path d="M12 11v5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
-      <circle cx="12" cy="8" r="1.1" fill="currentColor" />
-    </svg>
-  );
-}
 
 function PreferenceSwitch({
   label,
@@ -702,136 +681,6 @@ export default function Preferences() {
     setTimeout(() => setPlacesSavedMsg(''), error ? 4000 : 2500);
   }
 
-  async function enableNotifications() {
-    try {
-      if (typeof window === 'undefined' || !('Notification' in window)) {
-        setNotifStatus('Notifications are not supported in this browser.');
-        return;
-      }
-      if (!('serviceWorker' in navigator)) {
-        setNotifStatus('Service workers are required for notifications.');
-        return;
-      }
-
-      // Fast path: already blocked — requestPermission() will not show a dialog.
-      if (Notification.permission === 'denied') {
-        setNotifStatus(
-          'Permission blocked — allow notifications for this site in browser settings, then try again.'
-        );
-        return;
-      }
-
-      setNotifStatus(
-        Notification.permission === 'granted'
-          ? 'Permission already granted — setting up…'
-          : 'Requesting permission…'
-      );
-
-      const permission = await Promise.race([
-        Notification.requestPermission(),
-        new Promise<NotificationPermission>((_, reject) =>
-          setTimeout(
-            () =>
-              reject(
-                new Error(
-                  'Permission prompt timed out. Check the browser address bar for a blocked notification icon, or allow notifications in site settings.'
-                )
-              ),
-            20000
-          )
-        ),
-      ]);
-
-      if (permission !== 'granted') {
-        setNotifStatus(
-          permission === 'denied'
-            ? 'Permission blocked — allow notifications for this site in browser settings.'
-            : 'Permission was not granted.'
-        );
-        return;
-      }
-
-      setNotifStatus('Setting up this device…');
-      // Ensure SW is registered before FCM/token work (can hang on .ready otherwise).
-      let registration = await navigator.serviceWorker.getRegistration('/app');
-      if (!registration) {
-        registration = await navigator.serviceWorker.register('/app/sw.js', {
-          scope: '/app',
-        });
-      }
-      await Promise.race([
-        navigator.serviceWorker.ready,
-        new Promise<never>((_, reject) =>
-          setTimeout(
-            () =>
-              reject(
-                new Error(
-                  'Service worker took too long. Refresh the page and try again.'
-                )
-              ),
-            15000
-          )
-        ),
-      ]);
-
-      setNotifStatus('Getting push token…');
-      const result = await Promise.race([
-        registerWebPushSubscription(),
-        new Promise<never>((_, reject) =>
-          setTimeout(
-            () =>
-              reject(
-                new Error(
-                  'Push registration timed out. Check that Firebase/VAPID is configured, then try again.'
-                )
-              ),
-            25000
-          )
-        ),
-      ]);
-
-      if (!result.ok) {
-        const hints: Record<string, string> = {
-          'permission-denied':
-            'Permission was not granted. Allow notifications for this site in browser settings.',
-          'firebase-not-configured':
-            'Notifications are not set up yet. Ask support to finish setup.',
-          'service-worker-unavailable':
-            'Service worker failed to start. Refresh and try again.',
-          unsupported: 'Push is not supported in this browser.',
-          'token-unavailable':
-            'Could not get a push token. Try again, or check that notifications are allowed.',
-          'api-error': 'Could not register this device. Try again.',
-        };
-        setNotifStatus(hints[result.reason] || 'Could not enable notifications. Try again.');
-        return;
-      }
-
-      setNotifStatus('Notifications enabled.');
-    } catch (e: unknown) {
-      console.error('Could not enable notifications', e);
-      setNotifStatus('Could not turn on notifications. Check your browser settings and try again.');
-    }
-  }
-
-  async function sendTestNotification() {
-    setNotifStatus('Sending test notification...');
-    try {
-      const res = await fetch(apiUrl('/api/send-test-notification'), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify({}),
-      });
-      await res.json().catch(() => ({}));
-      setNotifStatus(res.ok ? 'Test notification sent. Check your phone.' : 'Couldn’t send the test notification. Check your connection and try again.');
-    } catch {
-      setNotifStatus('Couldn’t send the test notification. Check your connection and try again.');
-    }
-  }
-
   // One truthful reading of the connection, used for the status line and the
   // retry control. A failed or behind sync keeps its saved selection and cached
   // commitments until the next sync succeeds.
@@ -1200,10 +1049,7 @@ export default function Preferences() {
           A quiet nudge near and over estimate — aware, not nagging.
         </p>
 
-        <div className="settings-row">
-          <button className="btn btn-steel ux-button ux-button--primary" onClick={enableNotifications}>Enable notifications</button>
-          <button className="btn btn-ghost" onClick={sendTestNotification}>Send test</button>
-        </div>
+        <NotificationActions />
 
         <div className="settings-row">
           <span className="settings-label">Notification style</span>
@@ -1341,14 +1187,7 @@ export default function Preferences() {
           </div>
         )}
 
-        {notifStatus && <div className="settings-status" role={/^Could|^Permission|^Notifications are not|^Service workers|^Something/.test(notifStatus) ? 'alert' : 'status'}>{notifStatus === 'Saving…' ? <ShimmerText>Saving…</ShimmerText> : notifStatus}</div>}
-
-        <div className="settings-info-note">
-          <InfoIcon />
-          <span>
-            Uses Firebase Cloud Messaging when configured. The Android app reads these same switches and times. Keep notifications allowed for this site; on Android, set Chrome battery use to Unrestricted for best background delivery.
-          </span>
-        </div>
+        {notifStatus && <div className="settings-status" role={/^Could/.test(notifStatus) ? 'alert' : 'status'}>{notifStatus === 'Saving…' ? <ShimmerText>Saving…</ShimmerText> : notifStatus}</div>}
       </div>
         </div>
           </div>

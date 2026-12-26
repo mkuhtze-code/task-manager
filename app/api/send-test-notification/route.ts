@@ -5,6 +5,19 @@ import { checkRateLimit } from '@/lib/ratelimit';
 import webpush, { HIGH_PRIORITY_OPTIONS } from '@/lib/webpush';
 import { logError } from '@/lib/logError';
 import { deliverFcmToUser } from '@/lib/fcm/deliverToUser';
+import { parseServiceAccount } from '@/lib/fcm/send';
+
+function missingVapidEnv(): string[] {
+  const missing: string[] = [];
+  if (!process.env.VAPID_SUBJECT) missing.push('VAPID_SUBJECT');
+  if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) missing.push('NEXT_PUBLIC_VAPID_PUBLIC_KEY');
+  if (!process.env.VAPID_PRIVATE_KEY) missing.push('VAPID_PRIVATE_KEY');
+  return missing;
+}
+
+function fcmConfigured(): boolean {
+  return Boolean(parseServiceAccount(process.env.FIREBASE_SERVICE_ACCOUNT_JSON));
+}
 
 export async function POST(req: NextRequest) {
   const auth = await verifyUser(req);
@@ -56,19 +69,64 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Could not send the test notification. Try again.' }, { status: 500 });
   }
 
+  const missingVapid = missingVapidEnv();
+  const vapidReady = missingVapid.length === 0;
+  const hasFcmTokens = fcm.attempted > 0;
+  const fcmNeedsSetup = hasFcmTokens && !fcmConfigured();
+
   if (!subs || subs.length === 0) {
-    if (fcm.notConfigured) {
+    if (fcmNeedsSetup) {
       return NextResponse.json(
         {
           error:
-            'No notification channel ready. Enable notifications in Preferences, and ensure FIREBASE_SERVICE_ACCOUNT_JSON is set on the server.',
+            'Could not send the test notification: server setup is incomplete. FIREBASE_SERVICE_ACCOUNT_JSON is missing or invalid in Vercel.',
         },
-        { status: 404 }
+        { status: 503 }
+      );
+    }
+    if (hasFcmTokens && fcm.error) {
+      return NextResponse.json(
+        { error: `Could not send the test notification through Firebase: ${fcm.error}` },
+        { status: 502 }
+      );
+    }
+    if (!fcmConfigured() && !vapidReady) {
+      return NextResponse.json(
+        {
+          error:
+            'Could not send the test notification because push is not set up on the server. Add FIREBASE_SERVICE_ACCOUNT_JSON (for Firebase) or VAPID_SUBJECT, NEXT_PUBLIC_VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY (for web push) in Vercel.',
+        },
+        { status: 503 }
       );
     }
     return NextResponse.json(
       { error: 'No subscriptions found — enable notifications in Preferences first.' },
       { status: 404 }
+    );
+  }
+
+  if (!vapidReady) {
+    if (fcmNeedsSetup) {
+      return NextResponse.json(
+        {
+          error:
+            'Could not send the test notification: server setup is incomplete. FIREBASE_SERVICE_ACCOUNT_JSON is missing or invalid in Vercel.',
+        },
+        { status: 503 }
+      );
+    }
+    if (hasFcmTokens && fcm.error) {
+      return NextResponse.json(
+        { error: `Could not send the test notification through Firebase: ${fcm.error}` },
+        { status: 502 }
+      );
+    }
+    return NextResponse.json(
+      {
+        error:
+          `Push is not set up on the server. Missing Vercel environment variables: ${missingVapid.join(', ')}.`,
+      },
+      { status: 503 }
     );
   }
 
@@ -90,11 +148,18 @@ export async function POST(req: NextRequest) {
 
   const failures = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
   let staleRemoved = 0;
+  let firstFailure = '';
 
   for (const f of failures) {
     const { err, subId } = (f.reason || {}) as any;
     const statusCode = err?.statusCode;
     const responseBody = err?.body;
+    if (!firstFailure) {
+      const reasonText = typeof err?.message === 'string' ? err.message : '';
+      firstFailure = statusCode
+        ? `HTTP ${statusCode}${reasonText ? `: ${reasonText.slice(0, 120)}` : ''}`
+        : reasonText.slice(0, 120) || 'unknown push service error';
+    }
 
     if (statusCode === 404 || statusCode === 410) {
       await supabaseAdmin.from('push_subscriptions').delete().eq('id', subId);
@@ -121,7 +186,8 @@ export async function POST(req: NextRequest) {
       staleRemoved > 0
         ? 'That subscription was stale and has been removed — go to Preferences and tap "Enable notifications" again to reconnect.'
         : 'Open Preferences and tap Enable notifications again, then try sending a test.';
-    return NextResponse.json({ error: `All deliveries failed. ${hint}` }, { status: 502 });
+    const detail = firstFailure ? ` (${firstFailure})` : '';
+    return NextResponse.json({ error: `All deliveries failed${detail}. ${hint}` }, { status: 502 });
   }
 
   return NextResponse.json({
