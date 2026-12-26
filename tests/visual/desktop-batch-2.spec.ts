@@ -201,13 +201,18 @@ test('desktop: Today uses the shared wide width at 1920 and phone keeps the ring
   const boardBox = await board.boundingBox();
   expect(boardBox).not.toBeNull();
   expect(boardBox!.width).toBeGreaterThan(1100);
-  expect(boardBox!.width).toBeLessThanOrEqual(1321);
-  expect(boardBox!.x).toBeGreaterThan(208 + 40);
-  expect(boardBox!.x + boardBox!.width).toBeLessThan(1920 - 40);
+  expect(boardBox!.x).toBeGreaterThan(208);
+  // The shared sheet spans the wide layout, with the context pane beside the timeline.
+  const paneBox = await page.getByTestId('today-context-pane').boundingBox();
+  expect(paneBox).not.toBeNull();
+  expect(paneBox!.x).toBeGreaterThanOrEqual(boardBox!.x + boardBox!.width - 1);
+  expect(paneBox!.x + paneBox!.width).toBeLessThanOrEqual(1920 - 16);
+  expect(paneBox!.x + paneBox!.width - boardBox!.x).toBeGreaterThanOrEqual(1600);
+  expect(paneBox!.x + paneBox!.width - boardBox!.x).toBeLessThanOrEqual(1681);
 
   const headerBox = await page.locator('.persistent-today-header-shell > *').first().boundingBox();
   expect(headerBox).not.toBeNull();
-  expect(headerBox!.width).toBeLessThanOrEqual(1321);
+  expect(headerBox!.width).toBeLessThanOrEqual(1681);
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(1);

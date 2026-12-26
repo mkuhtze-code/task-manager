@@ -1,6 +1,7 @@
 'use client';
 
 import SharedEmptyState from '@/components/SharedEmptyState';
+import { handleRovingListKeys } from '@/lib/desktop/listKeyboard';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PopNumber } from '@/lib/ui/motion';
 import Link from 'next/link';
@@ -542,7 +543,7 @@ export default function JobsHome() {
                 <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} label="Filter jobs by date" />
                 {selectedDate ? <button type="button" onClick={() => setSelectedDate(null)}>Clear date</button> : null}
               </div>
-              <nav className="desk-jobs-register__list" aria-label="Job register">
+              <nav className="desk-jobs-register__list" aria-label="Job register" onKeyDown={handleRovingListKeys}>
                 <VirtualList
                   items={filtered}
                   getKey={(job) => job.id}

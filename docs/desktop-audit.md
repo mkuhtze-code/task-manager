@@ -344,3 +344,31 @@ Key geometry summary (from the captured runs):
 - **Screenshots:** Chromium headless shell 159, Linux, light theme, device scale 1, animations disabled during capture. The quick-switcher overlay clipping is reproducible in these captures and is present in the repo's earlier committed evidence; confirm once in a normal desktop browser before fixing.
 - **CLS:** measured in the 1280×800 fixture run with a `PerformanceObserver` for `layout-shift`; local stub backend, local fonts. It proves shift sources and relative order, not production network timing.
 - **Not exercised in this pass:** dark theme, mid/right-click menus (none exist), real multi-user/team data volumes, real Supabase/Stripe latency, mobile layouts (unchanged; out of scope), and the `/dev/*` preview routes.
+
+---
+
+## Follow-up: desktop experience pass (26 December 2026)
+
+This pass acted on the desktop findings above. Phone layouts are unchanged; the three-pane Jobs, Meetings and Travel workspaces, Help, walkthrough, trade welcome and billing were kept.
+
+### What changed per screen
+
+- **Today (≥1280px):** the timeline now sits beside a 320–360px sticky context pane ("Next and open work") with What's next, Coming up and Open work. The pane stops above the Capture button, has its own scroll and its own 44px targets. Opening a task detail hides the pane and lets the existing right-hand task pane take over. Phone Today is untouched.
+- **Task detail (Today desktop):** URL-backed with `?task=<id>&open=1`. Refresh keeps the pane, switching tasks replaces the history entry, and Back or Esc closes it and clears the URL. Focus returns to the open task's row (including after arrow-key switching). Esc dismisses the pane without running the save/review path; the Close button still saves.
+- **Jobs / Meetings / Travel:** registers and navigators support ArrowUp/Down, Home/End and Enter; focus rings and selection states are consistent; the active meeting now shows in the related-meetings navigator.
+- **Capture and overlays:** the floating Capture control keeps an 80px+ reserved strip below Today content; no pane row sits under it. Workspace sheets keep their measured desktop widths.
+- **Other surfaces (Calendar, Teams, Help, admin, quick switcher, gear menu):** audited at 1280–2560; layouts and the desktop sidebar were already sound and were left as they were.
+- **Motion:** short (140–200ms) fades and row/selection transitions using the existing easing and tokens, all switched off under `prefers-reduced-motion`. No transform is put on workspace roots, so fixed sheets keep the viewport as their containing block.
+
+### Tests added or updated
+
+- `tests/visual/desktop-pass.spec.ts` (project `desktop-pass`): Today timeline + context pane at 1280/1440/1728/1920/2560, phone single column, task pane deep link/refresh/Back/Esc/focus return, arrow-key flow, Jobs and Meetings list/detail panes with Back and keyboard flow, reduced motion, screenshot baseline.
+- `lib/today/__tests__/taskPaneUrl.test.ts`, `lib/desktop/__tests__/listKeyboard.test.ts`, `components/today/__tests__/TodayLiveShell.test.tsx` (existing), `tests/visual/desktop-batch-2.spec.ts` (Today at 1920), `tests/visual/onboarding.spec.ts` (scoped task text), updated Today 1440 baselines (`today-capture`, `today-meetings-polish`).
+
+### Still weak / known limits
+
+- Jobs and Meetings rows keep the native link right-click menu; no custom "..." context menu was added there (Today rows already had one).
+- The related-meetings navigator only has siblings when the fixtures share a job; the active-row style is covered by code and direct-link tests, not by a multi-meeting fixture screenshot.
+- Today context pane height is tuned to the current header height (`calc(100dvh - 470px)`); a much taller Today header would need that value revisited.
+- A phone-width dark Jobs baseline is occasionally sensitive to top-bar text wrapping under heavy parallel load; it passes alone and on CI's two-worker run.
+- Visual evidence is still the fixture day with a stubbed backend and local fonts, not live data.

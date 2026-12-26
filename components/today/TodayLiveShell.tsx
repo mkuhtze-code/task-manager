@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import Link from 'next/link';
 import { TodayDayObject } from '@/components/today/TodayDayObject';
+import TodayContextPane from '@/components/today/TodayContextPane';
 import { useSurfaceTransitionAssessment } from '@/hooks/useSurfaceTransitionAssessment';
 import TravelDisruptionSignals from '@/components/transitions/TravelDisruptionSignals';
 import { commitmentKindLabel } from '@/lib/commitments/project';
@@ -164,8 +165,8 @@ export function TodayLiveShell({
     }
   };
 
-  return (
-    <div className="today-live-shell" data-testid="today-live-shell">
+  const content = (
+    <>
       {travelRegimeLabel && travelTripId && travelTripName ? (
         <div className="today-travel-regime ins-today-instrument__regime" role="status">
           <span>{travelRegimeLabel}</span>{' '}
@@ -297,6 +298,24 @@ export function TodayLiveShell({
           </div>
         </section>
       ) : null}
+    </>
+  );
+
+  return (
+    <div className="today-live-shell" data-testid="today-live-shell">
+      {dayObjectProps.isDesktop && !dayObjectProps.landscape ? (
+        <>
+          <div className="today-live-shell__main">{content}</div>
+          <TodayContextPane
+            rows={dayObjectProps.rowProps.rows}
+            commitments={dayObjectProps.commitments}
+            nextWork={dayObjectProps.nextWork}
+            selectedTaskId={dayObjectProps.focusTaskId ?? null}
+            onOpenDetails={dayObjectProps.rowProps.onOpenDetails}
+            isLoading={dayObjectProps.isLoading}
+          />
+        </>
+      ) : content}
     </div>
   );
 }
