@@ -273,10 +273,10 @@ describe('admin teams API', () => {
 describe('plans and credits API', () => {
   beforeEach(() => reset());
 
-  it('lists plans with the billing gate off', async () => {
+  it('lists plans with the billing gate on', async () => {
     const res = await listPlans(req('/api/admin/plans'));
     const payload = await res.json();
-    expect(payload.billingGate).toBe('off');
+    expect(payload.billingGate).toBe('on');
     expect(payload.plans.map((p: any) => p.key)).toEqual(['free', 'premium']);
   });
 

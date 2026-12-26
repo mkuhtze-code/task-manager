@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth/AuthContext';
 import {
   APP_HOME_PATH,
   getAppRedirectUrl,
+  getAuthOrigin,
   getPasswordRecoveryRedirectUrl,
 } from '@/lib/auth/redirectUrls';
 
@@ -31,6 +32,20 @@ export function describeAuthError(
   if (lower.includes('signups not allowed') || lower.includes('signup_disabled')) {
     return 'New sign-ups are closed right now. Please contact support@dokkit.space.';
   }
+  if (lower.includes('rate limit') || lower.includes('too many')) {
+    return 'Too many emails requested. Wait a minute and try again.';
+  }
+  if (
+    lower.includes('error sending') ||
+    lower.includes('confirmation email') ||
+    lower.includes('smtp') ||
+    lower.includes('magic link')
+  ) {
+    return 'We could not send the email right now. Try Google or your password instead. If it keeps failing, contact support@dokkit.space.';
+  }
+  if (lower.includes('invalid') && lower.includes('email')) {
+    return 'Check the email address and try again.';
+  }
   if (lower.includes('email')) {
     return 'Could not send a sign-in link. Check the email address and try again.';
   }
@@ -45,6 +60,10 @@ export function describeAuthError(
  * to. It defaults to the app root. The Account page asks for its own path, so
  * a team invitee lands on the invite they came to accept.
  */
+function browserAuthOrigin(): string {
+  return getAuthOrigin(window.location.origin);
+}
+
 export function useTodayAuth(options: { returnPath?: string } = {}) {
   const returnPath = options.returnPath ?? APP_HOME_PATH;
   const { session, setSession, authReady } = useAuth();
@@ -115,7 +134,7 @@ export function useTodayAuth(options: { returnPath?: string } = {}) {
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
-        options: { emailRedirectTo: getAppRedirectUrl(window.location.origin, returnPath) },
+        options: { emailRedirectTo: getAppRedirectUrl(browserAuthOrigin(), returnPath) },
       });
       if (error) {
         setSignInError(describeAuthError(error, 'Could not create your account.'));
@@ -137,7 +156,7 @@ export function useTodayAuth(options: { returnPath?: string } = {}) {
     setSignInError('');
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: getPasswordRecoveryRedirectUrl(window.location.origin),
+        redirectTo: getPasswordRecoveryRedirectUrl(browserAuthOrigin()),
       });
       if (error) {
         setSignInError(
@@ -159,7 +178,7 @@ export function useTodayAuth(options: { returnPath?: string } = {}) {
     try {
       const { error } = await supabase.auth.signInWithOtp({
         email,
-        options: { emailRedirectTo: getAppRedirectUrl(window.location.origin, returnPath) },
+        options: { emailRedirectTo: getAppRedirectUrl(browserAuthOrigin(), returnPath) },
       });
       if (error) {
         setSignInError(
@@ -181,7 +200,7 @@ export function useTodayAuth(options: { returnPath?: string } = {}) {
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: getAppRedirectUrl(window.location.origin, returnPath) },
+        options: { redirectTo: getAppRedirectUrl(browserAuthOrigin(), returnPath) },
       });
       if (error) {
         setSignInError(describeAuthError(error, 'Failed to sign in with Google.'));

@@ -95,6 +95,94 @@
   min-height: 44px;
 }
 
+/* Billing gate — calm upgrade screen. Uses shared tokens for light and dark. */
+.account-portal .billing-keep-note {
+  margin: 12px 0;
+  padding: 11px 13px;
+  border: 1px solid color-mix(in srgb, var(--family-accent) 35%, var(--line));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--family-accent) 8%, var(--surface));
+  color: var(--ink);
+  font-size: var(--text-kicker);
+  line-height: 1.5;
+}
+
+.account-portal .billing-keep-note strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.account-portal .billing-locked-label {
+  margin: 14px 0 2px;
+  color: var(--ink-muted);
+  font-size: var(--text-meta);
+  font-weight: 760;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.account-portal .billing-plans {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.account-portal .billing-plan-card {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.account-portal .billing-plan-name {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-meta);
+  font-weight: 760;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.account-portal .billing-plan-price {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(1.2rem, 4vw, 1.6rem);
+  font-weight: 760;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.account-portal .billing-plan-price span {
+  color: var(--ink-muted);
+  font-size: var(--text-meta);
+  font-weight: 620;
+  letter-spacing: 0;
+}
+
+.account-portal .billing-plan-note {
+  margin: 0 0 8px;
+  color: var(--ink-muted);
+  font-size: var(--text-kicker);
+  line-height: 1.45;
+}
+
+.account-portal .billing-plan-card .btn {
+  width: 100%;
+  justify-content: center;
+}
+
+@media (max-width: 640px) {
+  .account-portal .billing-plans {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
 .account-portal .account-hero__read {
   margin: 2px 0 0;
   color: var(--today-hero-muted);

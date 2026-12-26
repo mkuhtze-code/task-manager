@@ -17,8 +17,14 @@ export type ProFeature = 'jobs' | 'meetings' | 'travel' | 'calendar';
 export type Entitlements = {
   tier: AccountTier;
   billingStatus: BillingStatus;
-  /** Individual paid or trusted tester. */
+  /** Individual paid or trusted tester, or the owner bypass. */
   isPro: boolean;
+  /** Owner account: full access forever, never gated and never charged. */
+  isOwner: boolean;
+  /** Trial ended or subscription lapsed: Pro write access is locked. */
+  isLapsed: boolean;
+  /** Existing data stays with the account and can still be read and exported. */
+  readOnly: boolean;
   canUseJobs: boolean;
   canUseMeetings: boolean;
   canUseTravel: boolean;

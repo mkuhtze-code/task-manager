@@ -11,6 +11,13 @@ import type { ProFeature } from '@/lib/billing/types';
 import type { BillingInvoiceRow, BillingSummary } from '@/lib/billing/summaryTypes';
 import { PRO_FEATURE_COPY } from '@/lib/billing/types';
 import {
+  BILLING_CURRENCY,
+  PLAN_PRICING,
+  formatPlanPrice,
+  yearlyDiscountPercent,
+  type BillingInterval,
+} from '@/lib/billing/pricing';
+import {
   buildStorageQuota,
   formatStorageBytes,
   formatStoragePercent,
@@ -75,7 +82,9 @@ function BillingPageInner() {
       ? featureParam
       : null;
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState<'checkout' | 'portal' | null>(null);
+  const [busy, setBusy] = useState<
+    'checkout-month' | 'checkout-year' | 'portal' | null
+  >(null);
   const [error, setError] = useState('');
   const [summary, setSummary] = useState<BillingSummary | null>(null);
   const [invoices, setInvoices] = useState<BillingInvoiceRow[]>([]);
@@ -117,11 +126,11 @@ function BillingPageInner() {
     void load();
   }, [load]);
 
-  async function startCheckout() {
-    setBusy('checkout');
+  async function startCheckout(interval: BillingInterval = 'month') {
+    setBusy(interval === 'year' ? 'checkout-year' : 'checkout-month');
     setError('');
     try {
-      const json = await authedFetch('/api/billing/checkout', {});
+      const json = await authedFetch('/api/billing/checkout', { interval });
       if (json.url) {
         window.location.href = json.url as string;
         return;
@@ -134,8 +143,8 @@ function BillingPageInner() {
           return;
         }
       }
-      console.error('Could not start checkout', json);
-      setError('Could not start checkout. Try again in a moment.');
+      if (json.error) setError(String(json.error));
+      else setError('Could not start checkout. Try again in a moment.');
     } catch (e) {
       console.error('Could not start checkout', e);
       setError('Could not start checkout. Check your connection and try again.');
@@ -177,9 +186,11 @@ function BillingPageInner() {
   const quota = s
     ? buildStorageQuota(s.storageUsedBytes, s.storageLimitBytes)
     : null;
-  const showUpgrade = s && !s.isPro && s.tier !== 'trusted_tester';
+  const showUpgrade =
+    s && !s.isPro && !s.isOwner && s.tier !== 'trusted_tester';
   const showPortal =
-    s && s.hasStripeCustomer && s.tier !== 'trusted_tester';
+    s && s.hasStripeCustomer && !s.isOwner && s.tier !== 'trusted_tester';
+  const yearlyOff = yearlyDiscountPercent();
 
   return (
     <div className="app-shell account-portal">
@@ -191,16 +202,24 @@ function BillingPageInner() {
         </p>
       )}
 
-      {/* Why upgrade — when arriving from a Pro surface */}
+      {/* Why upgrade — when arriving from a Pro surface, trial ended or lapsed */}
       {!s?.isPro && (
         <section className="account-card" aria-labelledby="included-heading">
           <p className="account-card-kicker">Dokkit plan</p>
           <h2 id="included-heading" className="account-card-title">
-            {highlightFeature
-              ? PRO_FEATURE_COPY[highlightFeature].title
-              : 'What Dokkit includes'}
+            {s?.isLapsed
+              ? 'Your Dokkit plan has ended'
+              : highlightFeature
+                ? PRO_FEATURE_COPY[highlightFeature].title
+                : 'What Dokkit includes'}
           </h2>
-          {highlightFeature ? (
+          {s?.isLapsed ? (
+            <p className="account-muted">
+              Your trial ended or your subscription lapsed. Jobs, Meetings, Travel
+              and Calendar are locked until you subscribe again. Subscribe below to
+              unlock them.
+            </p>
+          ) : highlightFeature ? (
             <p className="account-muted">{PRO_FEATURE_COPY[highlightFeature].body}</p>
           ) : (
             <p className="account-muted">
@@ -208,6 +227,14 @@ function BillingPageInner() {
               away in one place.
             </p>
           )}
+
+          <div className="billing-keep-note">
+            <strong>Your data is never deleted.</strong> Your tasks, jobs, meetings,
+            trips and files stay in your account. You can still capture to Today,
+            read your existing items, and export your data.
+          </div>
+
+          <p className="billing-locked-label">Locked until you subscribe</p>
           <ul className="billing-feature-list">
             {(Object.keys(PRO_FEATURE_COPY) as ProFeature[]).map((key) => (
               <li
@@ -223,9 +250,59 @@ function BillingPageInner() {
               </li>
             ))}
           </ul>
+
+          <div className="billing-plans" aria-label="Dokkit plans">
+            <div className="billing-plan-card">
+              <p className="billing-plan-name">{PLAN_PRICING.month.name}</p>
+              <p className="billing-plan-price">
+                {PLAN_PRICING.month.display}{' '}
+                <span>{BILLING_CURRENCY} / month</span>
+              </p>
+              <p className="billing-plan-note">
+                {PLAN_PRICING.month.trialDays} day free trial. Then{' '}
+                {formatPlanPrice('month')}.
+              </p>
+              <button
+                type="button"
+                className="btn btn-steel"
+                disabled={Boolean(busy) || !s?.stripeConfigured}
+                onClick={() => void startCheckout('month')}
+              >
+                {busy === 'checkout-month'
+                  ? 'Opening checkout…'
+                  : `Start free trial — ${PLAN_PRICING.month.display}/month`}
+              </button>
+            </div>
+            <div className="billing-plan-card">
+              <p className="billing-plan-name">{PLAN_PRICING.year.name}</p>
+              <p className="billing-plan-price">
+                {PLAN_PRICING.year.display}{' '}
+                <span>{BILLING_CURRENCY} / year</span>
+              </p>
+              <p className="billing-plan-note">
+                {PLAN_PRICING.year.note} ({yearlyOff}% off monthly). Bill once a
+                year.
+              </p>
+              <button
+                type="button"
+                className="btn btn-steel"
+                disabled={Boolean(busy) || !s?.stripeConfigured}
+                onClick={() => void startCheckout('year')}
+              >
+                {busy === 'checkout-year'
+                  ? 'Opening checkout…'
+                  : `Choose yearly — ${PLAN_PRICING.year.display}/year`}
+              </button>
+            </div>
+          </div>
+
           <p className="account-muted" style={{ marginTop: 12 }}>
-            Free keeps Today, tasks, and Reality Check. Pricing is confirmed at checkout.
-            {' '}
+            Free keeps Today, tasks, and Reality Check.{' '}
+            {s?.stripeConfigured ? (
+              'Prices in NZD. Card details are handled by Stripe.'
+            ) : (
+              'Billing is not configured on this environment yet.'
+            )}{' '}
             <a
               href="https://dokkit.space"
               target="_blank"
@@ -251,9 +328,11 @@ function BillingPageInner() {
           <div>
             <dt>Status</dt>
             <dd>
-              {s?.tier === 'trusted_tester'
-                ? 'Trusted tester'
-                : plainBillingStatus(s?.subscriptionStatus || s?.billingStatus)}
+              {s?.isOwner
+                ? 'Owner — full access forever'
+                : s?.tier === 'trusted_tester'
+                  ? 'Trusted tester'
+                  : plainBillingStatus(s?.subscriptionStatus || s?.billingStatus)}
               {s?.cancelAtPeriodEnd ? ' · ends after this period' : ''}
               {s?.billingStatus === 'past_due' ? ' · payment needs attention' : ''}
             </dd>
@@ -281,9 +360,9 @@ function BillingPageInner() {
               type="button"
               className="btn btn-steel"
               disabled={Boolean(busy) || !s?.stripeConfigured}
-              onClick={() => void startCheckout()}
+              onClick={() => void startCheckout('month')}
             >
-              {busy === 'checkout' ? 'Opening checkout…' : 'Upgrade to Dokkit'}
+              {busy === 'checkout-month' ? 'Opening checkout…' : 'Upgrade to Dokkit'}
             </button>
           )}
           {showPortal && (
@@ -296,7 +375,7 @@ function BillingPageInner() {
               {busy === 'portal' ? 'Opening billing…' : 'Manage billing'}
             </button>
           )}
-          {s?.tier === 'trusted_tester' && (
+          {(s?.tier === 'trusted_tester' || s?.isOwner) && (
             <p className="account-muted">Full access without a card.</p>
           )}
           {showUpgrade && s && !s.stripeConfigured && (

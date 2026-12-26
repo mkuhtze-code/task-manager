@@ -11,8 +11,9 @@ const EDITABLE_KEYS = new Set(['team_seats_per_team']);
 function posture() {
   return {
     planGatesOpen: arePlanGatesOpen(),
+    billingGateEnforced: !arePlanGatesOpen(),
     planGatesFlag: PLAN_GATES_OPEN_FLAG,
-    billingGateNote: 'The billing gate stays off. No paywall is added by the admin console.',
+    billingGateNote: 'The billing gate is on. Paid surfaces need a Dokkit plan; the owner account always has full access.',
     services: {
       pushConfigured: Boolean(process.env.VAPID_SUBJECT && process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY),
       rateLimitConfigured: Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN),
@@ -26,7 +27,7 @@ function posture() {
 
 const DEFAULT_SETTINGS = [
   { key: 'team_seats_per_team', value: { value: 5 }, description: 'Active seats allowed per team on a paid plan.', updatedAt: null },
-  { key: 'plan_gates_open', value: { value: true }, description: 'Display only. The billing gate is set by the environment.', updatedAt: null },
+  { key: 'plan_gates_open', value: { value: false }, description: 'Display only. The billing gate is set by the environment and is on by default.', updatedAt: null },
 ];
 
 export async function GET(req: NextRequest) {

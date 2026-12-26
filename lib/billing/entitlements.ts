@@ -5,21 +5,52 @@ import type {
   ProFeature,
 } from './types';
 import { arePlanGatesOpen } from './planGates';
+import { isOwnerAccount } from './owner';
 
 const PRO_TIERS: AccountTier[] = ['premium', 'trusted_tester'];
 const ACTIVE_BILLING: BillingStatus[] = ['active', 'trialing'];
+const LAPSED_BILLING: BillingStatus[] = [
+  'canceled',
+  'unpaid',
+  'inactive',
+  'incomplete',
+];
 
 /**
  * Derive what the user may do. Prefer server-maintained account_tier;
  * billing_status refines grace for past_due.
  * Single source of truth for Free vs Dokkit (Pro) surfaces.
+ *
+ * Owner bypass: the owner account always gets full Pro access, even when the
+ * billing gate is on and the account row says free.
  */
 export function resolveEntitlements(input: {
   accountTier?: string | null;
   billingStatus?: string | null;
+  userId?: string | null;
+  email?: string | null;
 }): Entitlements {
   const tier = normalizeTier(input.accountTier);
   const billingStatus = normalizeBillingStatus(input.billingStatus);
+  const isOwner = isOwnerAccount({ userId: input.userId, email: input.email });
+
+  if (isOwner) {
+    return {
+      tier: 'premium',
+      billingStatus,
+      isPro: true,
+      isOwner: true,
+      isLapsed: false,
+      readOnly: false,
+      canUseJobs: true,
+      canUseMeetings: true,
+      canUseTravel: true,
+      canUseCalendar: true,
+      canCreateTeam: true,
+      inBillingGrace: false,
+    };
+  }
+
   const inBillingGrace = billingStatus === 'past_due';
   const isPro =
     PRO_TIERS.includes(tier) ||
@@ -30,11 +61,17 @@ export function resolveEntitlements(input: {
   // account's billing state. `isPro` stays the billing truth so checkout,
   // summaries and the direct subscription page keep working for free users.
   const canUseProSurfaces = isPro || arePlanGatesOpen();
+  const isLapsed = !isPro && LAPSED_BILLING.includes(billingStatus);
 
   return {
     tier,
     billingStatus,
     isPro,
+    isOwner: false,
+    isLapsed,
+    // Data is never deleted. A lapsed or free account can still read and
+    // export existing items and capture to Today; only Pro writes are locked.
+    readOnly: !isPro,
     canUseJobs: canUseProSurfaces,
     canUseMeetings: canUseProSurfaces,
     canUseTravel: canUseProSurfaces,

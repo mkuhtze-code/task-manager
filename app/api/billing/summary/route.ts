@@ -52,6 +52,8 @@ export async function GET(req: NextRequest) {
   const ent = resolveEntitlements({
     accountTier: settings?.account_tier,
     billingStatus: settings?.billing_status || subRow?.status,
+    userId: auth.userId,
+    email: auth.email,
   });
 
   const planKey = ent.tier;
@@ -63,6 +65,9 @@ export async function GET(req: NextRequest) {
     planName: copy.name,
     planSummary: copy.summary,
     isPro: ent.isPro,
+    isOwner: ent.isOwner,
+    isLapsed: ent.isLapsed,
+    readOnly: ent.readOnly,
     billingStatus: ent.billingStatus,
     subscriptionStatus: (subRow?.status as string) || null,
     cancelAtPeriodEnd: Boolean(subRow?.cancel_at_period_end),
@@ -137,4 +142,3 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json(summary);
 }
-
