@@ -28,12 +28,22 @@ export type WalkthroughStepDef = {
   stepId: string;
   /** The screen where this step happens. */
   route: string;
+  /** Full screen address (path and query) the walkthrough opens for the step. */
+  href: string;
   /** One short sentence that names the exact control. */
   instruction: string;
   /** CSS selectors to try in order for the spotlight target. */
   targets: string[];
   /** Real actions that safely advance this step. */
   actions: WalkthroughAction[];
+  /** Selectors to click when the target is missing: opens a sheet, menu or tab. */
+  reveal: string[];
+  /** Selectors to click first if they exist: closes an overlay over the screen. */
+  close: string[];
+  /** Click `click` while `missing` is absent (for example, open review first). */
+  ensure: Array<{ missing: string; click: string }>;
+  /** Open the first record of this type from its list before showing the step. */
+  openEntity?: 'meeting' | 'job';
 };
 
 export type WalkthroughStep = WalkthroughStepDef & {
@@ -44,148 +54,232 @@ export type WalkthroughStep = WalkthroughStepDef & {
 
 type StepSpec = {
   instruction: string;
+  /** Screen to open, including query params that open a sheet or preload text. */
+  href: string;
   targets?: string[];
   actions?: WalkthroughAction[];
+  reveal?: string[];
+  close?: string[];
+  ensure?: Array<{ missing: string; click: string }>;
+  openEntity?: 'meeting' | 'job';
 };
+
+const CAPTURE_DRAFT =
+  'Call Henderson about the roof quote tomorrow at 9. Shopping list: screws, flashing, sealant. Remind me to invoice the Taylor job Friday.';
+const CAPTURE_HREF = `/?capture=1&draft=${encodeURIComponent(CAPTURE_DRAFT)}`;
+const JOB_CAPTURE_DRAFT =
+  'Kitchen renovation — 12 Rata Street, measure and quote Thursday, client Sarah';
+const JOB_CAPTURE_HREF = `/?capture=1&draft=${encodeURIComponent(JOB_CAPTURE_DRAFT)}`;
+const MEETING_ADD_HREF = `/meetings?new=1&draft=${encodeURIComponent('Call Sarah about the leak at 14 Elm tomorrow 10am')}`;
+const JOB_ADD_HREF = `/jobs?new=1&name=${encodeURIComponent('Henderson kitchen')}&client=Sarah&location=${encodeURIComponent('12 Rata Street')}`;
+
+const CLOSE_ON_TODAY = [
+  '.day-dial__close',
+  '.capture-act-backdrop .ins-nav-dismiss',
+  '.sheet-backdrop .ins-nav-dismiss',
+  '[data-instrument-depth-dialog] .ins-nav-dismiss',
+];
+const REVIEW_THEN_COMMIT = [
+  { missing: '[data-walkthrough="capture-review"]', click: '[data-walkthrough="capture-commit"]' },
+];
 
 const STEP_SPECS: Record<string, Record<string, StepSpec>> = {
   'capture-anything': {
     open: {
       instruction: 'Tap the Capture bar at the bottom of the screen.',
+      href: '/',
       targets: ['[data-walkthrough="capture"]', '[data-testid="surface-capture-primary"]'],
       actions: ['capture-open'],
+      close: ['.capture-act-backdrop .ins-nav-dismiss'],
     },
     type: {
       instruction: "Type 'call Julian' into the box.",
+      href: '/?capture=1',
       targets: ['[data-walkthrough="capture-input"]'],
       actions: ['text'],
+      ensure: [{ missing: '[data-walkthrough="capture-input"]', click: '[data-walkthrough="capture"]' }],
     },
     review: {
       instruction: 'Check the review card, then tap Next.',
+      href: CAPTURE_HREF,
       targets: ['[data-walkthrough="capture-review"]'],
+      ensure: [
+        { missing: '[data-walkthrough="capture-input"]', click: '[data-walkthrough="capture"]' },
+        ...REVIEW_THEN_COMMIT,
+      ],
     },
     add: {
       instruction: 'Tap Add selected to Today to save it.',
+      href: CAPTURE_HREF,
       targets: ['[data-walkthrough="capture-commit"]'],
       actions: ['capture'],
+      ensure: [
+        { missing: '[data-walkthrough="capture-input"]', click: '[data-walkthrough="capture"]' },
+        ...REVIEW_THEN_COMMIT,
+      ],
     },
   },
   'shape-your-day': {
     start: {
       instruction: 'Tap the ring at the top to open the day dial.',
+      href: '/',
       targets: ['[data-walkthrough="day-dial"]'],
       actions: ['dial-open'],
+      close: CLOSE_ON_TODAY,
     },
     next: {
       instruction: 'Find the task marked NEXT.',
+      href: '/',
       targets: ['[data-next-task="true"]', '[data-task-id]'],
+      close: CLOSE_ON_TODAY,
     },
     work: {
       instruction: 'Tap a task row, then tap Start to time it.',
+      href: '/',
       targets: ['[data-task-id]'],
       actions: ['task-start', 'task-done'],
+      close: CLOSE_ON_TODAY,
     },
     rain: {
       instruction: 'Open a task row and tap Carry to another day.',
+      href: '/',
       targets: ['[data-task-id]'],
+      close: CLOSE_ON_TODAY,
     },
     close: {
       instruction: 'Tap Close the day to compare planned and actual.',
+      href: '/',
       targets: ['[data-walkthrough="close-day"]'],
+      close: ['.day-dial__close'],
+      reveal: ['.today-more-btn'],
     },
   },
   'client-call-site-meeting': {
     add: {
       instruction: 'Check the call details, then tap Add call.',
-      targets: ['#new-meeting-title-field', '[data-walkthrough="meeting-add"]'],
+      href: MEETING_ADD_HREF,
+      targets: ['[data-walkthrough="meeting-add"]'],
       actions: ['meeting'],
     },
     open: {
       instruction: 'Tap a meeting in the list to open it.',
-      targets: ['[data-walkthrough="meeting-row"]', 'a[href^="/meetings/"]'],
+      href: '/meetings',
+      targets: ['[data-walkthrough="meeting-row"]'],
     },
     log: {
-      instruction: 'Open a meeting and add a call note.',
-      targets: ['[data-walkthrough="meeting-row"]', 'a[href^="/meetings/"]'],
+      instruction: 'Choose who is speaking, type one line, then tap Save.',
+      href: '/meetings',
+      targets: ['[data-walkthrough="meeting-log-input"]'],
+      reveal: ['[data-walkthrough="meeting-notes-open"]', '[data-walkthrough="meeting-log-open"]'],
+      actions: ['text'],
+      openEntity: 'meeting',
     },
     followups: {
       instruction: 'Open Follow-ups and add one action.',
-      targets: ['[data-walkthrough="meeting-row"]', 'a[href^="/meetings/"]'],
+      href: '/meetings',
+      targets: ['[data-walkthrough="meeting-followups"]', '#commitment-tab-outcomes'],
+      close: ['[data-instrument-depth-dialog] .ins-nav-dismiss'],
+      openEntity: 'meeting',
     },
     hang: {
       instruction: 'Check the open actions on Meetings.',
-      targets: ['[data-walkthrough="meeting-row"]', 'a[href^="/meetings/"]'],
+      href: '/meetings',
+      targets: ['.meeting-pulse', '.desk-meetings-overview__metrics'],
+      close: ['[data-instrument-depth-dialog] .ins-nav-dismiss'],
     },
   },
   'call-to-job': {
     capture: {
       instruction: 'Review the call details, then tap Add selected to Today.',
-      targets: ['[data-walkthrough="capture-commit"]', '[data-walkthrough="capture-input"]'],
+      href: JOB_CAPTURE_HREF,
+      targets: ['[data-walkthrough="capture-commit"]'],
       actions: ['capture'],
+      ensure: [
+        { missing: '[data-walkthrough="capture-input"]', click: '[data-walkthrough="capture"]' },
+        ...REVIEW_THEN_COMMIT,
+      ],
     },
     job: {
       instruction: 'Check the job name and client, then tap Create job.',
-      targets: ['#new-job-name', '[data-walkthrough="job-create"]'],
+      href: JOB_ADD_HREF,
+      targets: ['[data-walkthrough="job-create"]'],
       actions: ['job'],
     },
     tasks: {
       instruction: 'Open the job and tap Add task.',
-      targets: ['[data-walkthrough="job-row"]'],
+      href: '/jobs',
+      targets: ['[data-walkthrough="job-add-task"]'],
+      openEntity: 'job',
     },
     quote: {
-      instruction: "Tap Capture and add the quote you're waiting on.",
-      targets: ['[data-walkthrough="capture"]', '[data-testid="surface-capture-primary"]'],
+      instruction: 'Open Waiting on and add the quote you wait for.',
+      href: '/waiting',
+      targets: ['[data-walkthrough="wait-add"]'],
     },
     follow: {
       instruction: 'Open the job and add the next step.',
-      targets: ['[data-walkthrough="job-row"]'],
+      href: '/jobs',
+      targets: ['[data-walkthrough="job-add-task"]'],
+      openEntity: 'job',
     },
   },
   'keep-calendar-honest': {
     open: {
       instruction: 'Tap Day, Week or Month to switch the view.',
+      href: '/calendar',
       targets: ['.calendar-views'],
       actions: ['calendar-view'],
     },
     connect: {
       instruction: 'Connect the calendar you already use.',
+      href: '/connections',
       targets: ['[data-walkthrough="calendar-connect"]'],
     },
     clash: {
       instruction: 'Tap a day in the rail to check its commitments and clashes.',
+      href: '/calendar',
       targets: ['.calendar-day-rail'],
       actions: ['calendar-day'],
     },
     add: {
-      instruction: 'Tap + on a day to add a meeting.',
+      instruction: 'Tap Add on a day to add a meeting.',
+      href: '/calendar',
       targets: ['.calendar-day__add'],
+      reveal: ['.calendar-views__button'],
     },
     reminders: {
       instruction: 'Open Notifications and turn on reminders.',
+      href: '/preferences',
       targets: ['#prefs-alerts'],
     },
   },
   'offline-sync': {
     online: {
       instruction: 'Open Dokkit while you have signal.',
+      href: '/',
       targets: ['[data-testid="today-instrument"]'],
     },
     work: {
       instruction: 'Add a task, or tick one off.',
+      href: '/',
       targets: ['[data-task-id]', '[data-walkthrough="capture"]'],
       actions: ['task-done', 'task-start'],
+      close: CLOSE_ON_TODAY,
     },
     keep: {
       instruction: 'Leave Dokkit open while you work.',
+      href: '/',
       targets: ['[data-testid="today-instrument"]'],
     },
     sync: {
       instruction: 'Watch the status line when signal returns.',
-      targets: ['[data-testid="today-instrument"]'],
+      href: '/',
+      targets: ['.offline-status-bar'],
     },
     retry: {
       instruction: 'Open the status line and tap Retry sync if a change needs another try.',
-      targets: ['[data-testid="today-instrument"]'],
+      href: '/',
+      targets: ['.offline-status-retry'],
     },
   },
 };
@@ -205,16 +299,22 @@ export function walkthroughSteps(slug: string): WalkthroughStep[] {
   const specs = STEP_SPECS[slug] ?? {};
   return tutorial.steps.map((step, index) => {
     const spec = specs[step.id];
+    const href = spec?.href ?? step.tryIt.href;
     return {
       slug,
       stepId: step.id,
       title: step.title,
       index,
       total: tutorial.steps.length,
-      route: routeOf(step.tryIt.href),
+      route: routeOf(href),
+      href,
       instruction: spec?.instruction ?? step.tryIt.hint,
       targets: spec?.targets ?? [],
       actions: spec?.actions ?? [],
+      reveal: spec?.reveal ?? [],
+      close: spec?.close ?? [],
+      ensure: spec?.ensure ?? [],
+      openEntity: spec?.openEntity,
     };
   });
 }
@@ -359,6 +459,19 @@ export function skipWalkthrough(state: WalkthroughState): WalkthroughState {
   return { ...state, status: 'skipped', beat: false };
 }
 
+/**
+ * Drops a step whose target cannot be found without marking it complete.
+ * The overlay moves to the next step, or closes cleanly after the last one.
+ */
+export function dropWalkthroughStep(state: WalkthroughState): WalkthroughState {
+  if (state.status !== 'running') return state;
+  const steps = walkthroughSteps(state.slug);
+  if (state.stepIndex >= steps.length - 1) {
+    return { ...state, status: 'skipped', beat: false };
+  }
+  return { ...state, stepIndex: state.stepIndex + 1, beat: false };
+}
+
 export function pauseWalkthrough(state: WalkthroughState): WalkthroughState {
   if (state.status !== 'running') return state;
   return { ...state, status: 'paused', beat: false };
@@ -404,10 +517,21 @@ export function rectsOverlap(
   return !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
 }
 
+export type PopoverPlacement =
+  | 'top'
+  | 'bottom'
+  | 'left'
+  | 'right'
+  | 'center'
+  | 'dock-top'
+  | 'dock-bottom';
+
 /**
- * Places the popover near the target without covering it and clamps it inside
- * the safe area. On a phone, if neither side fits, it moves to the other side
- * first and only then falls back to the edge with the most room.
+ * Places the popover in free space around the target and clamps it inside the
+ * safe area. It tries below, above, right and left of the target in that order.
+ * When no side fits (a large target in the middle of a small phone), it docks
+ * as a compact bar at the edge with the most room and the caller scrolls the
+ * target to the other half of the screen.
  */
 export function computePopoverPosition({
   target,
@@ -423,7 +547,7 @@ export function computePopoverPosition({
   gap?: number;
   margin?: number;
   safeArea?: Insets;
-}): { left: number; top: number; placement: 'top' | 'bottom' | 'center' } {
+}): { left: number; top: number; placement: PopoverPlacement } {
   const minX = margin + safeArea.left;
   const maxX = Math.max(minX, viewport.width - margin - safeArea.right);
   const minY = margin + safeArea.top;
@@ -443,35 +567,46 @@ export function computePopoverPosition({
   }
 
   const alignedX = clampX(target.left + target.width / 2 - width / 2);
+  const alignedY = clampY(target.top + target.height / 2 - height / 2);
 
+  // Below, then above the target.
   const belowTop = target.bottom + gap;
   if (belowTop + height <= maxY) {
     return { left: alignedX, top: clampY(belowTop), placement: 'bottom' };
   }
-
   const aboveTop = target.top - gap - height;
   if (aboveTop >= minY) {
     return { left: alignedX, top: clampY(aboveTop), placement: 'top' };
   }
 
-  // Neither side fits in full: use the edge with more room and clamp.
+  // Wide screens: try the right, then the left.
+  const rightLeft = target.right + gap;
+  if (rightLeft + width <= maxX) {
+    return { left: clampX(rightLeft), top: alignedY, placement: 'right' };
+  }
+  const leftLeft = target.left - gap - width;
+  if (leftLeft >= minX) {
+    return { left: clampX(leftLeft), top: alignedY, placement: 'left' };
+  }
+
+  // No side fits: dock as a compact bar at the edge with the most room.
+  // A target taller than half the viewport (or touching an edge) always uses
+  // the bottom bar, and the host scrolls its top into the upper half.
   const roomBelow = maxY - target.bottom;
   const roomAbove = target.top - minY;
-  const placement: 'top' | 'bottom' = roomBelow >= roomAbove ? 'bottom' : 'top';
-  let top = placement === 'bottom' ? maxY - height : minY;
-  const candidate = { left: alignedX, top, right: alignedX + width, bottom: top + height };
-  if (rectsOverlap(candidate, target)) {
-    const otherTop = placement === 'bottom' ? minY : maxY - height;
-    const other = { left: alignedX, top: otherTop, right: alignedX + width, bottom: otherTop + height };
-    if (!rectsOverlap(other, target)) top = otherTop;
+  const largeTarget =
+    target.height > (maxY - minY) * 0.55 || target.top <= minY + 4 || target.bottom >= maxY - 4;
+  if (largeTarget || roomBelow >= roomAbove) {
+    return { left: alignedX, top: clampY(maxY - height), placement: 'dock-bottom' };
   }
-  return { left: alignedX, top: clampY(top), placement };
+  return { left: alignedX, top: clampY(minY), placement: 'dock-top' };
 }
 
 // ── Events, query string and first-run offer storage ──────────────────────
 
 export const WALKTHROUGH_ACTION_EVENT = 'dokkit:walkthrough-action';
 export const WALKTHROUGH_OFFER_EVENT = 'dokkit:walkthrough-offer';
+export const WALKTHROUGH_MISSING_EVENT = 'dokkit:walkthrough-missing';
 export const WALKTHROUGH_OFFER_KEY = 'dokkit:walkthrough-offer-v1';
 export const WALKTHROUGH_ACTIVE_KEY = 'dokkit:walkthrough-active-v1';
 
