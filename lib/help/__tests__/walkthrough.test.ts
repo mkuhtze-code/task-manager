@@ -9,6 +9,7 @@ import {
   beginWalkthrough,
   computePopoverPosition,
   currentWalkthroughStep,
+  dropWalkthroughStep,
   finishBeatWalkthrough,
   getWalkthroughStep,
   isWalkthroughComplete,
@@ -41,6 +42,44 @@ describe('guided walkthrough definitions', () => {
     expect(getWalkthroughStep('shape-your-day', 'start')?.targets).toContain('[data-walkthrough="day-dial"]');
     expect(getWalkthroughStep('shape-your-day', 'start')?.actions).toEqual(['dial-open']);
     expect(getWalkthroughStep('keep-calendar-honest', 'clash')?.actions).toEqual(['calendar-day']);
+  });
+
+  it('opens the right screen and reveals the control for every step', () => {
+    // Each step names a real screen to open and never relies on the person
+    // hunting for an off-screen or hidden control.
+    const screens: Record<string, string> = {
+      'capture-anything.open': '/',
+      'capture-anything.type': '/?capture=1',
+      'shape-your-day.start': '/',
+      'client-call-site-meeting.add': '/meetings?new=1',
+      'client-call-site-meeting.log': '/meetings',
+      'call-to-job.job': '/jobs?new=1',
+      'call-to-job.quote': '/waiting',
+      'keep-calendar-honest.open': '/calendar',
+      'keep-calendar-honest.connect': '/connections',
+      'keep-calendar-honest.reminders': '/preferences',
+    };
+    for (const [key, prefix] of Object.entries(screens)) {
+      const [slug, stepId] = key.split('.');
+      const step = getWalkthroughStep(slug, stepId);
+      expect(step?.href.startsWith(prefix), key).toBe(true);
+      expect(step?.targets.length, key).toBeGreaterThan(0);
+    }
+    expect(getWalkthroughStep('client-call-site-meeting', 'log')?.openEntity).toBe('meeting');
+    expect(getWalkthroughStep('client-call-site-meeting', 'log')?.reveal).toContain('[data-walkthrough="meeting-log-open"]');
+    expect(getWalkthroughStep('keep-calendar-honest', 'add')?.reveal).toContain('.calendar-views__button');
+    expect(getWalkthroughStep('call-to-job', 'tasks')?.openEntity).toBe('job');
+  });
+
+  it('drops a step whose target is missing without marking it done', () => {
+    const start = beginWalkthrough('capture-anything', { startStepId: 'open' });
+    const dropped = dropWalkthroughStep(start);
+    expect(currentWalkthroughStep(dropped)?.stepId).toBe('type');
+    expect(dropped.completed).toEqual([]);
+    const last = beginWalkthrough('capture-anything', { startStepId: 'add' });
+    const closed = dropWalkthroughStep(last);
+    expect(closed.status).toBe('skipped');
+    expect(closed.completed).toEqual([]);
   });
 
   it('builds walkthrough links and reads them back', () => {
@@ -188,5 +227,24 @@ describe('popover placement', () => {
     expect(pos.placement).toBe('center');
     expect(pos.left).toBe(30);
     expect(pos.top).toBe(340);
+  });
+
+  it('uses the side of the target on a wide screen instead of covering it', () => {
+    const desktop = { width: 1440, height: 900 };
+    const target = { left: 500, top: 100, right: 700, bottom: 800, width: 200, height: 700 };
+    const pos = computePopoverPosition({ target, viewport: desktop, popover });
+    expect(['right', 'left']).toContain(pos.placement);
+    const box = { left: pos.left, top: pos.top, right: pos.left + popover.width, bottom: pos.top + popover.height };
+    expect(box.right <= target.left || box.left >= target.right).toBe(true);
+  });
+
+  it('docks as a compact bar when a large target leaves no free side', () => {
+    const target = { left: 0, top: 100, right: 360, bottom: 700, width: 360, height: 600 };
+    const pos = computePopoverPosition({ target, viewport, popover });
+    expect(pos.placement).toBe('dock-bottom');
+    // The dock bar sits at the bottom edge; the host scrolls the target to the
+    // top half so both stay visible.
+    expect(pos.top + popover.height).toBeLessThanOrEqual(800 - 8);
+    expect(pos.top).toBe(800 - 8 - popover.height);
   });
 });

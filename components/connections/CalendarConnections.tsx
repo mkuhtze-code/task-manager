@@ -241,7 +241,7 @@ export default function CalendarConnections() {
           <strong>Google Calendar</strong>
           <small>{googleNeedsReconnect ? 'Reconnect Google Calendar to grant read-only access. Dokkit never changes your Google events.' : 'Read events into Today. Google Calendar stays read-only.'}</small>
         </div>
-        <button type="button" className="btn btn-steel" disabled={busy === 'google' || !google?.configured} onClick={() => void connectGoogle()}>
+        <button type="button" className="btn btn-steel" data-walkthrough="calendar-connect" disabled={busy === 'google' || !google?.configured} onClick={() => void connectGoogle()}>
           {busy === 'google' ? 'Opening Google…' : !google?.configured ? 'Google Calendar is not configured' : googleNeedsReconnect ? 'Reconnect Google Calendar' : 'Connect Google Calendar'}
         </button>
       </div>
