@@ -1678,6 +1678,22 @@ body[data-gear-open="true"] .surface-capture-fab {
 .desk-workspace__return a:focus-visible{outline:2px solid var(--steel);outline-offset:3px;border-radius:3px}
 @media(prefers-reduced-motion:reduce){.desk-workspace__return a{transition:none}}
 
+/* Ultrawide workspaces: give the register room for longer record names instead
+   of leaving them squeezed to 224px while the canvas holds extra width. */
+@media (min-width: 1800px) {
+  .desk-workspace[data-has-navigator="true"] {
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+
+  .desk-workspace[data-has-navigator="true"][data-has-inspector="true"] {
+    grid-template-columns: 260px minmax(0, 1fr) 320px;
+  }
+
+  .desk-workspace[data-has-navigator="true"][data-inspector-open="true"] {
+    grid-template-columns: 260px minmax(420px, 1fr) 8px var(--desk-inspector-width, 344px);
+  }
+}
+
 /* On phone Today and Meetings, the workspace is the full-height scroller down to
    the bottom of the screen. The capture pill and dock sit on top as fixed
    panes; the workspace bottom padding keeps the last card clear of both. */

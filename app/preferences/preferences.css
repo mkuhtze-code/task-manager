@@ -334,6 +334,14 @@
 
 /* Desktop: the settings column uses the shared width and two columns of cards. */
 @media (min-width: 1280px) {
+  /* The page header shares the centred body width so Close and Preferences do
+     not drift to the left edge on wide monitors. */
+  .prefs-page > .app-header {
+    width: min(var(--desktop-content-max), 100%);
+    margin-inline: auto;
+    padding-inline: clamp(16px, 3vw, 36px);
+  }
+
   .prefs-page > .prefs-body {
     width: min(var(--desktop-content-max), 100%);
     grid-template-columns: 184px minmax(0, 1fr);

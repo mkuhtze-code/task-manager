@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { preparePage } from './support/session';
-import { stubBackend, gotoSurface } from './support/app';
+import { stubBackend, gotoSurface, settle } from './support/app';
+import { ANALYTICS_FIXTURES } from './fixtures/data';
 
 /**
  * Desktop experience pass.
@@ -258,5 +259,161 @@ test('desktop: reduced motion turns off the new pane and row transitions', async
   for (const part of rowTransition.split(',')) {
     expect(Number.parseFloat(part)).toBeLessThanOrEqual(0.001);
   }
+});
+
+test('desktop: Help, Patterns, Preferences, Account, Incoming, Calendar and registers use the right width', async ({ page }) => {
+  test.setTimeout(180_000);
+  await stubBackend(page, ANALYTICS_FIXTURES);
+  await preparePage(page, 'light');
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 1440, height: 900 },
+    { width: 1800, height: 1000 },
+    { width: 2560, height: 1300 },
+  ]) {
+    await page.setViewportSize(viewport);
+
+    // Help: shared desktop width, two tutorial columns, three from 1600 up.
+    await gotoSurface(page, '/app/help');
+    await expect(page.locator('.help-hero__title')).toBeVisible({ timeout: 20_000 });
+    const help = await page.locator('.help-page').boundingBox();
+    expect(help).not.toBeNull();
+    expect(help!.width).toBeGreaterThan(900);
+    expect(help!.width).toBeLessThanOrEqual(1321);
+    const helpXs = await page
+      .locator('.help-tutorial-list > li')
+      .evaluateAll((nodes) => nodes.slice(0, 3).map((node) => Math.round(node.getBoundingClientRect().x)));
+    expect(new Set(helpXs).size).toBe(viewport.width >= 1600 ? 3 : 2);
+
+    // Patterns: shared width with lesson cards side by side.
+    await gotoSurface(page, '/app/analytics');
+    await expect(page.locator('.pk-body')).toBeVisible({ timeout: 20_000 });
+    const patterns = await page.locator('.patterns-shell').boundingBox();
+    expect(patterns).not.toBeNull();
+    expect(patterns!.width).toBeGreaterThan(900);
+    expect(patterns!.width).toBeLessThanOrEqual(1370);
+    const pkCards = page.locator('.pk-card-list .pk-card');
+    expect(await pkCards.count()).toBeGreaterThan(1);
+    const pkXs = await pkCards.evaluateAll((nodes) => nodes.slice(0, 2).map((node) => Math.round(node.getBoundingClientRect().x)));
+    expect(pkXs[1]).toBeGreaterThan(pkXs[0] + 100);
+
+    // Preferences: the page header shares the centred body width.
+    await gotoSurface(page, '/app/preferences');
+    await expect(page.locator('.prefs-content')).toBeVisible({ timeout: 20_000 });
+    const prefsHeader = await page.locator('.prefs-page > .app-header').boundingBox();
+    const prefsBody = await page.locator('.prefs-page > .prefs-body').boundingBox();
+    expect(prefsHeader && prefsBody).toBeTruthy();
+    expect(Math.abs(prefsHeader!.x - prefsBody!.x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(prefsHeader!.width - prefsBody!.width)).toBeLessThanOrEqual(2);
+    expect(prefsBody!.width).toBeLessThanOrEqual(1321);
+
+    // Account and Incoming use the shared desktop content width.
+    await gotoSurface(page, '/app/account');
+    const account = await page.locator('.account-portal').boundingBox();
+    expect(account).not.toBeNull();
+    expect(account!.width).toBeLessThanOrEqual(1321);
+    if (viewport.width >= 2560) expect(account!.width).toBeGreaterThan(1200);
+
+    await gotoSurface(page, '/app/incoming');
+    const incoming = await page.locator('.incoming-page').boundingBox();
+    expect(incoming).not.toBeNull();
+    expect(incoming!.width).toBeLessThanOrEqual(1321);
+    if (viewport.width >= 2560) expect(incoming!.width).toBeGreaterThan(1200);
+
+    // Calendar widens on ultrawide screens; controls and day rail stay in view.
+    await gotoSurface(page, '/app/calendar');
+    await expect(page.locator('.calendar-shell')).toBeVisible({ timeout: 20_000 });
+    const calendar = await page.locator('.calendar-shell').boundingBox();
+    expect(calendar).not.toBeNull();
+    if (viewport.width >= 1800) {
+      expect(calendar!.width).toBeGreaterThan(1400);
+      expect(calendar!.width).toBeLessThanOrEqual(1681);
+    } else {
+      expect(calendar!.width).toBeLessThanOrEqual(1321);
+    }
+
+    // Workspace registers get room for record names on ultrawide screens.
+    await gotoSurface(page, '/app/jobs');
+    const navigator = page.locator('.desk-workspace__navigator');
+    await expect(navigator).toBeVisible({ timeout: 20_000 });
+    const navBox = await navigator.boundingBox();
+    expect(navBox).not.toBeNull();
+    if (viewport.width >= 1800) {
+      expect(navBox!.width).toBeGreaterThanOrEqual(250);
+      expect(navBox!.width).toBeLessThanOrEqual(261);
+    } else {
+      expect(navBox!.width).toBeLessThanOrEqual(225);
+    }
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+  }
+
+  // Phone keeps single columns and no desktop widening.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoSurface(page, '/app/help');
+  await expect(page.locator('.help-hero__title')).toBeVisible({ timeout: 20_000 });
+  const phoneHelp = await page.locator('.help-page').boundingBox();
+  expect(phoneHelp!.width).toBeLessThanOrEqual(391);
+  const phoneHelpXs = await page
+    .locator('.help-tutorial-list > li')
+    .evaluateAll((nodes) => nodes.slice(0, 2).map((node) => Math.round(node.getBoundingClientRect().x)));
+  expect(phoneHelpXs[0]).toBe(phoneHelpXs[1]);
+
+  await gotoSurface(page, '/app/analytics');
+  await expect(page.locator('.pk-body')).toBeVisible({ timeout: 20_000 });
+  const phonePatterns = await page.locator('.patterns-shell').boundingBox();
+  expect(phonePatterns!.width).toBeLessThanOrEqual(391);
+  const phonePkXs = await page
+    .locator('.pk-card-list .pk-card')
+    .evaluateAll((nodes) => nodes.slice(0, 2).map((node) => Math.round(node.getBoundingClientRect().x)));
+  expect(phonePkXs[0]).toBe(phonePkXs[1]);
+
+  await gotoSurface(page, '/app/incoming');
+  const phoneIncoming = await page.locator('.incoming-page').boundingBox();
+  expect(phoneIncoming!.width).toBeLessThanOrEqual(391);
+
+  await gotoSurface(page, '/app/account');
+  const phoneAccount = await page.locator('.account-portal').boundingBox();
+  expect(phoneAccount!.width).toBeLessThanOrEqual(391);
+
+  await gotoSurface(page, '/app/preferences');
+  await expect(page.locator('.prefs-content')).toBeVisible({ timeout: 20_000 });
+  const phoneHeader = await page.locator('.prefs-page > .app-header').boundingBox();
+  expect(phoneHeader!.width).toBeLessThanOrEqual(391);
+});
+
+test('desktop: wide-space visual baselines for the changed screens', async ({ page }) => {
+  test.setTimeout(180_000);
+  await stubBackend(page, ANALYTICS_FIXTURES);
+  await preparePage(page, 'light');
+
+  await page.setViewportSize({ width: 2560, height: 1300 });
+  await gotoSurface(page, '/app/help');
+  await expect(page.locator('.help-hero__title')).toBeVisible({ timeout: 20_000 });
+  await settle(page);
+  await expect(page).toHaveScreenshot('help-desktop-2560.png');
+
+  await gotoSurface(page, '/app/analytics');
+  await expect(page.locator('.pk-card-list')).toBeVisible({ timeout: 20_000 });
+  await settle(page);
+  await expect(page).toHaveScreenshot('patterns-desktop-2560.png');
+
+  await page.setViewportSize({ width: 1800, height: 1000 });
+  await gotoSurface(page, '/app/preferences');
+  await expect(page.locator('.prefs-content')).toBeVisible({ timeout: 20_000 });
+  await settle(page);
+  await expect(page).toHaveScreenshot('preferences-desktop-1800.png');
+
+  await gotoSurface(page, '/app/calendar');
+  await expect(page.locator('.calendar-shell')).toBeVisible({ timeout: 20_000 });
+  await settle(page);
+  await expect(page).toHaveScreenshot('calendar-desktop-1800.png');
+
+  await gotoSurface(page, '/app/jobs');
+  await expect(page.locator('.desk-workspace__navigator')).toBeVisible({ timeout: 20_000 });
+  await settle(page);
+  await expect(page).toHaveScreenshot('jobs-register-1800.png');
 });
 
