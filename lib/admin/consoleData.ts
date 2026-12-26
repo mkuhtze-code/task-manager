@@ -149,6 +149,80 @@ export function validateCreditAdjustment(input: Record<string, unknown>, current
   return { ok: true, delta, reason, next };
 }
 
+export type PricingSettings = {
+  pricingLive: boolean;
+  monthlyPrice: number;
+  yearlyPrice: number;
+  trialDays: number;
+  currency: string;
+};
+
+export const DEFAULT_SITE_PRICING: PricingSettings = {
+  pricingLive: false,
+  monthlyPrice: 12,
+  yearlyPrice: 99,
+  trialDays: 14,
+  currency: 'NZD',
+};
+
+/**
+ * Validates a partial pricing update against the current row. Displays only:
+ * this never touches Stripe or the billing gate.
+ */
+export function validatePricingUpdate(
+  input: Record<string, unknown>,
+  current: PricingSettings
+): { ok: true; value: PricingSettings } | { ok: false; error: string } {
+  const next: PricingSettings = { ...current };
+
+  if (input.pricingLive !== undefined) {
+    if (typeof input.pricingLive !== 'boolean') {
+      return { ok: false, error: 'Pricing visibility must be true or false.' };
+    }
+    next.pricingLive = input.pricingLive;
+  }
+
+  const readPrice = (raw: unknown): number | null => {
+    if (typeof raw !== 'number' && typeof raw !== 'string') return null;
+    if (typeof raw === 'string' && !raw.trim()) return null;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n <= 0 || n > 100000) return null;
+    if (Math.abs(n * 100 - Math.round(n * 100)) > 1e-6) return null;
+    return Math.round(n * 100) / 100;
+  };
+
+  if (input.monthlyPrice !== undefined) {
+    const monthly = readPrice(input.monthlyPrice);
+    if (monthly === null) {
+      return { ok: false, error: 'Enter a monthly price above 0 with up to 2 decimal places.' };
+    }
+    next.monthlyPrice = monthly;
+  }
+
+  if (input.yearlyPrice !== undefined) {
+    const yearly = readPrice(input.yearlyPrice);
+    if (yearly === null) {
+      return { ok: false, error: 'Enter a yearly price above 0 with up to 2 decimal places.' };
+    }
+    next.yearlyPrice = yearly;
+  }
+
+  if (input.trialDays !== undefined) {
+    const raw = input.trialDays;
+    const days = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() ? Number(raw) : Number.NaN;
+    if (!Number.isInteger(days) || days < 0 || days > 365) {
+      return { ok: false, error: 'Enter trial days as a whole number from 0 to 365.' };
+    }
+    next.trialDays = days;
+  }
+
+  if (next.yearlyPrice < next.monthlyPrice) {
+    return { ok: false, error: 'The yearly price must be the same as or more than the monthly price.' };
+  }
+
+  return { ok: true, value: next };
+}
+
 /** True when an announcement is active at the given time. */
 export function announcementIsLive(
   row: { active: boolean; starts_at: string | null; ends_at: string | null },

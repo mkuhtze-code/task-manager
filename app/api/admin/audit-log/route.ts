@@ -17,6 +17,7 @@ const ACTION_FILTERS = [
   'announcements',
   'settings',
   'flags',
+  'pricing',
   'feedback',
   'activity',
   'overview',
@@ -48,6 +49,7 @@ function actionMatchesFilter(action: string, filter: ActionFilter): boolean {
   if (filter === 'announcements') return action.startsWith('announcements.');
   if (filter === 'settings') return action.startsWith('settings.');
   if (filter === 'flags') return action.startsWith('flags.');
+  if (filter === 'pricing') return action.startsWith('pricing.');
   if (filter === 'feedback') return action.startsWith('feedback.');
   if (filter === 'activity') return action.startsWith('activity.');
   if (filter === 'overview') return action.startsWith('overview.');

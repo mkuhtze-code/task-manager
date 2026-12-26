@@ -52,6 +52,8 @@ const ACTION_LABELS: Record<string, string> = {
   'settings.update': 'Updated a system setting',
   'flags.list': 'Viewed feature flags',
   'flags.update': 'Changed a feature flag',
+  'pricing.view': 'Viewed website pricing',
+  'pricing.update': 'Updated website pricing',
   'announcements.list': 'Viewed announcements',
   'announcements.create': 'Created an announcement',
   'announcements.update': 'Updated an announcement',

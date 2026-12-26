@@ -45,6 +45,7 @@ import { GET as listCredits } from '@/app/api/admin/credits/route';
 import { POST as adjustCredits } from '@/app/api/admin/credits/[userId]/route';
 import { GET as getSettings, PUT as putSettings } from '@/app/api/admin/system-settings/route';
 import { GET as getFlags, PATCH as patchFlag } from '@/app/api/admin/feature-flags/route';
+import { GET as getPricing, PATCH as patchPricing } from '@/app/api/admin/pricing/route';
 import { GET as listAnnouncements, POST as createAnnouncement, PATCH as patchAnnouncement, DELETE as deleteAnnouncement } from '@/app/api/admin/announcements/route';
 import { GET as auditLog } from '@/app/api/admin/audit-log/route';
 
@@ -103,6 +104,9 @@ function seed() {
       { id: 'a1', title: 'Hello', body: 'World', tone: 'info', active: true, starts_at: null, ends_at: null, created_at: '2026-03-01T00:00:00.000Z', updated_at: '2026-03-01T00:00:00.000Z' },
     ],
     admin_system_settings: [{ key: 'team_seats_per_team', value: { value: 5 }, description: 'Seats', updated_at: '2026-03-01T00:00:00.000Z' }],
+    site_pricing: [
+      { id: 1, pricing_live: false, monthly_price: 12, yearly_price: 99, trial_days: 14, currency: 'NZD', updated_at: '2026-03-01T00:00:00.000Z', updated_by: null },
+    ],
   };
 }
 
@@ -339,6 +343,58 @@ describe('settings, flags and announcements API', () => {
     expect(lastAudit('flags.update')).toMatchObject({ before_value: { enabled: true }, after_value: { enabled: false } });
     const list = await getFlags(req('/api/admin/feature-flags'));
     expect((await list.json()).flags[0].enabled).toBe(false);
+  });
+
+  it('lets only owners view and change website pricing, with hidden default and audit trail', async () => {
+    reset('admin', USER_A);
+    const deniedGet = await getPricing(req('/api/admin/pricing'));
+    expect(deniedGet.status).toBe(403);
+    const deniedPatch = await patchPricing(req('/api/admin/pricing', 'PATCH', { pricingLive: true }));
+    expect(deniedPatch.status).toBe(403);
+
+    reset('owner', 'owner-1');
+    const initial = await getPricing(req('/api/admin/pricing'));
+    expect(initial.status).toBe(200);
+    const initialPayload = await initial.json();
+    expect(initialPayload.persisted).toBe(true);
+    expect(initialPayload.pricing).toMatchObject({
+      pricingLive: false,
+      monthlyPrice: 12,
+      yearlyPrice: 99,
+      trialDays: 14,
+      currency: 'NZD',
+    });
+    expect(initialPayload.stripeWarning).toMatch(/STRIPE_PRICE_MONTHLY/);
+
+    const on = await patchPricing(req('/api/admin/pricing', 'PATCH', { pricingLive: true }));
+    expect(on.status).toBe(200);
+    expect((await on.json()).pricing.pricingLive).toBe(true);
+    const toggleAudit = lastAudit('pricing.update');
+    expect(toggleAudit.before_value).toMatchObject({ pricingLive: false });
+    expect(toggleAudit.after_value).toMatchObject({ pricingLive: true });
+    expect(state.fake.tables.site_pricing[0].pricing_live).toBe(true);
+    expect(state.fake.tables.site_pricing[0].updated_by).toBe('owner-1');
+
+    const prices = await patchPricing(req('/api/admin/pricing', 'PATCH', { monthlyPrice: 15.5, yearlyPrice: 120, trialDays: 7 }));
+    expect(prices.status).toBe(200);
+    expect((await prices.json()).pricing).toMatchObject({ monthlyPrice: 15.5, yearlyPrice: 120, trialDays: 7, pricingLive: true });
+
+    const badMonthly = await patchPricing(req('/api/admin/pricing', 'PATCH', { monthlyPrice: 0 }));
+    expect(badMonthly.status).toBe(400);
+    const badYearly = await patchPricing(req('/api/admin/pricing', 'PATCH', { monthlyPrice: 50, yearlyPrice: 10 }));
+    expect(badYearly.status).toBe(400);
+    const badTrial = await patchPricing(req('/api/admin/pricing', 'PATCH', { trialDays: 1.5 }));
+    expect(badTrial.status).toBe(400);
+    const badFlag = await patchPricing(req('/api/admin/pricing', 'PATCH', { pricingLive: 'yes' }));
+    expect(badFlag.status).toBe(400);
+    const empty = await patchPricing(req('/api/admin/pricing', 'PATCH', {}));
+    expect(empty.status).toBe(400);
+
+    state.fake.tables.site_pricing = [];
+    const missing = await getPricing(req('/api/admin/pricing'));
+    const missingPayload = await missing.json();
+    expect(missingPayload.pricing.pricingLive).toBe(false);
+    expect(missingPayload.pricing.updatedAt).toBeNull();
   });
 
   it('validates and manages announcements', async () => {

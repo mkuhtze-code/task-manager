@@ -36,6 +36,8 @@ export type AdminAuditAction =
   | 'settings.update'
   | 'flags.list'
   | 'flags.update'
+  | 'pricing.view'
+  | 'pricing.update'
   | 'announcements.list'
   | 'announcements.create'
   | 'announcements.update'

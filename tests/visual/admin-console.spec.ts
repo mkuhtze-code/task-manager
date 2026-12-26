@@ -82,6 +82,7 @@ type AdminState = {
   flags: any[];
   announcements: any[];
   settings: any[];
+  pricing: any;
   credits: any[];
   ledger: any[];
   audit: any[];
@@ -138,6 +139,15 @@ function initialState(): AdminState {
       { key: 'team_seats_per_team', value: { value: 5 }, description: 'Active seats allowed per team on a paid plan.', updatedAt: '2026-03-01T09:00:00.000Z' },
       { key: 'plan_gates_open', value: { value: true }, description: 'Display only. The billing gate is set by the environment.', updatedAt: null },
     ],
+    pricing: {
+      pricingLive: false,
+      monthlyPrice: 12,
+      yearlyPrice: 99,
+      trialDays: 14,
+      currency: 'NZD',
+      updatedAt: null,
+      updatedByEmail: null,
+    },
     credits: [{ userId: USER_1, email: 'amy@dokkit.test', balance: 12, updatedAt: '2026-03-01T09:00:00.000Z' }],
     ledger: [{ id: 'l-1', userId: USER_1, email: 'amy@dokkit.test', delta: 12, reason: 'Launch goodwill', actorEmail: 'owner@dokkit.test', createdAt: '2026-03-01T09:00:00.000Z' }],
     audit: [
@@ -360,6 +370,31 @@ async function installAdminBackend(page: Page) {
       return ok({ events: st.audit, total: st.audit.length, offset: 0, limit: 50, hasMore: false, filter: url.searchParams.get('filter') || 'all', generatedAt: '2026-03-02T09:00:00.000Z' });
     }
 
+    // Website pricing
+    if (path === '/api/admin/pricing') {
+      if (method === 'PATCH') {
+        if (typeof body.pricingLive === 'boolean') st.pricing.pricingLive = body.pricingLive;
+        if (body.monthlyPrice !== undefined) st.pricing.monthlyPrice = Number(body.monthlyPrice);
+        if (body.yearlyPrice !== undefined) st.pricing.yearlyPrice = Number(body.yearlyPrice);
+        if (body.trialDays !== undefined) st.pricing.trialDays = Number(body.trialDays);
+        if (!(st.pricing.monthlyPrice > 0) || !(st.pricing.yearlyPrice >= st.pricing.monthlyPrice)) {
+          return json(400, { error: 'Enter valid prices.' });
+        }
+        st.pricing.updatedAt = '2026-03-02T09:40:00.000Z';
+        st.pricing.updatedByEmail = 'o***@dokkit.test';
+        st.audit.unshift({ id: `pr-${st.audit.length}`, action: 'pricing.update', actorId: 'owner', actorLabel: 'o***@dokkit.test', targetType: 'pricing', targetId: 'site_pricing', targetLabel: 'Website pricing', before: { pricingLive: !st.pricing.pricingLive }, after: { pricingLive: st.pricing.pricingLive }, metadata: null, createdAt: '2026-03-02T09:40:00.000Z' });
+        return ok({ ok: true, pricing: st.pricing, stripeWarning: 'Changing a displayed price here does not change Stripe.' });
+      }
+      return ok({
+        pricing: st.pricing,
+        persisted: true,
+        defaults: { pricingLive: false, monthlyPrice: 12, yearlyPrice: 99, trialDays: 14, currency: 'NZD' },
+        note: 'The website reads this setting at runtime. Changes take effect without redeploying the website. If no row exists, pricing is treated as hidden.',
+        stripeWarning: 'Changing a displayed price here does not change Stripe. Stripe prices live in the Stripe dashboard (STRIPE_PRICE_MONTHLY / STRIPE_PRICE_YEARLY) and must match the prices shown on the website.',
+        generatedAt: '2026-03-02T09:00:00.000Z',
+      });
+    }
+
     // Settings
     if (path === '/api/admin/system-settings') {
       if (method === 'PUT') {
@@ -491,6 +526,7 @@ test('admin screens render at 1440 in light and dark', async ({ page }) => {
     ['usage', '/admin/usage', '.adm-key-grid'],
     ['audit-log', '/admin/audit-log', '.adm-feed'],
     ['system-settings', '/admin/system-settings', '.adm-switch, .adm-badge'],
+    ['pricing', '/admin/pricing', '.adm-switch'],
     ['feature-flags', '/admin/feature-flags', '.adm-switch'],
     ['announcements', '/admin/announcements', '.adm-switch'],
     ['support', '/admin/support', '.adm-select'],
@@ -690,6 +726,32 @@ test('settings, flags and announcements save and show feedback', async ({ page }
   await page.getByRole('region', { name: 'New feature' }).getByRole('button', { name: 'Delete' }).click();
   await page.locator('.confirm-sheet__confirm').click();
   await expect(page.locator('.adm-notice-success')).toContainText('Announcement deleted.');
+});
+
+test('pricing toggle shows live and hidden states and saves prices', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openAdmin(page, '/admin/pricing');
+  const visibility = page.getByRole('region', { name: 'Website pricing visibility' });
+  await expect(visibility).toContainText('Hidden');
+  await expect(visibility).toContainText('NZD 12.00');
+  await expect(visibility).toContainText('NZD 99.00');
+  await expect(visibility).toContainText('14 days');
+  await visibility.getByRole('button', { name: /Website pricing: Hidden/ }).click();
+  await expect(page.locator('.adm-notice-success')).toContainText('Pricing is now live on the website.');
+  await expect(visibility.getByRole('button', { name: /Website pricing: Live/ })).toHaveAttribute('aria-pressed', 'true');
+  await visibility.getByRole('button', { name: /Website pricing: Live/ }).click();
+  await expect(page.locator('.adm-notice-success')).toContainText('Pricing is now hidden on the website.');
+  await expect(visibility.getByRole('button', { name: /Website pricing: Hidden/ })).toHaveAttribute('aria-pressed', 'false');
+
+  const prices = page.getByRole('region', { name: 'Displayed prices' });
+  await expect(prices).toContainText('STRIPE_PRICE_MONTHLY');
+  await page.getByLabel('Monthly price').fill('15');
+  await page.getByLabel('Yearly price').fill('120');
+  await page.getByLabel('Trial days').fill('7');
+  await prices.getByRole('button', { name: 'Save prices' }).click();
+  await expect(page.locator('.adm-notice-success')).toContainText('Pricing settings saved.');
+  await expect(visibility).toContainText('NZD 15.00');
+  await expect(visibility).toContainText('7 days');
 });
 
 test('support tools load the read-only view and the user picker', async ({ page }) => {

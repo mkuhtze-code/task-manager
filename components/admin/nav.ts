@@ -139,6 +139,13 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     group: 'Configuration',
     items: [
       {
+        slug: 'pricing',
+        title: 'Pricing',
+        href: '/admin/pricing',
+        implemented: true,
+        description: 'Website pricing visibility, displayed prices and trial length. Owner only.',
+      },
+      {
         slug: 'system-settings',
         title: 'System settings',
         href: '/admin/system-settings',
