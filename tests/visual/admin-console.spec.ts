@@ -310,7 +310,7 @@ async function installAdminBackend(page: Page) {
 
     // Plans and credits
     if (path === '/api/admin/plans' && method === 'GET') {
-      return ok({ plans: st.plans, persisted: true, billingGate: 'off', note: 'The billing gate stays off. Editing a plan here records the definition only and adds no paywall.', generatedAt: '2026-03-02T09:00:00.000Z' });
+      return ok({ plans: st.plans, persisted: true, billingGate: 'on', note: 'The billing gate is on. Paid surfaces need a Dokkit plan; the owner account always has full access.', generatedAt: '2026-03-02T09:00:00.000Z' });
     }
     const planMatch = /^\/api\/admin\/plans\/([^/]+)$/.exec(path);
     if (planMatch && method === 'PUT') {
@@ -324,7 +324,7 @@ async function installAdminBackend(page: Page) {
       return ok({ ok: true, plan });
     }
     if (path === '/api/admin/credits' && method === 'GET') {
-      return ok({ persisted: true, balances: st.credits, ledger: st.ledger, note: 'Credits are a record only. The billing gate stays off and nothing charges or blocks on a balance.', generatedAt: '2026-03-02T09:00:00.000Z' });
+      return ok({ persisted: true, balances: st.credits, ledger: st.ledger, note: 'Credits are a record only. They do not charge or block on a balance.', generatedAt: '2026-03-02T09:00:00.000Z' });
     }
     const creditMatch = /^\/api\/admin\/credits\/([^/]+)$/.exec(path);
     if (creditMatch && method === 'POST') {
@@ -377,7 +377,8 @@ async function installAdminBackend(page: Page) {
         posture: {
           planGatesOpen: true,
           planGatesFlag: 'NEXT_PUBLIC_PLAN_GATES_OPEN',
-          billingGateNote: 'The billing gate stays off. No paywall is added by the admin console.',
+          billingGateEnforced: false,
+          billingGateNote: 'The billing gate is on. Paid surfaces need a Dokkit plan; the owner account always has full access.',
           services: { pushConfigured: true, rateLimitConfigured: false, stripeConfigured: false, mapsConfigured: true, emailConfigured: false },
           secretsNote: 'Secrets stay in environment variables and are never read back into the admin console.',
         },
@@ -396,7 +397,7 @@ async function installAdminBackend(page: Page) {
         st.audit.unshift({ id: `f-${st.audit.length}`, action: 'flags.update', actorId: 'owner', actorLabel: 'o***@dokkit.test', targetType: 'flag', targetId: flag.key, targetLabel: flag.label, before, after: { enabled: flag.enabled }, metadata: null, createdAt: '2026-03-02T09:40:00.000Z' });
         return ok({ ok: true, key: flag.key, enabled: flag.enabled });
       }
-      return ok({ flags: st.flags, persisted: true, note: 'Each flag says where it takes effect. Plan gates are not a flag here: the billing gate stays off.', generatedAt: '2026-03-02T09:00:00.000Z' });
+      return ok({ flags: st.flags, persisted: true, note: 'Each flag says where it takes effect. Plan gates are not a flag here: the billing gate is on and is set by the environment.', generatedAt: '2026-03-02T09:00:00.000Z' });
     }
 
     // Announcements
@@ -619,7 +620,7 @@ test('teams list and team detail allow safe actions and protect the owner', asyn
 test('plans save, credits adjust, and invalid credit changes show an error', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openAdmin(page, '/admin/plans');
-  await expect(page.locator('.adm-badge', { hasText: 'Billing gate off' })).toBeVisible();
+  await expect(page.locator('.adm-badge', { hasText: 'Billing gate on' })).toBeVisible();
 
   const freePanel = page.getByRole('region', { name: 'Free plan' });
   await freePanel.getByLabel('Free summary').fill('Core planning, updated.');
