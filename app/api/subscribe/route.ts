@@ -37,3 +37,33 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ ok: true });
 }
+
+export async function DELETE(req: NextRequest) {
+  const auth = await verifyUser(req);
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
+  let body: { endpoint?: unknown } | null = null;
+  try {
+    body = await req.json();
+  } catch {
+    body = null;
+  }
+  const endpoint = typeof body?.endpoint === 'string' ? body.endpoint.trim() : '';
+  if (!endpoint) {
+    return NextResponse.json({ error: 'Missing subscription endpoint' }, { status: 400 });
+  }
+
+  const { error } = await supabaseAdmin
+    .from('push_subscriptions')
+    .delete()
+    .eq('user_id', auth.userId)
+    .eq('endpoint', endpoint);
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ ok: true });
+}

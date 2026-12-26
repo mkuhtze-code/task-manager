@@ -54,15 +54,22 @@ export async function requestPushPermission(): Promise<WebPushPermission> {
   }
 }
 
-export async function registerWebPushSubscription(): Promise<WebPushRegistrationResult> {
+export async function registerWebPushSubscription(
+  opts?: { skipPermissionRequest?: boolean }
+): Promise<WebPushRegistrationResult> {
   const support = getWebPushSupport();
   if (!support.supported) return { ok: false, reason: support.reason };
 
-  try {
-    const permission = await Notification.requestPermission();
-    if (permission !== 'granted') return { ok: false, reason: 'permission-denied' };
-  } catch (err) {
-    return { ok: false, reason: 'permission-denied', error: toMessage(err) };
+  if (opts?.skipPermissionRequest) {
+    // The caller already requested permission directly from a click.
+    if (Notification.permission !== 'granted') return { ok: false, reason: 'permission-denied' };
+  } else {
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') return { ok: false, reason: 'permission-denied' };
+    } catch (err) {
+      return { ok: false, reason: 'permission-denied', error: toMessage(err) };
+    }
   }
 
   const firebaseConfig = getFirebaseWebConfig();

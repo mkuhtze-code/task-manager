@@ -45,6 +45,18 @@
   font-size: var(--text-sm);
 }
 
+.prefs-notif-on {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+  color: var(--ink);
+  font-size: var(--text-ui);
+  font-weight: 700;
+}
+
 .prefs-signin {
   margin-top: var(--space-5);
 }
