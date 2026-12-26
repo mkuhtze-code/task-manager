@@ -270,7 +270,7 @@ for (const viewport of VIEWPORTS) {
     const visibleRows = await countRowsAboveDock(page, '.today-landscape-main .today-period-board__task-row');
     expect(visibleRows).toBeGreaterThanOrEqual(2);
     expect(await scrollableOverflow(page, '.today-landscape-main')).toBeGreaterThan(40);
-    expect(await scrollableOverflow(page, '.today-landscape-pane')).toBeGreaterThan(20);
+    await expect(pane.locator('[data-testid="today-landscape-next"]')).toBeVisible();
 
     // Capture lives inside the dock and does not float over the panes.
     const dock = page.locator('[data-instrument-dock]');
