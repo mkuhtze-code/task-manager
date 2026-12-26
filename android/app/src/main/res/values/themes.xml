@@ -10,4 +10,23 @@
         <item name="android:navigationBarColor">@color/dokkit_paper</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+
+    <!-- Quick capture sheet: sits over the home screen, slides up. -->
+    <style name="Theme.Dokkit.Capture" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowAnimationStyle">@style/Animation.Dokkit.Capture</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Animation.Dokkit.Capture" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/quick_capture_in</item>
+        <item name="android:activityOpenExitAnimation">@anim/quick_capture_out</item>
+        <item name="android:activityCloseEnterAnimation">@anim/quick_capture_in</item>
+        <item name="android:activityCloseExitAnimation">@anim/quick_capture_out</item>
+    </style>
 </resources>

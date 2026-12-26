@@ -8,4 +8,18 @@
     <color name="dokkit_bar">#101A24</color>
     <color name="dokkit_night">#05070F</color>
     <color name="dokkit_icon_blue">#1E6BE6</color>
+
+    <!-- Home-screen widget palette: mirrors app/tokens.css light tokens. -->
+    <color name="widget_surface">#FFFEFA</color>
+    <color name="widget_surface_sunken">#EBE8DE</color>
+    <color name="widget_border">#DAD7CD</color>
+    <color name="widget_ink">#1A2933</color>
+    <color name="widget_muted">#5B646B</color>
+    <color name="widget_steel">#2451D4</color>
+    <color name="widget_on_accent">#FFFFFF</color>
+    <color name="widget_check_ring">#8B959C</color>
+    <color name="widget_scrim">#8C0A1014</color>
+    <color name="widget_field">#F7F5EE</color>
+    <color name="widget_success">#24744B</color>
+    <color name="widget_mark_tile">#1E6BE6</color>
 </resources>

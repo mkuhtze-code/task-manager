@@ -6,6 +6,7 @@ import ErrorBoundary from '@/components/ErrorBoundary';
 import DokkitSplash from '@/components/DokkitSplash';
 import OpenInDokkitBanner from '@/components/OpenInDokkitBanner';
 import NativeSessionBridge from '@/components/NativeSessionBridge';
+import AndroidWidgetBridge from '@/components/AndroidWidgetBridge';
 import { AuthProvider } from '@/lib/auth/AuthContext';
 import { TodayHeaderProvider } from '@/components/today/TodayHeaderState';
 import { TeamsNavProvider } from '@/components/teams/TeamNavProvider';
@@ -45,6 +46,7 @@ export default function AppProviders({
     <ErrorBoundary>
       <AuthProvider>
         <NativeSessionBridge />
+        <AndroidWidgetBridge />
         <DokkitSplash />
         <OpenInDokkitBanner />
         <TodayHeaderProvider>

@@ -23,13 +23,28 @@ android {
         applicationId = "com.dokkit.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.1.3"
+        versionCode = 5
+        versionName = "0.2.0"
 
         buildConfigField(
             "String",
             "APP_URL",
             "\"${localProp("dokkit.app.url").ifBlank { "https://www.dokkit.space/app" }}\""
+        )
+        // Public Supabase project URL and publishable (anon) key. The web
+        // bundle ships the same two values in every browser; RLS protects the
+        // data. Widget sync sends the signed-in user's own session token, never
+        // the service-role key. Override in local.properties if the project
+        // moves: dokkit.supabase.url / dokkit.supabase.anonKey.
+        buildConfigField(
+            "String",
+            "SUPABASE_URL",
+            "\"${localProp("dokkit.supabase.url").ifBlank { "https://mmxazcmhckngolecgyxw.supabase.co" }}\""
+        )
+        buildConfigField(
+            "String",
+            "SUPABASE_ANON_KEY",
+            "\"${localProp("dokkit.supabase.anonKey").ifBlank { "sb_publishable_zc12R-ZmcXxe2r05_PX4ZQ_yTigfYlN" }}\""
         )
     }
 
@@ -113,4 +128,5 @@ dependencies {
     implementation(libs.androidx.browser)
 
     testImplementation(libs.junit)
+    testImplementation("org.json:json:20240303")
 }

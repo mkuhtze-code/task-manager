@@ -41,6 +41,73 @@ features and data. Parity with the PWA is automatic on every web deploy.
   app's inner lists, and a shell reload would lose scroll position and open
   sheets.
 - No "add to home screen" banners are shown in the shell.
+- Home-screen widgets (`com.dokkit.app.widgets`), built as native RemoteViews:
+  - **Today** (2x2 compact and 4x2 list): the open count, the next few
+    open tasks with their duration/time, the next meeting (kind and time
+    state: `Now`, `in 40m`, `Tomorrow 9a`), and an offline/queued footer.
+    Tap anywhere to open Today; tap the ring to check a task off. The list
+    size also shows the date, up to four tasks, and the last update time.
+  - **Quick capture** (4x1): tap the widget to open a small native capture
+    sheet (it never loads the WebView). Press Add and the words are saved
+    to the queue and shown in Today straight away, with a short "Added to
+    Today" confirmation in the sheet and on the widget. Capture never
+    blocks and never asks questions: whitespace is tidied quietly and
+    empty input simply closes.
+  - Both widgets are signed-in only. Signed out, they show a clean prompt
+    ("Sign in to see your day") that opens the app. Offline, they keep the
+    last known tasks and meetings, show queued captures with "Saving…",
+    and send the queue on the next refresh. They follow the system light
+    and dark theme, use rounded 24dp surfaces for Android 12+ rounded
+    widget corners, and carry static `previewLayout` previews in the
+    widget picker.
+
+## Widget data and auth
+
+The widgets read and write live Dokkit data with the signed-in user's own
+Supabase session, kept in app-private storage (`dokkit_widgets`
+SharedPreferences). They never call the service-role key and never put
+tokens in a widget, a RemoteViews payload or a PendingIntent.
+
+- The web app shares the current session with the shell through the
+  `window.DokkitWidgetsNative` bridge (`components/AndroidWidgetBridge.tsx`,
+  `lib/android/widgetBridge.ts`) and asks the shell to refresh widget data
+  when the session changes or the app becomes visible. `MainActivity` also
+  reads the Supabase entry from the WebView's localStorage after a page load,
+  so the widgets work even before the updated web bundle is deployed.
+- Native sync (`WidgetSyncEngine`, `SupabaseWidgetClient`) refreshes the
+  session when it is near expiry, flushes the capture/completion queue,
+  fetches open tasks and upcoming meetings through the Supabase REST API,
+  and builds the Today snapshot with the same rules the unit tests cover:
+  open tasks visible today, sorted active → due today → Today order, plus
+  the next live/upcoming meeting.
+- A session refreshed natively is handed back to the WebView on the next
+  app open (or adopted live by the web bridge), so the two never fight over
+  the refresh token.
+- Refresh happens on widget change (capture, check-off), when the app opens
+  or resumes, every 45 seconds while the app is visible, every 30 minutes
+  from the system widget update, and through an `AlarmManager` wake-up at
+  the next meeting start/end, midnight or 15 minutes, whichever comes
+  first.
+- Public Supabase URL and publishable (anon) key live as `BuildConfig`
+  defaults (overridable in `local.properties` as `dokkit.supabase.url` and
+  `dokkit.supabase.anonKey`). They are the same two public values the web
+  bundle ships; RLS protects the data.
+
+Widget code lives in `android/app/src/main/java/com/dokkit/app/widgets/`
+with pure models/rules in `WidgetModels.kt`, `WidgetRenderModel.kt`,
+`WidgetQueue.kt`, `WidgetSession.kt` and `WidgetSync.kt`, plus JVM tests in
+`android/app/src/test/java/com/dokkit/app/widgets/`.
+
+## Widgets on the phone
+
+1. Open Dokkit once so the WebView has the signed-in session.
+2. Long-press the home screen → Widgets → Dokkit.
+3. Pick Today (2x2), Today list (4x2) or Quick capture (4x1).
+4. On Android 12+ the picker shows the live preview layout.
+
+The APK is published on the `android-latest` GitHub release tag as
+`dokkit-android.apk`. The web-side bridge is in the repo; the owner deploys
+the web app by hand.
 
 ## Configuration
 

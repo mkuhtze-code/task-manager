@@ -50,6 +50,10 @@ import com.dokkit.app.web.BackHandlerPolicy
 import com.dokkit.app.web.ShellUrlAction
 import com.dokkit.app.web.WebBackAction
 import com.dokkit.app.web.WebShellUrlPolicy
+import com.dokkit.app.widgets.WidgetController
+import com.dokkit.app.widgets.WidgetIntents
+import com.dokkit.app.widgets.WidgetsBridgeController
+import com.dokkit.app.widgets.WidgetsJsInterface
 import java.io.File
 import org.json.JSONObject
 
@@ -72,6 +76,7 @@ class MainActivity : Activity() {
     private lateinit var urlPolicy: WebShellUrlPolicy
     private lateinit var voiceBridge: VoiceSourcesBridgeController
     private lateinit var shareFilesBridge: ShareFilesBridgeController
+    private lateinit var widgetsBridge: WidgetsBridgeController
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var pendingWebPermission: PermissionRequest? = null
@@ -107,10 +112,26 @@ class MainActivity : Activity() {
 
         val launchUrl = initialLoadUrl(intent)
         val seed = pendingAuthSeed
+        val webSeed = if (seed == null) {
+            WidgetController.pendingWebSeed(this)?.let { (accessToken, refreshToken) ->
+                SupabaseSessionSeedBuilder.build(
+                    accessToken = accessToken,
+                    refreshToken = refreshToken,
+                    expiresIn = null,
+                    tokenType = "bearer",
+                )
+            }
+        } else {
+            null
+        }
         if (seed != null) {
             pendingAuthSeed = null
             authSeedLoading = true
             loadAuthSeed(seed, launchUrl)
+        } else if (webSeed != null) {
+            WidgetController.markWebSessionSeeded(this)
+            authSeedLoading = true
+            loadAuthSeed(webSeed, launchUrl)
         } else if (pendingAuthPayload != null) {
             webView.loadUrl(launchUrl)
             scheduleAuthInjection()
@@ -118,6 +139,7 @@ class MainActivity : Activity() {
             authSeedLoading = true
             loadLaunchBridge(launchUrl)
         }
+        WidgetController.syncAsync(this)
         scheduleLoadingTimeout()
     }
 
@@ -193,6 +215,11 @@ class MainActivity : Activity() {
             ShareFilesJsInterface(shareFilesBridge),
             ShareFilesBridgeController.JS_INTERFACE_NAME,
         )
+        widgetsBridge = WidgetsBridgeController(this)
+        webView.addJavascriptInterface(
+            WidgetsJsInterface(widgetsBridge),
+            WidgetsBridgeController.JS_INTERFACE_NAME,
+        )
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val url = request?.url?.toString() ?: return false
@@ -220,6 +247,7 @@ class MainActivity : Activity() {
                 hideLoading()
                 hideWebSplash(view)
                 view?.evaluateJavascript(VoiceSourcesBridgeScript.SCRIPT, null)
+                view?.evaluateJavascript(WidgetsBridgeController.SYNC_SESSION_SCRIPT, null)
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
@@ -233,6 +261,7 @@ class MainActivity : Activity() {
                 hideLoading()
                 hideWebSplash(view)
                 view?.evaluateJavascript(VoiceSourcesBridgeScript.SCRIPT, null)
+                view?.evaluateJavascript(WidgetsBridgeController.SYNC_SESSION_SCRIPT, null)
             }
 
             override fun onReceivedError(
@@ -324,6 +353,11 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.getBooleanExtra(WidgetIntents.EXTRA_OPEN_TODAY, false)) {
+            showLoading()
+            webView.loadUrl(urlPolicy.startUrl)
+            return
+        }
         when {
             intent.action == Intent.ACTION_VIEW -> {
                 val url = intent.data?.toString() ?: return
@@ -886,6 +920,10 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         webView.onResume()
+        widgetsBridge.refresh()
+        webView.post {
+            webView.evaluateJavascript(WidgetsBridgeController.SYNC_SESSION_SCRIPT, null)
+        }
         if (authTabOpen) {
             authTabOpen = false
             webView.post {
@@ -910,6 +948,7 @@ class MainActivity : Activity() {
         pendingFileCallback = null
         webView.removeJavascriptInterface(VoiceSourcesBridgeController.JS_INTERFACE_NAME)
         webView.removeJavascriptInterface(ShareFilesBridgeController.JS_INTERFACE_NAME)
+        webView.removeJavascriptInterface(WidgetsBridgeController.JS_INTERFACE_NAME)
         shareFilesBridge.clear()
         clearSharedCache()
         webView.stopLoading()

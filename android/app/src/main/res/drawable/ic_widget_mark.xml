@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp"
+    android:height="28dp"
+    android:viewportWidth="28"
+    android:viewportHeight="28">
+    <!-- The Dokkit mark scaled from the 512 launcher artwork. -->
+    <group
+        android:scaleX="0.046875"
+        android:scaleY="0.046875"
+        android:translateX="2"
+        android:translateY="2">
+        <path
+            android:fillColor="@color/widget_mark_tile"
+            android:pathData="M100,0 H412 A100,100 0 0 1 512,100 V412 A100,100 0 0 1 412,512 H100 A100,100 0 0 1 0,412 V100 A100,100 0 0 1 100,0 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M166,126 H346 A40,40 0 0 1 386,166 V346 A40,40 0 0 1 346,386 H166 A40,40 0 0 1 126,346 V166 A40,40 0 0 1 166,126 Z" />
+        <path
+            android:fillColor="@color/widget_mark_tile"
+            android:pathData="M233,120 H279 A8,8 0 0 1 287,128 V135 A8,8 0 0 1 279,143 H233 A8,8 0 0 1 225,135 V128 A8,8 0 0 1 233,120 Z" />
+        <path
+            android:fillColor="@color/widget_mark_tile"
+            android:pathData="M197,216 H315 A25,25 0 0 1 340,241 A25,25 0 0 1 315,266 H197 A25,25 0 0 1 172,241 A25,25 0 0 1 197,216 Z" />
+    </group>
+</vector>

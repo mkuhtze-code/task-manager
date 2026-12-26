@@ -103,6 +103,57 @@
             </intent-filter>
         </activity>
 
+        <!-- Quick capture sheet launched from the home-screen widget. -->
+        <activity
+            android:name=".QuickCaptureActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Dokkit.Capture"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Home-screen widgets: two Today sizes and Quick capture. -->
+        <receiver
+            android:name=".widgets.TodayCompactWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_today_compact_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_today_compact_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.TodayListWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_today_list_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_today_list_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.QuickCaptureWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_quick_capture_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quick_capture_info" />
+        </receiver>
+
+        <!-- Internal only: task check-off and alarm/manual refresh. -->
+        <receiver
+            android:name=".widgets.WidgetActionReceiver"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

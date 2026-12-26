@@ -1,0 +1,159 @@
+package com.dokkit.app.widgets
+
+import android.content.Context
+import android.content.SharedPreferences
+import org.json.JSONObject
+
+/**
+ * App-private widget storage. Holds the shared Supabase session, the last
+ * remote cache and the offline queue. Nothing here is ever copied into a
+ * widget view or a PendingIntent.
+ */
+class SharedPrefsWidgetStore(context: Context) : WidgetStateStore {
+
+    private val prefs: SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    override fun session(): WidgetSession? = WidgetSessions.fromJson(prefs.getString(KEY_SESSION, null))
+
+    override fun saveSession(session: WidgetSession?) {
+        val editor = prefs.edit()
+        if (session == null) editor.remove(KEY_SESSION) else editor.putString(KEY_SESSION, session.toJson())
+        editor.apply()
+    }
+
+    override fun webNeedsSeed(): Boolean = prefs.getBoolean(KEY_WEB_NEEDS_SEED, false)
+
+    override fun setWebNeedsSeed(value: Boolean) {
+        prefs.edit().putBoolean(KEY_WEB_NEEDS_SEED, value).apply()
+    }
+
+    override fun loadCache(): RemoteCache {
+        val raw = prefs.getString(KEY_CACHE, null)
+        if (raw.isNullOrBlank()) return RemoteCache()
+        val json = runCatching { JSONObject(raw) }.getOrNull() ?: return RemoteCache()
+        val tasks = mutableListOf<WidgetTask>()
+        val taskArray = json.optJSONArray("tasks")
+        if (taskArray != null) {
+            for (index in 0 until taskArray.length()) {
+                val item = taskArray.optJSONObject(index) ?: continue
+                val id = item.optString("id").trim()
+                if (id.isEmpty()) continue
+                tasks += WidgetTask(
+                    id = id,
+                    text = item.optString("text"),
+                    status = item.optString("status", "pending"),
+                    estimateMins = item.optInt("estimate_mins", 0),
+                    dueToday = item.optBoolean("due_today", false),
+                    orderIndex = item.optInt("order_index", 0),
+                    createdAt = item.optString("created_at"),
+                    surfaceDate = item.optString("surface_date").takeIf { it.isNotEmpty() },
+                    intendedTime = item.optString("intended_time").takeIf { it.isNotEmpty() },
+                )
+            }
+        }
+        val meetings = mutableListOf<WidgetMeeting>()
+        val meetingArray = json.optJSONArray("meetings")
+        if (meetingArray != null) {
+            for (index in 0 until meetingArray.length()) {
+                val item = meetingArray.optJSONObject(index) ?: continue
+                val id = item.optString("id").trim()
+                if (id.isEmpty()) continue
+                meetings += WidgetMeeting(
+                    id = id,
+                    text = item.optString("text"),
+                    startAtMillis = if (item.has("start_at")) item.optLong("start_at") else null,
+                    durationMins = item.optInt("duration_mins", 0),
+                    kind = item.optString("kind").takeIf { it.isNotEmpty() },
+                    status = item.optString("status").takeIf { it.isNotEmpty() },
+                    plannedDate = item.optString("planned_date").takeIf { it.isNotEmpty() },
+                    source = item.optString("source").takeIf { it.isNotEmpty() },
+                )
+            }
+        }
+        return RemoteCache(
+            tasks = tasks,
+            meetings = meetings,
+            fetchedAtMillis = json.optLong("fetched_at", 0L),
+            maxOrderIndex = json.optInt("max_order", 0),
+        )
+    }
+
+    override fun saveCache(cache: RemoteCache) {
+        val json = JSONObject().apply {
+            put("fetched_at", cache.fetchedAtMillis)
+            put("max_order", cache.maxOrderIndex)
+            put("tasks", org.json.JSONArray().apply {
+                cache.tasks.forEach { task ->
+                    put(JSONObject().apply {
+                        put("id", task.id)
+                        put("text", task.text)
+                        put("status", task.status)
+                        put("estimate_mins", task.estimateMins)
+                        put("due_today", task.dueToday)
+                        put("order_index", task.orderIndex)
+                        put("created_at", task.createdAt)
+                        task.surfaceDate?.let { put("surface_date", it) }
+                        task.intendedTime?.let { put("intended_time", it) }
+                    })
+                }
+            })
+            put("meetings", org.json.JSONArray().apply {
+                cache.meetings.forEach { meeting ->
+                    put(JSONObject().apply {
+                        put("id", meeting.id)
+                        put("text", meeting.text)
+                        meeting.startAtMillis?.let { put("start_at", it) }
+                        put("duration_mins", meeting.durationMins)
+                        meeting.kind?.let { put("kind", it) }
+                        meeting.status?.let { put("status", it) }
+                        meeting.plannedDate?.let { put("planned_date", it) }
+                        meeting.source?.let { put("source", it) }
+                    })
+                }
+            })
+        }
+        prefs.edit().putString(KEY_CACHE, json.toString()).apply()
+    }
+
+    override fun queue(): WidgetQueue = WidgetQueueCodec.decode(prefs.getString(KEY_QUEUE, null))
+
+    override fun saveQueue(queue: WidgetQueue) {
+        prefs.edit().putString(KEY_QUEUE, WidgetQueueCodec.encode(queue)).apply()
+    }
+
+    override fun staleOffline(): Boolean = prefs.getBoolean(KEY_STALE, false)
+
+    override fun setStaleOffline(value: Boolean) {
+        prefs.edit().putBoolean(KEY_STALE, value).apply()
+    }
+
+    override fun confirmation(): WidgetConfirmation? {
+        val text = prefs.getString(KEY_CONFIRM_TEXT, null) ?: return null
+        val at = prefs.getLong(KEY_CONFIRM_AT, 0L)
+        if (text.isBlank() || at <= 0L) return null
+        return WidgetConfirmation(text, at)
+    }
+
+    override fun saveConfirmation(confirmation: WidgetConfirmation?) {
+        val editor = prefs.edit()
+        if (confirmation == null) {
+            editor.remove(KEY_CONFIRM_TEXT).remove(KEY_CONFIRM_AT)
+        } else {
+            editor.putString(KEY_CONFIRM_TEXT, confirmation.text)
+                .putLong(KEY_CONFIRM_AT, confirmation.atMillis)
+        }
+        editor.apply()
+    }
+
+    companion object {
+        private const val PREFS_NAME = "dokkit_widgets"
+        private const val KEY_SESSION = "session"
+        private const val KEY_WEB_NEEDS_SEED = "web_needs_seed"
+        private const val KEY_CACHE = "cache"
+        private const val KEY_QUEUE = "queue"
+        private const val KEY_STALE = "stale_offline"
+        private const val KEY_CONFIRM_TEXT = "confirm_text"
+        private const val KEY_CONFIRM_AT = "confirm_at"
+    }
+}

@@ -4,4 +4,19 @@
     <string name="offline_title">No connection</string>
     <string name="offline_message">Dokkit can\'t reach the internet right now. Check your connection, then try again.</string>
     <string name="retry">Retry</string>
+
+    <string name="widget_today_compact_label">Today</string>
+    <string name="widget_today_list_label">Today list</string>
+    <string name="widget_quick_capture_label">Quick capture</string>
+    <string name="widget_today_compact_description">Today at a glance: open tasks and the next meeting.</string>
+    <string name="widget_today_list_description">Today up to four tasks, the next meeting and anything waiting to sync.</string>
+    <string name="widget_quick_capture_description">Type a task or note straight into Today.</string>
+    <string name="widget_today_label">Today</string>
+    <string name="widget_quick_capture_open_today">Open Today</string>
+    <string name="widget_capture_title">Add to Today</string>
+    <string name="widget_capture_hint">Type a task or note</string>
+    <string name="widget_capture_input_hint">What do you need to do?</string>
+    <string name="widget_capture_send">Add</string>
+    <string name="widget_capture_added">Added to Today</string>
+    <string name="widget_capture_done">Done</string>
 </resources>
