@@ -303,6 +303,14 @@ export default function GearMenu({
                 : {}),
             }}
           >
+            <Link
+              href="/help"
+              className="gear-dropdown-item"
+              role="menuitem"
+              onClick={() => closeMenu()}
+            >
+              Help
+            </Link>
             {pathname !== '/analytics' && pathname !== '/preferences' && (
               <>
                 <Link

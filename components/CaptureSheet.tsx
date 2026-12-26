@@ -55,6 +55,7 @@ import { runCaptureDock, loadPriorForDock } from '@/lib/engine/captureDock';
 import type { UniversalContextSnapshot } from '@/lib/cpu/context/contract';
 import { MapPinIcon } from '@/components/icons';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import { signalHelpActivity } from '@/lib/help/activity';
 import { shouldShowEstimateHint, markEstimateHintSeen } from '@/lib/uxFlags';
 import { canUseEnrichedItemSplit, extractCaptureEstimate, stripCaptureReminderLead } from '@/lib/capture/captureSemantics';
 import { extractEncounterConditionText } from '@/lib/speech/semantic/conditions';
@@ -166,6 +167,7 @@ function finishCaptureSuccess(rawText: string, args: {
   args.setSavePlaceOpen(false);
   args.setPendingClarification(null);
   args.clearSpeechStatus();
+  signalHelpActivity('capture');
   args.onClose();
 }
 

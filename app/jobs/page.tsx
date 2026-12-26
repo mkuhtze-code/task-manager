@@ -28,6 +28,7 @@ import SurfaceDatePicker from '@/components/SurfaceDatePicker';
 import { ExperienceFilterBar } from '@/components/ExperienceFilterBar';
 import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
+import { signalHelpActivity } from '@/lib/help/activity';
 import { JobsInstrument } from '@/components/jobs/JobsInstrument';
 import JobRow from '@/components/jobs/JobRow';
 import JobsDriveRegister from '@/components/jobs/JobsDriveRegister';
@@ -68,6 +69,11 @@ export default function JobsHome() {
   const [driveByJob, setDriveByJob] = useState<Record<string, string>>({});
 
   const [newJobOpen, setNewJobOpen] = useState(false);
+  const [newJobDraft, setNewJobDraft] = useState<{ name: string; client: string; location: string }>({
+    name: '',
+    client: '',
+    location: '',
+  });
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const noticePresence = useToastPresence(Boolean(notice));
@@ -123,6 +129,19 @@ export default function JobsHome() {
     if (!canJobs) return;
     return registerDesktopPrimaryAction('New job', () => setNewJobOpen(true));
   }, [canJobs]);
+
+  // A Help tutorial step opens New job with an example name, client and site.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('new') !== '1') return;
+    setNewJobDraft({
+      name: params.get('name') ?? '',
+      client: params.get('client') ?? '',
+      location: params.get('location') ?? '',
+    });
+    setNewJobOpen(true);
+  }, []);
 
   useProRedirect(
     !entLoading && Boolean(session),
@@ -335,6 +354,7 @@ export default function JobsHome() {
       return;
     }
 
+    signalHelpActivity('job');
     router.push(`/jobs/${result.data?.id}`);
   }
 
@@ -684,6 +704,9 @@ export default function JobsHome() {
       {newJobOpen && (
         <NewJobSheet
           saving={saving}
+          initialName={newJobDraft.name}
+          initialClient={newJobDraft.client}
+          initialLocationText={newJobDraft.location}
           onClose={() => setNewJobOpen(false)}
           onCreate={createJob}
         />

@@ -24,6 +24,12 @@ type NavItem = {
 /** Secondary destinations that sit under the main plan areas. */
 const MORE_ITEMS: NavItem[] = [
   {
+    key: 'help',
+    label: 'Help',
+    path: '/help',
+    match: (p) => p === '/help' || p.startsWith('/help/'),
+  },
+  {
     key: 'patterns',
     label: 'Patterns',
     path: '/analytics',
@@ -113,6 +119,14 @@ function Icon({ name }: { name: string }) {
       return (
         <svg {...common}>
           <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z" />
+        </svg>
+      );
+    case 'help':
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M9.6 9.2a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2-2.4 3.6" />
+          <path d="M12 17.2h.01" />
         </svg>
       );
     case 'admin':

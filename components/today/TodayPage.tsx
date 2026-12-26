@@ -67,6 +67,7 @@ import type { PostStopPromptState } from '@/components/PostStopPrompt';
 import { useDragReorder } from '@/hooks/useDragReorder';
 import { useRecordSurfaceEvent } from '@/hooks/useRecordSurfaceEvent';
 import { registerCaptureOpen } from '@/lib/captureOpen';
+import { signalHelpActivity } from '@/lib/help/activity';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { useDesktopWorkspaceKeys } from '@/hooks/useDesktopWorkspaceKeys';
 import type { OnboardingAnswers } from '@/lib/onboardingTypes';
@@ -348,8 +349,14 @@ export function TodayPage() {
     }
     if (params.get('capture') === '1') {
       setCaptureOrigin(null);
+      // A tutorial step can open Capture with an example draft. Never replaces
+      // words the person already typed.
+      const draft = params.get('draft');
+      if (draft) setTaskText((current) => (current.trim() ? current : draft));
       setCaptureOpen(true);
     }
+    // Opening Today is a real action the Help tutorials can detect safely.
+    signalHelpActivity('today');
   }, []);
 
   useEffect(() => {

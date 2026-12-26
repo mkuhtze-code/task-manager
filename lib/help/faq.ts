@@ -1,0 +1,67 @@
+/**
+ * Help FAQ — native answers that match the public dokkit.space FAQ where it
+ * fits. Hard prices stay out of the app.
+ */
+
+export type HelpFaqItem = {
+  id: string;
+  question: string;
+  answer: string;
+};
+
+export const HELP_FAQ: HelpFaqItem[] = [
+  {
+    id: 'android',
+    question: 'Is there an Android app, and how do I install it?',
+    answer:
+      'Yes. Use the Download for Android button on dokkit.space to get the APK, open it on your Android phone, and allow install from this browser when Android asks. It needs Android 8.0 or newer. The app always shows the live Dokkit app, so it updates as Dokkit updates.',
+  },
+  {
+    id: 'phone',
+    question: 'Does it work on my phone?',
+    answer:
+      'Yes. Dokkit runs in the browser on any phone and is built for use between sites and jobs. On Android there is an app with home screen widgets and quick capture. On other phones you can install it as a web app where your browser allows.',
+  },
+  {
+    id: 'offline',
+    question: 'Does Dokkit work offline?',
+    answer:
+      'Yes, for work you have already opened on the device. Without signal you can still add tasks, tick work off, carry a task, or edit a job or meeting. Changes save on the phone and sync when the connection returns. A quiet line shows what is waiting, such as “Offline · 2 changes on device”, and you can tap Retry sync if a change will not go through. Open the offline tutorial in Help for the full walkthrough.',
+  },
+  {
+    id: 'data',
+    question: 'Who owns my data?',
+    answer:
+      'You do. Your jobs, tasks, notes, meetings and files are yours. From Account in the app, open Data, then tap Export my data to download a JSON copy. If you leave, tap Delete my account permanently on the same screen.',
+  },
+  {
+    id: 'notifications',
+    question: 'Which notifications does Dokkit send?',
+    answer:
+      'Only a few useful ones: tasks due today or carried, a meeting reminder before it starts, work shared by a teammate, and a short morning plan. Open Preferences, then Notifications, to turn them on and pick which alerts you want. You can also set how early meetings remind you and choose quiet hours. Dokkit does not send guilt nudges or daily scores.',
+  },
+  {
+    id: 'capture',
+    question: 'How does capture work?',
+    answer:
+      'Type the day as it comes: jobs, callbacks, follow-ups, reminders and the noise in between. Dokkit turns it into structured work on Today with no forms to fill. Check the review cards, then tap Add selected to Today. Nothing is saved until you confirm it.',
+  },
+  {
+    id: 'calendar',
+    question: 'What about calendar sync?',
+    answer:
+      'Calendar sync is live. Connect the calendar you already use from Connections, and its commitments show on the calendar and count toward what fits. Provider events stay read-only in Dokkit. Meetings and fixed commitments in Dokkit also stay where they are when movable work moves.',
+  },
+  {
+    id: 'unfinished',
+    question: 'What if I don’t finish everything?',
+    answer:
+      'That is normal. Work that can wait carries to another day with a clear reason. A fixed meeting or commitment stays where it is. Nothing is scored as failure, and the plan reshapes around the real day.',
+  },
+  {
+    id: 'help',
+    question: 'How do I get help?',
+    answer:
+      'Start with Tutorials in Help for short walkthroughs written as a normal trade day, or check this FAQ. If you still need a hand, use Contact in Help to send feedback, a bug or an idea straight to the support inbox, or email support@dokkit.space. For a bug, tell us what you were doing, what happened and what you expected. A screenshot helps.',
+  },
+];
