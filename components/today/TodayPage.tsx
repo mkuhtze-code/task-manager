@@ -1572,7 +1572,10 @@ export function TodayPage() {
     setWorkCoords({ lat: result.lat, lng: result.lng });
   }
 
-  async function completeOnboarding(rawAnswers: OnboardingAnswers) {
+  async function completeOnboarding(
+    rawAnswers: OnboardingAnswers,
+    after: 'capture' | 'help' | 'today' = 'today'
+  ) {
     if (!session) return;
     const answers = sanitizeOnboardingAnswers(rawAnswers);
     if (!answers) {
@@ -1629,6 +1632,11 @@ export function TodayPage() {
     // Leave the questionnaire before any reload.
     setWorkEndConfigured(workEnd.trim().length > 0);
     setShowOnboarding(false);
+
+    // The welcome ends on one real capture or the Help tutorials. Save first so
+    // the trade answer is in settings before the next screen reads it.
+    if (after === 'capture') setCaptureOpen(true);
+    if (after === 'help') router.push('/help');
 
     try {
       await loadEverything();
@@ -3449,18 +3457,6 @@ export function TodayPage() {
   if (showOnboarding) {
     return (
       <OnboardingScreen
-        workStart={workStart}
-        setWorkStart={setWorkStart}
-        workEnd={workEnd}
-        setWorkEnd={setWorkEnd}
-        workDays={workDays}
-        onToggleWorkDay={toggleWorkDay}
-        homeLocation={homeLocation}
-        setHomeLocation={setHomeLocation}
-        onHomeSelected={handleHomeSelected}
-        workLocation={workLocation}
-        setWorkLocation={setWorkLocation}
-        onWorkSelected={handleWorkSelected}
         onboardSaving={onboardSaving}
         onboardError={onboardError}
         onComplete={completeOnboarding}
