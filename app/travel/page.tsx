@@ -1,6 +1,7 @@
 'use client';
 
 import SharedEmptyState from '@/components/SharedEmptyState';
+import { handleRovingListKeys } from '@/lib/desktop/listKeyboard';
 
 /**
  * Travel overview — Pro / Maybach surface.
@@ -491,7 +492,7 @@ export default function TravelHome() {
                 <span>Trip includes day</span>
                 <SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} />
               </div>
-              <nav className="desk-travel-register__list" aria-label="Trips">
+              <nav className="desk-travel-register__list" aria-label="Trips" onKeyDown={handleRovingListKeys}>
                 <VirtualList
                   items={sections.flatMap((section) => section.items)}
                   getKey={(tripRow) => tripRow.id}

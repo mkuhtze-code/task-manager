@@ -2102,3 +2102,61 @@ aside.desk-workspace__inspector:has(.desk-trip-inspector, .desk-travel-overview,
     min-height: 250px;
   }
 }
+
+/* ── Desktop experience pass: register selection, focus and motion ── */
+.desk-jobs-register__item,
+.desk-meetings-register__item,
+.desk-meeting-navigator__item,
+.desk-travel-register__item,
+.desk-job-navigator__job,
+.desk-trip-navigator__days button,
+.desk-trip-inspector__stop {
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease,
+    border-color 140ms ease;
+}
+
+.desk-jobs-register__item:focus-visible,
+.desk-meetings-register__item:focus-visible,
+.desk-meeting-navigator__item:focus-visible,
+.desk-travel-register__item:focus-visible,
+.desk-job-navigator__job:focus-visible,
+.desk-job-navigator__sections a:focus-visible,
+.desk-job-navigator__sections button:focus-visible,
+.desk-meeting-navigator__item:focus-visible,
+.desk-meeting-navigator__sections a:focus-visible,
+.desk-meeting-navigator__sections button:focus-visible,
+.desk-trip-navigator__days button:focus-visible {
+  outline: 2px solid var(--steel);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
+
+.desk-jobs-register__item.is-active,
+.desk-meetings-register__item.is-active,
+.desk-meeting-navigator__item.is-active {
+  background: color-mix(in srgb, var(--steel) 10%, var(--paper));
+  box-shadow: inset 2px 0 0 var(--steel);
+}
+
+.desk-jobs-register__item:active,
+.desk-meetings-register__item:active,
+.desk-meeting-navigator__item:active,
+.desk-travel-register__item:active,
+.desk-job-navigator__job:active {
+  background: color-mix(in srgb, var(--steel) 13%, var(--paper));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-jobs-register__item,
+  .desk-meetings-register__item,
+  .desk-meeting-navigator__item,
+  .desk-travel-register__item,
+  .desk-job-navigator__job,
+  .desk-trip-navigator__days button,
+  .desk-trip-inspector__stop {
+    transition: none;
+  }
+}

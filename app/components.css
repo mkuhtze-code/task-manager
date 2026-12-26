@@ -2048,3 +2048,21 @@ html[data-dokkit-splash-seen="1"] .dokkit-splash-backdrop {
     padding: 24px;
   }
 }
+
+/* Desktop task detail pane enters with a short, quiet fade so opening it reads
+   as a pane arriving beside the board. Opacity only: a transform would move the
+   pane's measured right edge while callers and tests read its box. */
+.desk-pane-detail {
+  animation: desk-pane-in 160ms ease-out both;
+}
+
+@keyframes desk-pane-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-pane-detail {
+    animation: none;
+  }
+}
