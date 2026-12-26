@@ -1,15 +1,45 @@
-[ops-email-stripe.md](https://github.com/user-attachments/files/32693572/ops-email-stripe.md)# Email (Resend) + Stripe — production setup
+# Email (Resend) + Stripe — production setup
+
+## Email paths
+
+Dokkit sends email from two places:
+
+1. **Supabase Auth** (project `Docket`, `mmxazcmhckngolecgyxw`): magic link, sign-up confirmation and password reset. Supabase sends these through its own SMTP settings in the Supabase dashboard. It does not read Vercel env vars.
+2. **The Next.js app** (Vercel project `task-manager`): contact form, team invites, task offers, work assignments, admin error digest and error alerts. These use `lib/email/resend.ts` and the `RESEND_API_KEY` env var.
+3. **Stripe**: payment receipts come from Stripe itself. The app has welcome/payment-failed templates, but no route sends them today.
+
+Reminders are push notifications, not email.
 
 ## Resend
 
-1. Create account at resend.com and verify domain **dokkit.space** (SPF, DKIM, DMARC).
-2. Create API key → Vercel (task-manager) env:
-   - `RESEND_API_KEY`
-   - `EMAIL_FROM` = `Dokkit <noreply@dokkit.space>` (or `support@…` if preferred)
+1. Create an account at resend.com and verify domain **dokkit.space** (SPF, DKIM, DMARC). The sender must be on this verified domain: `Dokkit <noreply@dokkit.space>`.
+2. Create an API key in Resend → API Keys. Give it access to the domain `dokkit.space` (Full access also covers Receiving).
+3. Set these Vercel `task-manager` env vars (Production):
+   - `RESEND_API_KEY` = the new key
+   - `EMAIL_FROM` = `Dokkit <noreply@dokkit.space>`
    - `CONTACT_INBOX` = `support@dokkit.space`
-3. Contact form (`POST /api/contact`) will:
-   - Store row in `feedback` table (existing)
-   - Email inbox + optional acknowledgement to the user
+   - `NEXT_PUBLIC_APP_URL` = `https://www.dokkit.space` (no trailing slash; the code adds `/app`)
+4. Set the **same** Resend API key as the Supabase SMTP password:
+   - Supabase Dashboard → project `Docket` → **Project Settings → Authentication → SMTP Settings** (or **Authentication → Emails → SMTP Settings** in the newer layout).
+   - Enable custom SMTP.
+   - Host: `smtp.resend.com`
+   - Port: `465` (use `587` if 465 is blocked)
+   - Username: `resend` (literal word, not the key)
+   - Password: the new Resend API key
+   - Sender email: `noreply@dokkit.space`
+   - Sender name: `Dokkit`
+   - Save, then use **Send test email** if the button is shown.
+5. Set Supabase Auth URLs so email links return to the live app:
+   - Supabase Dashboard → project `Docket` → **Authentication → URL Configuration**.
+   - Site URL: `https://www.dokkit.space/app`
+   - Redirect URLs: add `https://www.dokkit.space/app` and `https://www.dokkit.space/app/**` (this covers `/app/reset-password` and `/app/account?section=teams`).
+   - In **Authentication → Emails**, check the Magic Link, Confirm Signup and Reset Password templates use `{{ .ConfirmationURL }}`. A template that hard-codes an old URL will break the return.
+   - Keep old keys out of code, chat and git. After both places use the new key, revoke the old key in Resend → API Keys.
+6. Contact form (`POST /api/contact`) will:
+   - Store a row in the `feedback` table (existing)
+   - Email the support inbox and send an optional acknowledgement to the user
+
+If Resend rejects the key, the app returns “Resend rejected the API key” and logs it on `email:resend`. If Supabase SMTP fails, the sign-in card says it could not send the email and asks the person to use Google or a password.
 
 ## Stripe (finalize)
 
