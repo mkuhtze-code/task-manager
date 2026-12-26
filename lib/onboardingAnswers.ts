@@ -16,6 +16,7 @@ import type {
   ProfessionalWorkType,
   StudentLevel,
   StudentPressure,
+  Trade,
   UserRole,
 } from '@/lib/onboardingTypes';
 
@@ -26,6 +27,26 @@ export const USER_ROLES: UserRole[] = [
   'personal',
   'other',
 ];
+
+export const TRADES: Trade[] = [
+  'roofing',
+  'building',
+  'plumbing',
+  'electrical',
+  'landscaping',
+  'painting',
+  'other',
+];
+
+export const TRADE_LABELS: Record<Trade, string> = {
+  roofing: 'Roofing',
+  building: 'Building',
+  plumbing: 'Plumbing',
+  electrical: 'Electrical',
+  landscaping: 'Landscaping',
+  painting: 'Painting',
+  other: 'Other',
+};
 
 export const PROFESSIONAL_WORK_TYPES: ProfessionalWorkType[] = [
   'trades_field',
@@ -127,9 +148,11 @@ export function sanitizeOnboardingAnswers(input: unknown): OnboardingAnswers | n
 
   if (role === 'professional') {
     const workType = pickEnum(raw.workType, PROFESSIONAL_WORK_TYPES);
+    const trade = pickEnum(raw.trade, TRADES);
     const dayShape = pickEnum(raw.dayShape, DAY_SHAPES);
     const dayEaters = pickList(raw.dayEaters, DAY_EATERS, 3);
     if (workType) answers.workType = workType;
+    if (trade) answers.trade = trade;
     if (dayShape) answers.dayShape = dayShape;
     if (dayEaters) answers.dayEaters = dayEaters;
   } else if (role === 'student') {
@@ -184,6 +207,7 @@ const CARRY_LABELS: Record<CarryStyle, string> = {
 export function describeOnboardingAnswers(answers: OnboardingAnswers): string[] {
   const lines: string[] = [`Work style: ${ROLE_LABELS[answers.role]}`];
   if (answers.workType) lines.push(`Type of work: ${WORK_TYPE_LABELS[answers.workType]}`);
+  if (answers.trade) lines.push(`Trade: ${TRADE_LABELS[answers.trade]}`);
   if (answers.studentLevel) {
     lines.push(
       `Study: ${

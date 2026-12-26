@@ -10,6 +10,8 @@
  * by hand and skipped.
  */
 
+import type { Trade } from '@/lib/onboardingTypes';
+
 export type HelpActivityKind = 'today' | 'capture' | 'meeting' | 'job' | 'calendar';
 
 export type TutorialStatusLine = {
@@ -475,6 +477,36 @@ export const tutorials: Tutorial[] = [
 ];
 
 export const tutorialSlugs = tutorials.map((tutorial) => tutorial.slug);
+
+/**
+ * Help order for each trade choice from the welcome setup. Every trade gets the
+ * same six tutorials; only the order changes so the first one fits their day.
+ */
+export const TRADE_TUTORIAL_ORDER: Record<Trade, string[]> = {
+  roofing: ['capture-anything', 'shape-your-day', 'offline-sync', 'call-to-job', 'client-call-site-meeting', 'keep-calendar-honest'],
+  building: ['call-to-job', 'capture-anything', 'shape-your-day', 'client-call-site-meeting', 'keep-calendar-honest', 'offline-sync'],
+  plumbing: ['capture-anything', 'client-call-site-meeting', 'offline-sync', 'call-to-job', 'shape-your-day', 'keep-calendar-honest'],
+  electrical: ['keep-calendar-honest', 'call-to-job', 'capture-anything', 'client-call-site-meeting', 'shape-your-day', 'offline-sync'],
+  landscaping: ['shape-your-day', 'capture-anything', 'offline-sync', 'call-to-job', 'keep-calendar-honest', 'client-call-site-meeting'],
+  painting: ['shape-your-day', 'capture-anything', 'offline-sync', 'call-to-job', 'client-call-site-meeting', 'keep-calendar-honest'],
+  other: ['capture-anything', 'shape-your-day', 'call-to-job', 'client-call-site-meeting', 'keep-calendar-honest', 'offline-sync'],
+};
+
+/** Tutorials in the order that suits the trade. Unknown trades keep the default order. */
+export function orderedTutorialsForTrade(trade?: string | null): Tutorial[] {
+  if (!trade || !(trade in TRADE_TUTORIAL_ORDER)) return tutorials;
+  const order = TRADE_TUTORIAL_ORDER[trade as Trade];
+  const bySlug = new Map(tutorials.map((tutorial) => [tutorial.slug, tutorial]));
+  const ordered: Tutorial[] = [];
+  for (const slug of order) {
+    const tutorial = bySlug.get(slug);
+    if (tutorial) ordered.push(tutorial);
+  }
+  for (const tutorial of tutorials) {
+    if (!ordered.includes(tutorial)) ordered.push(tutorial);
+  }
+  return ordered;
+}
 
 export function getTutorial(slug: string): Tutorial | undefined {
   return tutorials.find((tutorial) => tutorial.slug === slug);

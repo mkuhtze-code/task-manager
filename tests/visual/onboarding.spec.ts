@@ -3,11 +3,12 @@ import { preparePage, TEST_USER_ID } from './support/session';
 import { stubBackend, gotoSurface } from './support/app';
 
 /**
- * Onboarding: full welcome-to-Today path on phone and desktop, light and dark.
+ * Onboarding: short trade-owner welcome to Today on phone and desktop, light
+ * and dark.
  *
  * The backend is stateful here: completing setup writes the answers into the
- * user_settings row the app reads back. That proves each answer is saved and
- * actually drives Today, not just that the button navigates.
+ * user_settings row the app reads back. That proves the trade answer is saved
+ * and actually drives the sample work, and the Help order.
  */
 
 type StarterTask = {
@@ -36,8 +37,8 @@ type StarterTask = {
   original_input: string;
   time_role: null;
   trigger_condition: null;
-  team_offer_id: null;
-  team_offer_acknowledged_at: null;
+  team_offer_id: string | null;
+  team_offer_acknowledged_at: string | null;
 };
 
 function starterTask(index: number, text: string): StarterTask {
@@ -94,7 +95,11 @@ async function installStatefulBackend(page: Page, options: { failCompletion?: 'a
     failCompletion: options.failCompletion ?? null,
   };
 
-  await stubBackend(page, { user_settings: [state.settings], tasks: [] });
+  await stubBackend(page, {
+    user_settings: [state.settings],
+    tasks: [],
+    tutorial_progress: [],
+  });
 
   await page.route('**/rest/v1/user_settings**', async (route) => {
     const request = route.request();
@@ -160,12 +165,12 @@ async function installStatefulBackend(page: Page, options: { failCompletion?: 'a
     }
     const body = route.request().postDataJSON() as Record<string, unknown>;
     state.settings = { ...state.settings, ...body, onboarded: true };
-    const answers = body.onboarding_answers as { role?: string; workType?: string } | undefined;
+    const answers = body.onboarding_answers as { trade?: string } | undefined;
     if (state.tasks.length === 0) {
       const texts =
-        answers?.role === 'professional' && answers?.workType === 'trades_field'
-          ? ['Measure up on site', 'Order materials', 'Call back supplier']
-          : ['Example task one', 'Example task two'];
+        answers?.trade === 'roofing'
+          ? ['Order 6 sheets', 'Follow up quote for Julian', 'Measure at 29 Maritime']
+          : ['Order materials', 'Follow up quote for Julian', 'Measure at 29 Maritime'];
       state.tasks = texts.map((text, index) => starterTask(index, text));
     }
     await route.fulfill({
@@ -179,43 +184,31 @@ async function installStatefulBackend(page: Page, options: { failCompletion?: 'a
 }
 
 async function completeSetup(page: Page) {
-  await expect(page.getByRole('heading', { name: 'What best describes your day?' })).toBeVisible({ timeout: 20_000 });
-  const choiceBox = await page.getByRole('button', { name: 'Professional, self-employed or field work' }).boundingBox();
+  await expect(page.getByRole('heading', { name: 'Your day, out of your head.' })).toBeVisible({ timeout: 20_000 });
+  const startBox = await page.getByRole('button', { name: 'Get started' }).boundingBox();
+  expect(startBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await page.getByRole('button', { name: 'Get started' }).click();
+
+  await expect(page.getByRole('heading', { name: 'What trade are you in?' })).toBeVisible();
+  const choiceBox = await page.getByRole('button', { name: 'Roofing' }).boundingBox();
   expect(choiceBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await page.getByRole('button', { name: 'Roofing' }).click();
 
-  await page.getByRole('button', { name: 'Professional, self-employed or field work' }).click();
-  await expect(page.getByRole('heading', { name: 'Start with defaults?' })).toBeVisible();
-  await page.getByRole('button', { name: 'Answer a few questions' }).click();
+  await expect(page.getByRole('heading', { name: 'A sample day for roofing.' })).toBeVisible();
+  const samples = page.locator('.onboard-samples');
+  await expect(samples).toContainText('Order 6 sheets');
+  await expect(samples).toContainText('Follow up quote for Julian');
+  await expect(samples).toContainText('Measure at 29 Maritime');
 
-  await expect(page.getByRole('heading', { name: 'What kind of work?' })).toBeVisible();
-  await page.getByRole('button', { name: 'Trades, building or field service' }).click();
-
-  await expect(page.getByRole('heading', { name: 'How do your days run?' })).toBeVisible();
-  await page.getByRole('button', { name: 'Mostly on the move' }).click();
-
-  await expect(page.getByRole('heading', { name: 'What takes the most time?' })).toBeVisible();
-  await page.getByRole('button', { name: 'Travel between places' }).click();
-  await page.getByRole('button', { name: 'Unexpected jobs' }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
-
-  await expect(page.getByRole('heading', { name: 'When work does not finish, what happens?' })).toBeVisible();
-  await page.getByRole('button', { name: 'Some moves, some must finish today' }).click();
-
-  await expect(page.getByRole('heading', { name: 'When does your day fit work?' })).toBeVisible();
-  await page.getByLabel('Day starts').fill('09:00');
-  await page.getByLabel('Saturday').click();
-
-  // Back works before committing the step.
+  // Back works before committing the step and keeps the choice.
   await page.locator('.onboard-back').click();
-  await expect(page.getByRole('heading', { name: 'When work does not finish, what happens?' })).toBeVisible();
-  await page.getByRole('button', { name: 'Some moves, some must finish today' }).click();
-  await expect(page.getByRole('heading', { name: 'When does your day fit work?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What trade are you in?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Roofing' }).click();
+  await expect(page.getByRole('heading', { name: 'A sample day for roofing.' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByRole('heading', { name: 'Your setup is ready for work' })).toBeVisible();
-  await expect(page.locator('.onboard-summary')).toContainText('Jobs are front and centre');
-  await expect(page.locator('.onboard-summary')).toContainText('Hours: 09:00–16:00');
-  await expect(page.locator('.onboard-summary')).toContainText('Saturday');
+  await expect(page.getByRole('heading', { name: 'Add one real thing.' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open Help tutorials' })).toHaveAttribute('href', /\/help$/);
 }
 
 const MATRIX = [
@@ -232,39 +225,42 @@ for (const theme of THEMES) {
       await preparePage(page, theme);
       await gotoSurface(page, '/app');
 
-      await expect(page.getByRole('heading', { name: 'What best describes your day?' })).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByRole('heading', { name: 'Your day, out of your head.' })).toBeVisible({ timeout: 20_000 });
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
       expect(overflow).toBe(true);
-      await expect(page).toHaveScreenshot(`onboarding-role-${theme}-${viewport.name}.png`);
+      await expect(page).toHaveScreenshot(`onboarding-welcome-${theme}-${viewport.name}.png`);
 
-      await completeSetup(page);
-      await expect(page).toHaveScreenshot(`onboarding-summary-${theme}-${viewport.name}.png`);
+      await page.getByRole('button', { name: 'Get started' }).click();
+      await expect(page.getByRole('heading', { name: 'What trade are you in?' })).toBeVisible();
+      await expect(page).toHaveScreenshot(`onboarding-trade-${theme}-${viewport.name}.png`);
+      await page.getByRole('button', { name: 'Roofing' }).click();
+      await expect(page.getByRole('heading', { name: 'A sample day for roofing.' })).toBeVisible();
+      await expect(page).toHaveScreenshot(`onboarding-samples-${theme}-${viewport.name}.png`);
+      await page.getByRole('button', { name: 'Continue' }).click();
+      await expect(page.getByRole('heading', { name: 'Add one real thing.' })).toBeVisible();
+      await expect(page).toHaveScreenshot(`onboarding-final-${theme}-${viewport.name}.png`);
 
-      await page.getByRole('button', { name: 'Go to Today' }).click();
+      await page.getByRole('button', { name: 'Skip to Today' }).click();
 
       const firstRun = page.getByTestId('today-first-run');
       await expect(firstRun).toBeVisible({ timeout: 20_000 });
-      await expect(page.getByRole('heading', { name: 'What best describes your day?' })).toHaveCount(0);
-      await expect(page.getByText('Measure up on site')).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByRole('heading', { name: 'Your day, out of your head.' })).toHaveCount(0);
+      await expect(page.getByText('Order 6 sheets')).toBeVisible({ timeout: 20_000 });
       await expect(firstRun).toContainText('First day');
 
       // Every answer was saved and every derived prior was read back.
       expect(state.settings.onboarded).toBe(true);
       expect(state.settings.role).toBe('professional');
       expect(state.settings.work_type).toBe('trades_field');
-      expect(state.settings.carry_style).toBe('mixed');
-      expect(state.settings.day_shape).toBe('mostly_on_the_move');
+      expect(state.settings.carry_style).toBe('unsure');
       expect(state.settings.jobs_emphasis).toBe('heavy');
       expect(state.settings.travel_emphasis).toBe(true);
       expect(state.settings.sort_mode).toBe('geo_aware');
-      expect(state.settings.work_start).toBe('09:00');
-      expect(state.settings.work_days).toContain(6);
       const saved = state.settings.onboarding_answers as Record<string, unknown>;
       expect(saved.role).toBe('professional');
       expect(saved.workType).toBe('trades_field');
-      expect(saved.dayShape).toBe('mostly_on_the_move');
-      expect(saved.dayEaters).toEqual(['travel', 'unexpected_jobs']);
-      expect(saved.carryStyle).toBe('mixed');
+      expect(saved.trade).toBe('roofing');
+      expect(saved.carryStyle).toBe('unsure');
 
       // No pending payload remains after a successful save.
       const pendingLeft = await page.evaluate(() => {
@@ -277,7 +273,7 @@ for (const theme of THEMES) {
 
       // Removing examples is one tap and stays removed.
       await page.getByRole('button', { name: 'Remove examples' }).click();
-      await expect(page.getByText('Measure up on site')).toHaveCount(0);
+      await expect(page.getByText('Order 6 sheets')).toHaveCount(0);
       expect(state.tasks).toEqual([]);
     });
   }
@@ -290,13 +286,13 @@ test('dropped connection completes setup and reaches Today', async ({ page }) =>
   await gotoSurface(page, '/app');
 
   await completeSetup(page);
-  await page.getByRole('button', { name: 'Go to Today' }).click();
+  await page.getByRole('button', { name: 'Skip to Today' }).click();
 
   // Even with the request dropped, the person lands on Today with their setup.
   const firstRun = page.getByTestId('today-first-run');
   await expect(firstRun).toBeVisible({ timeout: 20_000 });
   await expect(firstRun).toContainText('Saved on this phone');
-  await expect(page.getByRole('heading', { name: 'What best describes your day?' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Your day, out of your head.' })).toHaveCount(0);
 
   const pendingKey = 'dokkit-onboarding-pending:00000000-0000-4000-8000-000000000001';
   const pending = await page.evaluate((key) => window.localStorage.getItem(key), pendingKey);
@@ -305,7 +301,7 @@ test('dropped connection completes setup and reaches Today', async ({ page }) =>
   // Reloading while offline must not send the person back into setup.
   await page.reload({ waitUntil: 'load' });
   await expect(page.getByTestId('today-first-run')).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole('heading', { name: 'What best describes your day?' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Your day, out of your head.' })).toHaveCount(0);
 
   // Connection returns: the saved setup syncs and the pending copy clears.
   state.failCompletion = null;
@@ -316,4 +312,37 @@ test('dropped connection completes setup and reaches Today', async ({ page }) =>
   expect(state.settings.onboarded).toBe(true);
   expect(state.settings.role).toBe('professional');
   expect(state.settings.jobs_emphasis).toBe('heavy');
+  const saved = state.settings.onboarding_answers as Record<string, unknown>;
+  expect(saved.trade).toBe('roofing');
+});
+
+test('capture one real thing opens Capture after setup', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const state = await installStatefulBackend(page);
+  await preparePage(page, 'light');
+  await gotoSurface(page, '/app');
+
+  await completeSetup(page);
+  await page.getByRole('button', { name: 'Capture one real thing' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible({ timeout: 20_000 });
+  expect(state.settings.onboarded).toBe(true);
+});
+
+test('Help link saves the trade and opens Help in trade order', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const state = await installStatefulBackend(page);
+  await preparePage(page, 'light');
+  await gotoSurface(page, '/app');
+
+  await completeSetup(page);
+  await page.getByRole('link', { name: 'Open Help tutorials' }).click();
+  await page.waitForURL(/\/app\/help\/?(?:\?.*)?$/);
+  await expect(page.getByRole('heading', { name: 'Learn it by doing it.' })).toBeVisible({ timeout: 20_000 });
+  expect(state.settings.onboarded).toBe(true);
+
+  // Roofing order puts offline sync third, ahead of turning a call into a job.
+  const cards = page.locator('.help-tutorial-card__title');
+  await expect(cards).toHaveCount(6);
+  await expect(cards.nth(0)).toHaveText('Capture anything in seconds');
+  await expect(cards.nth(2)).toHaveText('Work offline and let it sync when signal comes back');
 });
