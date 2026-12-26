@@ -17,6 +17,7 @@
     <string name="widget_capture_hint">Type a task or note</string>
     <string name="widget_capture_input_hint">What do you need to do?</string>
     <string name="widget_capture_send">Add</string>
+    <string name="widget_capture_cancel">Cancel</string>
     <string name="widget_capture_added">Added to Today</string>
     <string name="widget_capture_done">Done</string>
 

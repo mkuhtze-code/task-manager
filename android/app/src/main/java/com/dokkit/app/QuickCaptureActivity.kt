@@ -2,6 +2,8 @@ package com.dokkit.app
 
 import android.app.Activity
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Color
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
@@ -10,6 +12,9 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.dokkit.app.widgets.WidgetController
 
 /**
@@ -33,13 +38,20 @@ class QuickCaptureActivity : Activity() {
             return
         }
         setContentView(R.layout.activity_quick_capture)
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        setupWindow()
+        window.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE,
+        )
         input = findViewById(R.id.capture_input)
         form = findViewById(R.id.capture_form)
         confirm = findViewById(R.id.capture_confirm)
         confirmText = findViewById(R.id.capture_confirm_text)
 
+        applySheetInsets(findViewById(R.id.capture_sheet))
+
         findViewById<View>(R.id.capture_scrim).setOnClickListener { finish() }
+        findViewById<View>(R.id.capture_cancel).setOnClickListener { finish() }
         findViewById<View>(R.id.capture_send).setOnClickListener { submit() }
         input.setOnEditorActionListener { _, actionId, event ->
             val isEnter = event != null && event.keyCode == KeyEvent.KEYCODE_ENTER &&
@@ -52,10 +64,54 @@ class QuickCaptureActivity : Activity() {
             }
         }
         input.requestFocus()
-        input.postDelayed({
-            val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager
-            imm?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
-        }, 120)
+        input.post { showKeyboard() }
+        input.postDelayed({ showKeyboard() }, 150)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun setupWindow() {
+        // Android 15+ draws edge-to-edge and no longer resizes the window for
+        // the keyboard. Handle the system bar and IME insets ourselves so the
+        // sheet always sits above the keyboard, on every supported version.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = false
+        controller.isAppearanceLightNavigationBars = !night
+    }
+
+    private fun applySheetInsets(sheet: View) {
+        val baseLeft = sheet.paddingLeft
+        val baseTop = sheet.paddingTop
+        val baseRight = sheet.paddingRight
+        val baseBottom = sheet.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(sheet) { view, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+            )
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            view.setPadding(
+                baseLeft + bars.left,
+                baseTop,
+                baseRight + bars.right,
+                baseBottom + maxOf(bars.bottom, ime.bottom),
+            )
+            insets
+        }
+        ViewCompat.requestApplyInsets(sheet)
+    }
+
+    private fun showKeyboard() {
+        if (isFinishing) return
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+        runCatching {
+            WindowCompat.getInsetsController(window, input)
+                .show(WindowInsetsCompat.Type.ime())
+        }
     }
 
     private fun submit() {
