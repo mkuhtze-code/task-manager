@@ -157,6 +157,8 @@ import {
   type RealityUpdate,
 } from '@/lib/realityCapture';
 import { planOverflowCarry } from '@/lib/dayFit';
+import { durationRulesFromActions, type DurationRule } from '@/lib/patterns/generatePatterns';
+import { loadPatternActions } from '@/lib/patterns/patternActions';
 import {
   buildNextTaskCommitments,
   buildNextWorkProjection,
@@ -844,6 +846,20 @@ export function TodayPage() {
   // effective (learned) estimates below. Location suggestions ride the
   // same clusters now — see suggestLocation in taskIntelligence.ts.
   const [history, setHistory] = useState<HistoricalTask[]>([]);
+  // Standing duration rules confirmed on Patterns. They only shape the
+  // suggestion offered at capture — never existing tasks.
+  const [durationRules, setDurationRules] = useState<DurationRule[]>([]);
+  useEffect(() => {
+    const uid = session?.user?.id;
+    if (!uid) return;
+    let cancelled = false;
+    loadPatternActions(supabase, uid).then((rows) => {
+      if (!cancelled) setDurationRules(durationRulesFromActions(rows));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.user?.id]);
   // Bumped once the closed prediction ledger has loaded, so calibration can
   // rerun against real history instead of the empty in-memory buffer.
   const [predictionEpoch, setPredictionEpoch] = useState(0);
@@ -878,6 +894,7 @@ export function TodayPage() {
     captureLocation,
     manualLocationToggle,
     predictionEpoch,
+    durationRules,
   });
 
   // Calm morning signals — never auto-open Reality Check.

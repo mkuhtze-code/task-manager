@@ -61,6 +61,10 @@ import {
 import { priorStrengthForCleanN, authorityFromCleanN } from '@/lib/thinking/v3/learningRates';
 import { shrinkTowardPrior } from '@/lib/thinking/v3/stats';
 import { sameCalendarDay } from '@/lib/calendarDay';
+import {
+  matchDurationRule,
+  type DurationRule,
+} from '@/lib/patterns/generatePatterns';
 
 const MATCH_THRESHOLD = 0.4;
 const MIN_BEHAVIOUR_SAMPLES = 2;
@@ -95,6 +99,8 @@ export type RuntimeObservations = {
   asOf: string | null;
   /** IANA time zone the caller reasoned in, or null when it did not say. */
   timeZone: string | null;
+  /** Standing duration rules the owner confirmed on Patterns. */
+  durationRules: DurationRule[];
 };
 
 export type TaskSignals = {
@@ -195,6 +201,7 @@ export type RuntimeObservationsOptions = {
   userId?: string;
   updatedAt?: string;
   timezone?: string;
+  durationRules?: DurationRule[];
 };
 
 const runtimeCache = new WeakMap<HistoricalTask[], Map<string, RuntimeObservations>>();
@@ -210,6 +217,12 @@ function runtimeOptionsKey(options?: RuntimeObservationsOptions): string {
     options?.userId ?? null,
     options?.updatedAt ?? null,
     options?.timezone ?? null,
+    (options?.durationRules ?? []).map((rule) => [
+      rule.id,
+      rule.label,
+      rule.tokens,
+      rule.mins,
+    ]),
   ]);
 }
 
@@ -394,6 +407,7 @@ function computeRuntimeObservations(
     workLeaves,
     asOf: options?.updatedAt ?? null,
     timeZone: options?.timezone ?? null,
+    durationRules: options?.durationRules ?? [],
   };
 }
 
@@ -451,7 +465,21 @@ function computeTaskSignals(
   const trimmed = text.trim();
   if (trimmed.length === 0) return empty;
 
-  const estimate = suggestEstimate(trimmed, runtime.history, runtime.clusters);
+  const baseEstimate = suggestEstimate(trimmed, runtime.history, runtime.clusters);
+  const standingRule = matchDurationRule(
+    trimmed,
+    context?.locationText ?? null,
+    runtime.durationRules
+  );
+  const estimate = standingRule
+    ? {
+        suggestedMins: standingRule.mins,
+        confidence: 'high' as const,
+        sampleCount: baseEstimate?.sampleCount ?? 0,
+        matchedLabel: standingRule.label,
+        source: 'measured' as const,
+      }
+    : baseEstimate;
   const match = findBestCluster(tokenize(trimmed), runtime.clusters);
   const matchedLabel = match?.cluster.label ?? estimate?.matchedLabel ?? null;
   const location = match?.cluster.location ?? null;
@@ -659,8 +687,11 @@ function computeTaskSignals(
   }
 
   let explainDuration: string | null = null;
+  if (standingRule) {
+    explainDuration = `≈ ${standingRule.mins}m — from your standing rule`;
+  }
   const hdDist = hierarchicalDuration?.distribution ?? null;
-  if (workLeaf && hierarchicalDuration && hdDist && (hdDist.sampleSize ?? 0) > 0) {
+  if (!explainDuration && workLeaf && hierarchicalDuration && hdDist && (hdDist.sampleSize ?? 0) > 0) {
     const m = hdDist.expectedMins;
     const n = hdDist.sampleSize;
     explainDuration = `≈ ${m}m — ${n} on this work`;
@@ -670,7 +701,7 @@ function computeTaskSignals(
         regime.recentMedian
       )}m vs ${Math.round(regime.priorMedian)}m before)`;
     }
-  } else if (hierarchicalDuration && hdDist && (hdDist.sampleSize ?? 0) > 0) {
+  } else if (!explainDuration && hierarchicalDuration && hdDist && (hdDist.sampleSize ?? 0) > 0) {
     const m = hdDist.expectedMins;
     const n = hdDist.sampleSize;
     if (hierarchicalDuration.level === 'cluster') {
