@@ -22,6 +22,10 @@ data class WidgetTask(
     val surfaceDate: String? = null,
     val intendedTime: String? = null,
     val pending: Boolean = false,
+    // Used by the notification planner; the widgets ignore these.
+    val dueDate: String? = null,
+    val teamOfferId: String? = null,
+    val teamOfferAcknowledged: Boolean = false,
 )
 
 data class WidgetMeeting(

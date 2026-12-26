@@ -341,3 +341,50 @@
 .prefs-setup-list { display: grid; gap: 8px; margin: 8px 0 10px; padding: 0; list-style: none; }
 .prefs-setup-list li { position: relative; padding-left: 16px; color: var(--ink); font-size: var(--text-sm); line-height: 1.45; }
 .prefs-setup-list li::before { content: ''; position: absolute; top: 7px; left: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--steel); }
+
+
+/* Notification settings */
+.prefs-content .prefs-subhead {
+  margin-top: 2px;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.prefs-content .prefs-alert-times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  min-width: 0;
+}
+
+.prefs-content .prefs-alert-time {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.prefs-content .prefs-alert-time .settings-label {
+  margin: 0;
+}
+
+.prefs-content .prefs-alert-time input {
+  width: 100%;
+  min-width: 0;
+}
+
+.prefs-content .prefs-alert-times + .settings-hint {
+  margin: -4px 0 0;
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+@media (max-width: 380px) {
+  .prefs-content .prefs-alert-times {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -16,6 +16,12 @@ export interface WebPushMessage {
   estimateMins?: number;
   loggedMins?: number;
   text?: string;
+  /** Notification tag used to replace or cancel this alert. */
+  tag?: string;
+  /** Action buttons (Done, Snooze) shown by the service worker. */
+  actions?: Array<{ action: string; title: string }>;
+  /** Short-lived signed token that lets the service worker post an action. */
+  actionToken?: string;
 }
 
 export type SendWebPushResult =
@@ -48,6 +54,9 @@ export function buildFcmMessage(msg: WebPushMessage): {
   if (msg.estimateMins != null) data.estimateMins = String(msg.estimateMins);
   if (msg.loggedMins != null) data.loggedMins = String(msg.loggedMins);
   if (msg.text) data.text = String(msg.text);
+  if (msg.tag) data.tag = String(msg.tag);
+  if (msg.actions && msg.actions.length > 0) data.actions = JSON.stringify(msg.actions);
+  if (msg.actionToken) data.actionToken = String(msg.actionToken);
 
   return { message: { token: msg.token, data } };
 }

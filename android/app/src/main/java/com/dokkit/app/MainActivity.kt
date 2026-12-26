@@ -50,6 +50,8 @@ import com.dokkit.app.web.BackHandlerPolicy
 import com.dokkit.app.web.ShellUrlAction
 import com.dokkit.app.web.WebBackAction
 import com.dokkit.app.web.WebShellUrlPolicy
+import com.dokkit.app.notifications.AppVisibility
+import com.dokkit.app.notifications.NotificationController
 import com.dokkit.app.widgets.WidgetController
 import com.dokkit.app.widgets.WidgetIntents
 import com.dokkit.app.widgets.WidgetsBridgeController
@@ -140,6 +142,12 @@ class MainActivity : Activity() {
             loadLaunchBridge(launchUrl)
         }
         WidgetController.syncAsync(this)
+        NotificationController.ensureScheduled(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
+        }
         scheduleLoadingTimeout()
     }
 
@@ -902,6 +910,20 @@ class MainActivity : Activity() {
         offlineOverlay.visibility = View.VISIBLE
     }
 
+    override fun onStart() {
+        super.onStart()
+        AppVisibility.foreground = true
+        // Reconcile reminders as soon as the app comes forward: stale ones are
+        // cancelled and anything due while the app is open counts as handled.
+        NotificationController.tickAsync(this)
+    }
+
+    override fun onStop() {
+        AppVisibility.foreground = false
+        NotificationController.ensureScheduled(this)
+        super.onStop()
+    }
+
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
         if (BackHandlerPolicy.decide(webView.canGoBack()) == WebBackAction.WEB_BACK) {
@@ -961,6 +983,7 @@ class MainActivity : Activity() {
         private const val REQUEST_WEB_PERMISSION = 4101
         private const val REQUEST_FILE_CHOOSER = 4102
         private const val REQUEST_CAMERA_FOR_FILE = 4103
+        private const val REQUEST_NOTIFICATIONS = 4104
         private const val LOADING_TIMEOUT_MS = 6_000L
     }
 }

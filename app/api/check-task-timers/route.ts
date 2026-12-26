@@ -4,6 +4,7 @@ import webpush, { HIGH_PRIORITY_OPTIONS } from '@/lib/webpush';
 import { getUserLocalTime, timeStringToMinutes } from '@/lib/timezone';
 import { logError } from '@/lib/logError';
 import { deliverFcmToUser } from '@/lib/fcm/deliverToUser';
+import { runNotificationTick } from '@/lib/notifications/tick';
 
 // This endpoint performs cron work and must run only at request time. Without
 // this declaration Next may execute GET during static prerendering, which
@@ -215,5 +216,20 @@ export async function GET(req: NextRequest) {
     await supabaseAdmin.from('tasks').update(updateFields).eq('id', task.id);
   }
 
-  return NextResponse.json({ ok: true, checked: (activeTasks || []).length, sent });
+  // Also run the task, meeting, incoming and morning-plan reminder pass.
+  // This endpoint is already the cron entry point, so no extra schedule is
+  // needed; a failure here never blocks the timer pass.
+  let notifications: unknown = null;
+  try {
+    notifications = await runNotificationTick({ now });
+  } catch (notificationError) {
+    await logError('server', 'check-task-timers:notifications', notificationError);
+  }
+
+  return NextResponse.json({
+    ok: true,
+    checked: (activeTasks || []).length,
+    sent,
+    notifications,
+  });
 }

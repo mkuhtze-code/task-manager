@@ -108,7 +108,11 @@ The current integration architecture is provider-independent, with Microsoft/Out
 
 ### Notifications
 
-Dokkit supports web push notifications and has Firebase infrastructure for web and Android notification delivery.
+Dokkit sends four kinds of alerts: tasks due today or overdue, a meeting reminder before the start, incoming work shared by a teammate, and a short morning plan. They are planned by shared pure rules (`lib/notifications/planner.ts` and the matching Kotlin planner in the Android app) with one alert per item, snooze options, quiet hours and per-type switches stored in `user_settings`.
+
+- Web: the existing cron endpoint `/app/api/check-task-timers` also runs the reminder pass (`lib/notifications/tick.ts`) and delivers over FCM web tokens with a VAPID fallback. Notification buttons call `/app/api/notifications/action` with a short-lived signed token. Preferences holds the switches, times and quiet hours.
+- Android: local reminders use the signed-in session and cached Today data (no server push needed), with Done/Snooze actions and tap-through to the exact task sheet or meeting page.
+- Migration `20270106120000_notification_preferences.sql` adds the settings columns and the service-role-only `notification_ledger` table. The web tick stays off until it is applied.
 
 Web push subscriptions are stored separately from the existing Android Firebase Cloud Messaging token system.
 

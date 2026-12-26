@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import com.dokkit.app.notifications.NotificationController
 import java.time.ZoneId
 import java.util.UUID
 
@@ -36,6 +37,13 @@ object WidgetController {
             }
             updateAll(app)
             scheduleNext(app)
+            // Notifications plan from the same cache and session; run the pass
+            // right after every widget sync so both always agree.
+            try {
+                NotificationController.onDataSynced(app)
+            } catch (_: Exception) {
+                // A notification pass failure never breaks the widget sync.
+            }
             return result
         }
     }
@@ -64,6 +72,7 @@ object WidgetController {
                 store.saveQueue(WidgetQueue())
                 store.saveConfirmation(null)
                 store.setStaleOffline(false)
+                NotificationController.reset(app)
             }
             store.saveSession(chosen)
             if (chosen === incoming || chosen.accessToken == incoming.accessToken) {
@@ -87,6 +96,7 @@ object WidgetController {
         }
         updateAll(app)
         scheduleNext(app)
+        NotificationController.reset(app)
     }
 
     fun currentSessionJson(context: Context): String = store(context).session()?.toJson() ?: "null"
@@ -152,6 +162,9 @@ object WidgetController {
                 ),
             )
         }
+        // Checked off from a widget or a notification: the same task reminder
+        // comes off the screen at once.
+        NotificationController.onTaskCompleted(app, id)
         updateAll(app)
         scheduleNext(app)
         return true

@@ -341,7 +341,11 @@ export function TodayPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const id = params.get('task');
-    if (id) setFocusTaskId(id);
+    if (id) {
+      setFocusTaskId(id);
+      // Notification taps ask for the task sheet as well as the scroll.
+      if (params.get('open') === '1') setOpenTaskId(id);
+    }
     if (params.get('capture') === '1') {
       setCaptureOrigin(null);
       setCaptureOpen(true);

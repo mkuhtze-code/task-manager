@@ -1,5 +1,6 @@
-// Dokkit PWA Service Worker v11.
-// Shell caching + web-push + FCM + ongoing active-task timer notification.
+// Dokkit PWA Service Worker v12.
+// Shell caching + web-push + FCM + ongoing active-task timer notification
+// + task, meeting, incoming and morning-plan alerts with actions.
 
 try {
   self.importScripts(
@@ -90,6 +91,56 @@ function clearTimerNotification() {
   });
 }
 
+function parseAlertActions(raw) {
+  if (!raw) return [];
+  var parsed = raw;
+  if (typeof raw === 'string') {
+    try { parsed = JSON.parse(raw); } catch (e) { return []; }
+  }
+  if (!Array.isArray(parsed)) return [];
+  return parsed
+    .filter(function (a) { return a && typeof a.action === 'string' && typeof a.title === 'string'; })
+    .slice(0, 3)
+    .map(function (a) { return { action: a.action, title: a.title }; });
+}
+
+function buildAlertOptions(d) {
+  var actions = parseAlertActions(d.actions);
+  var options = {
+    body: safeText(d.body, 'You have a notification.'),
+    icon: '/app/favicon-192.png',
+    badge: '/app/favicon-192.png',
+    silent: d.silent === true || d.silent === '1' || d.silent === 'true',
+    data: {
+      destination: d.destination || null,
+      type: d.type || null,
+      entityId: d.entityId || null,
+      tag: d.tag || null,
+      actionToken: d.actionToken || null,
+    },
+  };
+  if (d.tag) options.tag = String(d.tag);
+  if (actions.length > 0) options.actions = actions;
+  return options;
+}
+
+function closeNotificationsByTag(tag) {
+  if (!tag) return Promise.resolve();
+  return self.registration.getNotifications({ tag: String(tag) }).then(function (list) {
+    list.forEach(function (n) { n.close(); });
+  });
+}
+
+function showAlertNotification(d) {
+  var title = safeText(d.title, 'Dokkit');
+  var options = buildAlertOptions(d);
+  return self.registration.showNotification(title, options).then(function () {
+    if (self.registration.setAppBadge) {
+      self.registration.setAppBadge(1).catch(function () {});
+    }
+  }).catch(function () {});
+}
+
 var fcmReady = false;
 function ensureFcm() {
   if (fcmReady) return true;
@@ -125,23 +176,12 @@ function ensureFcm() {
         return;
       }
 
-      var title = safeText(d.title, 'Dokkit');
-      var body = safeText(d.body, 'You have a notification.');
-      var options = {
-        body: body,
-        icon: '/app/favicon-192.png',
-        badge: '/app/favicon-192.png',
-        silent: d.silent === true || d.silent === '1' || d.silent === 'true',
-        data: {
-          destination: d.destination || null,
-          type: d.type || null,
-          entityId: d.entityId || null,
-        },
-      };
-      self.registration.showNotification(title, options).catch(function () {});
-      if (self.registration.setAppBadge) {
-        self.registration.setAppBadge(1).catch(function () {});
+      if (d.type === 'cancel') {
+        closeNotificationsByTag(d.tag).catch(function () {});
+        return;
       }
+
+      showAlertNotification(d);
     });
     fcmReady = true;
     return true;
@@ -322,6 +362,11 @@ self.addEventListener('push', function (event) {
     }
   }
 
+  if (data && data.type === 'cancel') {
+    event.waitUntil(closeNotificationsByTag(data.tag));
+    return;
+  }
+
   if (data && data.dokkit_source === 'fcm') {
     var fcmTitle = safeText(data.title, 'Dokkit');
     var fcmBody = safeText(data.body, 'You have a notification.');
@@ -338,19 +383,7 @@ self.addEventListener('push', function (event) {
       );
       return;
     }
-    event.waitUntil(
-      self.registration.showNotification(fcmTitle, {
-        body: fcmBody,
-        icon: '/app/favicon-192.png',
-        badge: '/app/favicon-192.png',
-        silent: data.silent === true || data.silent === '1' || data.silent === 'true',
-        data: {
-          destination: data.destination || null,
-          type: data.type || null,
-          entityId: data.entityId || null,
-        },
-      })
-    );
+    event.waitUntil(showAlertNotification(data));
     return;
   }
 
@@ -368,15 +401,9 @@ self.addEventListener('push', function (event) {
     return;
   }
 
-  var options = {
-    body: safeText(data.body, 'You have a notification.'),
-    icon: '/app/favicon-192.png',
-    badge: '/app/favicon-192.png',
-    silent: !!data.silent,
-  };
   event.waitUntil(
     Promise.all([
-      self.registration.showNotification(safeText(data.title, 'Dokkit'), options),
+      showAlertNotification(data),
       self.registration.setAppBadge ? self.registration.setAppBadge(1).catch(function () {}) : Promise.resolve(),
     ])
   );
@@ -394,6 +421,8 @@ function resolveClickUrl(destination) {
 self.addEventListener('notificationclick', function (event) {
   var n = event.notification;
   var data = n.data || {};
+  var action = event.action || '';
+  var isTimer = data.type === 'active_timer' || n.tag === TIMER_TAG;
   n.close();
 
   if (self.registration.clearAppBadge) {
@@ -401,8 +430,8 @@ self.addEventListener('notificationclick', function (event) {
   }
 
   var url;
-  if (data.type === 'active_timer' || n.tag === TIMER_TAG) {
-    if (event.action === 'stop') {
+  if (isTimer) {
+    if (action === 'stop') {
       var id = data.taskId ? encodeURIComponent(data.taskId) : '';
       url = self.location.origin + '/app?stopActive=1' + (id ? '&taskId=' + id : '');
     } else {
@@ -412,22 +441,44 @@ self.addEventListener('notificationclick', function (event) {
     url = resolveClickUrl(data.destination);
   }
 
+  // Done and Snooze buttons post to the action endpoint with the signed token
+  // from the notification. If that fails (offline or expired), fall through
+  // and open the app where the item can be handled.
+  var actionRequest = null;
+  if (
+    !isTimer &&
+    data.actionToken &&
+    (action === 'done' || action === 'snooze-short' || action === 'snooze-later')
+  ) {
+    actionRequest = fetch(self.location.origin + '/app/api/notifications/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: data.actionToken, action: action }),
+    }).then(function (res) { return res.ok; }).catch(function () { return false; });
+  }
+
   event.waitUntil(
-    clients.matchAll({ type: 'window' }).then(function (clientList) {
-      var best = null;
-      for (var i = 0; i < clientList.length; i++) {
-        var client = clientList[i];
-        if (client.url.indexOf(self.location.origin + '/app') !== 0) continue;
-        if (!best) best = client;
-      }
-      if (best && 'focus' in best) {
-        return best.focus().then(function () {
-          if (event.action === 'stop' && best.postMessage) {
-            best.postMessage({ type: 'STOP_ACTIVE_TIMER', taskId: data.taskId });
-          }
-        });
-      }
-      if (clients.openWindow) return clients.openWindow(url);
+    Promise.resolve(actionRequest).then(function (handled) {
+      if (handled) return;
+      return clients.matchAll({ type: 'window' }).then(function (clientList) {
+        var best = null;
+        for (var i = 0; i < clientList.length; i++) {
+          var client = clientList[i];
+          if (client.url.indexOf(self.location.origin + '/app') !== 0) continue;
+          if (!best) best = client;
+        }
+        if (best) {
+          var focus = 'focus' in best ? best.focus() : Promise.resolve(best);
+          return Promise.resolve(focus).then(function () {
+            if (action === 'stop' && best.postMessage) {
+              best.postMessage({ type: 'STOP_ACTIVE_TIMER', taskId: data.taskId });
+            } else if (!isTimer && typeof best.navigate === 'function') {
+              return best.navigate(url).catch(function () {});
+            }
+          });
+        }
+        if (clients.openWindow) return clients.openWindow(url);
+      });
     })
   );
 });

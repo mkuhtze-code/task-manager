@@ -105,9 +105,56 @@ with pure models/rules in `WidgetModels.kt`, `WidgetRenderModel.kt`,
 3. Pick Today (2x2), Today list (4x2) or Quick capture (4x1).
 4. On Android 12+ the picker shows the live preview layout.
 
+## Notifications on the phone
+
+1. Open Dokkit once, sign in, and allow notifications when Android asks.
+2. In Preferences on the web app (or in the Android WebView), set the alert
+   types, quiet hours and times. The app picks changes up within about 15
+   minutes, or at the next app open.
+3. Check that a task due today or planned for a time reminds you, a meeting
+   reminds you before it starts, Snooze delays one, and Done clears it on the
+   web and in the widgets.
+
 The APK is published on the `android-latest` GitHub release tag as
 `dokkit-android.apk`. The web-side bridge is in the repo; the owner deploys
 the web app by hand.
+
+## Notifications
+
+Native reminders use the same account session and cached Today data as the
+widgets, so they work without a server push or Firebase on Android. Code lives
+in `android/app/src/main/java/com/dokkit/app/notifications/`.
+
+- Alert types: tasks due today, planned for a time or overdue; a meeting
+  reminder a short time before the start; new work a teammate shares; and one
+  short morning plan for the day. Copy is calm and brief.
+- Actions: Done, Snooze (short and later) and tap to open the exact task sheet
+  or meeting page. Done for a task goes through the same widget queue as a
+  widget check-off, so the task and every widget stay in step. Done for a
+  meeting is patched to Supabase, queued and retried if the phone is offline.
+- Rules are pure Kotlin in `NotificationPlanner.kt` and mirror
+  `lib/notifications/planner.ts`: one alert per task per local day, one per
+  meeting start, one per incoming offer, one morning plan per day. A moved,
+  cancelled or completed item cancels its active alert. Quiet hours stay quiet
+  (same-day deferrals move to quiet end; overnight alerts wait for the next
+  day's normal reminder). Nothing fires while the app is on screen; anything
+  due counts as handled.
+- Controls come from the web Preferences screen (`user_settings` columns
+  `notify_*`, `quiet_hours_enabled`, `quiet_start`, `quiet_end`,
+  `daily_plan_time`, `task_reminder_time`, `meeting_reminder_mins`), fetched on
+  the same 15-minute cadence as widgets and cached for offline use. Defaults:
+  all types on, quiet hours 21:00–07:00, morning plan 08:00, task reminders
+  09:00, meeting reminder 15 minutes before.
+- Signed out cancels active notifications and clears the ledger. Offline keeps
+  the last cache and settings and queues writes, so nothing breaks.
+- Android 13+ asks for notification permission on first launch. Channels are
+  per type, with silent variants for the Silent notification style selected in
+  Preferences.
+- An `AlarmManager` wake-up runs every 5 minutes; it triggers a widget sync
+  first when the Today cache is stale. Receivers re-schedule after reboot.
+
+Notification code lives in `android/app/src/main/java/com/dokkit/app/notifications/`
+with JVM tests in `android/app/src/test/java/com/dokkit/app/notifications/`.
 
 ## Configuration
 
@@ -130,7 +177,8 @@ cd android
 
 Unit tests cover the shell URL rules (internal vs external, auth URLs),
 share URL building, back handling, the voice-source choice rules and the
-`window.DokkitVoiceSources` bridge surface.
+`window.DokkitVoiceSources` bridge surface, plus the widget and notification
+planning, dedupe, quiet-hours and snooze rules.
 
 ## What still needs a real phone
 

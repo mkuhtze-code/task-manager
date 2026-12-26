@@ -19,4 +19,17 @@
     <string name="widget_capture_send">Add</string>
     <string name="widget_capture_added">Added to Today</string>
     <string name="widget_capture_done">Done</string>
+
+    <string name="notification_channel_tasks">Task reminders</string>
+    <string name="notification_channel_tasks_silent">Task reminders (silent)</string>
+    <string name="notification_channel_tasks_desc">Tasks due today, overdue, or planned for a time.</string>
+    <string name="notification_channel_meetings">Meeting reminders</string>
+    <string name="notification_channel_meetings_silent">Meeting reminders (silent)</string>
+    <string name="notification_channel_meetings_desc">A short reminder before a meeting starts.</string>
+    <string name="notification_channel_incoming">Shared work</string>
+    <string name="notification_channel_incoming_silent">Shared work (silent)</string>
+    <string name="notification_channel_incoming_desc">Work a teammate shares with you.</string>
+    <string name="notification_channel_daily">Morning plan</string>
+    <string name="notification_channel_daily_silent">Morning plan (silent)</string>
+    <string name="notification_channel_daily_desc">One short look at the day.</string>
 </resources>

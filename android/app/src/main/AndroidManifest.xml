@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <uses-feature
         android:name="android.hardware.camera"
@@ -153,6 +155,23 @@
         <receiver
             android:name=".widgets.WidgetActionReceiver"
             android:exported="false" />
+
+        <!-- Notifications: Done/Snooze actions, periodic reminder check and
+             boot re-schedule. Actions only carry a task/meeting id, never
+             session data. -->
+        <receiver
+            android:name=".notifications.NotificationActionReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".notifications.NotificationTickReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".notifications.NotificationBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

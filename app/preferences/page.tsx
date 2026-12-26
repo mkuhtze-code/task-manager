@@ -8,6 +8,7 @@ import { registerWebPushSubscription } from '@/lib/fcm/client';
 import AppHeader from '@/components/AppHeader';
 import Link from 'next/link';
 import { useEntitlements } from '@/hooks/useEntitlements';
+import { normalizeTimeString, settingsFromRow, NOTIFICATION_SETTINGS_COLUMNS } from '@/lib/notifications/settings';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
 import SavedPlacesPanel from '@/components/SavedPlacesPanel';
 import LearnedCapturePanel from '@/components/LearnedCapturePanel';
@@ -121,6 +122,16 @@ export default function Preferences() {
   const [workLocationPreferences, setWorkLocationPreferences] = useState<Record<string, 'home' | 'office' | 'flexible'>>({});
   const [notificationStyle, setNotificationStyle] = useState<'default' | 'silent'>('default');
   const [notifStatus, setNotifStatus] = useState('');
+  const [notifyTasks, setNotifyTasks] = useState(true);
+  const [notifyMeetings, setNotifyMeetings] = useState(true);
+  const [notifyIncoming, setNotifyIncoming] = useState(true);
+  const [notifyDailyPlan, setNotifyDailyPlan] = useState(true);
+  const [quietHoursEnabled, setQuietHoursEnabled] = useState(true);
+  const [quietStart, setQuietStart] = useState('21:00');
+  const [quietEnd, setQuietEnd] = useState('07:00');
+  const [dailyPlanTime, setDailyPlanTime] = useState('08:00');
+  const [taskReminderTime, setTaskReminderTime] = useState('09:00');
+  const [meetingReminderMins, setMeetingReminderMins] = useState(15);
   const [savedMsg, setSavedMsg] = useState('');
   const [workSaving, setWorkSaving] = useState(false);
   const [themeMsg, setThemeMsg] = useState('');
@@ -217,6 +228,29 @@ export default function Preferences() {
     }
   }, []);
 
+  async function loadNotificationPreferences(userId: string) {
+    // Loaded separately so an older database without the notification columns
+    // keeps working with the defaults instead of failing the whole screen.
+    const { data, error } = await supabase
+      .from('user_settings')
+      .select(NOTIFICATION_SETTINGS_COLUMNS)
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error || !data) return;
+    const s = settingsFromRow(data as Record<string, unknown>);
+    setNotifyTasks(s.tasks);
+    setNotifyMeetings(s.meetings);
+    setNotifyIncoming(s.incoming);
+    setNotifyDailyPlan(s.dailyPlan);
+    setQuietHoursEnabled(s.quietHoursEnabled);
+    setQuietStart(s.quietStart);
+    setQuietEnd(s.quietEnd);
+    setDailyPlanTime(s.dailyPlanTime);
+    setTaskReminderTime(s.taskReminderTime);
+    setMeetingReminderMins(s.meetingReminderMins);
+    setNotificationStyle(s.notificationStyle);
+  }
+
   async function loadSettings() {
     const userId = session.user.id;
     const { data: settings } = await supabase
@@ -246,6 +280,7 @@ export default function Preferences() {
       const locationPrefs = settings.work_location_preferences && typeof settings.work_location_preferences === 'object' ? settings.work_location_preferences : {};
       setWorkLocationPreferences(Object.fromEntries(Object.entries(locationPrefs).map(([day, value]) => [day, value === 'home' || value === 'office' ? value : 'flexible'])));
       setNotificationStyle(settings.notification_style || 'default');
+      await loadNotificationPreferences(userId);
       const storedTheme = (settings.theme as Theme) || 'system';
       setTheme(storedTheme);
       applyTheme(storedTheme);
@@ -550,6 +585,66 @@ export default function Preferences() {
     }
     setNotifStatus('Saved');
     setTimeout(() => setNotifStatus(''), 2500);
+  }
+
+  async function saveNotificationFields(patch: Record<string, any>): Promise<string | null> {
+    const userId = session?.user?.id;
+    if (!userId) return 'Please sign in again before saving preferences.';
+    const { error } = await supabase
+      .from('user_settings')
+      .upsert({ user_id: userId, ...patch, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+    if (error) {
+      console.error('Could not save notification preferences', error);
+      return 'Could not save. Check your connection and try again.';
+    }
+    return null;
+  }
+
+  function showNotifResult(error: string | null) {
+    if (error) {
+      setNotifStatus(error);
+      setTimeout(() => setNotifStatus(''), 4000);
+      return;
+    }
+    setNotifStatus('Saved');
+    setTimeout(() => setNotifStatus(''), 2500);
+  }
+
+  async function saveNotifSwitch(
+    setter: (value: boolean) => void,
+    previous: boolean,
+    field: string,
+    next: boolean
+  ) {
+    setter(next);
+    setNotifStatus('Saving…');
+    const error = await saveNotificationFields({ [field]: next });
+    if (error) setter(previous);
+    showNotifResult(error);
+  }
+
+  async function saveNotifTime(
+    setter: (value: string) => void,
+    previous: string,
+    field: string,
+    raw: string
+  ) {
+    const next = normalizeTimeString(raw);
+    if (!next || next === previous) return;
+    setter(next);
+    setNotifStatus('Saving…');
+    const error = await saveNotificationFields({ [field]: next });
+    if (error) setter(previous);
+    showNotifResult(error);
+  }
+
+  async function saveMeetingLead(next: number) {
+    const previous = meetingReminderMins;
+    setMeetingReminderMins(next);
+    setNotifStatus('Saving…');
+    const error = await saveNotificationFields({ meeting_reminder_mins: next });
+    if (error) setMeetingReminderMins(previous);
+    showNotifResult(error);
   }
 
   async function saveTheme(next: Theme) {
@@ -1127,12 +1222,130 @@ export default function Preferences() {
           </div>
         </div>
 
+        <div className="prefs-subhead">What to send</div>
+        <div className="settings-check-list prefs-switch-list">
+          <PreferenceSwitch
+            label="Tasks"
+            checked={notifyTasks}
+            onLabel="On"
+            offLabel="Off"
+            description="Tasks due today, overdue, or planned for a time."
+            onChange={() => saveNotifSwitch(setNotifyTasks, notifyTasks, 'notify_tasks', !notifyTasks)}
+          />
+          <PreferenceSwitch
+            label="Meetings"
+            checked={notifyMeetings}
+            onLabel="On"
+            offLabel="Off"
+            description="A short reminder before a meeting starts."
+            onChange={() => saveNotifSwitch(setNotifyMeetings, notifyMeetings, 'notify_meetings', !notifyMeetings)}
+          />
+          <PreferenceSwitch
+            label="Incoming work"
+            checked={notifyIncoming}
+            onLabel="On"
+            offLabel="Off"
+            description="Work a teammate shares with you."
+            onChange={() => saveNotifSwitch(setNotifyIncoming, notifyIncoming, 'notify_incoming', !notifyIncoming)}
+          />
+          <PreferenceSwitch
+            label="Morning plan"
+            checked={notifyDailyPlan}
+            onLabel="On"
+            offLabel="Off"
+            description="One short look at the day."
+            onChange={() => saveNotifSwitch(setNotifyDailyPlan, notifyDailyPlan, 'notify_daily_plan', !notifyDailyPlan)}
+          />
+        </div>
+
+        <div className="prefs-subhead">When to send</div>
+        <div className="prefs-alert-times">
+          <label className="prefs-alert-time">
+            <span className="settings-label">Morning plan</span>
+            <input
+              type="time"
+              className="ux-field-control"
+              value={dailyPlanTime}
+              disabled={!notifyDailyPlan}
+              onChange={(e) => saveNotifTime(setDailyPlanTime, dailyPlanTime, 'daily_plan_time', e.target.value)}
+            />
+          </label>
+          <label className="prefs-alert-time">
+            <span className="settings-label">Task reminders</span>
+            <input
+              type="time"
+              className="ux-field-control"
+              value={taskReminderTime}
+              disabled={!notifyTasks}
+              onChange={(e) => saveNotifTime(setTaskReminderTime, taskReminderTime, 'task_reminder_time', e.target.value)}
+            />
+          </label>
+        </div>
+        <p className="settings-hint">Task reminders is the time used for tasks due today or overdue that have no time of their own.</p>
+
+        <div className="settings-row">
+          <span className="settings-label">Meeting reminder</span>
+          <div className="segmented" role="group" aria-label="Meeting reminder lead time">
+            {[
+              { value: 5, label: '5m' },
+              { value: 15, label: '15m' },
+              { value: 30, label: '30m' },
+              { value: 60, label: '1h' },
+            ].map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                className={meetingReminderMins === opt.value ? 'segmented-btn active' : 'segmented-btn'}
+                aria-pressed={meetingReminderMins === opt.value}
+                disabled={!notifyMeetings}
+                onClick={() => saveMeetingLead(opt.value)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="prefs-subhead">Quiet hours</div>
+        <div className="prefs-switch-list">
+          <PreferenceSwitch
+            label="Quiet hours"
+            checked={quietHoursEnabled}
+            onLabel="On"
+            offLabel="Off"
+            description="No alerts during this window. Morning reminders pick up anything still open."
+            onChange={() => saveNotifSwitch(setQuietHoursEnabled, quietHoursEnabled, 'quiet_hours_enabled', !quietHoursEnabled)}
+          />
+        </div>
+        {quietHoursEnabled && (
+          <div className="prefs-alert-times">
+            <label className="prefs-alert-time">
+              <span className="settings-label">From</span>
+              <input
+                type="time"
+                className="ux-field-control"
+                value={quietStart}
+                onChange={(e) => saveNotifTime(setQuietStart, quietStart, 'quiet_start', e.target.value)}
+              />
+            </label>
+            <label className="prefs-alert-time">
+              <span className="settings-label">To</span>
+              <input
+                type="time"
+                className="ux-field-control"
+                value={quietEnd}
+                onChange={(e) => saveNotifTime(setQuietEnd, quietEnd, 'quiet_end', e.target.value)}
+              />
+            </label>
+          </div>
+        )}
+
         {notifStatus && <div className="settings-status" role={/^Could|^Permission|^Notifications are not|^Service workers|^Something/.test(notifStatus) ? 'alert' : 'status'}>{notifStatus === 'Saving…' ? <ShimmerText>Saving…</ShimmerText> : notifStatus}</div>}
 
         <div className="settings-info-note">
           <InfoIcon />
           <span>
-            Uses Firebase Cloud Messaging when configured. Keep notifications allowed for this site; on Android, set Chrome battery use to Unrestricted for best background delivery.
+            Uses Firebase Cloud Messaging when configured. The Android app reads these same switches and times. Keep notifications allowed for this site; on Android, set Chrome battery use to Unrestricted for best background delivery.
           </span>
         </div>
       </div>

@@ -49,6 +49,9 @@ class SharedPrefsWidgetStore(context: Context) : WidgetStateStore {
                     createdAt = item.optString("created_at"),
                     surfaceDate = item.optString("surface_date").takeIf { it.isNotEmpty() },
                     intendedTime = item.optString("intended_time").takeIf { it.isNotEmpty() },
+                    dueDate = item.optString("due_date").takeIf { it.isNotEmpty() },
+                    teamOfferId = item.optString("team_offer_id").takeIf { it.isNotEmpty() },
+                    teamOfferAcknowledged = item.optBoolean("team_offer_acknowledged", false),
                 )
             }
         }
@@ -95,6 +98,9 @@ class SharedPrefsWidgetStore(context: Context) : WidgetStateStore {
                         put("created_at", task.createdAt)
                         task.surfaceDate?.let { put("surface_date", it) }
                         task.intendedTime?.let { put("intended_time", it) }
+                        task.dueDate?.let { put("due_date", it) }
+                        task.teamOfferId?.let { put("team_offer_id", it) }
+                        if (task.teamOfferAcknowledged) put("team_offer_acknowledged", true)
                     })
                 }
             })

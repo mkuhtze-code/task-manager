@@ -48,6 +48,9 @@ export async function deliverFcmToUser(
       estimateMins: message.estimateMins,
       loggedMins: message.loggedMins,
       text: message.text,
+      tag: message.tag,
+      actions: message.actions,
+      actionToken: message.actionToken,
     });
 
     if (result.ok) {

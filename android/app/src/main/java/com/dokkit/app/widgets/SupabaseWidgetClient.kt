@@ -79,7 +79,7 @@ class SupabaseWidgetClient(
     }
 
     override fun fetchTasks(session: WidgetSession): RemoteResult<List<WidgetTask>> {
-        val columns = "id,text,status,estimate_mins,due_today,order_index,created_at,surface_date,intended_time"
+        val columns = "id,text,status,estimate_mins,due_today,due_date,order_index,created_at,surface_date,intended_time,team_offer_id,team_offer_acknowledged_at"
         val path = "/rest/v1/tasks?select=${enc(columns)}" +
             "&user_id=eq.${enc(session.userId)}" +
             "&status=neq.done" +
@@ -101,6 +101,10 @@ class SupabaseWidgetClient(
                     createdAt = item.optString("created_at"),
                     surfaceDate = item.optString("surface_date").takeIf { it.isNotEmpty() && it != "null" },
                     intendedTime = item.optString("intended_time").takeIf { it.isNotEmpty() && it != "null" },
+                    dueDate = item.optString("due_date").takeIf { it.isNotEmpty() && it != "null" },
+                    teamOfferId = item.optString("team_offer_id").takeIf { it.isNotEmpty() && it != "null" },
+                    teamOfferAcknowledged = item.optString("team_offer_acknowledged_at")
+                        .let { it.isNotEmpty() && it != "null" },
                 )
             }
             tasks
