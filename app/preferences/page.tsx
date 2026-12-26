@@ -1285,7 +1285,7 @@ export default function Preferences() {
 
         <div className="settings-row">
           <span className="settings-label">Meeting reminder</span>
-          <div className="segmented" role="group" aria-label="Meeting reminder lead time">
+          <div className="segmented prefs-lead-segmented" role="group" aria-label="Meeting reminder lead time">
             {[
               { value: 5, label: '5m' },
               { value: 15, label: '15m' },
