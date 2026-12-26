@@ -2284,6 +2284,14 @@
   }
 }
 
+@media (min-width: 1800px) {
+  /* A time grid benefits from more width on very wide screens; match Today's
+     ultrawide cap instead of leaving hundreds of pixels unused on each side. */
+  .calendar-shell {
+    max-width: 1680px;
+  }
+}
+
 @media (min-width: 1280px) {
   /* The calendar owns the fixed desktop body and scrolls inside its canvas. */
   .desk-main-body:has(.calendar-shell) {

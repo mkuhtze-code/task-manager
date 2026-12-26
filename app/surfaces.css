@@ -5732,7 +5732,7 @@ a.selected-day-item:focus-visible {
   --family-accent: #a56b35;
   --family-accent-soft: color-mix(in srgb, var(--family-accent) 8%, var(--paper));
   --family-accent-line: color-mix(in srgb, var(--family-accent) 27%, var(--line));
-  width: min(100%, 1120px);
+  width: min(100%, var(--desktop-content-max));
   margin-inline: auto;
   padding: clamp(18px, 4vw, 38px) 0 calc(40px + env(safe-area-inset-bottom, 0px));
   color: var(--ink);
@@ -6177,7 +6177,7 @@ a.selected-day-item:focus-visible {
   --family-accent: var(--steel);
   --family-accent-soft: color-mix(in srgb, var(--family-accent) 7%, var(--paper));
   --family-accent-line: color-mix(in srgb, var(--family-accent) 24%, var(--line));
-  width: min(100%, 1160px);
+  width: min(100%, var(--desktop-content-max));
   margin-inline: auto;
   padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
 }
@@ -7079,7 +7079,7 @@ a.selected-day-item:focus-visible {
 
 /* Incoming and Connections — one dark receiving desk, then the evidence. */
 .incoming-page {
-  width: min(980px, 100%);
+  width: min(100%, var(--desktop-content-max));
   margin: 18px auto 40px;
   padding-bottom: 12px;
   gap: 16px;
