@@ -2164,10 +2164,17 @@ a.today-next-commitment strong { text-decoration: none; }
     transition: outline-color 160ms ease, box-shadow 160ms ease;
   }
 
+  /* Selection is a state change, not a hover: snap it so the pane and the
+     selected row settle in the same frame and screenshots stay stable. */
+  .today-period-board__task-line.is-focused {
+    transition: none;
+  }
+
   .today-period-board__task-line.is-focused .today-period-board__task-row,
   .today-period-board__task-line.is-focused .today-period-board__all-day-work-item {
     background: color-mix(in srgb, var(--steel) 9%, var(--surface));
     box-shadow: inset 3px 0 0 var(--steel);
+    transition: none;
   }
 
   .today-period-board__task-row,
