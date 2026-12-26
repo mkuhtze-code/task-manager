@@ -32,17 +32,34 @@ other users’ personal tasks.
 STRIPE_SECRET_KEY=
 STRIPE_WEBHOOK_SECRET=
 STRIPE_PRICE_MONTHLY=
+STRIPE_PRICE_YEARLY=
 NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=   # optional until Elements
 NEXT_PUBLIC_APP_URL=https://app.dokkit.space
+# Leave NEXT_PUBLIC_PLAN_GATES_OPEN unset: the billing gate is ON by default.
 ```
+
+## Pricing and gate
+
+- Monthly: NZD $12/month with a 14 day free trial.
+- Yearly: NZD $99/year (about 30% off).
+- Billing gate is ON by default. Set `NEXT_PUBLIC_PLAN_GATES_OPEN=true` only to
+temporarily open every gate without changing billing state.
+- Owner bypass: `mkuhtze@gmail.com` (user id
+`08939142-f781-44d6-833c-6d1a4f21774d`) always keeps full access and admin
+console access in code.
+- Trial ended or lapsed: Pro writes lock, existing data stays readable and
+never deleted, capture to Today is never blocked. The billing page shows the
+calm upgrade screen with both prices.
 
 ## Stripe
 
-1. Create Product + monthly Price → set `STRIPE_PRICE_MONTHLY`
-2. Webhook → `https://<app>/api/billing/webhook`
+1. Create Product + monthly Price (NZD 12.00) → `STRIPE_PRICE_MONTHLY`
+2. Add yearly Price (NZD 99.00) → `STRIPE_PRICE_YEARLY`
+3. Webhook → `https://<app>/api/billing/webhook`
    - `checkout.session.completed`
    - `customer.subscription.created|updated|deleted`
-3. Enable Customer Portal (invoices, cancel, payment method)
+   - `invoice.paid`, `invoice.payment_failed`
+4. Enable Customer Portal (invoices, cancel, payment method)
 
 ## Apply migration
 

@@ -103,8 +103,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       plans,
       persisted,
-      billingGate: 'off',
-      note: 'The billing gate stays off. Editing a plan here records the definition only and adds no paywall.',
+      billingGate: 'on',
+      note: 'The billing gate is on. Paid surfaces need a Dokkit plan; the owner account always has full access.',
       generatedAt: new Date().toISOString(),
     });
   } catch (error) {

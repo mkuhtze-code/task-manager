@@ -233,7 +233,7 @@ function invite(store: FakeStore, userId: string, email: string, role?: unknown)
 
 describe('createTeam', () => {
   it('creates a team for a free account while plan gates are open', async () => {
-    vi.stubEnv('NEXT_PUBLIC_PLAN_GATES_OPEN', '');
+    vi.stubEnv('NEXT_PUBLIC_PLAN_GATES_OPEN', 'true');
     const store = new FakeStore();
     store.settings.set(OWNER, { account_tier: 'free', billing_status: 'none' });
 
@@ -467,7 +467,7 @@ describe('inviteTeamMember', () => {
   });
 
   it('allows an invite for a free owner while plan gates are open', async () => {
-    vi.stubEnv('NEXT_PUBLIC_PLAN_GATES_OPEN', '');
+    vi.stubEnv('NEXT_PUBLIC_PLAN_GATES_OPEN', 'true');
     const store = new FakeStore();
     seedTeam(store);
     addMember(store, ADMIN, 'admin');
@@ -684,7 +684,7 @@ describe('acceptTeamInvite', () => {
   });
 
   it('allows the join for a free owner while plan gates are open', async () => {
-    vi.stubEnv('NEXT_PUBLIC_PLAN_GATES_OPEN', '');
+    vi.stubEnv('NEXT_PUBLIC_PLAN_GATES_OPEN', 'true');
     const store = new FakeStore();
     seedTeam(store);
     addMember(store, INVITEE, 'member', 'invited');

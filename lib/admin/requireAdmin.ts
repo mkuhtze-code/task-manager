@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { verifyUser } from '@/lib/verifyUser';
 import { checkRateLimit } from '@/lib/ratelimit';
 import { hasPermission, isAdminRole, type AdminPermission, type AdminRole } from '@/lib/admin/permissions';
+import { isOwnerAccount } from '@/lib/billing/owner';
 
 export type AdminAccess =
   | { ok: true; userId: string; email: string | null; role: AdminRole }
@@ -31,6 +32,13 @@ export async function requireAdmin(req: Request, permission?: AdminPermission): 
       ok: false,
       response: NextResponse.json({ error: 'Too many requests. Try again shortly.' }, { status: 429 }),
     };
+  }
+
+  // Owner bypass: the Dokkit owner always keeps full admin access, even if
+  // the admins row is missing. This prevents the billing gate or a bad row
+  // from locking the owner out of the admin console.
+  if (isOwnerAccount({ userId: auth.userId, email: auth.email })) {
+    return { ok: true, userId: auth.userId, email: auth.email, role: 'owner' };
   }
 
   const { data: adminRow, error: adminError } = await supabaseAdmin

@@ -19,6 +19,7 @@ import {
 } from '@/lib/storageQuota';
 import type { AccountTier } from '@/lib/billing/types';
 import type { BillingSummary } from '@/lib/billing/summaryTypes';
+import { BILLING_CURRENCY, PLAN_PRICING } from '@/lib/billing/pricing';
 import './account.css';
 
 type Section = 'profile' | 'teams' | 'plan' | 'security' | 'storage' | 'data';
@@ -420,6 +421,14 @@ export default function AccountPage() {
               )}
               {!billingLoading && !billingSummary && (
                 <p className="account-muted">Plan: {planLabel}. Billing details did not load. Open billing to try again.</p>
+              )}
+              {!billingSummary?.isPro && (
+                <p className="account-muted">
+                  Dokkit is {PLAN_PRICING.month.display} {BILLING_CURRENCY} a month
+                  with a {PLAN_PRICING.month.trialDays} day free trial, or{' '}
+                  {PLAN_PRICING.year.display} {BILLING_CURRENCY} a year (save about
+                  30%). Your data is never deleted.
+                </p>
               )}
               <div className="account-actions">
                 <Link href="/account/billing" className="btn btn-steel ux-button ux-button--primary">

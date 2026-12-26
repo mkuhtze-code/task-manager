@@ -1081,8 +1081,9 @@ export default function Preferences() {
           {!entitlements.canUseMeetings ? (
             <div className="settings-panel">
               <p className="prefs-plan-note">
-                Meeting export defaults are available on the Dokkit plan.{' '}
-                <Link href="/account/billing">View plan</Link>
+                Meeting export defaults are available on the Dokkit plan
+                ($12 NZD/month with a 14 day free trial, or $99 NZD/year).{' '}
+                <Link href="/account/billing">See plans</Link>
               </p>
             </div>
           ) : (

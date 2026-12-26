@@ -12,6 +12,7 @@ type SettingsResponse = {
   persisted: boolean;
   posture: {
     planGatesOpen: boolean;
+    billingGateEnforced?: boolean;
     planGatesFlag: string;
     billingGateNote: string;
     services: Record<string, boolean>;
@@ -94,7 +95,9 @@ export default function AdminSystemSettingsPage() {
           <p className="adm-page-description">Limits and service status. Secrets stay in environment variables and are never shown here.</p>
         </div>
         <div className="adm-page-head-right">
-          <span className="adm-badge adm-badge-ok">Billing gate off</span>
+          <span className={`adm-badge ${data?.posture.planGatesOpen ? 'adm-badge-warn' : 'adm-badge-ok'}`}>
+            {data?.posture.planGatesOpen ? 'Billing gate off' : 'Billing gate on'}
+          </span>
         </div>
       </div>
 
@@ -145,8 +148,8 @@ export default function AdminSystemSettingsPage() {
             <ul className="adm-rows">
               <li className="adm-row">
                 <span className="adm-row-primary">Billing gate ({data.posture.planGatesFlag})</span>
-                <span className={`adm-badge ${data.posture.planGatesOpen ? 'adm-badge-ok' : 'adm-badge-warn'}`}>
-                  {data.posture.planGatesOpen ? 'Off (gates open)' : 'On (gates closed)'}
+                <span className={`adm-badge ${data.posture.planGatesOpen ? 'adm-badge-warn' : 'adm-badge-ok'}`}>
+                  {data.posture.planGatesOpen ? 'Off (gates open)' : 'On (gates enforced)'}
                 </span>
               </li>
               {Object.entries(data.posture.services).map(([key, on]) => (

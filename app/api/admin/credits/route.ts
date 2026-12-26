@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
         actorEmail: l.actor_id ? emailById.get(l.actor_id) || null : null,
         createdAt: l.created_at,
       })),
-      note: 'Credits are a record only. The billing gate stays off and nothing charges or blocks on a balance.',
+      note: 'Credits are a record only. They do not charge or block on a balance.',
       generatedAt: new Date().toISOString(),
     });
   } catch (error) {

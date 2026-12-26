@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       flags,
       persisted: !error,
-      note: 'Each flag says where it takes effect. Plan gates are not a flag here: the billing gate stays off.',
+      note: 'Each flag says where it takes effect. Plan gates are not a flag here: the billing gate is on and is set by the environment.',
       generatedAt: new Date().toISOString(),
     });
   } catch (error) {

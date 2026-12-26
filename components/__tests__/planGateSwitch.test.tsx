@@ -41,8 +41,30 @@ afterEach(() => {
 });
 
 describe('plan gate switch on navigation', () => {
-  it('opens Pro tabs and desktop products for a free account by default', () => {
+  it('locks Pro tabs back to billing and hides Pro products by default', () => {
     vi.stubEnv(PLAN_GATES_OPEN_FLAG, '');
+    const view = render(
+      <>
+        <SurfaceNav active="today" />
+        <DesktopProductNav />
+      </>
+    );
+
+    const jobsTab = screen.getByRole('tab', { name: 'Jobs (plan)' });
+    expect(jobsTab.className).toContain('locked');
+    fireEvent.click(jobsTab);
+    expect(push).toHaveBeenCalledWith('/account/billing?feature=jobs');
+
+    const productNav = view.container.querySelector('.desk-product-nav');
+    expect(productNav).toBeTruthy();
+    expect(productNav!.querySelector('a[href="/jobs"]')).toBeNull();
+    expect(productNav!.querySelector('a[href="/meetings"]')).toBeNull();
+    expect(productNav!.querySelector('a[href="/travel"]')).toBeNull();
+    expect(view.container.querySelector('.desk-product-tab-plan')).toBeTruthy();
+  });
+
+  it('opens Pro tabs and desktop products when the switch is true', () => {
+    vi.stubEnv(PLAN_GATES_OPEN_FLAG, 'true');
     const view = render(
       <>
         <SurfaceNav active="today" />
@@ -64,27 +86,5 @@ describe('plan gate switch on navigation', () => {
     expect(productNav!.querySelector('a[href="/meetings"]')).toBeTruthy();
     expect(productNav!.querySelector('a[href="/travel"]')).toBeTruthy();
     expect(view.container.querySelector('.desk-product-tab-plan')).toBeNull();
-  });
-
-  it('locks Pro tabs back to billing and hides Pro products when the switch is false', () => {
-    vi.stubEnv(PLAN_GATES_OPEN_FLAG, 'false');
-    const view = render(
-      <>
-        <SurfaceNav active="today" />
-        <DesktopProductNav />
-      </>
-    );
-
-    const jobsTab = screen.getByRole('tab', { name: 'Jobs (plan)' });
-    expect(jobsTab.className).toContain('locked');
-    fireEvent.click(jobsTab);
-    expect(push).toHaveBeenCalledWith('/account/billing?feature=jobs');
-
-    const productNav = view.container.querySelector('.desk-product-nav');
-    expect(productNav).toBeTruthy();
-    expect(productNav!.querySelector('a[href="/jobs"]')).toBeNull();
-    expect(productNav!.querySelector('a[href="/meetings"]')).toBeNull();
-    expect(productNav!.querySelector('a[href="/travel"]')).toBeNull();
-    expect(view.container.querySelector('.desk-product-tab-plan')).toBeTruthy();
   });
 });
