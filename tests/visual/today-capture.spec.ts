@@ -875,6 +875,47 @@ for (const theme of ['light', 'dark'] as const) {
       await page.locator('.day-dial__close').click();
     });
 
+    test(`empty day layout reads once and has no help link (${theme})`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await installFixtures(page, {
+        tasks: [],
+        meetings: [],
+        calendar_events: [],
+        subtasks: [],
+        activities: [],
+        trips: [],
+        trip_days: [],
+        user_settings: [{ ...DIAL_SETTINGS }],
+      });
+      await preparePage(page, theme);
+      for (const viewport of [
+        { name: '360', width: 360, height: 800 },
+        { name: '1440', width: 1440, height: 900 },
+      ]) {
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+        await gotoSurface(page, '/app');
+        const board = page.locator('.today-period-board');
+        await board.waitFor({ timeout: 20_000 });
+        await expect(board).toHaveAttribute('data-day-state', 'empty');
+        await expect(board.locator('.today-period-board__open-day')).toContainText('Open capacity');
+        await expect(board.locator('.today-period-board__open-day')).toContainText(
+          'The whole day is clear for what comes up.',
+        );
+        await expect(board.locator('.today-period-board__period')).toHaveCount(4);
+        await expect(board.locator('.today-period-board__period[data-empty="true"]')).toHaveCount(4);
+        await expect(board.locator('.today-period-board__period-count')).toHaveCount(0);
+        await expect(board.locator('.today-period-board__empty-period')).toHaveCount(0);
+        await expect(page.getByText('Your day is clear. Keep this period open for what comes up.')).toHaveCount(0);
+        await expect(page.getByRole('link', { name: 'See how Dokkit works' })).toHaveCount(0);
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(1);
+        await settle(page);
+        await expect(page).toHaveScreenshot(`today-empty-${theme}-${viewport.name}.png`);
+      }
+    });
+
     test('focus, disabled, danger and confirmations pass', async ({ page }) => {
       test.setTimeout(180_000);
       await installFixtures(page);

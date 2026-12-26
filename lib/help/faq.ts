@@ -7,6 +7,7 @@ export type HelpFaqItem = {
   id: string;
   question: string;
   answer: string;
+  link?: { href: string; label: string };
 };
 
 export const HELP_FAQ: HelpFaqItem[] = [
@@ -57,6 +58,13 @@ export const HELP_FAQ: HelpFaqItem[] = [
     question: 'What if I don’t finish everything?',
     answer:
       'That is normal. Work that can wait carries to another day with a clear reason. A fixed meeting or commitment stays where it is. Nothing is scored as failure, and the plan reshapes around the real day.',
+  },
+  {
+    id: 'how-it-works',
+    question: 'How does Dokkit work?',
+    answer:
+      'Today shows the day in four periods: Morning, Midday, Afternoon and Evening. Work sits in the period it fits, and a period with nothing in it stays open. Open Tutorials for short walkthroughs written as a normal trade day, or tap Try it on a step to start the guided walkthrough.',
+    link: { href: '/help', label: 'See how Dokkit works' },
   },
   {
     id: 'help',

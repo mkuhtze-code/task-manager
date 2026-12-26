@@ -11,6 +11,7 @@ describe('Today period board structure contract', () => {
   const page = read('components/today/TodayPage.tsx');
   const header = read('components/TodayHeader.tsx');
   const surfaces = read('app/surfaces.css');
+  const todayCss = read('app/today.css');
   const capture = read('components/CaptureSheet.tsx');
   const globalStyles = read('app/components.css');
 
@@ -45,6 +46,18 @@ describe('Today period board structure contract', () => {
     expect(board).not.toContain('today-period-board__period-card');
   });
 
+  it('keeps the empty day to one open-day message and quiet open periods', () => {
+    expect(board).toContain('today-period-board__open-day');
+    expect(board).toContain('The whole day is clear for what comes up.');
+    expect(board).not.toContain('Your day is clear. Keep this period open for what comes up.');
+    expect(board).not.toContain('today-period-board__empty-period');
+    expect(board).not.toContain('today-period-board__help-link');
+    expect(board).not.toContain('See how Dokkit works');
+    expect(board).toContain("{count ? <PopNumber className=\"today-period-board__period-count\"");
+    expect(todayCss).not.toContain('.today-period-board__empty-period');
+    expect(todayCss).not.toContain('.today-period-board__help-link');
+  });
+
   it('keeps long untimed event commitments visible in the dedicated all-day work lane', () => {
     expect(daySegments).toContain('export function isDayAnchorWorkRow');
     expect(daySegments).toContain("row.task.time_role === 'event'");
@@ -53,7 +66,7 @@ describe('Today period board structure contract', () => {
     expect(board).toContain("const label = (row.task.estimate_mins ?? 0) >= 420 ? 'All-day' : 'Long-block';");
     expect(board).toContain('aria-label={`${label} work: ${row.task.text}. On desktop, drag to a period or press Alt+1 through Alt+4 to move it.`}');
     expect(board).toContain('dayRows');
-    expect(board).toContain('All-day work is listed above.');
+    expect(board).not.toContain('All-day work is listed above.');
     expect(surfaces).toContain('.today-period-board__all-day-work-item');
   });
 
