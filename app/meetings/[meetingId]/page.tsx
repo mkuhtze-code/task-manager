@@ -1,6 +1,7 @@
 'use client';
 
 import '../meetings.css';
+import { handleRovingListKeys } from '@/lib/desktop/listKeyboard';
 import '../../surface-hero.css';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -1112,13 +1113,13 @@ export default function MeetingDetail() {
                 <span>COMMITMENT REGISTER</span>
                 <strong>Related conversations</strong>
               </header>
-              <nav className="desk-meeting-navigator__list" aria-label="Related commitments">
+              <nav className="desk-meeting-navigator__list" aria-label="Related commitments" onKeyDown={handleRovingListKeys}>
                 <VirtualList
                   items={siblings}
                   getKey={(item) => item.id}
                   estimateSize={52}
                   renderItem={(item) => (
-                    <Link key={item.id} href={`/meetings/${item.id}`} className="desk-meeting-navigator__item">
+                    <Link key={item.id} href={`/meetings/${item.id}`} className={'desk-meeting-navigator__item' + (item.id === meetingId ? ' is-active' : '')} aria-current={item.id === meetingId ? 'page' : undefined}>
                       <strong>{item.text || 'Unnamed meeting'}</strong>
                       <small>{fmtMeetingWindow(item.start_time, item.duration_mins)}</small>
                     </Link>

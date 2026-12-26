@@ -108,6 +108,14 @@ export default defineConfig({
       metadata: { theme: 'light', viewport: 'responsive' },
       use: { viewport: { width: 1440, height: 900 } },
     },
+    // Desktop experience pass: Today context pane, task pane deep links and
+    // keyboard flow, list/detail panes and widths 1280–2560.
+    {
+      name: 'desktop-pass',
+      testMatch: /desktop-pass\.spec\.ts/,
+      metadata: { theme: 'light', viewport: 'responsive' },
+      use: { viewport: { width: 1440, height: 900 } },
+    },
     // The Meetings layer sets its own phone and wide widths per test.
     {
       name: 'meetings-layer',

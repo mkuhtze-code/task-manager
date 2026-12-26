@@ -370,7 +370,15 @@ export function TaskDetailSheet(props: {
   const [sheetEl, setSheetEl] = useState<HTMLElement | null>(null);
   const [sheetClosing, setSheetClosing] = useState(false);
   const closeTimerRef = useRef<number | null>(null);
-  const dialogRef = useDialogA11y(handleClose, { trapFocus: presentation === 'sheet' });
+  const isPane = presentation === 'pane';
+  // Escape dismisses the desktop side pane at once (the workspace keyboard also
+  // closes it). It must not run the save-and-review path: that path belongs to
+  // the Close button, and closing a read-only pane should never ask for an
+  // impact review. The modal sheet keeps Escape on the full save path.
+  const dialogRef = useDialogA11y(isPane ? onClose : handleClose, {
+    trapFocus: presentation === 'sheet',
+    restoreFocus: !isPane,
+  });
   const setSheetRef = useCallback(
     (node: HTMLDivElement | null) => {
       if (typeof dialogRef === 'function') dialogRef(node);
@@ -382,8 +390,6 @@ export function TaskDetailSheet(props: {
 
   const startDisabled =
     anyActive && task.status !== 'active';
-
-  const isPane = presentation === 'pane';
 
   useEffect(
     () => () => {

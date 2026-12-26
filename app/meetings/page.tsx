@@ -1,6 +1,7 @@
 'use client';
 
 import SharedEmptyState from '@/components/SharedEmptyState';
+import { handleRovingListKeys } from '@/lib/desktop/listKeyboard';
 
 /**
  * Meetings overview — Pro / Maybach surface.
@@ -572,7 +573,7 @@ export default function MeetingsHome() {
                 {([['all', 'All', filterCounts.all], ['upcoming', 'Ahead', filterCounts.upcoming], ['past', 'Past', filterCounts.past]] as const).map(([key, label, count]) => <button key={key} type="button" className={listFilter === key ? 'is-active' : ''} aria-pressed={listFilter === key} onClick={() => setListFilter(key)}><strong>{count}</strong><span>{label}</span></button>)}
               </div>
               <div className="desk-meetings-register__date"><span>Day</span><SurfaceDatePicker selectedDate={selectedDate} onChange={setSelectedDate} /></div>
-              <nav className="desk-meetings-register__list" aria-label="Meeting records">
+              <nav className="desk-meetings-register__list" aria-label="Meeting records" onKeyDown={handleRovingListKeys}>
                 {registerMeetings.length ? <VirtualList
                   items={registerMeetings}
                   getKey={(meeting) => meeting.id}

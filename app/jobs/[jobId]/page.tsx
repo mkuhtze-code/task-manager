@@ -7,6 +7,7 @@ import { useEntitlements } from '@/hooks/useEntitlements';
 import { useProRedirect } from '@/hooks/useProRedirect';
 import ProPlanGate from '@/components/ProPlanGate';
 import { useDesktopWorkspaceKeys } from '@/hooks/useDesktopWorkspaceKeys';
+import { handleRovingListKeys } from '@/lib/desktop/listKeyboard';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
@@ -890,7 +891,7 @@ export default function JobDetailPage() {
                 <span className="desk-job-navigator__eyebrow">JOBS</span>
                 <strong>Workspace</strong>
               </div>
-              <nav className="desk-job-navigator__register" aria-label="Jobs">
+              <nav className="desk-job-navigator__register" aria-label="Jobs" onKeyDown={handleRovingListKeys}>
                 <VirtualList
                   items={jobs}
                   getKey={(item) => item.id}

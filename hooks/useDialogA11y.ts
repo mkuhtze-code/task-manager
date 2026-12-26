@@ -3,6 +3,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 type DialogA11yOptions = {
   /** Modal sheets trap keyboard focus; non-modal desktop panes do not. */
   trapFocus?: boolean;
+  /**
+   * Restore focus to the opener on unmount. Desktop side panes turn this off
+   * when their surface owns focus return (for example Today returns focus to
+   * the selected task row, including after switching tasks inside the pane).
+   */
+  restoreFocus?: boolean;
 };
 
 /** Only the topmost modal may consume Escape or constrain keyboard focus. */
@@ -21,10 +27,12 @@ export function useDialogA11y<T extends HTMLElement = HTMLDivElement>(
   const onCloseRef = useRef(onClose);
   const trapFocus = options.trapFocus ?? true;
   const trapFocusRef = useRef(trapFocus);
+  const restoreFocusRef = useRef(options.restoreFocus ?? true);
 
   useEffect(() => {
     onCloseRef.current = onClose;
-  }, [onClose]);
+    restoreFocusRef.current = options.restoreFocus ?? true;
+  }, [onClose, options.restoreFocus]);
   trapFocusRef.current = trapFocus;
 
   useEffect(() => {
@@ -134,6 +142,7 @@ export function useDialogA11y<T extends HTMLElement = HTMLDivElement>(
         activeDialogStack.some((activeDialog) => activeDialog.contains(previousFocus));
 
       if (
+        restoreFocusRef.current &&
         previousFocus &&
         previousFocus !== document.body &&
         typeof previousFocus.focus === 'function' &&
