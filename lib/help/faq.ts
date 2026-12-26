@@ -38,7 +38,7 @@ export const HELP_FAQ: HelpFaqItem[] = [
     id: 'notifications',
     question: 'Which notifications does Dokkit send?',
     answer:
-      'Only a few useful ones: tasks due today or carried, a meeting reminder before it starts, work shared by a teammate, and a short morning plan. Open Preferences, then Notifications, to turn them on and pick which alerts you want. You can also set how early meetings remind you and choose quiet hours. Dokkit does not send guilt nudges or daily scores.',
+      'Only a few useful ones: tasks due today or carried, a meeting reminder before it starts, work shared by a teammate, and a short morning plan. Open Preferences, then Notifications, to turn them on and pick which alerts you want. You can also set how early meetings remind you and choose quiet hours. Dokkit does not send guilt nudges or daily scores. Push delivery uses Firebase Cloud Messaging when it is configured, or standard web push otherwise. The Android app reads these same switches and times and uses its own Android notification permission. Keep notifications allowed for this site; on Android, set Chrome battery use to Unrestricted for best background delivery.',
   },
   {
     id: 'capture',
