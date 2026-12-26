@@ -172,7 +172,7 @@ export default function AddMeetingSheet(props: {
         <div className="meeting-create-footer">
           {error ? <p id="new-meeting-error" role="alert" className={`meeting-create-error ${errorShake}`}>{error}</p> : null}
           <div className="meeting-create-actions">
-            <MagneticButton type="button" className="meeting-create-primary" onClick={submit} disabled={saving}>
+            <MagneticButton type="button" className="meeting-create-primary" data-walkthrough="meeting-add" onClick={submit} disabled={saving}>
               <StateSwap swapKey={saving}>{saving ? <ShimmerText>Saving…</ShimmerText> : <RollingLabel label={`Add ${kindWord}`} />}</StateSwap>
             </MagneticButton>
             <button type="button" className="meeting-create-secondary" onClick={onClose}>Cancel</button>

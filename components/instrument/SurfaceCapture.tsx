@@ -23,6 +23,7 @@ export default function SurfaceCapture({
       type="button"
       className="surface-capture-fab gooey-add"
       data-testid="surface-capture-primary"
+      data-walkthrough="capture"
       data-opening={opening ? 'true' : undefined}
       onClick={() => {
         setOpening(true);

@@ -116,12 +116,14 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-test('Try it opens the real capture screen with a sample draft and a cue', async ({ page }) => {
+test('Try it launches the guided walkthrough on the real capture screen', async ({ page }) => {
   await openHelp(page, 'light', '/app/help/tutorials/capture-anything');
   const typeStep = page.locator('#step-type');
   await typeStep.getByRole('button', { name: 'Try it' }).click();
   await page.waitForURL(/\/app\/?\?.*capture=1/);
   await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.locator('.help-cue')).toContainText('Say it or type it as you would say it');
-  await expect(page.locator('.help-cue').getByRole('link', { name: 'Back to tutorial' })).toBeVisible();
+  await expect(page.locator('[data-walkthrough-overlay]')).toBeVisible();
+  await expect(page.locator('[data-walkthrough-popover]')).toContainText('2 of 4');
+  await expect(page.locator('[data-walkthrough-popover]')).toContainText("Type 'call Julian'");
+  await expect(page.locator('.help-cue')).toHaveCount(0);
 });

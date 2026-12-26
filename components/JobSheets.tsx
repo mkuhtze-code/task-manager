@@ -185,7 +185,7 @@ export function NewJobSheet(props: {
             {error}
           </p>
         )}
-        <MagneticButton type="button" className="btn btn-steel" onClick={submit} disabled={saving}>
+        <MagneticButton type="button" className="btn btn-steel" data-walkthrough="job-create" onClick={submit} disabled={saving}>
           <StateSwap swapKey={saving}>{saving ? <ShimmerText>Creating…</ShimmerText> : 'Create job'}</StateSwap>
         </MagneticButton>
       </div>

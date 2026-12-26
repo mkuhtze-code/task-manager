@@ -13,6 +13,7 @@ import {
 } from '@/lib/help/tutorials';
 import { tutorialStepCounts } from '@/lib/help/progress';
 import { clearTutorialIntent, setTutorialIntent } from '@/lib/help/activity';
+import { withWalkthroughParams } from '@/lib/help/walkthrough';
 
 function StepStatusMark({ done }: { done: boolean }) {
   if (!done) return null;
@@ -68,7 +69,7 @@ export default function TutorialDetail({ slug }: { slug: string }) {
     } else {
       clearTutorialIntent();
     }
-    router.push(step.tryIt.href);
+    router.push(withWalkthroughParams(step.tryIt.href, tutorial!.slug, step.id));
   }
 
   async function toggleStep(step: TutorialStep, done: boolean) {

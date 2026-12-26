@@ -56,6 +56,7 @@ import type { UniversalContextSnapshot } from '@/lib/cpu/context/contract';
 import { MapPinIcon } from '@/components/icons';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { signalHelpActivity } from '@/lib/help/activity';
+import { emitWalkthroughAction } from '@/lib/help/walkthrough';
 import { shouldShowEstimateHint, markEstimateHintSeen } from '@/lib/uxFlags';
 import { canUseEnrichedItemSplit, extractCaptureEstimate, stripCaptureReminderLead } from '@/lib/capture/captureSemantics';
 import { extractEncounterConditionText } from '@/lib/speech/semantic/conditions';
@@ -360,6 +361,7 @@ const CaptureTextInput = memo(function CaptureTextInput(props: {
     <div className="capture-dissolve-wrap">
       <textarea
         id="capture-task-text"
+        data-walkthrough="capture-input"
         rows={3}
         value={draft}
         onChange={(e) => handleDraftChange(e.target.value)}
@@ -539,6 +541,11 @@ const proposalEnrichmentRef = useRef<{ raw: string; suggestions: CaptureProposal
 const proposalEnrichmentRequestRef = useRef<{ raw: string; promise: Promise<CaptureProposalEnrichment | null> } | null>(null);
 useEffect(() => () => {
   if (enrichmentTimerRef.current) clearTimeout(enrichmentTimerRef.current);
+}, []);
+
+// The guided walkthrough can advance when Capture opens.
+useEffect(() => {
+  emitWalkthroughAction('capture-open');
 }, []);
 
 function flushDraftText() {
@@ -1811,7 +1818,7 @@ onClick={(e) => e.stopPropagation()}
     {dockBusy ? <div className="capture-interpreting-state" role="status" aria-live="polite"><span className="capture-interpreting-state__mark" aria-hidden="true">···</span><div><strong>Reading the day dump</strong><p>Separating actions and checking their dates. Nothing is committed yet.</p></div></div> : null}
 
     {pendingCaptureBatch ? (
-      <section className="capture-batch-review capture-review-workspace" role="group" aria-label="Review actions to create or update" aria-busy={dockBusy} data-stale={transcriptNeedsInterpretation ? 'true' : undefined}>
+      <section className="capture-batch-review capture-review-workspace" data-walkthrough="capture-review" role="group" aria-label="Review actions to create or update" aria-busy={dockBusy} data-stale={transcriptNeedsInterpretation ? 'true' : undefined}>
         {transcriptNeedsInterpretation ? <p className="settings-help" role="status">The day dump changed. Re-interpret to replace these cards before adding anything.</p> : null}
         <header className="capture-review-workspace__header"><div><span className="day-act-kicker">REVIEW / EDIT BEFORE ADDING</span><h3><StateSwap swapKey={pendingCaptureBatch.proposals.length}>{pendingCaptureBatch.proposals.length === 1 ? '1 proposed action' : `${pendingCaptureBatch.proposals.length} proposed actions`}</StateSwap></h3></div><span className="capture-review-workspace__count">{pendingCaptureBatch.proposals.filter((item) => item.selected !== false && item.status !== "created" && item.status !== "excluded").length} selected</span></header>
                         <ul className="capture-batch-review-list">
@@ -2487,6 +2494,7 @@ onClick={(e) => e.stopPropagation()}
     <footer className="capture-act-footer ins-day-act-footer" data-testid="capture-commit-footer">
     <button
       type="button"
+      data-walkthrough="capture-commit"
       className="btn btn-steel capture-dock-btn"
       disabled={
         !engineStateReady ||

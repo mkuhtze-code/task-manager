@@ -269,6 +269,16 @@ for (const theme of THEMES) {
       });
       expect(pendingLeft).toBeNull();
 
+      // The guided walkthrough is offered once after the welcome, and dismissed
+      // for good. The Today baseline stays the same once it is closed.
+      const offer = page.locator('[data-walkthrough-offer]');
+      await expect(offer).toBeVisible();
+      await offer.getByRole('button', { name: 'Not now' }).click();
+      await expect(offer).toHaveCount(0);
+      expect(
+        await page.evaluate(() => window.localStorage.getItem('dokkit:walkthrough-offer-v1')),
+      ).toBe('dismissed');
+
       await expect(page).toHaveScreenshot(`onboarding-today-${theme}-${viewport.name}.png`);
 
       // Removing examples is one tap and stays removed.

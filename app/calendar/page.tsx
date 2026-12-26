@@ -75,6 +75,7 @@ import { CaptureSheet } from '@/components/CaptureSheet';
 import type { CaptureCommitOverrides } from '@/lib/capture/commit';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
 import { signalHelpActivity } from '@/lib/help/activity';
+import { emitWalkthroughAction } from '@/lib/help/walkthrough';
 import { usePhoneLandscape } from '@/hooks/usePhoneLandscape';
 import {
   WHEEL_STEP_COOLDOWN_MS,
@@ -661,6 +662,7 @@ export default function CalendarPage() {
     setAnchorKey(key);
     setFocusedDayKey(key);
     setView('day');
+    emitWalkthroughAction('calendar-day');
   }
 
   function openEntry(key?: string) {
@@ -1208,7 +1210,10 @@ export default function CalendarPage() {
               type="button"
               className={`calendar-views__button${view === option.value && viewMorphing ? ' is-morphing' : ''}`}
               aria-pressed={view === option.value}
-              onClick={() => setView(option.value)}
+              onClick={() => {
+                setView(option.value);
+                emitWalkthroughAction('calendar-view');
+              }}
             >
               {option.label}
             </button>

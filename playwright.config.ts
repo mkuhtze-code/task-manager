@@ -292,6 +292,13 @@ export default defineConfig({
       metadata: { theme: 'light', viewport: 'responsive' },
       use: { viewport: { width: 360, height: 800 } },
     },
+    // Guided walkthrough overlay: phone and desktop runs (tests set their own size).
+    {
+      name: 'walkthrough',
+      testMatch: /walkthrough\.spec\.ts/,
+      metadata: { theme: 'light', viewport: 'responsive' },
+      use: { viewport: { width: 360, height: 800 } },
+    },
   ],
   webServer: process.env.VISUAL_BASE_URL
     ? undefined
