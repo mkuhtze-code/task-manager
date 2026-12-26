@@ -63,8 +63,12 @@ a {
   color: inherit;
 }
 
+::selection {
+  background: color-mix(in srgb, var(--steel) 28%, transparent);
+}
+
 :where(button, input, select, textarea, a, [tabindex]):focus-visible {
-  outline: 2px solid var(--steel);
+  outline: 2px solid var(--focus-ring, var(--steel));
   outline-offset: 2px;
 }
 

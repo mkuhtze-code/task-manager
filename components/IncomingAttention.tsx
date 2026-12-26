@@ -31,7 +31,7 @@ export default function IncomingAttention() {
   return (
     <Link href="/incoming" className="incoming-attention" aria-label={count + ' incoming proposals need review'}>
       <span className="incoming-attention__glyph" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="21" height="21" fill="none"><path d="M4 5h16v14H4z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"/><path d="m4.5 6 7.5 6 7.5-6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"/></svg>
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none"><path d="M4 5h16v14H4z" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round"/><path d="m4.5 6 7.5 6 7.5-6" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"/></svg>
       </span>
       <span>Incoming</span>
       <span className="incoming-attention__count">{count > 99 ? '99+' : count}</span>

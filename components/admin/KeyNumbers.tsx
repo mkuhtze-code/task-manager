@@ -35,7 +35,7 @@ function Sparkline({ series, label }: { series: { date: string; value: number }[
       {any ? (
         <polyline className="adm-spark-line" points={points} />
       ) : (
-        <line x1="0" y1="30" x2="100" y2="30" stroke="var(--line)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+        <line x1="0" y1="30" x2="100" y2="30" stroke="var(--line)" strokeWidth="1.75" vectorEffect="non-scaling-stroke" />
       )}
     </svg>
   );

@@ -24,9 +24,9 @@
   padding: clamp(20px, 4vw, 32px);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  background: var(--surface);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-strong) 60%, var(--surface)), var(--surface));
   color: var(--ink);
-  box-shadow: var(--elevation-paper);
+  box-shadow: var(--elevation-card);
   animation: auth-rise 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
@@ -99,7 +99,7 @@
   background: var(--paper);
   color: var(--ink);
   font: inherit;
-  font-size: 16px;
+  font-size: var(--text-md);
   color-scheme: light dark;
   transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
 }
@@ -156,9 +156,9 @@
 }
 
 .auth-card .btn-steel {
-  border: 1px solid var(--steel);
-  background: var(--steel);
-  color: #fff;
+  border: 1px solid var(--steel-fill, var(--steel));
+  background: var(--steel-fill, var(--steel));
+  color: var(--on-steel, #fff);
 }
 
 .auth-card .btn-steel:hover:not(:disabled) {

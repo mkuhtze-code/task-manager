@@ -370,7 +370,7 @@ export default function DesktopQuickSwitcher() {
           aria-expanded={open}
           aria-keyshortcuts="Control+K Meta+K /"
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
             <circle cx="10.8" cy="10.8" r="6.8" />
             <path d="m16 16 5 5" />
           </svg>
@@ -389,7 +389,7 @@ export default function DesktopQuickSwitcher() {
         >
           <section ref={dialogRef} style={originStyle} inert={closing || undefined} className={`desk-quick-switcher__dialog search-expand-panel motion-origin ${closing ? 'motion-origin-out' : 'motion-origin-in'}`} role={closing ? undefined : 'dialog'} aria-modal="true" aria-label="Quick navigation" onKeyDown={handleDialogKeyDown}>
             <div className="desk-quick-switcher__search">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
                 <circle cx="10.8" cy="10.8" r="6.8" />
                 <path d="m16 16 5 5" />
               </svg>

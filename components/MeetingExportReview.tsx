@@ -34,7 +34,7 @@ function Check({ on, label }: { on: boolean; label: string }) {
     <span className="export-check" role="checkbox" aria-checked={on} aria-label={label}>
       {on && (
         <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true">
-          <path d="M1.5 5.5l2.5 2.5L9.5 3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M1.5 5.5l2.5 2.5L9.5 3" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       )}
     </span>

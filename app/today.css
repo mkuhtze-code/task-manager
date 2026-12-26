@@ -59,7 +59,7 @@
 .today-hero__eyebrow {
   margin: 0;
   color: var(--today-hero-muted);
-  font-size: 10px;
+  font-size: var(--text-meta);
   font-weight: 780;
   letter-spacing: 0.18em;
   line-height: 1.2;
@@ -77,7 +77,7 @@
 
 .today-hero .ins-today-instrument__reference-subdate {
   color: var(--today-hero-muted);
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 560;
 }
 
@@ -89,7 +89,7 @@
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.09);
   color: var(--today-hero-ink);
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 600;
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
@@ -146,7 +146,7 @@
 .today-hero__read {
   margin: 0;
   color: var(--today-hero-muted);
-  font-size: 12.5px;
+  font-size: var(--text-sm);
   line-height: 1.4;
 }
 
@@ -195,7 +195,7 @@
 
 .today-hero .ins-today-instrument__capacity-detail span {
   color: var(--today-hero-muted);
-  font-size: 9.5px;
+  font-size: var(--text-meta);
   font-weight: 760;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -203,7 +203,7 @@
 
 .today-hero .ins-today-instrument__capacity-detail strong {
   color: var(--today-hero-ink);
-  font-size: 16px;
+  font-size: var(--text-md);
   font-weight: 780;
 }
 
@@ -285,7 +285,7 @@
 }
 
 .today-redesign-mobile .today-closeout-primary__copy strong {
-  font-size: 13.5px;
+  font-size: var(--text-ui);
   font-weight: 760;
   line-height: 1.2;
   white-space: nowrap;
@@ -294,7 +294,7 @@
 .today-redesign-mobile .today-closeout-primary__copy span {
   overflow: hidden;
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: var(--text-kicker);
   line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -318,7 +318,7 @@
   border-radius: 16px;
   background: var(--surface);
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 720;
   box-shadow: 0 1px 2px rgba(26, 41, 51, 0.04);
 }
@@ -355,7 +355,7 @@
   border-radius: 16px;
   background: var(--surface);
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 720;
   text-decoration: none;
   white-space: nowrap;
@@ -510,7 +510,7 @@
   gap: 2px 6px;
   margin: 0;
   color: var(--ink-muted);
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   line-height: 1.45;
 }
@@ -533,7 +533,7 @@
   border-radius: 999px;
   background: var(--surface);
   color: var(--ink-muted);
-  font-size: 10.5px;
+  font-size: var(--text-kicker);
   font-weight: 680;
   font-variant-numeric: tabular-nums;
   line-height: 1.5;
@@ -557,7 +557,7 @@
 
 .today-period-board__period[data-empty="true"] .today-period-board__period-heading h2 {
   color: var(--ink-muted);
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 700;
 }
 
@@ -566,7 +566,7 @@
   border: 0;
   background: transparent;
   color: var(--ink-muted);
-  font-size: 10.5px;
+  font-size: var(--text-kicker);
 }
 
 .today-period-board__period-content .today-period-board__empty-period {
@@ -578,7 +578,7 @@
   border: 0;
   background: transparent;
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: var(--text-kicker);
   line-height: 1.4;
 }
 
@@ -616,14 +616,14 @@
 
 .today-period-board__task-copy strong {
   color: var(--ink);
-  font-size: 14px;
+  font-size: var(--text-ui);
   font-weight: 680;
   line-height: 1.28;
 }
 
 .today-period-board__task-copy small {
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: var(--text-kicker);
   line-height: 1.4;
 }
 
@@ -662,8 +662,8 @@
   margin-right: 6px;
   padding: 2px 7px;
   border-radius: 999px;
-  background: var(--steel);
-  color: #fff;
+  background: var(--steel-fill);
+  color: var(--on-steel);
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.07em;
@@ -700,7 +700,7 @@
 }
 
 .today-period-board__task-line.is-next .today-period-board__task-copy strong {
-  font-size: 14.5px;
+  font-size: var(--text-body);
   font-weight: 720;
   line-height: 1.25;
 }
@@ -711,7 +711,7 @@
   align-items: baseline;
   gap: 2px 8px;
   color: var(--ink);
-  font-size: 12.5px;
+  font-size: var(--text-sm);
   font-weight: 650;
   line-height: 1.3;
 }
@@ -751,7 +751,7 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--paper) 70%, var(--surface));
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: var(--text-kicker);
   font-weight: 640;
   line-height: 1.35;
   overflow-wrap: anywhere;
@@ -778,7 +778,7 @@
 .today-period-board__next-meta {
   display: block;
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: var(--text-kicker);
   font-weight: 560;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -788,7 +788,7 @@
   display: block;
   margin-top: 1px;
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: var(--text-kicker);
   font-weight: 600;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -804,7 +804,7 @@
   padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  font-size: 11px;
+  font-size: var(--text-kicker);
   line-height: 1.4;
 }
 
@@ -816,7 +816,7 @@
   margin-right: 6px;
   padding: 1px 7px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: var(--text-meta);
   font-weight: 760;
   letter-spacing: 0.04em;
   line-height: 1.5;
@@ -836,7 +836,7 @@
   padding-left: 0;
   background: transparent;
   color: var(--steel);
-  font-size: 10.5px;
+  font-size: var(--text-kicker);
   font-weight: 700;
   letter-spacing: 0;
   text-transform: none;
@@ -852,7 +852,7 @@
   background: var(--steel);
   color: #fff;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 750;
   line-height: 1;
   white-space: nowrap;
@@ -880,7 +880,7 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--warning) 12%, transparent);
   color: var(--warning);
-  font-size: 10px;
+  font-size: var(--text-meta);
   font-weight: 700;
   letter-spacing: .01em;
   line-height: 1.5;
@@ -894,7 +894,7 @@
   border-radius: 10px;
   background: color-mix(in srgb, var(--warning) 7%, var(--paper));
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 1.45;
 }
 
@@ -908,7 +908,7 @@
 }
 
 .today-period-board__commitment strong {
-  font-size: 13.5px;
+  font-size: var(--text-ui);
   font-weight: 680;
   line-height: 1.3;
 }
@@ -939,7 +939,7 @@
   border-radius: 12px;
   background: color-mix(in srgb, var(--steel) 5%, var(--surface));
   color: var(--ink-muted);
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 600;
   line-height: 1.35;
 }
@@ -968,7 +968,7 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--steel) 10%, var(--surface));
   color: var(--steel);
-  font-size: 10px;
+  font-size: var(--text-meta);
   font-weight: 800;
   letter-spacing: 0.08em;
   line-height: 1.4;
@@ -977,14 +977,14 @@
 
 .today-next-commitment strong {
   color: var(--ink);
-  font-size: 13.5px;
+  font-size: var(--text-ui);
   font-weight: 740;
   line-height: 1.35;
 }
 
 .today-next-commitment small {
   color: var(--ink-muted);
-  font-size: 11.5px;
+  font-size: var(--text-xs);
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }
@@ -1036,20 +1036,20 @@ a.today-next-commitment strong { text-decoration: none; }
 .today-future-reminders > p,
 .today-placement-review > p {
   margin: 0;
-  font-size: 11.5px;
+  font-size: var(--text-xs);
   line-height: 1.45;
 }
 
 .today-future-reminders__heading strong,
 .today-placement-review__heading strong {
-  font-size: 14px;
+  font-size: var(--text-ui);
   font-weight: 740;
   letter-spacing: -0.01em;
 }
 
 .today-future-reminders__heading span,
 .today-placement-review__heading span {
-  font-size: 11px;
+  font-size: var(--text-kicker);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1059,7 +1059,7 @@ a.today-next-commitment strong { text-decoration: none; }
 }
 
 .today-placement-review__reason {
-  font-size: 10px;
+  font-size: var(--text-meta);
   font-weight: 760;
   letter-spacing: 0.07em;
 }
@@ -1180,7 +1180,7 @@ a.today-next-commitment strong { text-decoration: none; }
 
 .today-period-board__sheet-backdrop .today-task-sheet__identity p {
   color: var(--today-hero-muted);
-  font-size: 11px;
+  font-size: var(--text-kicker);
 }
 
 .today-period-board__sheet-backdrop .today-task-sheet__identity p a {
@@ -1221,7 +1221,7 @@ a.today-next-commitment strong { text-decoration: none; }
   border-radius: 0 8px 8px 0;
   background: rgba(255, 255, 255, 0.06);
   color: var(--today-hero-muted);
-  font-size: 10.5px;
+  font-size: var(--text-kicker);
 }
 
 .today-period-board__sheet-backdrop .today-task-sheet__subtasks {
@@ -1239,14 +1239,14 @@ a.today-next-commitment strong { text-decoration: none; }
 
 .today-period-board__sheet-backdrop .today-task-sheet__subtasks-head span {
   color: var(--today-hero-muted);
-  font-size: 8.5px;
+  font-size: 9px;
   font-weight: 760;
   letter-spacing: 0.13em;
 }
 
 .today-period-board__sheet-backdrop .today-task-sheet__subtasks-head strong {
   color: var(--today-hero-muted);
-  font-size: 10px;
+  font-size: var(--text-meta);
   font-weight: 650;
 }
 
@@ -1296,7 +1296,7 @@ a.today-next-commitment strong { text-decoration: none; }
   display: grid;
   place-items: center;
   color: #14202a;
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 800;
   line-height: 1;
   content: '✓';
@@ -1306,7 +1306,7 @@ a.today-next-commitment strong { text-decoration: none; }
   flex: 1 1 auto;
   min-width: 0;
   color: var(--today-hero-ink);
-  font-size: 12.5px;
+  font-size: var(--text-sm);
   font-weight: 620;
   line-height: 1.35;
   overflow-wrap: anywhere;
@@ -1320,7 +1320,7 @@ a.today-next-commitment strong { text-decoration: none; }
 .today-period-board__sheet-backdrop .today-task-sheet__subtask-mins {
   flex: 0 0 auto;
   color: var(--today-hero-muted);
-  font-size: 10px;
+  font-size: var(--text-meta);
   font-weight: 600;
 }
 
@@ -1336,7 +1336,7 @@ a.today-next-commitment strong { text-decoration: none; }
   border-radius: 12px;
   background: var(--today-hero-ink);
   color: #14202a;
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 780;
 }
 
@@ -1348,7 +1348,7 @@ a.today-next-commitment strong { text-decoration: none; }
 
 .today-period-board__sheet-backdrop .today-task-sheet__placement > span {
   color: var(--today-hero-muted);
-  font-size: 8.5px;
+  font-size: 9px;
   font-weight: 760;
   letter-spacing: 0.13em;
 }
@@ -1371,7 +1371,7 @@ a.today-next-commitment strong { text-decoration: none; }
 .today-period-board__sheet-backdrop .today-task-sheet__order-status {
   margin: 6px 0 0;
   color: var(--today-hero-muted);
-  font-size: 11px;
+  font-size: var(--text-kicker);
   line-height: 1.4;
 }
 
@@ -1393,7 +1393,7 @@ a.today-next-commitment strong { text-decoration: none; }
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.05);
   color: var(--today-hero-ink);
-  font-size: 11px;
+  font-size: var(--text-kicker);
   font-weight: 680;
 }
 
@@ -1412,7 +1412,7 @@ a.today-next-commitment strong { text-decoration: none; }
   border: 1px solid rgba(255, 255, 255, 0.18);
   background: rgba(255, 255, 255, 0.05);
   color: var(--today-hero-ink);
-  font-size: 10px;
+  font-size: var(--text-meta);
 }
 
 @media (min-width: 768px) {
@@ -1499,7 +1499,7 @@ a.today-next-commitment strong { text-decoration: none; }
 @media (max-width: 767px) {
   .today-period-board__commitment-kind,
   .today-next-commitment__label {
-    font-size: 11px;
+    font-size: var(--text-kicker);
   }
 }
 
@@ -1527,7 +1527,7 @@ a.today-next-commitment strong { text-decoration: none; }
     background: var(--surface);
     color: var(--ink-muted);
     font: inherit;
-    font-size: 13px;
+    font-size: var(--text-sm);
     font-weight: 760;
     line-height: 1;
     cursor: pointer;
@@ -1600,7 +1600,7 @@ a.today-next-commitment strong { text-decoration: none; }
   }
 
   .today-period-board__sheet--compact .today-task-sheet__facets strong {
-    font-size: 10.5px;
+    font-size: var(--text-kicker);
   }
 
   .today-period-board__sheet--compact .today-task-sheet__actions {
@@ -1623,7 +1623,7 @@ a.today-next-commitment strong { text-decoration: none; }
   .today-period-board__sheet--compact .today-period-board__trigger {
     margin: 0;
     padding: 7px 9px;
-    font-size: 10.5px;
+    font-size: var(--text-kicker);
   }
 }
 
@@ -1742,7 +1742,7 @@ a.today-next-commitment strong { text-decoration: none; }
 
   :is(.today-redesign-mobile, .today-redesign-page) .today-hero .ins-today-instrument__capacity-detail strong {
     color: var(--ink);
-    font-size: 14px;
+    font-size: var(--text-ui);
     font-weight: 680;
   }
 
@@ -1779,13 +1779,13 @@ a.today-next-commitment strong { text-decoration: none; }
   }
 
   .today-redesign-page .today-period-board__task-line.is-next .today-period-board__next-flag {
-    font-size: 11px;
+    font-size: var(--text-kicker);
     padding: 2px 8px;
   }
 
   .today-redesign-page .today-period-board__task-line.is-next .today-period-board__task-copy small {
     color: var(--ink-muted);
-    font-size: 12px;
+    font-size: var(--text-xs);
   }
 
   .today-redesign-page .today-period-board__capture-float > button {
