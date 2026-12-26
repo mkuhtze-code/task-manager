@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   signInWithPassword: vi.fn(),
@@ -34,7 +34,15 @@ describe('auth error copy', () => {
     ).toBe('New sign-ups are closed right now. Please contact support@dokkit.space.');
     expect(
       describeAuthError({ message: 'Error sending confirmation email' }, 'Fallback')
-    ).toBe('Could not send a sign-in link. Check the email address and try again.');
+    ).toBe(
+      'We could not send the email right now. Try Google or your password instead. If it keeps failing, contact support@dokkit.space.'
+    );
+    expect(describeAuthError({ message: 'Invalid email address' }, 'Fallback')).toBe(
+      'Check the email address and try again.'
+    );
+    expect(describeAuthError({ message: 'Too many requests: rate limit' }, 'Fallback')).toBe(
+      'Too many emails requested. Wait a minute and try again.'
+    );
     expect(describeAuthError({ message: 'Something odd' }, 'Could not sign in.')).toBe(
       'Could not sign in. (Something odd)'
     );
@@ -43,8 +51,20 @@ describe('auth error copy', () => {
 });
 
 describe('useTodayAuth error handling', () => {
+  const originalAppUrl = process.env.NEXT_PUBLIC_APP_URL;
+  const originalSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    delete process.env.NEXT_PUBLIC_APP_URL;
+    delete process.env.NEXT_PUBLIC_SITE_URL;
+  });
+
+  afterEach(() => {
+    if (originalAppUrl === undefined) delete process.env.NEXT_PUBLIC_APP_URL;
+    else process.env.NEXT_PUBLIC_APP_URL = originalAppUrl;
+    if (originalSiteUrl === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+    else process.env.NEXT_PUBLIC_SITE_URL = originalSiteUrl;
   });
 
   it('shows a clear error when password sign-in fails', async () => {
@@ -118,7 +138,7 @@ describe('useTodayAuth error handling', () => {
         options: expect.objectContaining({ emailRedirectTo: expect.stringMatching(/\/app$/) }),
       })
     );
-    expect(result.current.signInError).toMatch(/Could not send a sign-in link/);
+    expect(result.current.signInError).toMatch(/could not send the email right now/i);
     expect(result.current.magicLinkSent).toBe(false);
   });
 
@@ -144,5 +164,42 @@ describe('useTodayAuth error handling', () => {
 
     expect(result.current.signInError).toBe('');
     expect(result.current.magicLinkSent).toBe(true);
+  });
+
+  it('sends magic links to the live www app even when the apex domain is open', async () => {
+    process.env.NEXT_PUBLIC_APP_URL = 'https://dokkit.space/app';
+    mocks.signInWithOtp.mockResolvedValue({ data: {}, error: null });
+    const { result } = renderHook(() => useTodayAuth());
+
+    await act(async () => {
+      result.current.setEmail('new@example.com');
+    });
+    await act(async () => {
+      await result.current.handleMagicLink(formEvent());
+    });
+
+    expect(mocks.signInWithOtp).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: { emailRedirectTo: 'https://www.dokkit.space/app' },
+      })
+    );
+  });
+
+  it('sends password reset links to the live www recovery screen', async () => {
+    process.env.NEXT_PUBLIC_APP_URL = 'https://dokkit.space/app';
+    mocks.resetPasswordForEmail.mockResolvedValue({ error: null });
+    const { result } = renderHook(() => useTodayAuth());
+
+    await act(async () => {
+      result.current.setEmail('new@example.com');
+    });
+    await act(async () => {
+      await result.current.handleForgotPassword(formEvent());
+    });
+
+    expect(mocks.resetPasswordForEmail).toHaveBeenCalledWith('new@example.com', {
+      redirectTo: 'https://www.dokkit.space/app/reset-password',
+    });
+    expect(result.current.forgotPasswordSent).toBe(true);
   });
 });
