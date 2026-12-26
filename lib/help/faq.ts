@@ -62,6 +62,6 @@ export const HELP_FAQ: HelpFaqItem[] = [
     id: 'help',
     question: 'How do I get help?',
     answer:
-      'Start with Tutorials in Help for short walkthroughs written as a normal trade day, or check this FAQ. If you still need a hand, use Contact in Help to send feedback, a bug or an idea straight to the support inbox, or email support@dokkit.space. For a bug, tell us what you were doing, what happened and what you expected. A screenshot helps.',
+      'Start with Tutorials in Help for short walkthroughs written as a normal trade day, or check this FAQ. Tap Try it on any tutorial step to start a guided walkthrough: a small pop-up points at the real control, moves along as you tap and act, and saves your place so you can pick up where you left off. If you still need a hand, use Contact in Help to send feedback, a bug or an idea straight to the support inbox, or email support@dokkit.space. For a bug, tell us what you were doing, what happened and what you expected. A screenshot helps.',
   },
 ];

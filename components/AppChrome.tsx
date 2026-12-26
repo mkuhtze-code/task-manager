@@ -25,6 +25,7 @@ import { OfflineSyncBootstrap } from '@/components/OfflineSyncBootstrap';
 import AdminAnnouncementBanner from '@/components/AdminAnnouncementBanner';
 import TaskMoveUndoToast from '@/components/TaskMoveUndoToast';
 import TutorialCue from '@/components/help/TutorialCue';
+import WalkthroughHost from '@/components/help/WalkthroughHost';
 
 /**
  * Dokkit application chrome.
@@ -182,6 +183,7 @@ export default function AppChrome({
           </AppShell>
         </div>
         <TaskMoveUndoToast />
+        <WalkthroughHost />
       </div>
     );
   }
@@ -234,6 +236,7 @@ export default function AppChrome({
         </div>
       ) : null}
       <TaskMoveUndoToast />
+      <WalkthroughHost />
     </div>
   );
 }

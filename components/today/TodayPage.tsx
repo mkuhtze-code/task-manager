@@ -68,6 +68,7 @@ import { useDragReorder } from '@/hooks/useDragReorder';
 import { useRecordSurfaceEvent } from '@/hooks/useRecordSurfaceEvent';
 import { registerCaptureOpen } from '@/lib/captureOpen';
 import { signalHelpActivity } from '@/lib/help/activity';
+import { queueWalkthroughOffer } from '@/lib/help/walkthrough';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { useDesktopWorkspaceKeys } from '@/hooks/useDesktopWorkspaceKeys';
 import type { OnboardingAnswers } from '@/lib/onboardingTypes';
@@ -1632,6 +1633,8 @@ export function TodayPage() {
     // Leave the questionnaire before any reload.
     setWorkEndConfigured(workEnd.trim().length > 0);
     setShowOnboarding(false);
+    // Offer the guided walkthrough once, after the welcome finishes.
+    queueWalkthroughOffer();
 
     // The welcome ends on one real capture or the Help tutorials. Save first so
     // the trade answer is in settings before the next screen reads it.

@@ -16,6 +16,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { PopNumber, StateSwap } from '@/lib/ui/motion';
+import { emitWalkthroughAction } from '@/lib/help/walkthrough';
 import {
   buildDayDialPreview,
   dayDialEndMs,
@@ -267,6 +268,7 @@ export function DayDial({
   function setPreviewForUser(nextMs: number | null) {
     setPanel(null);
     setPreviewMs(nextMs);
+    if (nextMs != null) emitWalkthroughAction('dial-turn');
   }
 
   function jumpToPreview(nextMs: number | null) {
