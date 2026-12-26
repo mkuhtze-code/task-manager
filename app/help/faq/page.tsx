@@ -27,6 +27,11 @@ export default function HelpFaqPage() {
             <summary className="help-faq__question">{item.question}</summary>
             <div className="help-faq__answer">
               <p>{item.answer}</p>
+              {item.link ? (
+                <Link href={item.link.href} className="help-inline-link">
+                  {item.link.label}
+                </Link>
+              ) : null}
             </div>
           </details>
         ))}

@@ -84,11 +84,17 @@ for (const theme of ['light', 'dark'] as const) {
     await openHelp(page, theme, '/app/help/faq');
     await expect(page.getByRole('heading', { name: 'Quick answers.' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'FAQ' })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('.help-faq__item')).toHaveCount(9);
+    await expect(page.locator('.help-faq__item')).toHaveCount(10);
     const android = page.locator('.help-faq__item').first();
     await android.locator('summary').click();
     await expect(android.locator('.help-faq__answer')).toBeVisible();
     await expect(android).toContainText('Download for Android');
+    const howItWorks = page.locator('.help-faq__item').filter({ hasText: 'How does Dokkit work?' });
+    await howItWorks.locator('summary').click();
+    await expect(howItWorks.getByRole('link', { name: 'See how Dokkit works' })).toHaveAttribute(
+      'href',
+      /\/help$/,
+    );
     await expect(page).toHaveScreenshot(`help-faq-360-${theme}.png`, { fullPage: true });
   });
 

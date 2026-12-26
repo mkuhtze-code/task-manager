@@ -112,6 +112,12 @@ describe('Help FAQ content', () => {
     expect(text).toMatch(/support@dokkit\.space/i);
   });
 
+  it('offers the how-it-works pointer from Help once', () => {
+    const howItWorks = HELP_FAQ.find((item) => item.id === 'how-it-works');
+    expect(howItWorks?.link).toEqual({ href: '/help', label: 'See how Dokkit works' });
+    expect(HELP_FAQ.filter((item) => item.link)).toHaveLength(1);
+  });
+
   it('keeps hard prices out of the app FAQ', () => {
     const text = HELP_FAQ.map((item) => `${item.question} ${item.answer}`).join('\n');
     expect(text).not.toMatch(/\$\s?\d/);
