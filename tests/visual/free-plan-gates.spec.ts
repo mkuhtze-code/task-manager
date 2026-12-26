@@ -8,12 +8,43 @@ import { preparePage } from './support/session';
 
 const FREE_OPTIONS = { subscriptionRow: FREE_SUBSCRIPTION_ROW };
 
+const FREE_BILLING_SUMMARY = {
+  email: 'visual@dokkit.test',
+  tier: 'free',
+  planName: 'Free',
+  planSummary: 'Today and tasks.',
+  isPro: false,
+  isOwner: false,
+  isLapsed: false,
+  readOnly: true,
+  billingStatus: 'none',
+  subscriptionStatus: null,
+  cancelAtPeriodEnd: false,
+  currentPeriodEnd: null,
+  priceId: null,
+  priceDisplay: '$12.00',
+  interval: 'month',
+  currency: 'nzd',
+  stripeConfigured: true,
+};
+
+async function stubFreeBillingSummary(page: Page, overrides: Record<string, unknown> = {}) {
+  await page.route('**/api/billing/summary', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ...FREE_BILLING_SUMMARY, ...overrides }),
+    });
+  });
+}
+
 async function openFreeSurface(
   page: Page,
   path: string,
   options: { theme?: 'light' | 'dark' } = {}
 ) {
   await stubBackend(page, {}, FREE_OPTIONS);
+  await stubFreeBillingSummary(page);
   await preparePage(page, options.theme ?? 'light');
   await gotoSurface(page, path);
 }
@@ -43,31 +74,7 @@ test.describe('free account with the billing gate on', () => {
   test('billing page opens directly and keeps the upgrade action', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await stubBackend(page, {}, FREE_OPTIONS);
-    await page.route('**/api/billing/summary', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          email: 'visual@dokkit.test',
-          tier: 'free',
-          planName: 'Free',
-          planSummary: 'Today and tasks.',
-          isPro: false,
-          isOwner: false,
-          isLapsed: true,
-          readOnly: true,
-          billingStatus: 'canceled',
-          subscriptionStatus: null,
-          cancelAtPeriodEnd: false,
-          currentPeriodEnd: null,
-          priceId: null,
-          priceDisplay: '$12.00',
-          interval: 'month',
-          currency: 'nzd',
-          stripeConfigured: true,
-        }),
-      });
-    });
+    await stubFreeBillingSummary(page, { isLapsed: true, billingStatus: 'canceled' });
     await preparePage(page, 'light');
     await gotoSurface(page, '/app/account/billing');
 

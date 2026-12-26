@@ -608,9 +608,13 @@ test('moving a task keeps Today, the day ring, gap suggestions and what-next in 
   const workBefore = await page.locator('.day-dial__segment.is-work').evaluateAll((els) => els.map((el) => el.getAttribute('d')));
   expect(workBefore.length).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Close the day dial' }).click();
+  // The dialog restores focus to its trigger on the next frame; wait for that
+  // before focusing a task row so the restore cannot steal the focus back.
+  await expect(page.getByRole('button', { name: 'Open the day dial' })).toBeFocused();
 
   // Move the deadline task to Midday with the keyboard (Alt+2).
   await sandRow.focus();
+  await expect(sandRow).toBeFocused();
   await page.keyboard.press('Alt+2');
   const sand = () => backend.rows('tasks').find((row) => row.id === TASK_SAND.id)!;
   await expect.poll(() => sand().intended_time).toBe('12:00');

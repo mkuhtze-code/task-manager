@@ -108,6 +108,10 @@ const DEFAULTS: Record<string, Row> = {
     work_days: [1, 2, 3, 4, 5],
     timezone: 'Pacific/Auckland',
     sort_mode: 'capacity_first',
+    // Keep the REST entitlement row in step with the premium billing summary
+    // stub below, so Pro surfaces stay open under the billing gate.
+    account_tier: 'premium',
+    billing_status: 'active',
   },
 };
 
