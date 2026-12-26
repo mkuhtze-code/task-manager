@@ -832,9 +832,16 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                   ) : entries.map((entry) => renderPeriodEntry(entry))}
                   {!count && (dayItemCount === 0 || allDayWorkRows.length > 0) ? (
                     <p className="today-period-board__empty-period">
-                      {dayItemCount === 0
-                        ? 'Your day is clear. Keep this period open for what comes up.'
-                        : 'All-day work is listed above. This period is available for other work.'}
+                      {dayItemCount === 0 ? (
+                        <>
+                          Your day is clear. Keep this period open for what comes up.{' '}
+                          <Link href="/help" className="today-period-board__help-link">
+                            See how Dokkit works
+                          </Link>
+                        </>
+                      ) : (
+                        'All-day work is listed above. This period is available for other work.'
+                      )}
                     </p>
                   ) : null}
                 </div>

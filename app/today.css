@@ -582,6 +582,24 @@
   line-height: 1.4;
 }
 
+.today-period-board__help-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  margin: -12px 0;
+  padding: 0 4px;
+  color: var(--steel);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.today-period-board__help-link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 /* A period with work becomes one calm card inside the rail. */
 .today-period-board__period:not([data-empty="true"]) .today-period-board__period-content {
   margin-top: 2px;

@@ -285,6 +285,13 @@ export default defineConfig({
       metadata: { theme: 'light', viewport: 'responsive' },
       use: { viewport: { width: 1440, height: 900 } },
     },
+    // Help: tutorials, FAQ and contact at phone width, light and dark.
+    {
+      name: 'help',
+      testMatch: /help\.spec\.ts/,
+      metadata: { theme: 'light', viewport: 'responsive' },
+      use: { viewport: { width: 360, height: 800 } },
+    },
   ],
   webServer: process.env.VISUAL_BASE_URL
     ? undefined

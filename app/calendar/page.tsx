@@ -74,6 +74,7 @@ import {
 import { CaptureSheet } from '@/components/CaptureSheet';
 import type { CaptureCommitOverrides } from '@/lib/capture/commit';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
+import { signalHelpActivity } from '@/lib/help/activity';
 import { usePhoneLandscape } from '@/hooks/usePhoneLandscape';
 import {
   WHEEL_STEP_COOLDOWN_MS,
@@ -202,6 +203,9 @@ type MoveNotice = {
 
 export default function CalendarPage() {
   const { isPhoneLandscape } = usePhoneLandscape();
+  useEffect(() => {
+    signalHelpActivity('calendar');
+  }, []);
   const [session, setSession] = useState<{ user: { id: string } } | null>(null);
   const [loadedOnce, setLoadedOnce] = useState(false);
   const [fetching, setFetching] = useState(false);

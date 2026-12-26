@@ -35,6 +35,7 @@ import { useNow } from '@/hooks/useNow';
 import MeetingObjectLink from '@/components/MeetingObjectLink';
 import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
+import { signalHelpActivity } from '@/lib/help/activity';
 import { MeetingsInstrument } from '@/components/meetings/MeetingsInstrument';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { SearchExpand, SkeletonSwap, VelocityTilt, useToastPresence } from '@/lib/ui/motion';
@@ -92,6 +93,7 @@ export default function MeetingsHome() {
   >({});
   const [newMeetingOpen, setNewMeetingOpen] = useState(false);
   const [detailedMeetingOpen, setDetailedMeetingOpen] = useState(false);
+  const [detailedMeetingDraft, setDetailedMeetingDraft] = useState('');
   const [undoMeetingId, setUndoMeetingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [listFilter, setListFilter] =
@@ -229,6 +231,15 @@ export default function MeetingsHome() {
     if (session) load();
   }, [session?.user?.id, load]);
 
+  // A Help tutorial step opens the full meeting sheet with an example title.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('new') !== '1') return;
+    setDetailedMeetingDraft(params.get('draft') ?? '');
+    setDetailedMeetingOpen(true);
+  }, []);
+
   async function createMeeting(payload: NewMeetingPayload) {
     if (!canMeetings || !session?.user?.id) return;
     const userId = session.user.id;
@@ -287,6 +298,7 @@ export default function MeetingsHome() {
           updated_at: nowIso,
         };
         setMeetings((current) => [saved, ...current.filter((item) => item.id !== saved.id)]);
+        signalHelpActivity('meeting');
         setNotice('Meeting added.');
         setUndoMeetingId(saved.id);
         if (isPhoneLandscape) setSelectedMeetingId(saved.id);
@@ -737,6 +749,7 @@ export default function MeetingsHome() {
         <NewMeetingSheet
           saving={saving}
           jobs={jobs}
+          initialText={detailedMeetingDraft}
           initialDate={selectedDate ?? undefined}
           onClose={() => setDetailedMeetingOpen(false)}
           onCreate={createMeeting}

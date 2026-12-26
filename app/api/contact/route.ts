@@ -63,7 +63,13 @@ export async function POST(req: NextRequest) {
 
   if (auth.ok) {
     userId = auth.userId;
-    submitterEmail = anonymous ? null : auth.email || null;
+    // A signed-in person can give another reply address; fall back to the
+    // account email. The optional app field never needs a secret.
+    submitterEmail = anonymous
+      ? null
+      : bodyEmail && bodyEmail.includes('@')
+        ? bodyEmail
+        : auth.email || null;
   } else if (!anonymous && bodyEmail && bodyEmail.includes('@')) {
     submitterEmail = bodyEmail;
   } else if (anonymous) {

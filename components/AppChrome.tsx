@@ -24,6 +24,7 @@ import { lensForPath } from '@/lib/navigation/spine';
 import { OfflineSyncBootstrap } from '@/components/OfflineSyncBootstrap';
 import AdminAnnouncementBanner from '@/components/AdminAnnouncementBanner';
 import TaskMoveUndoToast from '@/components/TaskMoveUndoToast';
+import TutorialCue from '@/components/help/TutorialCue';
 
 /**
  * Dokkit application chrome.
@@ -170,6 +171,7 @@ export default function AppChrome({
               id="main-content"
               role="main"
             >
+              <TutorialCue />
               {pathname !== '/' && (pathname.startsWith('/jobs') || pathname.startsWith('/meetings') || pathname.startsWith('/travel')) ? (
                 <DesktopWorkspace
                   surface={(pathname.startsWith('/jobs') ? 'jobs' : pathname.startsWith('/meetings') ? 'meetings' : 'travel') as DesktopWorkspaceSurface}
@@ -214,6 +216,7 @@ export default function AppChrome({
           data-surface-capture={showSurfaceCapture ? 'true' : undefined}
           className="experience-mobile-frame__workspace"
         >
+          <TutorialCue />
           {pathname === '/' && session?.user?.id && headerProps ? (
             <div className="instrument-shell__header-stack today-unified-scroll__header">
               <TodayHeader {...headerProps} />
