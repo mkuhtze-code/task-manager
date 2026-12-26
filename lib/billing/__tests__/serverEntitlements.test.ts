@@ -12,6 +12,7 @@ import {
   loadEntitlementsForUser,
 } from '../serverEntitlements';
 import { PLAN_GATES_OPEN_FLAG } from '../planGates';
+import { OWNER_USER_ID } from '../owner';
 import type { ProFeature } from '../types';
 
 const FEATURES: ProFeature[] = ['jobs', 'meetings', 'travel', 'calendar'];
@@ -43,21 +44,10 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe('server plan gate switch', () => {
-  it('lets a free account use every gated API capability by default', async () => {
+  it('blocks a free account on every gated API capability by default', async () => {
     const ent = await loadEntitlementsForUser('free-user');
     expect(ent.tier).toBe('free');
     expect(ent.isPro).toBe(false);
-
-    for (const feature of FEATURES) {
-      await expect(assertCanUseFeature('free-user', feature), feature).resolves.toEqual({
-        ok: true,
-      });
-    }
-    await expect(assertCanUseMeetings('free-user')).resolves.toEqual({ ok: true });
-  });
-
-  it('returns the same 403 gate when the switch is false', async () => {
-    vi.stubEnv(PLAN_GATES_OPEN_FLAG, 'false');
 
     for (const [feature, label] of [
       ['jobs', 'Jobs'],
@@ -75,5 +65,30 @@ describe('server plan gate switch', () => {
       ok: false,
       status: 403,
     });
+  });
+
+  it('lets a free account use every gated API capability when the switch is true', async () => {
+    vi.stubEnv(PLAN_GATES_OPEN_FLAG, 'true');
+    const ent = await loadEntitlementsForUser('free-user');
+    expect(ent.tier).toBe('free');
+    expect(ent.isPro).toBe(false);
+
+    for (const feature of FEATURES) {
+      await expect(assertCanUseFeature('free-user', feature), feature).resolves.toEqual({
+        ok: true,
+      });
+    }
+    await expect(assertCanUseMeetings('free-user')).resolves.toEqual({ ok: true });
+  });
+
+  it('lets the owner bypass the gate even when settings say free', async () => {
+    const ent = await loadEntitlementsForUser(OWNER_USER_ID);
+    expect(ent.isOwner).toBe(true);
+    expect(ent.isPro).toBe(true);
+    for (const feature of FEATURES) {
+      await expect(assertCanUseFeature(OWNER_USER_ID, feature), feature).resolves.toEqual({
+        ok: true,
+      });
+    }
   });
 });

@@ -11458,3 +11458,75 @@ domain shells too. */
     transform: none;
   }
 }
+/*
+ * Pro surface gate — calm upgrade screen shown when a trial ends or a
+ * subscription lapses. Uses shared tokens so it reads cleanly in light and
+ * dark themes.
+ */
+.pro-plan-gate {
+  max-width: 560px;
+  margin: clamp(28px, 8vh, 80px) auto;
+  padding: clamp(18px, 4vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--elevation-paper);
+}
+
+.pro-plan-gate .meetings-plan-gate-kicker {
+  margin: 0 0 6px;
+  color: var(--ink-muted);
+  font-size: var(--text-meta);
+  font-weight: 760;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.pro-plan-gate .meetings-plan-gate-title {
+  margin: 0 0 8px;
+  color: var(--ink);
+  font-size: clamp(1.15rem, 4vw, 1.5rem);
+  font-weight: 760;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.pro-plan-gate .meetings-plan-gate-body,
+.pro-plan-gate .pro-plan-gate-keep {
+  margin: 0 0 10px;
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  line-height: 1.55;
+}
+
+.pro-plan-gate .pro-plan-gate-keep {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--family-accent) 6%, var(--surface));
+  color: var(--ink);
+}
+
+.pro-plan-gate .pro-plan-gate-prices {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+
+.pro-plan-gate .meetings-plan-gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.pro-plan-gate .meetings-plan-gate-actions .btn {
+  min-height: 44px;
+}

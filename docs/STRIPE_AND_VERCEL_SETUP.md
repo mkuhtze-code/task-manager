@@ -2,13 +2,20 @@
 
 # Stripe + Vercel setup (Dokkit billing)
 
+Current pricing: **$12 NZD/month** with a **14 day free trial**, or **$99 NZD/year**
+(about 30% off). Currency is **NZD**. The billing gate is **ON by default**
+(`NEXT_PUBLIC_PLAN_GATES_OPEN` unset). The owner account
+(`mkuhtze@gmail.com`, user id `08939142-f781-44d6-833c-6d1a4f21774d`) bypasses
+the gate and admin console checks in code, so never gate or charge it.
+
 ## 1. Stripe Dashboard (test mode first)
 
 1. Sign in at https://dashboard.stripe.com → toggle **Test mode** ON.
 2. **Product catalog → Add product**
    - Name: `Dokkit`
-   - Pricing: **Recurring**, **Monthly**, amount e.g. `NZD 6.00` (or your currency)
-   - Save → copy the **Price ID** (`price_...`)
+   - Price 1: **Recurring**, **Monthly**, `NZD 12.00` → copy the **Price ID** (`price_...`) for `STRIPE_PRICE_MONTHLY`
+   - Price 2 (same product → Add another price): **Recurring**, **Yearly**, `NZD 99.00` → copy the **Price ID** (`price_...`) for `STRIPE_PRICE_YEARLY`
+   - Do not add a trial in Stripe: the app sends `trial_period_days: 14` for monthly checkout only.
 3. **Developers → Webhooks → Add endpoint**
    - Endpoint URL: `https://YOUR_APP_HOST/api/billing/webhook`
      (example: `https://task-manager-xxx.vercel.app/api/billing/webhook` or custom domain)
@@ -17,6 +24,8 @@
      - `customer.subscription.created`
      - `customer.subscription.updated`
      - `customer.subscription.deleted`
+     - `invoice.paid`
+     - `invoice.payment_failed`
    - Add endpoint → **Reveal** signing secret → copy `whsec_...`
 4. **Settings → Billing → Customer portal**
    - Enable portal
@@ -33,12 +42,15 @@ Project → **Settings → Environment Variables** → add for **Production** (a
 |------|--------|
 | `STRIPE_SECRET_KEY` | `sk_test_...` (later `sk_live_...`) |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_...` |
-| `STRIPE_PRICE_MONTHLY` | `price_...` |
+| `STRIPE_PRICE_MONTHLY` | `price_...` for NZD $12/month |
+| `STRIPE_PRICE_YEARLY` | `price_...` for NZD $99/year |
 | `NEXT_PUBLIC_APP_URL` | `https://your-app-domain` (no trailing slash) |
+| `NEXT_PUBLIC_PLAN_GATES_OPEN` | leave **unset** (or `false`) for the billing gate on |
 
 Optional: `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` = `pk_test_...`
 
-**Redeploy** after saving env vars (Deployments → … → Redeploy).
+**Redeploy** after saving env vars (Deployments → … → Redeploy). Merging to
+main does not auto-deploy; deploy by hand.
 
 ## 3. Local webhook testing (optional)
 
@@ -59,9 +71,9 @@ Use the CLI `whsec_...` as `STRIPE_WEBHOOK_SECRET` in `.env.local`.
 
 ## 5. Go live
 
-1. Stripe: turn off Test mode; create **live** product/price; new live webhook to same URL.
-2. Vercel: replace env with `sk_live_`, live `whsec_`, live `price_`.
-3. Redeploy.
+1. Stripe: turn off Test mode; create **live** product with NZD $12/month and NZD $99/year prices; new live webhook to same URL.
+2. Vercel: replace env with `sk_live_`, live `whsec_`, live `STRIPE_PRICE_MONTHLY` and `STRIPE_PRICE_YEARLY`.
+3. Redeploy by hand.
 
 ## Trusted testers
 

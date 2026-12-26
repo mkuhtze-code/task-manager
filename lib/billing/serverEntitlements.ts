@@ -8,10 +8,12 @@ import {
 
 /**
  * Server-side entitlements from user_settings (service role).
- * Safe default: free if settings missing.
+ * Safe default: free if settings missing. The owner bypass is checked by id,
+ * so it works even if the settings row is missing or says free.
  */
 export async function loadEntitlementsForUser(
-  userId: string
+  userId: string,
+  email?: string | null
 ): Promise<Entitlements> {
   const { data } = await supabaseAdmin
     .from('user_settings')
@@ -22,6 +24,8 @@ export async function loadEntitlementsForUser(
   return resolveEntitlements({
     accountTier: data?.account_tier as string | undefined,
     billingStatus: data?.billing_status as string | undefined,
+    userId,
+    email,
   });
 }
 

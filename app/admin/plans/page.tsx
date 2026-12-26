@@ -166,10 +166,10 @@ export default function AdminPlansPage() {
       <div className="adm-page-head">
         <div>
           <div className="adm-page-title">Plans and credits</div>
-          <p className="adm-page-description">Plan definitions, entitlements and credit balances. The billing gate stays off. No paywall is added.</p>
+          <p className="adm-page-description">Plan definitions, entitlements and credit balances. The billing gate is on: paid surfaces need a Dokkit plan.</p>
         </div>
         <div className="adm-page-head-right">
-          <span className="adm-badge adm-badge-ok">Billing gate off</span>
+          <span className="adm-badge adm-badge-ok">Billing gate on</span>
         </div>
       </div>
 
