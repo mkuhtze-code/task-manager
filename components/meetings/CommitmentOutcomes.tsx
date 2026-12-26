@@ -138,7 +138,7 @@ export default function CommitmentOutcomes({
   const captureAction: CommitmentAction = { kind: 'capture', label: plan.captureLabel };
 
   return (
-    <section id="commitment-outcomes" className="commitment-block commitment-outcomes" aria-labelledby="commitment-outcomes-title">
+    <section id="commitment-outcomes" className="commitment-block commitment-outcomes" data-walkthrough="meeting-followups" aria-labelledby="commitment-outcomes-title">
       <header className="commitment-section-head commitment-section-head--row">
         <div className="commitment-section-head__copy">
           <span className="commitment-kicker">{plan.outcomeKicker}</span>

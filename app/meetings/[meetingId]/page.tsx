@@ -1148,6 +1148,7 @@ export default function MeetingDetail() {
                   <button
                     key={tab.id}
                     id={`commitment-tab-${tab.id}`}
+                    data-walkthrough={tab.id === 'record' ? 'meeting-notes-open' : undefined}
                     type="button"
                     role="tab"
                     aria-selected={desktopTab === tab.id}
@@ -1238,6 +1239,7 @@ export default function MeetingDetail() {
                   <li key={row.id}>
                     <button
                       type="button"
+                      data-walkthrough={row.id === 'record' ? 'meeting-notes-open' : undefined}
                       className={`commitment-more-row${row.danger ? ' commitment-more-row--danger' : ''}`}
                       onClick={() => openPanel(row.panel)}
                     >
