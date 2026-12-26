@@ -7,6 +7,7 @@ import type {
 } from '@/lib/meetings/commitmentDetail';
 import type { CommitmentDetails } from '@/lib/meetings/commitmentDetails';
 import CommitmentActionButton from '@/components/meetings/CommitmentActionButton';
+import MeetingKindIcon from '@/components/meetings/MeetingKindIcon';
 
 export type MeetingRecordHeroProps = {
   title: string;
@@ -84,10 +85,15 @@ export default function MeetingRecordHero({
       className="commitment-brief ins-detail-identity-panel"
       aria-label={`${plan.kindLabel} brief`}
       data-commitment-brief
+      data-kind={plan.kind}
+      data-phase={plan.phase}
     >
       <div className="commitment-brief__head">
         <div className="commitment-brief__heading">
           <div className="commitment-brief__kickers">
+            <span className="commitment-brief__kind" data-kind={plan.kind} aria-hidden="true">
+              <MeetingKindIcon kind={plan.kind} size={15} />
+            </span>
             <span className="commitment-kicker">{plan.kindLabel}</span>
             <span className="commitment-state" data-phase={plan.phase}>{plan.stateLabel}</span>
             {plan.tentative ? <span className="commitment-tag">Tentative</span> : null}

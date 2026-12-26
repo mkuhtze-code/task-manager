@@ -8,6 +8,7 @@ import { useTeamsNav } from '@/components/teams/TeamNavProvider';
 import { LONG_PRESS_MS } from '@/lib/gestures/swipe';
 import type { Meeting } from '@/lib/meetingTypes';
 import type { MeetingPhase } from '@/lib/meetings/meetingSurface';
+import MeetingKindIcon, { normalizeMeetingKind } from '@/components/meetings/MeetingKindIcon';
 
 type MeetingPressure = 'now' | 'soon' | 'done' | 'later' | 'open';
 
@@ -28,6 +29,8 @@ type MeetingObjectLinkProps = {
   onSelect?: (meeting: Meeting) => void;
   selected?: boolean;
 };
+
+type RowPill = { label: string; tone: 'now' | 'open' | 'done' };
 
 export default function MeetingObjectLink({
   meeting,
@@ -100,8 +103,24 @@ export default function MeetingObjectLink({
     booking: 'Booking',
     other: 'Other',
   };
+  const kindKey = normalizeMeetingKind(meeting.kind);
+  const kindAllLabel = kindLabels[kindKey] ?? 'Meeting';
   const kindLabel = meeting.kind && meeting.kind !== 'meeting' ? (kindLabels[meeting.kind] ?? 'Other') : null;
   const displayTitle = meeting.text || 'Unnamed meeting';
+  const whenLine = relativeLine || timeWindow;
+
+  // Status reads at a glance: happening now, done, or still open.
+  const pills: RowPill[] = [];
+  if (phase === 'live') pills.push({ label: 'Now', tone: 'now' });
+  if (meeting.status === 'completed') pills.push({ label: 'Done', tone: 'done' });
+  else if (meeting.status === 'no_show') pills.push({ label: 'No show', tone: 'done' });
+  else if (closeReason === 'Not marked done') pills.push({ label: 'Not marked done', tone: 'open' });
+  if (openActionCount > 0) {
+    const openLabel =
+      closeReason && /open action/.test(closeReason) ? closeReason : `${openActionCount} open`;
+    pills.push({ label: openLabel, tone: 'open' });
+  }
+
   const accessibleState = closeReason
     ? ', ' + closeReason
     : openActionCount > 0
@@ -131,16 +150,42 @@ export default function MeetingObjectLink({
           event.preventDefault();
           onSelect(meeting);
         } : undefined}
-        ariaLabel={displayTitle + ', ' + stateLabel + ', ' + timeWindow + accessibleState}
+        ariaLabel={displayTitle + ', ' + kindAllLabel + ', ' + stateLabel + ', ' + timeWindow + accessibleState}
         className={'meeting-row surface-object pressure-' + pressure}
         objectType="meeting"
         entityId={meeting.id}
         state={stateLabel}
-        leading={<span className="meeting-row__marker" aria-hidden="true" />}
+        leading={
+          <span className="meeting-row__marker" data-kind={kindKey} aria-hidden="true">
+            <MeetingKindIcon kind={kindKey} size={17} />
+          </span>
+        }
         identity={displayTitle}
-        glance={<span title={relativeLine || timeWindow}>{[relativeLine || timeWindow, closeReason ?? (openActionCount > 0 ? openActionCount + ' open' : null)].filter(Boolean).join(' · ')}</span>}
+        glance={
+          <>
+            <span className="meeting-row__when">{whenLine}</span>
+            {pills.map((pill) => (
+              <span
+                key={pill.label}
+                className={`meeting-row__pill meeting-row__pill--${pill.tone}`}
+                data-tone={pill.tone}
+              >
+                {pill.label}
+              </span>
+            ))}
+          </>
+        }
         context={[jobName, meeting.location_text].filter(Boolean).join(' · ') || null}
-        trailing={<span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>{kindLabel ? <span className="meeting-source-tag">{kindLabel}</span> : null}{meeting.source === 'outlook' ? <span className="meeting-source-tag" title="Outlook calendar" aria-label="From Outlook">Outlook</span> : null}</span>}
+        trailing={
+          kindLabel || meeting.source === 'outlook' ? (
+            <span className="meeting-row__trailing-tags">
+              {kindLabel ? <span className="meeting-source-tag">{kindLabel}</span> : null}
+              {meeting.source === 'outlook' ? (
+                <span className="meeting-source-tag" title="Outlook calendar" aria-label="From Outlook">Outlook</span>
+              ) : null}
+            </span>
+          ) : null
+        }
       />
       {quickOpen && typeof document !== 'undefined' ? (
         <QuickActions
