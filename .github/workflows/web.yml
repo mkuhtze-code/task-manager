@@ -178,7 +178,7 @@ jobs:
         # useful detail past any log viewer, and the report artifact keeps it all.
         run: |
           set +e
-          npx playwright test --max-failures=50 > visual-tests.log 2>&1
+          npx playwright test --max-failures=5 > visual-tests.log 2>&1
           status=$?
           grep -E "^ +[0-9]+\) |pixels \\(ratio|Snapshot:" visual-tests.log | sed 's/^ *//' | head -40
           node scripts/visual-diff-report.mjs test-results || true
