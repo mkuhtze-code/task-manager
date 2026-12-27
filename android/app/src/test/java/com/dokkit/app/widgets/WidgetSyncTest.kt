@@ -34,6 +34,8 @@ class FakeWidgetRemote : WidgetRemote {
     var refreshOutcome: RefreshOutcome? = null
     var tasks: RemoteResult<List<WidgetTask>> = RemoteResult.Success(emptyList())
     var meetings: RemoteResult<List<WidgetMeeting>> = RemoteResult.Success(emptyList())
+    var calendarEvents: RemoteResult<List<WidgetCalendarEvent>> = RemoteResult.Success(emptyList())
+    var settings: RemoteResult<WidgetWorkSettings?> = RemoteResult.Success(null)
     var insertOutcomes: ArrayDeque<PushOutcome> = ArrayDeque()
     var completeOutcomes: ArrayDeque<PushOutcome> = ArrayDeque()
     val inserts = mutableListOf<QueuedCapture>()
@@ -47,6 +49,8 @@ class FakeWidgetRemote : WidgetRemote {
 
     override fun fetchTasks(session: WidgetSession): RemoteResult<List<WidgetTask>> = tasks
     override fun fetchMeetings(session: WidgetSession): RemoteResult<List<WidgetMeeting>> = meetings
+    override fun fetchCalendarEvents(session: WidgetSession): RemoteResult<List<WidgetCalendarEvent>> = calendarEvents
+    override fun fetchSettings(session: WidgetSession): RemoteResult<WidgetWorkSettings?> = settings
 
     override fun insertCapture(session: WidgetSession, capture: QueuedCapture, today: String): PushOutcome {
         val outcome = insertOutcomes.removeFirstOrNull() ?: PushOutcome.OK
@@ -175,6 +179,64 @@ class WidgetSyncTest {
         assertEquals(1, remote.inserts.size)
         assertEquals(listOf("refresh-1"), remote.refreshCalls)
         assertEquals("access-2", store.session()?.accessToken)
+    }
+
+    @Test
+    fun syncCarriesWorkSettingsEventsAndRingNumbers() {
+        val store = InMemoryWidgetStore()
+        store.saveSession(session)
+        val friday = java.time.ZonedDateTime.of(2026, 12, 25, 10, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val remote = FakeWidgetRemote()
+        remote.settings = RemoteResult.Success(
+            WidgetWorkSettings(workStart = "08:00", workEnd = "16:00", workDays = listOf(1, 2, 3, 4, 5)),
+        )
+        remote.tasks = RemoteResult.Success(
+            listOf(WidgetTask("a", "Chase quote", estimateMins = 60, orderIndex = 1)),
+        )
+        remote.calendarEvents = RemoteResult.Success(
+            listOf(
+                WidgetCalendarEvent(
+                    id = "e1",
+                    title = "Supplier call",
+                    startAtMillis = friday + 60 * 60_000L,
+                    endAtMillis = friday + 90 * 60_000L,
+                ),
+            ),
+        )
+        val result = engine(store, remote).sync()
+        assertTrue(result is SyncResult.Success)
+        val snapshot = (result as SyncResult.Success).snapshot
+        assertTrue(snapshot.isWorkDay)
+        assertEquals(360, snapshot.workdayLeftMins)
+        assertEquals(90, snapshot.committedMins)
+        assertEquals("Supplier call", snapshot.nextFixedTitle)
+        assertEquals(friday + 60 * 60_000L, snapshot.nextFixedStartMillis)
+        assertEquals("08:00", store.loadCache().workSettings?.workStart)
+        assertEquals(1, store.loadCache().calendarEvents.size)
+    }
+
+    @Test
+    fun offlineSyncKeepsLastWorkSettingsAndEvents() {
+        val store = InMemoryWidgetStore()
+        store.saveSession(session)
+        store.saveCache(
+            RemoteCache(
+                tasks = listOf(WidgetTask("a", "Existing", estimateMins = 30, orderIndex = 1)),
+                workSettings = WidgetWorkSettings(workStart = "09:00", workEnd = "17:00"),
+                calendarEvents = listOf(
+                    WidgetCalendarEvent("e1", "Site visit", now + 60 * 60_000L, now + 90 * 60_000L),
+                ),
+                fetchedAtMillis = now - 600_000L,
+            ),
+        )
+        val remote = FakeWidgetRemote()
+        remote.tasks = RemoteResult.Retry
+        val result = engine(store, remote).sync()
+        assertTrue(result is SyncResult.Offline)
+        val snapshot = (result as SyncResult.Offline).snapshot
+        assertTrue(snapshot.staleOffline)
+        assertEquals("09:00", snapshot.workSettings?.workStart)
+        assertEquals(listOf("Site visit"), snapshot.calendarEvents.map { it.title })
     }
 
     @Test

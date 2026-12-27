@@ -44,6 +44,21 @@ class TodayListWidgetProvider : AppWidgetProvider() {
     }
 }
 
+/**
+ * Day Ring 2x2. Shows today's rest-of-workday ring from the same committed
+ * minutes and workday minutes left that Today uses. Tap opens Today.
+ */
+class DayRingWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        WidgetController.updateDayRing(context)
+        WidgetController.syncAsync(context)
+    }
+
+    override fun onEnabled(context: Context) {
+        WidgetController.syncAsync(context)
+    }
+}
+
 /** Quick capture 4x1. Tap opens the small native capture sheet. */
 class QuickCaptureWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {

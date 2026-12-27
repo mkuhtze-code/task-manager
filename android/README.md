@@ -47,6 +47,12 @@ features and data. Parity with the PWA is automatic on every web deploy.
     state: `Now`, `in 40m`, `Tomorrow 9a`), and an offline/queued footer.
     Tap anywhere to open Today; tap the ring to check a task off. The list
     size also shows the date, up to four tasks, and the last update time.
+  - **Day Ring** (2x2, resizable): today's rest-of-workday ring from the same
+    committed minutes and workday minutes left that Today's day dial uses.
+    The centre shows the percentage and a short state line (`Day clear`,
+    `2h 40m room`, `Full`, `45m over`, `Day done`, `Not a work day`). One
+    line below shows the next fixed commitment today (`Next: Call Julian 2p`)
+    or the next open task. Tap anywhere to open Today.
   - **Quick capture** (4x1): tap the widget to open a small native capture
     sheet (it never loads the WebView). Press Add and the words are saved
     to the queue and shown in Today straight away, with a short "Added to
@@ -76,10 +82,12 @@ tokens in a widget, a RemoteViews payload or a PendingIntent.
   so the widgets work even before the updated web bundle is deployed.
 - Native sync (`WidgetSyncEngine`, `SupabaseWidgetClient`) refreshes the
   session when it is near expiry, flushes the capture/completion queue,
-  fetches open tasks and upcoming meetings through the Supabase REST API,
-  and builds the Today snapshot with the same rules the unit tests cover:
-  open tasks visible today, sorted active → due today → Today order, plus
-  the next live/upcoming meeting.
+  fetches open tasks, upcoming meetings, today's calendar events and the
+  work window (`user_settings`) through the Supabase REST API, and builds the
+  Today snapshot with the same rules the unit tests cover: open tasks visible
+  today, sorted active → due today → Today order, the next live/upcoming
+  meeting, and the Day Ring numbers (isWorkDay, committed minutes, workday
+  minutes left, next fixed commitment today).
 - A session refreshed natively is handed back to the WebView on the next
   app open (or adopted live by the web bridge), so the two never fight over
   the refresh token.
@@ -102,7 +110,7 @@ with pure models/rules in `WidgetModels.kt`, `WidgetRenderModel.kt`,
 
 1. Open Dokkit once so the WebView has the signed-in session.
 2. Long-press the home screen → Widgets → Dokkit.
-3. Pick Today (2x2), Today list (4x2) or Quick capture (4x1).
+3. Pick Today (2x2), Today list (4x2), Day Ring (2x2) or Quick capture (4x1).
 4. On Android 12+ the picker shows the live preview layout.
 
 ## Notifications on the phone

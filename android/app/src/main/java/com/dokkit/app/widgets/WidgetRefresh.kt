@@ -33,6 +33,9 @@ object WidgetRefresh {
                 candidates += end
             }
         }
+        snapshot.nextFixedStartMillis?.let { start ->
+            if (start > nowMillis && start <= nowMillis + DAY_MS) candidates += start
+        }
         if (confirmation != null) {
             val expiry = confirmation.atMillis + WidgetRenderModelBuilder.CONFIRMATION_MS
             if (expiry > nowMillis) candidates += expiry

@@ -1,6 +1,8 @@
 package com.dokkit.app.widgets
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
@@ -154,6 +156,69 @@ class WidgetRenderer(private val context: Context) {
                 views.setViewVisibility(R.id.widget_footer, View.VISIBLE)
                 views.setTextViewText(R.id.widget_footer, footer)
             }
+        }
+        return views
+    }
+
+    fun renderDayRing(snapshot: TodaySnapshot, nowMillis: Long = System.currentTimeMillis()): RemoteViews {
+        val zone = ZoneId.systemDefault()
+        val model = WidgetRenderModelBuilder.buildDayRing(snapshot, nowMillis, zone)
+        val views = RemoteViews(context.packageName, R.layout.widget_day_ring)
+        val openToday = WidgetIntents.openToday(context)
+        views.setOnClickPendingIntent(R.id.widget_root, openToday)
+        views.setOnClickPendingIntent(R.id.widget_ring_image, openToday)
+        views.setOnClickPendingIntent(R.id.widget_ring_centre, openToday)
+
+        if (model.signInPrompt) {
+            views.setViewVisibility(R.id.widget_ring_stage, View.GONE)
+            views.setViewVisibility(R.id.widget_ring_next, View.GONE)
+            views.setViewVisibility(R.id.widget_ring_footer, View.GONE)
+            views.setViewVisibility(R.id.widget_ring_signin, View.VISIBLE)
+            views.setTextViewText(R.id.widget_ring_signin_title, "Sign in to see your day.")
+            views.setTextViewText(R.id.widget_ring_signin_hint, "Tap to open Dokkit")
+            return views
+        }
+
+        views.setViewVisibility(R.id.widget_ring_signin, View.GONE)
+        views.setViewVisibility(R.id.widget_ring_stage, View.VISIBLE)
+
+        val track = ContextCompat.getColor(context, R.color.widget_ring_track)
+        val arc = ContextCompat.getColor(context, R.color.widget_ring_arc)
+        val over = ContextCompat.getColor(context, R.color.widget_ring_over)
+        val bitmap = Bitmap.createBitmap(DayRingBitmap.SIZE_PX, DayRingBitmap.SIZE_PX, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        DayRingBitmap.drawRing(
+            canvas = canvas,
+            sizePx = DayRingBitmap.SIZE_PX.toFloat(),
+            state = model.state,
+            fillFraction = model.fillFraction,
+            trackColor = track,
+            arcColor = arc,
+            overColor = over,
+        )
+        views.setImageViewBitmap(R.id.widget_ring_image, bitmap)
+
+        views.setTextViewText(R.id.widget_ring_percent, model.headline)
+        views.setTextColor(
+            R.id.widget_ring_percent,
+            if (model.state == DayDialState.OVER) over else ContextCompat.getColor(context, R.color.widget_ink),
+        )
+        views.setTextViewText(R.id.widget_ring_state, model.stateLabel)
+
+        val next = model.nextLine
+        if (next.isNullOrBlank()) {
+            views.setViewVisibility(R.id.widget_ring_next, View.GONE)
+        } else {
+            views.setViewVisibility(R.id.widget_ring_next, View.VISIBLE)
+            views.setTextViewText(R.id.widget_ring_next, next)
+        }
+
+        val footer = model.footerLine
+        if (footer.isNullOrBlank()) {
+            views.setViewVisibility(R.id.widget_ring_footer, View.GONE)
+        } else {
+            views.setViewVisibility(R.id.widget_ring_footer, View.VISIBLE)
+            views.setTextViewText(R.id.widget_ring_footer, footer)
         }
         return views
     }

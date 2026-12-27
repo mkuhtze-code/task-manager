@@ -41,6 +41,20 @@ data class QuickCaptureWidgetModel(
     val hint: String?,
 )
 
+data class DayRingWidgetModel(
+    val signedIn: Boolean,
+    val signInPrompt: Boolean,
+    val state: DayDialState,
+    val headline: String,
+    val stateLabel: String,
+    val percent: Int,
+    val fillFraction: Float,
+    val nextLine: String?,
+    val footer: String?,
+    val updatedLabel: String?,
+    val footerLine: String?,
+)
+
 object WidgetRenderModelBuilder {
 
     fun buildToday(
@@ -169,6 +183,83 @@ object WidgetRenderModelBuilder {
             detail = null,
             hint = if (queuedCount > 0) "$queuedCount waiting to sync" else "Tap to type a task or note",
         )
+    }
+
+    fun buildDayRing(
+        snapshot: TodaySnapshot,
+        nowMillis: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): DayRingWidgetModel {
+        if (!snapshot.signedIn) {
+            return DayRingWidgetModel(
+                signedIn = false,
+                signInPrompt = true,
+                state = DayDialState.OUTSIDE,
+                headline = "",
+                stateLabel = "Sign in to see your day.",
+                percent = 0,
+                fillFraction = 0f,
+                nextLine = null,
+                footer = null,
+                updatedLabel = null,
+                footerLine = null,
+            )
+        }
+        val dial = DayDialMath.derive(
+            committedMins = snapshot.committedMins,
+            workdayLeftMins = snapshot.workdayLeftMins,
+            isWorkDay = snapshot.isWorkDay,
+        )
+        val headline = when (dial.state) {
+            DayDialState.AVAILABLE -> "${dial.percent}%"
+            DayDialState.CLEAR -> "0%"
+            DayDialState.FULL -> "100%"
+            DayDialState.OVER -> "${dial.percent}%"
+            DayDialState.ENDED -> "Done"
+            DayDialState.OUTSIDE -> "Off"
+        }
+        val stateLabel = when (dial.state) {
+            DayDialState.CLEAR -> "Day clear"
+            DayDialState.AVAILABLE -> "${fmtMinutes(dial.roomMins)} room"
+            DayDialState.FULL -> "Full"
+            DayDialState.OVER -> "${fmtMinutes(dial.overMins)} over"
+            DayDialState.ENDED -> "Day done"
+            DayDialState.OUTSIDE -> "Not a work day"
+        }
+        val nextLine = when {
+            snapshot.nextFixedTitle != null && snapshot.nextFixedStartMillis != null ->
+                "Next: ${snapshot.nextFixedTitle} ${TodayClock.shortTime(snapshot.nextFixedStartMillis, zone)}"
+            snapshot.tasks.isNotEmpty() -> snapshot.tasks.first().text
+            else -> null
+        }
+        val footer = footerLabel(snapshot, nowMillis, zone)
+        val updated = if (snapshot.fetchedAtMillis > 0L) {
+            "Updated ${TodayClock.shortTime(snapshot.fetchedAtMillis, zone)}"
+        } else {
+            null
+        }
+        return DayRingWidgetModel(
+            signedIn = true,
+            signInPrompt = false,
+            state = dial.state,
+            headline = headline,
+            stateLabel = stateLabel,
+            percent = dial.percent,
+            fillFraction = dial.ratio.toFloat(),
+            nextLine = nextLine,
+            footer = footer,
+            updatedLabel = updated,
+            footerLine = footer ?: updated,
+        )
+    }
+
+    /** Same output as fmtMins in lib/timeFormat.ts. */
+    fun fmtMinutes(mins: Int): String {
+        val value = Math.round(mins.toDouble()).toInt()
+        if (value < 60) return "${value}m"
+        val hours = value / 60
+        val rest = value % 60
+        return if (rest == 0) "${hours}h" else "${hours}h ${rest}m"
     }
 
     const val CONFIRMATION_MS = 6_000L

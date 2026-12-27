@@ -174,7 +174,19 @@ object WidgetController {
         val app = context.applicationContext
         updateToday(app, TodayCompactWidgetProvider::class.java, WidgetRenderer.TodaySize.COMPACT)
         updateToday(app, TodayListWidgetProvider::class.java, WidgetRenderer.TodaySize.LIST)
+        updateDayRing(app)
         updateQuickCapture(app)
+    }
+
+    fun updateDayRing(context: Context) {
+        val app = context.applicationContext
+        val manager = AppWidgetManager.getInstance(app)
+        val ids = manager.getAppWidgetIds(ComponentName(app, DayRingWidgetProvider::class.java))
+        if (ids.isEmpty()) return
+        val snapshot = snapshot(app)
+        val renderer = WidgetRenderer(app)
+        val views = renderer.renderDayRing(snapshot)
+        for (id in ids) manager.updateAppWidget(id, views)
     }
 
     fun updateToday(context: Context, providerClass: Class<*>, size: WidgetRenderer.TodaySize) {
@@ -221,6 +233,7 @@ object WidgetController {
         val providers = listOf(
             TodayCompactWidgetProvider::class.java,
             TodayListWidgetProvider::class.java,
+            DayRingWidgetProvider::class.java,
             QuickCaptureWidgetProvider::class.java,
         )
         return providers.any { manager.getAppWidgetIds(ComponentName(context, it)).isNotEmpty() }
