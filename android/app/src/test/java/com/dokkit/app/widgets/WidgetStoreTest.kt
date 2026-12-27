@@ -3,6 +3,7 @@ package com.dokkit.app.widgets
 import android.content.Context
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -69,6 +70,6 @@ class WidgetStoreTest {
         val loaded = store.loadCache()
         assertEquals(5L, loaded.fetchedAtMillis)
         assertEquals(0, loaded.calendarEvents.size)
-        assertEquals(null, loaded.workSettings)
+        assertNull(loaded.workSettings)
     }
 }

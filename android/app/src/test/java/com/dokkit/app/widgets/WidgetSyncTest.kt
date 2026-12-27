@@ -185,21 +185,22 @@ class WidgetSyncTest {
     fun syncCarriesWorkSettingsEventsAndRingNumbers() {
         val store = InMemoryWidgetStore()
         store.saveSession(session)
-        val friday = java.time.ZonedDateTime.of(2026, 12, 25, 10, 0, 0, 0, zone).toInstant().toEpochMilli()
         val remote = FakeWidgetRemote()
+        // The engine clock is Saturday 10:00 local; include Saturday in work days.
         remote.settings = RemoteResult.Success(
-            WidgetWorkSettings(workStart = "08:00", workEnd = "16:00", workDays = listOf(1, 2, 3, 4, 5)),
+            WidgetWorkSettings(workStart = "08:00", workEnd = "16:00", workDays = listOf(1, 2, 3, 4, 5, 6)),
         )
         remote.tasks = RemoteResult.Success(
             listOf(WidgetTask("a", "Chase quote", estimateMins = 60, orderIndex = 1)),
         )
+        val eventStart = now + 4 * 3600_000L
         remote.calendarEvents = RemoteResult.Success(
             listOf(
                 WidgetCalendarEvent(
                     id = "e1",
                     title = "Supplier call",
-                    startAtMillis = friday + 60 * 60_000L,
-                    endAtMillis = friday + 90 * 60_000L,
+                    startAtMillis = eventStart,
+                    endAtMillis = eventStart + 30 * 60_000L,
                 ),
             ),
         )
@@ -210,7 +211,7 @@ class WidgetSyncTest {
         assertEquals(360, snapshot.workdayLeftMins)
         assertEquals(90, snapshot.committedMins)
         assertEquals("Supplier call", snapshot.nextFixedTitle)
-        assertEquals(friday + 60 * 60_000L, snapshot.nextFixedStartMillis)
+        assertEquals(eventStart, snapshot.nextFixedStartMillis)
         assertEquals("08:00", store.loadCache().workSettings?.workStart)
         assertEquals(1, store.loadCache().calendarEvents.size)
     }
