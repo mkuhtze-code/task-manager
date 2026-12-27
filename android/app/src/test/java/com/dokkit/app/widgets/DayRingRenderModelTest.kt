@@ -116,7 +116,7 @@ class DayRingRenderModelTest {
         assertEquals(0, clear.percent)
         val outside = DayDialMath.derive(500, 360, false)
         assertEquals(DayDialState.OUTSIDE, outside.state)
-        assertEquals(0, outside.ratio, 0.0)
+        assertEquals(0.0, outside.ratio, 0.0)
         assertEquals(0, outside.percent)
     }
 
