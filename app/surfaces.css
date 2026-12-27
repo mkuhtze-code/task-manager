@@ -13328,3 +13328,307 @@ domain shells too. */
 .pro-plan-gate .meetings-plan-gate-actions .btn {
   min-height: 44px;
 }
+
+/*
+ * Phone landscape — Meetings list and detail corrections.
+ *
+ * The list rows inherit a column flow from the shared .meeting-row card rule,
+ * which pushed the badge under the row and the marker into the middle. Give
+ * the two-pane rows a real row flow with auto height, keep the detail facts
+ * wide enough to read, keep the filter chips on one scrollable line and pin
+ * the panes above the dock. Portrait rules stay untouched.
+ */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 600px), (min-aspect-ratio: 4/3) and (max-height: 520px) and (min-width: 600px) {
+  /* Keep the top chrome inside the safe area in landscape. */
+  .experience-mobile-frame.is-phone-landscape {
+    box-sizing: border-box;
+    padding-top: var(--landscape-safe-top);
+  }
+
+  /* Meetings two-pane: the grid row is bounded so both panes end above the dock. */
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-shell {
+    grid-template-rows: minmax(0, 1fr);
+    height: 100%;
+    max-height: 100%;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-list,
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-detail {
+    min-height: 0;
+    max-height: 100%;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-detail {
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-detail__scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  /* Detail hero: no detached accent line at the top of the pane. */
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-detail .commitment-brief {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: none;
+  }
+
+  /* One wide column for When, so start and end times stay readable. */
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-detail .commitment-brief__facts {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    gap: 6px 10px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-landscape-detail .commitment-brief__fact dd {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    text-overflow: clip;
+  }
+
+  /* Meeting rows: one row flow with auto height, badges inside the row. */
+  .experience-mobile-frame.is-phone-landscape .meeting-row {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .meeting-list .job-row-gesture .ins-object-row.meeting-row {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    height: auto;
+    min-height: 46px;
+    padding: 6px;
+    overflow: visible;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .ins-object-row.meeting-row .ins-object-row__leading {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .ins-object-row.meeting-row .meeting-row__marker {
+    flex: 0 0 26px;
+    width: 26px;
+    height: 26px;
+    margin-top: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .ins-object-row.meeting-row .ins-object-row__main {
+    display: grid;
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    gap: 1px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .ins-object-row.meeting-row .ins-object-row__top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .ins-object-row.meeting-row .ins-object-row__identity {
+    display: block;
+    max-width: 100%;
+    min-width: 0;
+    overflow: visible;
+    color: var(--ink);
+    font-size: var(--text-sm);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .ins-object-row.meeting-row .ins-object-row__glance {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 2px 6px;
+    overflow: visible;
+    font-size: var(--text-meta);
+    white-space: normal;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .ins-object-row.meeting-row .meeting-row__when {
+    min-width: 0;
+    overflow: visible;
+    font-size: var(--text-meta);
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .ins-object-row.meeting-row .meeting-row__pill {
+    flex: 0 0 auto;
+    min-height: 16px;
+    padding: 0 5px;
+    font-size: 9px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .ins-object-row.meeting-row .ins-object-row__trailing {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    max-width: 38%;
+    min-width: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .ins-object-row.meeting-row .meeting-row__trailing-tags {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 3px;
+    max-width: 100%;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .ins-object-row.meeting-row .meeting-source-tag {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  /* External provider rows use the same row flow. */
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .meeting-list .meeting-row[data-commitment-origin="provider"] {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    height: auto;
+    min-height: 46px;
+    padding: 6px;
+    overflow: visible;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .meeting-row[data-commitment-origin="provider"] .surface-object__main {
+    display: grid;
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 1px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .meeting-row[data-commitment-origin="provider"] :is(.surface-object__identity, .surface-object__glance) {
+    min-width: 0;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  /* Section headings own their line; no row can sit on top of them. */
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .meeting-section {
+    margin-top: 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .meeting-section > header {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 22px;
+    margin: 0 0 2px;
+    padding: 2px 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .meeting-section-title {
+    min-width: 0;
+    overflow: hidden;
+    line-height: 1.15;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .meetings-landscape-list .meeting-section-count {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  /* Controls: date, one scrollable chip row and a compact search. */
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument > .surface-date-picker-pill {
+    flex: 0 0 auto;
+    grid-column: auto;
+    grid-row: auto;
+    gap: 4px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 6px;
+    font-size: var(--text-kicker);
+    white-space: nowrap;
+  }
+
+  /* Drop the calendar glyph so the date pill leaves room for every chip. */
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument > .surface-date-picker-pill > svg:first-child {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument .experience-filter-bar {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 2px;
+    width: auto;
+    min-width: 0;
+    grid-column: auto;
+    grid-row: auto;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    scroll-padding-inline: 2px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument .experience-filter-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument .experience-filter-bar .segmented-btn {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 4px;
+    border-radius: 9px;
+    font-size: var(--text-kicker);
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument > .search-expand--surface {
+    flex: 0 1 84px;
+    width: auto;
+    min-width: 56px;
+    max-width: 100%;
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument > .search-expand--surface .surface-search {
+    width: 100%;
+    min-width: 0;
+    padding: 0 6px;
+    font-size: var(--text-kicker);
+    text-overflow: ellipsis;
+  }
+}
