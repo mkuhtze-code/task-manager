@@ -12,6 +12,7 @@ import { releaseCompletedTaskContext } from '@/lib/engine/taskLifecycle';
 import { notifyTaskActivity } from '@/hooks/useActiveTask';
 import { showActiveTimerNotification } from '@/lib/activeTimerNotify';
 import { parseMins } from '@/lib/timeFormat';
+import { emitWalkthroughAction } from '@/lib/help/walkthrough';
 import type { PostStopPromptState } from '@/components/PostStopPrompt';
 
 type TodayTaskActionsDependencies = {
@@ -195,6 +196,7 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
       }
     }
     setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+    emitWalkthroughAction('task-start');
     onDayModelChanged();
     if (task) {
       void showActiveTimerNotification({
@@ -331,6 +333,7 @@ export function createTodayTaskActions(deps: TodayTaskActionsDependencies) {
       ]);
     }
     if (task?.lat != null && sortMode === 'geo_aware') recalcRoute();
+    emitWalkthroughAction('task-done');
     notifyTaskActivity({ type: 'completed', taskId: id });
     celebrateSuccess();
     return true;

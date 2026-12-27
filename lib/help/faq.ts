@@ -7,6 +7,7 @@ export type HelpFaqItem = {
   id: string;
   question: string;
   answer: string;
+  link?: { href: string; label: string };
 };
 
 export const HELP_FAQ: HelpFaqItem[] = [
@@ -38,7 +39,7 @@ export const HELP_FAQ: HelpFaqItem[] = [
     id: 'notifications',
     question: 'Which notifications does Dokkit send?',
     answer:
-      'Only a few useful ones: tasks due today or carried, a meeting reminder before it starts, work shared by a teammate, and a short morning plan. Open Preferences, then Notifications, to turn them on and pick which alerts you want. You can also set how early meetings remind you and choose quiet hours. Dokkit does not send guilt nudges or daily scores.',
+      'Only a few useful ones: tasks due today or carried, a meeting reminder before it starts, work shared by a teammate, and a short morning plan. Open Preferences, then Notifications, to turn them on and pick which alerts you want. You can also set how early meetings remind you and choose quiet hours. Dokkit does not send guilt nudges or daily scores. Push delivery uses Firebase Cloud Messaging when it is configured, or standard web push otherwise. The Android app reads these same switches and times and uses its own Android notification permission. Keep notifications allowed for this site; on Android, set Chrome battery use to Unrestricted for best background delivery.',
   },
   {
     id: 'capture',
@@ -59,9 +60,16 @@ export const HELP_FAQ: HelpFaqItem[] = [
       'That is normal. Work that can wait carries to another day with a clear reason. A fixed meeting or commitment stays where it is. Nothing is scored as failure, and the plan reshapes around the real day.',
   },
   {
+    id: 'how-it-works',
+    question: 'How does Dokkit work?',
+    answer:
+      'Today shows the day in four periods: Morning, Midday, Afternoon and Evening. Work sits in the period it fits, and a period with nothing in it stays open. Open Tutorials for short walkthroughs written as a normal trade day, or tap Try it on a step to start the guided walkthrough.',
+    link: { href: '/help', label: 'See how Dokkit works' },
+  },
+  {
     id: 'help',
     question: 'How do I get help?',
     answer:
-      'Start with Tutorials in Help for short walkthroughs written as a normal trade day, or check this FAQ. If you still need a hand, use Contact in Help to send feedback, a bug or an idea straight to the support inbox, or email support@dokkit.space. For a bug, tell us what you were doing, what happened and what you expected. A screenshot helps.',
+      'Start with Tutorials in Help for short walkthroughs written as a normal trade day, or check this FAQ. Tap Try it on any tutorial step to start a guided walkthrough: a small pop-up points at the real control, moves along as you tap and act, and saves your place so you can pick up where you left off. If you still need a hand, use Contact in Help to send feedback, a bug or an idea straight to the support inbox, or email support@dokkit.space. For a bug, tell us what you were doing, what happened and what you expected. A screenshot helps.',
   },
 ];

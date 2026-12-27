@@ -227,6 +227,15 @@ const HISTORY_SEEDS: HistorySeed[] = [
   { cluster: 'order materials', text: 'Order materials for Bramble', estimate: 20, suggested: 20, actual: 22, daysAgo: 18, carriedDays: 0 },
   { cluster: 'order materials', text: 'Order materials for Turner', estimate: 20, suggested: 20, actual: 20, daysAgo: 12, carriedDays: 0 },
   { cluster: 'order materials', text: 'Order materials for Holloway', estimate: 20, suggested: 20, actual: 19, daysAgo: 6, carriedDays: 0 },
+  // Matakana visits run long: a half-day place pattern.
+  { cluster: 'site visit', text: 'Site visit at Matakana', estimate: 120, suggested: 120, actual: 240, daysAgo: 20, carriedDays: 0 },
+  { cluster: 'site visit', text: 'Site visit at Matakana', estimate: 120, suggested: 120, actual: 250, daysAgo: 12, carriedDays: 0 },
+  { cluster: 'site visit', text: 'Site visit at Matakana', estimate: 120, suggested: 120, actual: 235, daysAgo: 5, carriedDays: 0 },
+  // Quote drafting lands on Sundays over four weeks.
+  { cluster: 'draft quote', text: 'Draft quote for Ashworth', estimate: 30, suggested: 30, actual: 30, daysAgo: 22, carriedDays: 0 },
+  { cluster: 'draft quote', text: 'Draft quote for Holloway', estimate: 30, suggested: 30, actual: 30, daysAgo: 15, carriedDays: 0 },
+  { cluster: 'draft quote', text: 'Draft quote for Bramble', estimate: 30, suggested: 30, actual: 30, daysAgo: 8, carriedDays: 0 },
+  { cluster: 'draft quote', text: 'Draft quote for Turner', estimate: 30, suggested: 30, actual: 30, daysAgo: 1, carriedDays: 0 },
 ];
 
 const historyTasks = HISTORY_SEEDS.map((seed, index) => {

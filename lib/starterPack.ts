@@ -5,7 +5,8 @@
  * Marked source = 'starter'. User can clear in one action.
  */
 
-import type { OnboardingAnswers } from '@/lib/onboardingTypes';
+import type { OnboardingAnswers, Trade } from '@/lib/onboardingTypes';
+import { TRADE_LABELS } from '@/lib/onboardingAnswers';
 import type { UserProfile } from '@/lib/userProfile';
 import { localDateStr } from '@/lib/timeFormat';
 
@@ -28,6 +29,56 @@ export type StarterPackSpec = {
   welcomeLine: string;
 };
 
+/**
+ * A real trade day for each trade choice. Short, plain and easy to edit or
+ * delete on Today. Never generic demo tasks.
+ */
+export const TRADE_TASK_SAMPLES: Record<Trade, StarterTaskSpec[]> = {
+  roofing: [
+    { text: 'Order 6 sheets', estimateMins: 15 },
+    { text: 'Follow up quote for Julian', estimateMins: 15 },
+    { text: 'Measure at 29 Maritime', estimateMins: 45 },
+  ],
+  building: [
+    { text: 'Order timber for the deck', estimateMins: 20 },
+    { text: 'Check plans for 14 Elm', estimateMins: 30 },
+    { text: 'Book the building inspection', estimateMins: 15 },
+    { text: 'Follow up quote for Marcus', estimateMins: 15 },
+  ],
+  plumbing: [
+    { text: 'Order 2 flexi hoses', estimateMins: 15 },
+    { text: 'Call Sarah about the leak at 14 Elm', estimateMins: 20 },
+    { text: 'Measure at 29 Maritime', estimateMins: 30 },
+    { text: 'Invoice Friday job', estimateMins: 15 },
+  ],
+  electrical: [
+    { text: 'Order 20m cable', estimateMins: 15 },
+    { text: 'Call the builder about the switchboard', estimateMins: 20 },
+    { text: 'Check plans for 8 Rata', estimateMins: 30 },
+  ],
+  landscaping: [
+    { text: 'Order 2m3 bark', estimateMins: 20 },
+    { text: 'Follow up quote for Taylor garden', estimateMins: 15 },
+    { text: 'Check weather for Thursday', estimateMins: 10 },
+  ],
+  painting: [
+    { text: 'Order 10L low sheen', estimateMins: 15 },
+    { text: 'Measure at 29 Maritime', estimateMins: 30 },
+    { text: 'Follow up quote for Julian', estimateMins: 15 },
+  ],
+  other: [
+    { text: 'Order materials', estimateMins: 20 },
+    { text: 'Follow up quote for Julian', estimateMins: 15 },
+    { text: 'Measure at 29 Maritime', estimateMins: 45 },
+  ],
+};
+
+/** Fresh copy of the sample tasks for a trade. */
+export function buildTradeStarterTasks(trade?: Trade | null): StarterTaskSpec[] {
+  const key: Trade = trade && TRADE_TASK_SAMPLES[trade] ? trade : 'other';
+  return TRADE_TASK_SAMPLES[key].map((task) => ({ ...task }));
+}
+
 /** Role-matched examples. Short. Deletable. */
 export function buildStarterPackSpec(
   answers: OnboardingAnswers,
@@ -40,15 +91,10 @@ export function buildStarterPackSpec(
   const eaters = answers.dayEaters ?? [];
 
   if (role === 'professional' && work === 'trades_field') {
+    const trade: Trade = answers.trade ?? 'other';
     return {
-      jobName: 'Example · Sample site',
-      jobClient: 'Demo client',
-      welcomeLine: 'Example site tasks are ready. Remove them anytime.',
-      tasks: [
-        { text: 'Measure up on site', estimateMins: 45, onJob: true },
-        { text: 'Order materials', estimateMins: 20, onJob: true },
-        { text: 'Call back supplier', estimateMins: 15 },
-      ],
+      welcomeLine: `Example tasks for a ${TRADE_LABELS[trade].toLowerCase()} day are ready. Change or delete them anytime.`,
+      tasks: buildTradeStarterTasks(trade),
     };
   }
 

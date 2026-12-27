@@ -270,7 +270,7 @@ export function TodayHeader(props: {
           secondary={
             <div className={`today-redesign-mobile__controls${hasTeam ? ' has-teams' : ''}`} data-testid="today-header-utility-row">
               {closeDayPromptVisible ? (
-                <button type="button" className="today-closeout-primary" onClick={onRealityCheck}>
+                <button type="button" className="today-closeout-primary" data-walkthrough="close-day" onClick={onRealityCheck}>
                   <span className="today-closeout-primary__icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
                   </span>
@@ -307,7 +307,7 @@ export function TodayHeader(props: {
                       <span className="today-tool-card__action">Open</span>
                     </button>
                     {closeDayMenuAvailable ? (
-                      <button className="today-tool-card" type="button" onClick={() => { onRealityCheck?.(); setToolsOpen(false); }}>
+                      <button className="today-tool-card" type="button" data-walkthrough="close-day" onClick={() => { onRealityCheck?.(); setToolsOpen(false); }}>
                         <span className="today-tool-card__icon" aria-hidden="true">✓</span>
                         <span className="today-tool-card__copy"><strong>Close the day</strong><small>{realityCheckMessage || 'Planned vs what happened'}</small></span>
                         <span className="today-tool-card__action">Open</span>
@@ -373,7 +373,7 @@ export function TodayHeader(props: {
           )}
         </div>
         <div className="today-day-object-header__controls" data-testid="today-header-utility-row">
-          {closeDayPromptVisible ? <button type="button" className="today-closeout-primary today-closeout-primary--desktop" onClick={onRealityCheck}><strong>Close the day</strong><span>Planned vs actual</span></button> : null}
+          {closeDayPromptVisible ? <button type="button" className="today-closeout-primary today-closeout-primary--desktop" data-walkthrough="close-day" onClick={onRealityCheck}><strong>Close the day</strong><span>Planned vs actual</span></button> : null}
           <div className="today-day-object-header__actions">
             <button type="button" className="today-more-btn" aria-expanded={toolsOpen} aria-controls="today-desktop-overflow" aria-label="More" title={toolsOpen ? 'Close tools' : 'More tools'} onClick={() => setToolsOpen((value) => !value)}>
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.5" fill="currentColor" /><circle cx="12" cy="12" r="1.5" fill="currentColor" /><circle cx="19" cy="12" r="1.5" fill="currentColor" /></svg>
@@ -409,7 +409,7 @@ export function TodayHeader(props: {
               <span className="today-tool-card__action">Open</span>
             </button>
             {closeDayMenuAvailable ? (
-              <button className="today-tool-card" type="button" onClick={() => { onRealityCheck?.(); setToolsOpen(false); }}>
+              <button className="today-tool-card" type="button" data-walkthrough="close-day" onClick={() => { onRealityCheck?.(); setToolsOpen(false); }}>
                 <span className="today-tool-card__icon" aria-hidden="true">✓</span>
                 <span className="today-tool-card__copy"><strong>Close the day</strong><small>{realityCheckMessage || 'Planned vs what happened'}</small></span>
                 <span className="today-tool-card__action">Open</span>

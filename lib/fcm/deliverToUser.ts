@@ -11,6 +11,8 @@ export type DeliverToUserResult = {
   failed: number;
   /** True when Firebase is not configured — caller may fall back to VAPID. */
   notConfigured: boolean;
+  /** First delivery error message, for a truthful test-send response. */
+  error?: string;
 };
 
 /**
@@ -21,19 +23,20 @@ export async function deliverFcmToUser(
   userId: string,
   message: Omit<WebPushMessage, 'token'>
 ): Promise<DeliverToUserResult> {
-  const { data: rows, error } = await supabaseAdmin
+  const { data: rows, error: lookupError } = await supabaseAdmin
     .from('fcm_web_tokens')
     .select('token')
     .eq('user_id', userId)
     .eq('revoked', false);
 
-  if (error || !rows?.length) {
+  if (lookupError || !rows?.length) {
     return { attempted: 0, sent: 0, failed: 0, notConfigured: false };
   }
 
   let sent = 0;
   let failed = 0;
   let notConfigured = false;
+  let lastError: string | undefined;
 
   for (const row of rows) {
     const result = await sendWebPushNotification({
@@ -60,9 +63,12 @@ export async function deliverFcmToUser(
 
     if (result.code === 'not_configured') {
       notConfigured = true;
+      lastError = lastError || result.message;
       failed += 1;
       break;
     }
+
+    if (!result.ok && !lastError) lastError = result.message;
 
     if (result.code === 'unregistered') {
       await supabaseFcmWebTokenStore.revokeByToken(row.token);
@@ -70,5 +76,5 @@ export async function deliverFcmToUser(
     failed += 1;
   }
 
-  return { attempted: rows.length, sent, failed, notConfigured };
+  return { attempted: rows.length, sent, failed, notConfigured, error: lastError };
 }

@@ -15,6 +15,7 @@ import { lookupTaskSignals } from '@/lib/dayFit';
 import { decideCaptureContext } from '@/lib/thinking/decisions/captureContext';
 import { decidePersonalGravity } from '@/lib/thinking/decisions/personalGravity';
 import type { UserProfile } from '@/lib/userProfile';
+import type { DurationRule } from '@/lib/patterns/generatePatterns';
 import type { Task } from '@/lib/taskTypes';
 
 export function estimateContextFrom(
@@ -50,6 +51,8 @@ type TodayIntelligenceInput = {
   manualLocationToggle: boolean;
   /** Bumped when the closed prediction ledger finishes loading. */
   predictionEpoch?: number;
+  /** Standing duration rules the owner confirmed on Patterns. */
+  durationRules?: DurationRule[];
 };
 
 /**
@@ -68,6 +71,7 @@ export function useTodayIntelligence({
   captureLocation,
   manualLocationToggle,
   predictionEpoch = 0,
+  durationRules = [],
 }: TodayIntelligenceInput) {
   // A day-stable evidence clock. Staleness is measured in days, so a clock that
   // ticks every render would rebuild the whole runtime for no gain.
@@ -89,6 +93,7 @@ export function useTodayIntelligence({
         flexibleSameDayRate: userProfile.flexibleSameDayRate,
         updatedAt: asOfIso,
         ...(timeZone ? { timezone: timeZone } : {}),
+        durationRules,
       });
     } catch (err) {
       console.error('[TodayPage] runtime observations failed', err);
@@ -102,7 +107,7 @@ export function useTodayIntelligence({
         ...(timeZone ? { timezone: timeZone } : {}),
       });
     }
-  }, [history, userProfile.softFloorBaseMins, userProfile.anchorSameDayRate, userProfile.flexibleSameDayRate, predictionEpoch, asOfIso, timeZone]);
+  }, [history, userProfile.softFloorBaseMins, userProfile.anchorSameDayRate, userProfile.flexibleSameDayRate, predictionEpoch, asOfIso, timeZone, durationRules]);
 
   const clusters = runtime.clusters;
 

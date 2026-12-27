@@ -763,6 +763,12 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
           ))}
         </div>
       ) : null}
+      {!isLoading && !taskLoadError && dayItemCount === 0 ? (
+        <div className="today-period-board__open-day" role="status">
+          <strong>Open capacity</strong>
+          <span>The whole day is clear for what comes up.</span>
+        </div>
+      ) : null}
       {isLoading && !taskLoadError ? (
         <div className="today-period-board__ledger-skeleton" aria-label="Loading your day" aria-busy="true">
           {PERIODS.map(period => <div key={period.id} className="today-period-board__period-skeleton"><span /><span /><span /></div>)}
@@ -812,39 +818,27 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                     <h2>{period.label}</h2>
                     <p><span className="today-period-board__period-range">{rangeLabel(period.range)}</span><span className="today-period-board__period-separator" aria-hidden="true">·</span><span>{periodLoadLabel(period)}</span></p>
                   </div>
-                  <PopNumber className="today-period-board__period-count" value={count ? count + (count === 1 ? ' item' : ' items') : 'Open capacity'} />
+                  {count ? <PopNumber className="today-period-board__period-count" value={count + (count === 1 ? ' item' : ' items')} /> : null}
                 </header>
                 {period.loadMins > 0 ? (
                   <div className="today-period-board__period-load" role="img" aria-label={fmtMins(period.loadMins) + ' committed in ' + period.label}>
                     <span style={{ width: Math.min(period.loadMins / Math.max(1, period.range[1] - period.range[0]) * 100, 100) + '%' }} />
                   </div>
                 ) : null}
-                <div className="today-period-board__period-content card-stack">
-                  {dragPeriodId === period.id ? <div className="today-period-board__drop-insertion" aria-hidden="true">DROP HERE</div> : null}
-                  {/* Small periods use entries.map(entry => renderPeriodEntry(entry)); long ones window. */}
-                  {entries.length >= 40 ? (
-                    <VirtualList
-                      items={entries}
-                      getKey={(entry) => entry.id}
-                      estimateSize={72}
-                      renderItem={(entry) => renderPeriodEntry(entry)}
-                    />
-                  ) : entries.map((entry) => renderPeriodEntry(entry))}
-                  {!count && (dayItemCount === 0 || allDayWorkRows.length > 0) ? (
-                    <p className="today-period-board__empty-period">
-                      {dayItemCount === 0 ? (
-                        <>
-                          Your day is clear. Keep this period open for what comes up.{' '}
-                          <Link href="/help" className="today-period-board__help-link">
-                            See how Dokkit works
-                          </Link>
-                        </>
-                      ) : (
-                        'All-day work is listed above. This period is available for other work.'
-                      )}
-                    </p>
-                  ) : null}
-                </div>
+                {entries.length > 0 || dragPeriodId === period.id ? (
+                  <div className="today-period-board__period-content card-stack">
+                    {dragPeriodId === period.id ? <div className="today-period-board__drop-insertion" aria-hidden="true">DROP HERE</div> : null}
+                    {/* Small periods use entries.map(entry => renderPeriodEntry(entry)); long ones window. */}
+                    {entries.length >= 40 ? (
+                      <VirtualList
+                        items={entries}
+                        getKey={(entry) => entry.id}
+                        estimateSize={72}
+                        renderItem={(entry) => renderPeriodEntry(entry)}
+                      />
+                    ) : entries.map((entry) => renderPeriodEntry(entry))}
+                  </div>
+                ) : null}
               </section>
             );
           })}
@@ -1043,7 +1037,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
           onClose={() => setTeamTask(null)}
         />
       ) : null}
-      {onCapture ? <div className="today-period-board__capture-float"><MagneticButton type="button" className="gooey-add" data-testid="today-capture-primary" aria-label="Capture" onClick={(event) => { if (!captureLockRef.current) { captureLockRef.current = true; const rect = event.currentTarget.getBoundingClientRect(); onCapture({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }); } }} disabled={captureOpen} aria-busy={captureOpen} aria-expanded={captureOpen}><span aria-hidden="true" className="gooey-plus">+</span><strong><StateSwap swapKey={captureOpen}>{captureOpen ? 'Opening…' : <RollingLabel label="Capture" />}</StateSwap></strong></MagneticButton></div> : null}
+      {onCapture ? <div className="today-period-board__capture-float"><MagneticButton type="button" className="gooey-add" data-testid="today-capture-primary" data-walkthrough="capture" aria-label="Capture" onClick={(event) => { if (!captureLockRef.current) { captureLockRef.current = true; const rect = event.currentTarget.getBoundingClientRect(); onCapture({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }); } }} disabled={captureOpen} aria-busy={captureOpen} aria-expanded={captureOpen}><span aria-hidden="true" className="gooey-plus">+</span><strong><StateSwap swapKey={captureOpen}>{captureOpen ? 'Opening…' : <RollingLabel label="Capture" />}</StateSwap></strong></MagneticButton></div> : null}
       {actions && typeof document !== 'undefined' ? createPortal(
         <div className={`today-period-board__sheet-backdrop sheet-backdrop${sheetClosing ? ' is-closing' : ''}`} onClick={closeSheet}>
           <section role="dialog" aria-modal="true" aria-label={`Actions for ${actions.text}`} className={`today-period-board__sheet sheet-panel motion-origin ${sheetClosing ? 'motion-origin-out' : 'motion-origin-in'}${isDesktop ? ' today-period-board__sheet--compact' : ''}`} style={sheetOriginStyle} ref={setSheetRef} onClick={e => e.stopPropagation()} data-testid="today-task-action-sheet">

@@ -928,6 +928,24 @@ textarea.help-contact__input {
   }
 }
 
+/* Desktop: Help uses the shared content width and a card grid that adds a
+   column on very wide screens instead of leaving 900px isolated in the middle. */
+@media (min-width: 1280px) {
+  .help-page {
+    width: min(100%, var(--desktop-content-max));
+  }
+
+  .help-hero__read {
+    max-width: 72ch;
+  }
+}
+
+@media (min-width: 1600px) {
+  .help-tutorial-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .help-meter__fill,
   .help-tabs__tab,

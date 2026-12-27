@@ -139,6 +139,42 @@ describe('Today period board composition', () => {
     expect(screen.getByRole('link',{name:/Project review/})).toBeTruthy();
   });
 
+  it('shows one open-day message and quiet open periods when the day is empty', () => {
+    renderToday({ tasks: [] });
+    const board = screen.getByRole('region', { name: 'Today' });
+    expect(board.getAttribute('data-day-state')).toBe('empty');
+    expect(screen.getAllByText('Open capacity')).toHaveLength(1);
+    expect(screen.getByText('The whole day is clear for what comes up.')).toBeTruthy();
+    expect(screen.queryByText(/Keep this period open for what comes up/)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'See how Dokkit works' })).toBeNull();
+    const periods = Array.from(document.querySelectorAll<HTMLElement>('.today-period-board__period'));
+    expect(periods).toHaveLength(4);
+    for (const period of periods) {
+      expect(period.getAttribute('data-empty')).toBe('true');
+      expect(period.querySelector('.today-period-board__period-count')).toBeNull();
+      expect(period.querySelector('.today-period-board__empty-period')).toBeNull();
+      expect(period.querySelector('.today-period-board__period-range')?.textContent?.trim()).toBeTruthy();
+      expect(period.textContent).toContain('Open');
+    }
+  });
+
+  it('keeps the one task period detailed while the open periods stay quiet', () => {
+    renderToday();
+    const morning = periodSection('Morning')!;
+    expect(morning.getAttribute('data-empty')).toBe('false');
+    expect(morning.textContent).toContain('Email follow-up');
+    expect(morning.querySelector('.today-period-board__period-count')?.textContent).toContain('1 item');
+    expect(screen.queryByText('Open capacity')).toBeNull();
+    for (const label of ['Midday', 'Afternoon', 'Evening']) {
+      const period = periodSection(label)!;
+      expect(period.getAttribute('data-empty')).toBe('true');
+      expect(period.querySelector('.today-period-board__period-count')).toBeNull();
+      expect(period.querySelector('.today-period-board__empty-period')).toBeNull();
+      expect(period.textContent).not.toContain('Keep this period open');
+      expect(period.textContent).not.toContain('See how Dokkit works');
+    }
+  });
+
   it('flags both duplicate rows and names the other task in the action sheet', () => {
     const daveCall = makeTask({
       id:'dave-call',

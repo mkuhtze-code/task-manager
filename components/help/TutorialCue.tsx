@@ -16,6 +16,8 @@ type CueState = {
 function readCueFromLocation(): CueState | null {
   if (typeof window === 'undefined') return null;
   const params = new URLSearchParams(window.location.search);
+  // The guided walkthrough overlay owns the screen while it is active.
+  if (params.get('walkthrough')) return null;
   const raw = params.get('coach');
   if (!raw) return null;
   const dot = raw.indexOf('.');

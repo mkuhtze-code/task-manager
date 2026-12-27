@@ -461,7 +461,7 @@ export function NewMeetingSheet(props: {
             <p id="new-meeting-error" role="alert" className="meeting-create-error">{error}</p>
           )}
           <div className="meeting-create-actions">
-            <button type="button" className="meeting-create-primary" onClick={submit} disabled={saving}>
+            <button type="button" className="meeting-create-primary" data-walkthrough="meeting-add" onClick={submit} disabled={saving}>
               {saving ? <ShimmerText>Saving…</ShimmerText> : <RollingLabel label={`Add ${kindWord}`} />}
             </button>
             <button type="button" className="meeting-create-secondary" onClick={onClose}>Cancel</button>
@@ -590,6 +590,7 @@ export function ObservationCapture(props: {
 
       <textarea
         ref={textRef}
+        data-walkthrough="meeting-log-input"
         value={text}
         onChange={(e) => onTextChange(e.target.value)}
         onKeyDown={onKeyDown}

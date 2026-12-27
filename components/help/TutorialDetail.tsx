@@ -13,6 +13,7 @@ import {
 } from '@/lib/help/tutorials';
 import { tutorialStepCounts } from '@/lib/help/progress';
 import { clearTutorialIntent, setTutorialIntent } from '@/lib/help/activity';
+import { getWalkthroughStep, withWalkthroughParams } from '@/lib/help/walkthrough';
 
 function StepStatusMark({ done }: { done: boolean }) {
   if (!done) return null;
@@ -68,7 +69,9 @@ export default function TutorialDetail({ slug }: { slug: string }) {
     } else {
       clearTutorialIntent();
     }
-    router.push(step.tryIt.href);
+    // Launch the guided walkthrough on the screen and state its step names.
+    const spec = getWalkthroughStep(tutorial!.slug, step.id);
+    router.push(withWalkthroughParams(spec?.href ?? step.tryIt.href, tutorial!.slug, step.id));
   }
 
   async function toggleStep(step: TutorialStep, done: boolean) {

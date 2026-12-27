@@ -84,11 +84,17 @@ for (const theme of ['light', 'dark'] as const) {
     await openHelp(page, theme, '/app/help/faq');
     await expect(page.getByRole('heading', { name: 'Quick answers.' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'FAQ' })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('.help-faq__item')).toHaveCount(9);
+    await expect(page.locator('.help-faq__item')).toHaveCount(10);
     const android = page.locator('.help-faq__item').first();
     await android.locator('summary').click();
     await expect(android.locator('.help-faq__answer')).toBeVisible();
     await expect(android).toContainText('Download for Android');
+    const howItWorks = page.locator('.help-faq__item').filter({ hasText: 'How does Dokkit work?' });
+    await howItWorks.locator('summary').click();
+    await expect(howItWorks.getByRole('link', { name: 'See how Dokkit works' })).toHaveAttribute(
+      'href',
+      /\/help$/,
+    );
     await expect(page).toHaveScreenshot(`help-faq-360-${theme}.png`, { fullPage: true });
   });
 
@@ -116,12 +122,14 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-test('Try it opens the real capture screen with a sample draft and a cue', async ({ page }) => {
+test('Try it launches the guided walkthrough on the real capture screen', async ({ page }) => {
   await openHelp(page, 'light', '/app/help/tutorials/capture-anything');
   const typeStep = page.locator('#step-type');
   await typeStep.getByRole('button', { name: 'Try it' }).click();
   await page.waitForURL(/\/app\/?\?.*capture=1/);
   await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.locator('.help-cue')).toContainText('Say it or type it as you would say it');
-  await expect(page.locator('.help-cue').getByRole('link', { name: 'Back to tutorial' })).toBeVisible();
+  await expect(page.locator('[data-walkthrough-overlay]')).toBeVisible();
+  await expect(page.locator('[data-walkthrough-popover]')).toContainText('2 of 4');
+  await expect(page.locator('[data-walkthrough-popover]')).toContainText("Type 'call Julian'");
+  await expect(page.locator('.help-cue')).toHaveCount(0);
 });

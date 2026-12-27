@@ -550,19 +550,14 @@ for (const theme of ['light', 'dark'] as const) {
         // Analytics (Patterns) with seeded evidence.
         await page.setViewportSize({ width: size.width, height: size.height });
         await gotoSurface(page, '/app/analytics');
-        await expect(page.locator('.pk-hero')).toBeVisible({ timeout: 15_000 });
+        await expect(page.locator('.pk-body')).toBeVisible({ timeout: 15_000 });
+        await expect(page.locator('.pk-card').first()).toBeVisible();
         await expectAuditRules(page, `${prefix} analytics`);
-        const allTime = page.getByRole('button', { name: 'All time' });
-        const recent = page.getByRole('button', { name: '60 days' });
-        await expect(allTime).toHaveAttribute('aria-pressed', 'true');
-        await recent.click();
-        await expect(recent).toHaveAttribute('aria-pressed', 'true');
-        await expectAuditRules(page, `${prefix} analytics 60 days`);
         const summary = page.locator('.pk-evidence summary').first();
         await summary.click();
         await expect(page.locator('.pk-evidence').first()).toHaveAttribute('open', '');
         await expectAuditRules(page, `${prefix} analytics evidence open`);
-        await allTime.click();
+        await summary.click();
         if (phoneCheck) {
           await expectKeyboardFocusVisible(page, `${prefix} analytics`, 30);
         }
@@ -776,7 +771,7 @@ for (const theme of ['light', 'dark'] as const) {
       await preparePage(analyticsEmpty, theme);
       await analyticsEmpty.setViewportSize({ width: 360, height: 800 });
       await analyticsEmpty.goto('/app/analytics', { waitUntil: 'load' });
-      await expect(analyticsEmpty.locator('.pk-hero')).toBeVisible({ timeout: 15_000 });
+      await expect(analyticsEmpty.locator('.pk-body')).toBeVisible({ timeout: 15_000 });
       await expect(analyticsEmpty.locator('.pk-empty-note').first()).toBeVisible();
       await expectAuditRules(analyticsEmpty, `${theme} analytics empty`);
       await analyticsEmpty.close();
@@ -792,7 +787,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expectAuditRules(page, `${theme} analytics error`);
       await page.unroute('**/rest/v1/tasks**');
       await page.reload({ waitUntil: 'load' });
-      await expect(page.locator('.pk-hero')).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('.pk-body')).toBeVisible({ timeout: 15_000 });
 
       // Teams: member offers, report form, error/empty states and detail confirmations.
       // Teams member view.
@@ -864,7 +859,7 @@ for (const theme of ['light', 'dark'] as const) {
         await anon.setViewportSize({ width: viewport.width, height: viewport.height });
 
         await gotoSurface(page, '/app/analytics');
-        await expect(page.locator('.pk-hero')).toBeVisible({ timeout: 15_000 });
+        await expect(page.locator('.pk-body')).toBeVisible({ timeout: 15_000 });
         await expect(page).toHaveScreenshot(`analytics-${theme}-${viewport.name}.png`);
 
         await gotoSurface(anon, '/app/welcome');

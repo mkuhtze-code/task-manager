@@ -7,13 +7,13 @@ type ObjectRowProps = {
   state: string; identity?: ReactNode; glance?: ReactNode; context?: ReactNode;
   leading?: ReactNode; trailing?: ReactNode; children?: ReactNode; href?: string;
   onOpen?: () => void; onClick?: (event: React.MouseEvent<HTMLElement>) => void; className?: string; objectType?: 'task' | 'job' | 'meeting' | 'trip';
-  ariaLabel?: string; id?: string; entityId?: string; part?: string;
+  ariaLabel?: string; id?: string; entityId?: string; part?: string; walkthrough?: string;
   onPointerMove?: (event: ReactPointerEvent<HTMLElement>) => void;
   onPointerLeave?: (event: ReactPointerEvent<HTMLElement>) => void;
 };
 
 /** Shared presentational scan-row owner; domain data and mutations stay in adapters. */
-export default function ObjectRow({ state, identity, glance, context, leading, trailing, children, href, onOpen, onClick, className = '', objectType, ariaLabel, id, entityId, part, onPointerMove, onPointerLeave }: ObjectRowProps) {
+export default function ObjectRow({ state, identity, glance, context, leading, trailing, children, href, onOpen, onClick, className = '', objectType, ariaLabel, id, entityId, part, walkthrough, onPointerMove, onPointerLeave }: ObjectRowProps) {
   const content = children ?? <>
     {leading ? <span className="ins-object-row__leading">{leading}</span> : null}
     <div className="ins-object-row__main">
@@ -37,6 +37,7 @@ export default function ObjectRow({ state, identity, glance, context, leading, t
     ...(entityId && objectType === 'trip' ? { 'data-trip-id': entityId } : {}),
     ...(id ? { id } : {}),
     ...(ariaLabel ? { 'aria-label': ariaLabel } : {}),
+    ...(walkthrough ? { 'data-walkthrough': walkthrough } : {}),
     ...(onPointerMove ? { onPointerMove } : {}),
     ...(onPointerLeave ? { onPointerLeave } : {}),
   };

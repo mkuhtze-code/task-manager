@@ -21,6 +21,14 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
+        <!-- Readable field text, hint, cursor and selection handles in the
+             capture sheet, following the light/dark widget palette. -->
+        <item name="android:colorAccent">@color/widget_steel</item>
+        <item name="android:colorControlActivated">@color/widget_steel</item>
+        <item name="android:colorControlNormal">@color/widget_muted</item>
+        <item name="android:textColorPrimary">@color/widget_ink</item>
+        <item name="android:textColorSecondary">@color/widget_muted</item>
+        <item name="android:textColorHint">@color/widget_muted</item>
     </style>
 
     <style name="Animation.Dokkit.Capture" parent="@android:style/Animation.Activity">

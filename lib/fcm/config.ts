@@ -33,3 +33,17 @@ export function getFirebaseWebConfig(): FirebaseWebConfig | null {
 export function getFirebaseVapidKey(): string | null {
   return process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY || null;
 }
+
+// Public key for the legacy browser PushManager (VAPID) path. It is public
+// by design and pairs with VAPID_PRIVATE_KEY on the server.
+export function getLegacyVapidPublicKey(): string | null {
+  return process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || null;
+}
+
+export function isFcmWebConfigured(): boolean {
+  return Boolean(getFirebaseWebConfig() && getFirebaseVapidKey());
+}
+
+export function isLegacyVapidConfigured(): boolean {
+  return Boolean(getLegacyVapidPublicKey());
+}

@@ -73,7 +73,7 @@ export default function JobWorkPlan(props: JobWorkPlanProps) {
       <div className="ins-detail-section__header">
         <h2 className="ins-detail-section__title">Tasks</h2>
         <span className="ins-detail-section__meta">{tasks.filter((task) => task.status !== 'done').length} open</span>
-        <button type="button" className="btn btn-steel" onClick={onAddTask}><RollingLabel label="Add task" /></button>
+        <button type="button" className="btn btn-steel" data-walkthrough="job-add-task" onClick={onAddTask}><RollingLabel label="Add task" /></button>
       </div>
       {groups.map((group) => (
         <div key={group.label}>

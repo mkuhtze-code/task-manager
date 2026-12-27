@@ -96,6 +96,7 @@ export default function JobRow(p: JobRowProps) {
         entityId={p.id}
         state={p.state}
         className="job-row"
+        walkthrough="job-row"
         ariaLabel={p.ariaLabel}
         leading={<span className="job-row__marker" aria-hidden="true" />}
         identity={p.name}

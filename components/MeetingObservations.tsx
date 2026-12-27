@@ -125,6 +125,7 @@ export default function MeetingObservations(props: {
           <button
             type="button"
             className="meeting-pill"
+            data-walkthrough="meeting-log-open"
             onClick={onStartObservation}
             disabled={capturing || saving}
           >

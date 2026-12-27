@@ -59,21 +59,27 @@ export default function DesktopContextMenu({
       if (!menuRef.current?.contains(event.target as Node)) close();
     };
     const dismiss = () => close();
+    const onScroll = (event: Event) => {
+      // Scrolling inside a tall menu must not dismiss it.
+      if (menuRef.current?.contains(event.target as Node)) return;
+      close();
+    };
     document.addEventListener('keydown', onKey, true);
     document.addEventListener('pointerdown', onPointer, true);
     window.addEventListener('resize', dismiss);
-    window.addEventListener('scroll', dismiss, true);
+    window.addEventListener('scroll', onScroll, true);
     return () => {
       document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('pointerdown', onPointer, true);
       window.removeEventListener('resize', dismiss);
-      window.removeEventListener('scroll', dismiss, true);
+      window.removeEventListener('scroll', onScroll, true);
     };
   }, [close]);
 
   if (typeof document === 'undefined') return null;
   const width = 220;
-  const height = Math.min(items.length * 44 + 20, 420);
+  const maxHeight = typeof window === 'undefined' ? 420 : Math.min(420, window.innerHeight * 0.8);
+  const height = Math.min(items.length * 46 + 16, maxHeight);
   const left = typeof window === 'undefined' ? x : Math.max(8, Math.min(x, window.innerWidth - width - 8));
   const top = typeof window === 'undefined' ? y : Math.max(8, Math.min(y, window.innerHeight - height - 8));
 

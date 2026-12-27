@@ -3,6 +3,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { DayDial } from '@/components/today/DayDial';
 import type { DayDialData, DayDialSegment } from '@/lib/today/dayDial';
+import { emitWalkthroughAction } from '@/lib/help/walkthrough';
 
 type DayDialLauncherProps = {
   triggerClassName: string;
@@ -50,7 +51,11 @@ export function DayDialLauncher({
         ref={triggerRef}
         type="button"
         className={triggerClassName}
-        onClick={() => setOpen(true)}
+        data-walkthrough="day-dial"
+        onClick={() => {
+          emitWalkthroughAction('dial-open');
+          setOpen(true);
+        }}
         aria-label={triggerLabel}
         aria-haspopup="dialog"
       >

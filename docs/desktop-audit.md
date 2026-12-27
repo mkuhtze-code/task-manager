@@ -344,3 +344,59 @@ Key geometry summary (from the captured runs):
 - **Screenshots:** Chromium headless shell 159, Linux, light theme, device scale 1, animations disabled during capture. The quick-switcher overlay clipping is reproducible in these captures and is present in the repo's earlier committed evidence; confirm once in a normal desktop browser before fixing.
 - **CLS:** measured in the 1280×800 fixture run with a `PerformanceObserver` for `layout-shift`; local stub backend, local fonts. It proves shift sources and relative order, not production network timing.
 - **Not exercised in this pass:** dark theme, mid/right-click menus (none exist), real multi-user/team data volumes, real Supabase/Stripe latency, mobile layouts (unchanged; out of scope), and the `/dev/*` preview routes.
+
+---
+
+## Follow-up: desktop experience pass (26 December 2026)
+
+This pass acted on the desktop findings above. Phone layouts are unchanged; the three-pane Jobs, Meetings and Travel workspaces, Help, walkthrough, trade welcome and billing were kept.
+
+### What changed per screen
+
+- **Today (≥1280px):** the timeline now sits beside a 320–360px sticky context pane ("Next and open work") with What's next, Coming up and Open work. The pane stops above the Capture button, has its own scroll and its own 44px targets. Opening a task detail hides the pane and lets the existing right-hand task pane take over. Phone Today is untouched.
+- **Task detail (Today desktop):** URL-backed with `?task=<id>&open=1`. Refresh keeps the pane, switching tasks replaces the history entry, and Back or Esc closes it and clears the URL. Focus returns to the open task's row (including after arrow-key switching). Esc dismisses the pane without running the save/review path; the Close button still saves.
+- **Jobs / Meetings / Travel:** registers and navigators support ArrowUp/Down, Home/End and Enter; focus rings and selection states are consistent; the active meeting now shows in the related-meetings navigator.
+- **Capture and overlays:** the floating Capture control keeps an 80px+ reserved strip below Today content; no pane row sits under it. Workspace sheets keep their measured desktop widths.
+- **Other surfaces (Calendar, Teams, Help, admin, quick switcher, gear menu):** audited at 1280–2560; layouts and the desktop sidebar were already sound and were left as they were.
+- **Motion:** short (140–200ms) fades and row/selection transitions using the existing easing and tokens, all switched off under `prefers-reduced-motion`. No transform is put on workspace roots, so fixed sheets keep the viewport as their containing block.
+
+### Tests added or updated
+
+- `tests/visual/desktop-pass.spec.ts` (project `desktop-pass`): Today timeline + context pane at 1280/1440/1728/1920/2560, phone single column, task pane deep link/refresh/Back/Esc/focus return, arrow-key flow, Jobs and Meetings list/detail panes with Back and keyboard flow, reduced motion, screenshot baseline.
+- `lib/today/__tests__/taskPaneUrl.test.ts`, `lib/desktop/__tests__/listKeyboard.test.ts`, `components/today/__tests__/TodayLiveShell.test.tsx` (existing), `tests/visual/desktop-batch-2.spec.ts` (Today at 1920), `tests/visual/onboarding.spec.ts` (scoped task text), updated Today 1440 baselines (`today-capture`, `today-meetings-polish`).
+
+### Still weak / known limits
+
+- Jobs and Meetings rows keep the native link right-click menu; no custom "..." context menu was added there (Today rows already had one).
+- The related-meetings navigator only has siblings when the fixtures share a job; the active-row style is covered by code and direct-link tests, not by a multi-meeting fixture screenshot.
+- Today context pane height is tuned to the current header height (`calc(100dvh - 470px)`); a much taller Today header would need that value revisited.
+- A phone-width dark Jobs baseline is occasionally sensitive to top-bar text wrapping under heavy parallel load; it passes alone and on CI's two-worker run.
+- Visual evidence is still the fixture day with a stubbed backend and local fonts, not live data.
+
+---
+
+## Follow-up: second desktop space pass (26 December 2026)
+
+Small screen-space changes at desktop widths only, judged per screen. Phone and portrait styles are unchanged.
+
+### What changed per screen
+
+- **Patterns / Analytics (≥1280px):** the shell gets the shared desktop measure plus 12px outer padding on each side (1,368px max) so the header and lesson cards line up with other desktop pages. Lesson cards now sit in two columns; the empty-state card stays capped at 820px so its reading measure does not stretch. The Intro copy was not widened.
+- **Help (≥1280px; 3 columns from ≥1600px):** the page widens from the old 900px measure to the shared desktop width, tutorials use two columns at 1280/1440 and three from 1600 up (six cards fit two rows at 2560), and the hero keeps a 72ch reading measure.
+- **Preferences (≥1280px):** the Close / Preferences header now shares the centred body width, so the title and Close button align with the settings content instead of stretching to the edge on wide screens.
+- **Account:** the portal uses the shared desktop width (`--desktop-content-max`, 1,320px) instead of its old 1,160px cap. At 1440 it was already bounded by the available column, so only wider screens change.
+- **Incoming:** the review queue uses the shared desktop width instead of its old 980px cap, so two-column cards and the information list use the same measure as Account and Connections.
+- **Calendar (≥1800px):** the calendar shell widens to a 1,680px cap, matching Today's ultrawide cap, so the day grid and the day rail get room at 1800 and 2560. Below 1800 the 1,320px cap is unchanged.
+- **Jobs / Meetings / Travel workspaces (≥1800px):** the navigator/register column grows from 224px to 260px so record names fit on one line instead of wrapping at 1800 and 2560. The detail pane keeps the remaining width.
+- **Left as they were:** Today, Jobs/Meetings/Travel three-pane layout at 1280–1440, Teams, Connections, Capture sheets, quick switcher, gear menu, Contact (reading-form cap), and the settings content layouts.
+
+### Tightened or removed
+
+- No new boxes, cards or data were added. The only wide-screen changes are width caps, column counts, header alignment and the workspace register width; no chart, card or row is stretched to fill space.
+
+### Tests added or updated
+
+- `tests/visual/desktop-pass.spec.ts`: new assertions across 1280, 1440, 1800 and 2560 for Help width and 2/3-column tutorials, Patterns width and two-column cards, Preferences header/body alignment, Account and Incoming shared width, Calendar width at 1800/2560, workspace register width at 1800/2560, and no horizontal overflow; phone checks at 390x844 keep single columns and full-width pages.
+- New baselines in `tests/visual/__screenshots__/desktop-pass.spec.ts/`: `help-desktop-2560`, `patterns-desktop-2560`, `preferences-desktop-1800`, `calendar-desktop-1800`, `jobs-register-1800`.
+- Regenerated 1440 baselines for changed screens: `surfaces.spec.ts` (`analytics`, `incoming`, light and dark), `calendar-connections-incoming.spec.ts` (`incoming`, light and dark), and `analytics-teams-public.spec.ts` (`analytics`, light and dark). `preferences` and `account` 1440 baselines did not change because those widths were already bounded by the available column.
+- Local verification: typecheck, CSS cascade audit and Vitest pass; full Playwright run (395 tests, 2 workers) had only the expected `analytics-teams-public` 1440 baseline diffs, which were regenerated, and one unrelated dark 360 Jobs baseline flake that passed on rerun (4/4 baseline tests in `jobs-capture`). The `analytics-teams-public` visual baselines test then passed without updates.

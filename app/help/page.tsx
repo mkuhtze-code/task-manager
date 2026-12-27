@@ -1,16 +1,44 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import AppHeader from '@/components/AppHeader';
 import HelpTabs from '@/components/help/HelpTabs';
 import { useHelpProgress } from '@/hooks/useHelpProgress';
-import { tutorials } from '@/lib/help/tutorials';
+import { supabase } from '@/lib/supabaseClient';
+import { orderedTutorialsForTrade, tutorials } from '@/lib/help/tutorials';
 import { overallProgress, tutorialStepCounts } from '@/lib/help/progress';
 
 export default function HelpPage() {
   const { progress, ready, error } = useHelpProgress();
+  const [orderedTutorials, setOrderedTutorials] = useState(tutorials);
   const overall = overallProgress(progress);
   const percent = overall.percent;
+
+  // Order the tutorials from the trade picked in the welcome setup. A missing
+  // answer or an old account keeps the default order.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const userId = sessionData.session?.user?.id;
+        if (!userId) return;
+        const { data } = await supabase
+          .from('user_settings')
+          .select('onboarding_answers')
+          .eq('user_id', userId)
+          .maybeSingle();
+        const trade = (data?.onboarding_answers as { trade?: string } | null)?.trade ?? null;
+        if (!cancelled) setOrderedTutorials(orderedTutorialsForTrade(trade));
+      } catch {
+        // Keep the default order if settings cannot be read.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <div className="app-shell help-page">
@@ -58,7 +86,7 @@ export default function HelpPage() {
 
       <h2 className="help-section-title">Tutorials</h2>
       <ul className="help-tutorial-list">
-        {tutorials.map((tutorial) => {
+        {orderedTutorials.map((tutorial) => {
           const counts = tutorialStepCounts(tutorial, progress);
           return (
             <li key={tutorial.slug}>

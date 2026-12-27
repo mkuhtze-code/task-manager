@@ -682,7 +682,7 @@ export default function WaitingPage() {
             ) : null}
           </section>
 
-          <section aria-label="Record a wait" style={{ border: '1px solid rgba(127,127,127,0.35)', borderRadius: 10, padding: 16 }}>
+          <section aria-label="Record a wait" data-walkthrough="wait-add" style={{ border: '1px solid rgba(127,127,127,0.35)', borderRadius: 10, padding: 16 }}>
             <h2 style={{ fontSize: 20, margin: '0 0 4px' }}>Record a wait</h2>
             <p style={{ margin: '0 0 14px', opacity: 0.8 }}>
               Use this when the data does not hold the wait yet. Leave a date blank if there is none.

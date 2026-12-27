@@ -19,6 +19,16 @@ export type ProfessionalWorkType =
   | 'operations'
   | 'other_professional';
 
+/** Trade a trade owner picks during the short welcome setup. */
+export type Trade =
+  | 'roofing'
+  | 'building'
+  | 'plumbing'
+  | 'electrical'
+  | 'landscaping'
+  | 'painting'
+  | 'other';
+
 export type DayShape =
   | 'mostly_on_the_move'
   | 'mix_base_and_sites'
@@ -76,6 +86,7 @@ export interface OnboardingAnswers {
 
   // Professional path
   workType?: ProfessionalWorkType;
+  trade?: Trade;
   dayShape?: DayShape;
   dayEaters?: DayEater[];
 

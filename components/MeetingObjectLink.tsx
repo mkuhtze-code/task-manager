@@ -151,6 +151,7 @@ export default function MeetingObjectLink({
           onSelect(meeting);
         } : undefined}
         ariaLabel={displayTitle + ', ' + kindAllLabel + ', ' + stateLabel + ', ' + timeWindow + accessibleState}
+        walkthrough="meeting-row"
         className={'meeting-row surface-object pressure-' + pressure}
         objectType="meeting"
         entityId={meeting.id}

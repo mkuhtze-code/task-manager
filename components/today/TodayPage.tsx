@@ -68,8 +68,10 @@ import { useDragReorder } from '@/hooks/useDragReorder';
 import { useRecordSurfaceEvent } from '@/hooks/useRecordSurfaceEvent';
 import { registerCaptureOpen } from '@/lib/captureOpen';
 import { signalHelpActivity } from '@/lib/help/activity';
+import { queueWalkthroughOffer } from '@/lib/help/walkthrough';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { useDesktopWorkspaceKeys } from '@/hooks/useDesktopWorkspaceKeys';
+import { readOpenTaskId, setTaskPaneInUrl } from '@/lib/today/taskPaneUrl';
 import type { OnboardingAnswers } from '@/lib/onboardingTypes';
 import { sanitizeOnboardingAnswers } from '@/lib/onboardingAnswers';
 import {
@@ -156,6 +158,8 @@ import {
   type RealityUpdate,
 } from '@/lib/realityCapture';
 import { planOverflowCarry } from '@/lib/dayFit';
+import { durationRulesFromActions, type DurationRule } from '@/lib/patterns/generatePatterns';
+import { loadPatternActions } from '@/lib/patterns/patternActions';
 import {
   buildNextTaskCommitments,
   buildNextWorkProjection,
@@ -596,10 +600,21 @@ export function TodayPage() {
   // Must run every render (before any early return) — React #310 otherwise.
   // Keyboard navigation must only walk tasks that belong on Today —
   // future surface_date (scheduled-for-later) tasks stay out of the cycle.
+  const setTaskPaneFromKeys = useCallback((id: string | null) => {
+    if (id) {
+      setSelectedGap(null);
+      setFocusCommitmentId(null);
+      setExpandedId(null);
+      setOpenTaskId(id);
+      setFocusTaskId(id);
+    } else {
+      setOpenTaskId(null);
+    }
+  }, []);
   useDesktopWorkspaceKeys({
     enabled: isDesktop,
     openId: openTaskId,
-    setOpenId: setOpenTaskId,
+    setOpenId: setTaskPaneFromKeys,
     orderedIds: tasks
       .filter(
         (x) =>
@@ -608,6 +623,83 @@ export function TodayPage() {
       )
       .map((x) => x.id),
   });
+
+  // Desktop task detail pane is URL-backed (?task=<id>&open=1) so refresh keeps
+  // it open and the browser Back button closes it. Switching tasks while the
+  // pane is open replaces the current entry; closing returns focus to the row.
+  const taskPaneHistoryRef = useRef<string | null>(null);
+  const previousOpenTaskIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!isDesktop) return;
+    function applyTaskPaneFromLocation() {
+      const id = readOpenTaskId(window.location.search);
+      taskPaneHistoryRef.current = id;
+      setOpenTaskId(id);
+    }
+    window.addEventListener('popstate', applyTaskPaneFromLocation);
+    return () => window.removeEventListener('popstate', applyTaskPaneFromLocation);
+  }, [isDesktop]);
+
+  useEffect(() => {
+    if (!isDesktop) return;
+    const urlTaskId = readOpenTaskId(window.location.search);
+    if (openTaskId) {
+      if (taskPaneHistoryRef.current === openTaskId) return;
+      if (urlTaskId === openTaskId) {
+        taskPaneHistoryRef.current = openTaskId;
+        return;
+      }
+      const nextUrl = setTaskPaneInUrl(window.location.href, openTaskId);
+      const previous = taskPaneHistoryRef.current;
+      if (previous && previous === urlTaskId) {
+        window.history.replaceState({ ...(window.history.state || {}), dokkitTaskPane: true }, '', nextUrl);
+      } else {
+        window.history.pushState({ ...(window.history.state || {}), dokkitTaskPane: true }, '', nextUrl);
+      }
+      taskPaneHistoryRef.current = openTaskId;
+      return;
+    }
+    const previousId = taskPaneHistoryRef.current || previousOpenTaskIdRef.current;
+    taskPaneHistoryRef.current = null;
+    if (!previousId) {
+      // Initial mount before the URL-backed pane has resolved. Leave the URL alone.
+      return;
+    }
+    const paneState = Boolean((window.history.state as { dokkitTaskPane?: boolean } | null)?.dokkitTaskPane);
+    if (paneState && urlTaskId) {
+      window.history.back();
+    } else if (urlTaskId) {
+      window.history.replaceState(window.history.state, '', setTaskPaneInUrl(window.location.href, null));
+    }
+    const focusRow = () => {
+      const row = document.querySelector<HTMLElement>(
+        `[data-task-id="${CSS.escape(previousId)}"] .today-period-board__task-row, [data-task-id="${CSS.escape(previousId)}"] .today-period-board__all-day-work-item`
+      );
+      if (!row) return;
+      const active = document.activeElement as HTMLElement | null;
+      // Claim focus when it dropped to the body or is still sitting on another
+      // task row (for example after switching tasks with the arrow keys). If
+      // the person moved focus to a different control, leave it where it is.
+      if (!active || active === document.body || active.closest('[data-task-id]')) {
+        row.focus({ preventScroll: false });
+      }
+    };
+    const frame = window.requestAnimationFrame(focusRow);
+    // A late dialog cleanup can drop focus back to the body a moment later.
+    // Check twice more so the row keeps focus without stealing it from a click.
+    const retry1 = window.setTimeout(focusRow, 160);
+    const retry2 = window.setTimeout(focusRow, 480);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(retry1);
+      window.clearTimeout(retry2);
+    };
+  }, [isDesktop, openTaskId]);
+
+  useEffect(() => {
+    previousOpenTaskIdRef.current = openTaskId;
+  }, [openTaskId]);
   const [postStopPrompt, setPostStopPrompt] = useState<PostStopPromptState | null>(null);
   const [postStopBusy, setPostStopBusy] = useState(false);
   const [realityCheckOpen, setRealityCheckOpen] = useState(false);
@@ -843,6 +935,20 @@ export function TodayPage() {
   // effective (learned) estimates below. Location suggestions ride the
   // same clusters now — see suggestLocation in taskIntelligence.ts.
   const [history, setHistory] = useState<HistoricalTask[]>([]);
+  // Standing duration rules confirmed on Patterns. They only shape the
+  // suggestion offered at capture — never existing tasks.
+  const [durationRules, setDurationRules] = useState<DurationRule[]>([]);
+  useEffect(() => {
+    const uid = session?.user?.id;
+    if (!uid) return;
+    let cancelled = false;
+    loadPatternActions(supabase, uid).then((rows) => {
+      if (!cancelled) setDurationRules(durationRulesFromActions(rows));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.user?.id]);
   // Bumped once the closed prediction ledger has loaded, so calibration can
   // rerun against real history instead of the empty in-memory buffer.
   const [predictionEpoch, setPredictionEpoch] = useState(0);
@@ -877,6 +983,7 @@ export function TodayPage() {
     captureLocation,
     manualLocationToggle,
     predictionEpoch,
+    durationRules,
   });
 
   // Calm morning signals — never auto-open Reality Check.
@@ -1572,7 +1679,10 @@ export function TodayPage() {
     setWorkCoords({ lat: result.lat, lng: result.lng });
   }
 
-  async function completeOnboarding(rawAnswers: OnboardingAnswers) {
+  async function completeOnboarding(
+    rawAnswers: OnboardingAnswers,
+    after: 'capture' | 'help' | 'today' = 'today'
+  ) {
     if (!session) return;
     const answers = sanitizeOnboardingAnswers(rawAnswers);
     if (!answers) {
@@ -1629,6 +1739,13 @@ export function TodayPage() {
     // Leave the questionnaire before any reload.
     setWorkEndConfigured(workEnd.trim().length > 0);
     setShowOnboarding(false);
+    // Offer the guided walkthrough once, after the welcome finishes.
+    queueWalkthroughOffer();
+
+    // The welcome ends on one real capture or the Help tutorials. Save first so
+    // the trade answer is in settings before the next screen reads it.
+    if (after === 'capture') setCaptureOpen(true);
+    if (after === 'help') router.push('/help');
 
     try {
       await loadEverything();
@@ -3449,18 +3566,6 @@ export function TodayPage() {
   if (showOnboarding) {
     return (
       <OnboardingScreen
-        workStart={workStart}
-        setWorkStart={setWorkStart}
-        workEnd={workEnd}
-        setWorkEnd={setWorkEnd}
-        workDays={workDays}
-        onToggleWorkDay={toggleWorkDay}
-        homeLocation={homeLocation}
-        setHomeLocation={setHomeLocation}
-        onHomeSelected={handleHomeSelected}
-        workLocation={workLocation}
-        setWorkLocation={setWorkLocation}
-        onWorkSelected={handleWorkSelected}
         onboardSaving={onboardSaving}
         onboardError={onboardError}
         onComplete={completeOnboarding}

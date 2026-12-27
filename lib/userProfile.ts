@@ -6,7 +6,7 @@
  * thinking engine can start adapted on day one.
  */
 
-import type { OnboardingAnswers, OnboardingDefaults } from '@/lib/onboardingTypes';
+import type { OnboardingAnswers, OnboardingDefaults, Trade } from '@/lib/onboardingTypes';
 import { getOnboardingDefaults } from '@/lib/onboardingDefaults';
 import type { SortMode } from '@/lib/taskTypes';
 import { BASE_SOFT_FLOOR_MINS } from '@/lib/thinking/calibration';
@@ -22,6 +22,8 @@ const VALID_SORT_MODES: SortMode[] = [
 export type UserProfile = {
   role: string | null;
   workType: string | null;
+  /** Trade picked in the short welcome setup, used for starter work and Help order. */
+  trade: Trade | null;
   carryStyle: string | null;
   dayShape: string | null;
   softCostScale: number;
@@ -41,6 +43,7 @@ export type UserProfile = {
 const DEFAULT_PROFILE: UserProfile = {
   role: null,
   workType: null,
+  trade: null,
   carryStyle: null,
   dayShape: null,
   softCostScale: 1,
@@ -85,6 +88,7 @@ export function profileFromDefaults(
   return {
     role: answers?.role ?? null,
     workType: answers?.workType ?? null,
+    trade: answers?.trade ?? null,
     carryStyle: answers?.carryStyle ?? null,
     dayShape: answers?.dayShape ?? answers?.dayFeel ?? null,
     softCostScale: defaults.softCostScale,
@@ -187,6 +191,7 @@ export function profileFromSettings(row: {
   return {
     role: row.role ?? null,
     workType: row.work_type ?? null,
+    trade: null,
     carryStyle: row.carry_style ?? null,
     dayShape: row.day_shape ?? null,
     softCostScale: scale,

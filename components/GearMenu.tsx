@@ -91,7 +91,6 @@ export function computeGearMenuPosition({
 // without it the menu resolves the session itself, so existing call sites
 // keep working unchanged.
 export default function GearMenu({
-  context = 'work',
   userId,
 }: {
   context?: 'work' | 'travel' | 'jobs';
@@ -262,13 +261,6 @@ export default function GearMenu({
     router.push('/');
   }
 
-  const feedbackHref =
-    context === 'travel'
-      ? '/feedback?from=travel'
-      : context === 'jobs'
-        ? '/feedback?from=jobs'
-        : '/feedback';
-
   const dropdown =
     (menuOpen || menuClosing) && mounted && menuPos
       ? createPortal(
@@ -346,14 +338,6 @@ export default function GearMenu({
               onClick={() => closeMenu()}
             >
               Account
-            </Link>
-            <Link
-              href={feedbackHref}
-              className="gear-dropdown-item"
-              role="menuitem"
-              onClick={() => closeMenu()}
-            >
-              Feedback
             </Link>
             {isAdmin && (
               <Link

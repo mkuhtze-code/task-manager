@@ -341,6 +341,102 @@
   background: var(--steel);
 }
 
+.onboard-day-lines {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.onboard-day-line {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  color: var(--ink);
+  font-size: var(--text-body);
+  line-height: 1.45;
+}
+
+.onboard-day-mark {
+  width: 6px;
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 50%;
+  background: var(--steel);
+  flex: 0 0 auto;
+}
+
+.onboard-samples {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.onboard-sample {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--elevation-paper);
+}
+
+.onboard-sample__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: var(--text-body);
+  line-height: 1.35;
+}
+
+.onboard-sample__time {
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.onboard-capture-example {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-body);
+  line-height: 1.4;
+}
+
+.onboard-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--steel) 14%, var(--surface));
+  color: var(--steel);
+  font-weight: 700;
+}
+
+.onboard-brand-mark .motion-tick {
+  width: 1rem;
+  height: 1rem;
+}
+
 @media (max-width: 480px) {
   .onboard-days {
     grid-template-columns: repeat(4, minmax(44px, 1fr));

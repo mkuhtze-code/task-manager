@@ -277,6 +277,7 @@ export default function MeetingCaptureDock(props: Props) {
 
       <textarea
         ref={textRef}
+        data-walkthrough="meeting-log-input"
         value={text}
         onChange={(e) => onText(e.target.value)}
         onKeyDown={onKeyDown}

@@ -44,8 +44,8 @@ const SURFACES = [
   {
     name: 'analytics',
     path: '/app/analytics',
-    marker: /What it has learned|How well its estimates hold up/i,
-    seed: 'Chase invoice 2038',
+    marker: /Only what is strong enough to act on|Nothing strong enough to act on/,
+    seed: 'Matakana',
     rest: ANALYTICS_FIXTURES,
   },
   { name: 'preferences', path: '/app/preferences', marker: /How Dokkit behaves for you/ },
