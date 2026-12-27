@@ -11,7 +11,7 @@
     <string name="widget_quick_capture_label">Quick capture</string>
     <string name="widget_today_compact_description">Today at a glance: open tasks and the next meeting.</string>
     <string name="widget_today_list_description">Today up to four tasks, the next meeting and anything waiting to sync.</string>
-    <string name="widget_day_ring_description">Today's day ring: committed work against the rest of the workday.</string>
+    <string name="widget_day_ring_description">Today\'s day ring: committed work against the rest of the workday.</string>
     <string name="widget_quick_capture_description">Type a task or note straight into Today.</string>
     <string name="widget_today_label">Today</string>
     <string name="widget_day_ring_title">Day ring</string>
