@@ -79,19 +79,16 @@ export function enrichCaptureAct(proposal: CaptureProposalItem, rawText?: string
     return { ...next, actKind: 'wait' };
   }
   if (next.meetingKind) {
-    const isFixed = next.meetingKind !== 'call';
-    if (isFixed) {
-      const date = next.surfaceDate ?? next.dueDate ?? null;
-      next = {
-        ...next,
-        actKind: 'meeting',
-        surfaceDate: date,
-        timeRole: next.timeRole === 'act' ? 'event' : next.timeRole,
-      };
-    } else {
-      next = { ...next, actKind: 'meeting' };
-    }
-    return next;
+    // A call is a commitment just like a meeting: keep its stated day (or
+    // null when it has none) so Today and Meetings share one placed record.
+    const date = next.surfaceDate ?? next.dueDate ?? null;
+    const isCall = next.meetingKind === 'call';
+    return {
+      ...next,
+      actKind: 'meeting',
+      surfaceDate: date,
+      timeRole: isCall ? next.timeRole : next.timeRole === 'act' ? 'event' : next.timeRole,
+    };
   }
   if (next.travelRequirement) {
     return { ...next, actKind: 'trip_stop' };

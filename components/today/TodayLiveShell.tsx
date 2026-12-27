@@ -101,7 +101,7 @@ export function TodayLiveShell({
     if (dayObjectProps.isDesktop) return null;
     const nowMs = Date.now();
     const upcoming = (dayObjectProps.commitments ?? [])
-      .filter((item) => !item.all_day && new Date(item.end_at).getTime() > nowMs)
+      .filter((item) => !item.all_day && item.timeLabel !== 'No fixed time' && new Date(item.end_at).getTime() > nowMs)
       .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime());
     return upcoming[0] ?? null;
   }, [dayObjectProps.isDesktop, dayObjectProps.commitments]);

@@ -1262,3 +1262,154 @@ test('phone: a clear call phrase reviews as one meeting and saves day-only with 
     plannedDate: '2026-03-03', details: { brief: 'the fence' }, participants: ['Sam'],
   });
 });
+
+/* ------------------------------------------------------------------ */
+/* Scheduled calls appear on Today on the right day                    */
+/* ------------------------------------------------------------------ */
+
+const CALL_FIXTURES = [
+  {
+    id: 'm1000000-0000-4000-8000-000000000101',
+    user_id: TEST_USER_ID,
+    text: 'Call Julian',
+    kind: 'call',
+    status: 'scheduled',
+    duration_mins: 30,
+    start_time: '2026-03-02T10:00:00.000Z',
+    planned_date: null,
+    source: 'manual',
+    job_id: null,
+    location_text: null,
+    lat: null,
+    lng: null,
+    notes: null,
+    details: {},
+    updated_at: '2026-03-01T09:00:00.000Z',
+  },
+  {
+    id: 'm1000000-0000-4000-8000-000000000102',
+    user_id: TEST_USER_ID,
+    text: 'Call the dentist',
+    kind: 'call',
+    status: 'scheduled',
+    duration_mins: 30,
+    start_time: null,
+    planned_date: '2026-03-02',
+    source: 'manual',
+    job_id: null,
+    location_text: null,
+    lat: null,
+    lng: null,
+    notes: null,
+    details: {},
+    updated_at: '2026-03-01T09:00:00.000Z',
+  },
+  {
+    id: 'm1000000-0000-4000-8000-000000000103',
+    user_id: TEST_USER_ID,
+    text: 'Call Priya',
+    kind: 'call',
+    status: 'scheduled',
+    duration_mins: 30,
+    start_time: null,
+    planned_date: null,
+    source: 'manual',
+    job_id: null,
+    location_text: null,
+    lat: null,
+    lng: null,
+    notes: null,
+    details: {},
+    updated_at: '2026-03-01T09:00:00.000Z',
+  },
+];
+
+async function installCallFixtures(page: Page) {
+  await stubBackend(page, { meetings: CALL_FIXTURES, calendar_events: [], subtasks: [] });
+  await page.route('**/api/mobility/day-assessment**', async (route) => {
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOBILITY_PAYLOAD) });
+  });
+  await page.route('**/api/teams**', async (route) => {
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ teams: [] }) });
+  });
+  await page.route('**/api/transitions/preview', async (route) => {
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ impacts: [], sequence: [], baselineStatusCounts: {}, projectedStatusCounts: {} }),
+    });
+  });
+}
+
+for (const viewport of [
+  { name: 'phone portrait', width: 360, height: 800 },
+  { name: 'phone landscape', width: 844, height: 390 },
+  { name: 'desktop', width: 1440, height: 900 },
+] as const) {
+  test(`Today shows timed, no-fixed-time and undated calls on ${viewport.name}`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await installCallFixtures(page);
+    await preparePage(page, 'light');
+    await gotoSurface(page, '/app');
+    await page.locator('.today-period-board').waitFor({ timeout: 20_000 });
+
+    const timed = page.locator('.today-period-board__commitment').filter({ hasText: 'Call Julian' }).first();
+    await timed.scrollIntoViewIfNeeded();
+    await expect(timed).toBeVisible({ timeout: 10_000 });
+    await expect(timed).toContainText('10a');
+    await expect(page.locator('.today-period-board__period[data-period="morning"] .today-period-board__commitment').filter({ hasText: 'Call Julian' }).first()).toBeVisible();
+
+    const dayOnly = page.locator('.today-period-board__commitment').filter({ hasText: 'Call the dentist' }).first();
+    await dayOnly.scrollIntoViewIfNeeded();
+    await expect(dayOnly).toBeVisible();
+    await expect(dayOnly).toContainText('No fixed time');
+
+    const undated = page.locator('.today-period-board__commitment').filter({ hasText: 'Call Priya' }).first();
+    await undated.scrollIntoViewIfNeeded();
+    await expect(undated).toBeVisible();
+    await expect(undated).toContainText('No fixed time');
+    await expect(page.locator('.today-period-board__commitment-entry').filter({ hasText: 'Call Priya' }).getByRole('button', { name: 'Edit' })).toBeVisible();
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(overflow).toBe(false);
+  });
+}
+
+test('phone: moving an undated call to another day removes it from Today', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await installCallFixtures(page);
+  await preparePage(page, 'light');
+  const undated = CALL_FIXTURES[2];
+  let patchedBody: Record<string, unknown> | null = null;
+  await page.route('**/api/meetings/*', async (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback();
+    patchedBody = route.request().postDataJSON() as Record<string, unknown>;
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        verified: true,
+        alreadyApplied: false,
+        meeting: {
+          ...undated,
+          planned_date: patchedBody?.plannedDate ?? '2026-03-03',
+          start_time: patchedBody?.startTime ?? null,
+          updated_at: '2026-03-02T09:30:00.000Z',
+        },
+      }),
+    });
+  });
+  await gotoSurface(page, '/app');
+  const entry = page.locator('.today-period-board__commitment-entry').filter({ hasText: 'Call Priya' }).first();
+  await entry.scrollIntoViewIfNeeded();
+  await expect(entry).toBeVisible({ timeout: 20_000 });
+  await entry.getByRole('button', { name: 'Edit' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit commitment' });
+  await expect(dialog).toBeVisible();
+  await dialog.locator('#commitment-edit-date').fill('2026-03-03');
+  await dialog.getByRole('button', { name: 'Save commitment' }).click();
+  await expect.poll(() => patchedBody).not.toBeNull();
+  expect(patchedBody).toMatchObject({ plannedDate: '2026-03-03', startTime: null });
+  await expect(page.locator('.today-period-board__commitment-entry').filter({ hasText: 'Call Priya' })).toHaveCount(0);
+  await expect(page.locator('.today-period-board__commitment-entry').filter({ hasText: 'Call the dentist' }).first()).toBeVisible();
+});

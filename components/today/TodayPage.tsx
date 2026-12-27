@@ -21,6 +21,7 @@ import { DayDial } from '@/components/today/DayDial';
 import { usePhoneLandscape } from '@/hooks/usePhoneLandscape';
 import type { DroppedEmail } from '@/lib/capture/parseDroppedEmail';
 import { deriveActiveCommitments, deriveTodayCapacity, isTaskDemandForDay, sumRemainingTaskDemand } from '@/lib/today/dayCapacity';
+import { dayOnlyMeetingsForDay } from '@/lib/today/dayOnlyCommitments';
 import {
   deriveDayDialSegments,
   fittingGapTasks,
@@ -3462,8 +3463,7 @@ export function TodayPage() {
   // Today is the integrator: manual meetings and calendar commitments are
   // represented together so the day shows the same time object the Meetings
   // surface owns, rather than silently treating meetings as capacity only.
-  const dayOnlyCommitments = todayMeetings
-    .filter((meeting) => meeting.source !== 'outlook' && !meeting.start_time && meeting.planned_date === todayStr)
+  const dayOnlyCommitments = dayOnlyMeetingsForDay(todayMeetings, todayStr)
     .map((meeting) => {
       const noon = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0, 0).toISOString();
       return {
@@ -3593,7 +3593,7 @@ export function TodayPage() {
   const nextCommitment = (() => {
     const nowMs = Date.now();
     const upcoming = activeCommitments
-      .filter((c) => !c.all_day && new Date(c.end_at).getTime() > nowMs)
+      .filter((c) => !c.all_day && (c as { timeLabel?: string }).timeLabel !== 'No fixed time' && new Date(c.end_at).getTime() > nowMs)
       .sort(
         (a, b) =>
           new Date(a.start_at).getTime() - new Date(b.start_at).getTime()
@@ -3825,7 +3825,7 @@ export function TodayPage() {
         id: `manual-${meeting.id}`,
         recordId: meeting.id,
         title: meeting.text.trim() || 'Commitment',
-        timeLabel: meeting.planned_date ? 'No fixed time' : fmtMins(meeting.duration_mins),
+        timeLabel: 'No fixed time',
         editable: Boolean(meeting.updated_at),
       })),
   ];

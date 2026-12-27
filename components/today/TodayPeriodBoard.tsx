@@ -928,8 +928,8 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                 <span className="today-placement-review__reason">{segment.label}</span>
                 <div className="today-period-board__commitment-entry" data-commitment-id={item.id}>
                   {item.href
-                    ? <Link className="today-period-board__commitment" href={item.href}><strong>{item.title}</strong></Link>
-                    : <div className="today-period-board__commitment"><strong>{item.title}</strong></div>}
+                    ? <Link className="today-period-board__commitment" href={item.href}><span>{item.timeLabel ?? 'No fixed time'}</span><strong>{item.title}</strong></Link>
+                    : <div className="today-period-board__commitment"><span>{item.timeLabel ?? 'No fixed time'}</span><strong>{item.title}</strong></div>}
                   {item.kind === 'meeting' && item.recordId && onEditCommitment ? <button type="button" className="today-period-board__commitment-edit" onClick={() => onEditCommitment(item.recordId!)}>Edit</button> : null}
                 </div>
               </div>

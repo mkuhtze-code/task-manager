@@ -238,6 +238,51 @@ describe('meeting creation API', () => {
     expect(inserted).toBe(false);
   });
 
+  it('reuses an existing identical undated call instead of creating a duplicate', async () => {
+    verifyUser.mockResolvedValue({ ok: true, userId: 'owner-1' });
+    authenticateClaudeRequest.mockResolvedValue({ ok: false });
+    let inserted = false;
+    const existingCall = {
+      id: 'meeting-existing-call',
+      text: 'Call Julian',
+      kind: 'call',
+      status: 'scheduled',
+      duration_mins: 30,
+      start_time: null,
+      planned_date: null,
+      job_id: null,
+      location_text: null,
+      lat: null,
+      lng: null,
+      notes: null,
+      details: {},
+      updated_at: '2026-12-26T20:13:00.000Z',
+    };
+    const meetingQuery: any = {
+      select: vi.fn(() => meetingQuery),
+      eq: vi.fn(() => meetingQuery),
+      is: vi.fn(() => meetingQuery),
+      order: vi.fn(() => meetingQuery),
+      limit: vi.fn(() => meetingQuery),
+      then: (resolve: (value: unknown) => unknown) => resolve({ data: [existingCall], error: null }),
+      insert: vi.fn(() => { inserted = true; return meetingQuery; }),
+    };
+    const participantQuery: any = {
+      select: vi.fn(() => participantQuery),
+      eq: vi.fn(() => participantQuery),
+      then: (resolve: (value: unknown) => unknown) => resolve({ data: [], error: null }),
+    };
+    from.mockImplementation((table: string) => table === 'meetings' ? meetingQuery : participantQuery);
+
+    const response = await POST(request({ text: 'call  julian!', kind: 'call', startTime: null, plannedDate: null }));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ id: 'meeting-existing-call', alreadyExisted: true, deduplicated: true });
+    expect(meetingQuery.insert).not.toHaveBeenCalled();
+    expect(inserted).toBe(false);
+  });
+
   it('rejects a bad plannedDate before writing', async () => {
     verifyUser.mockResolvedValue({ ok: true, userId: 'owner-1' });
     authenticateClaudeRequest.mockResolvedValue({ ok: false });

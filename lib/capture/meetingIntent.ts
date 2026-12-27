@@ -256,16 +256,16 @@ export function applyCaptureMeetingProposals(
       ...proposal,
       summary: found.title,
       sourceText: proposal.sourceText || rawText,
-      surfaceDate: found.meetingKind === 'call' ? null : found.date,
+      surfaceDate: found.date,
       dueDate: found.date,
       intendedTime: found.time,
       meetingKind: found.meetingKind,
       meetingPerson: found.meetingPerson,
       meetingAbout: found.meetingAbout,
       locationText: found.location ?? (existingIsPerson ? null : existingLocation),
-      // A fixed meeting is a commitment; a call instruction stays a normal
-      // action unless the interpreter already classified it as an event.
-      timeRole: found.meetingKind === 'call' ? proposal.timeRole : 'event',
+      // Every captured commitment, including a call, keeps the day and time
+      // the owner stated so Today can place it on the right day.
+      timeRole: found.meetingKind === 'call' ? proposal.timeRole : 'event' as const,
       estimateMins: proposal.estimateMins ?? meetingDurationMins(source),
       legacyFields: {
         ...(proposal.legacyFields ?? {}),
@@ -297,7 +297,7 @@ export function applyCaptureMeetingProposals(
       operation: 'create',
       summary: found.title,
       sourceText: sentence,
-      surfaceDate: found.meetingKind === 'call' ? null : found.date,
+      surfaceDate: found.date,
       dueDate: found.date,
       intendedTime: found.time,
       timeRole: found.meetingKind === 'call' ? 'act' : 'event',

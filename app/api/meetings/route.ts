@@ -172,6 +172,33 @@ export async function POST(req: NextRequest) {
       if (!('conflict' in attendeeResult && attendeeResult.conflict)) return NextResponse.json({ id: duplicate.id, alreadyExisted: true, deduplicated: true, ...attendeeResult }, { status: 200 });
     }
   }
+  // An indistinguishable undated call is already waiting on Today. Reuse it
+  // instead of creating the same call twice (same kind and normalised title).
+  if (!machineAuth.ok && body.startTime == null && plannedDate == null && kind === 'call') {
+    const normalizeTitle = (value: string) =>
+      value.normalize('NFKC').toLocaleLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const { data: existingCalls, error: duplicateError } = await supabaseAdmin
+      .from('meetings')
+      .select('id,text,kind,status,duration_mins,start_time,planned_date,trip_id,job_id,location_text,lat,lng,notes,details,updated_at')
+      .eq('user_id', auth.userId)
+      .eq('kind', 'call')
+      .is('start_time', null)
+      .is('planned_date', null)
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if (duplicateError) return NextResponse.json({ error: 'Could not check for an identical call.' }, { status: 503 });
+    const duplicate = (existingCalls ?? []).find((candidate) =>
+      !['cancelled', 'completed', 'no_show'].includes(String(candidate.status ?? 'scheduled')) &&
+      normalizeTitle(String(candidate.text ?? '')) === normalizeTitle(text)
+    );
+    if (duplicate) {
+      const attendeeResult = await attachMissingParticipants(auth.userId, duplicate.id, participants);
+      if ('conflict' in attendeeResult && attendeeResult.conflict) {
+        return NextResponse.json({ ...duplicate, id: duplicate.id, alreadyExisted: true, deduplicated: true, warning: 'The call was already saved, but attendee state needs review.' }, { status: 200 });
+      }
+      return NextResponse.json({ ...duplicate, id: duplicate.id, alreadyExisted: true, deduplicated: true, ...attendeeResult }, { status: 200 });
+    }
+  }
   if (body.lat != null && (typeof body.lat !== 'number' || !Number.isFinite(body.lat) || Math.abs(body.lat) > 90)) return NextResponse.json({ error: 'lat must be between -90 and 90.' }, { status: 400 });
   if (body.lng != null && (typeof body.lng !== 'number' || !Number.isFinite(body.lng) || Math.abs(body.lng) > 180)) return NextResponse.json({ error: 'lng must be between -180 and 180.' }, { status: 400 });
 
