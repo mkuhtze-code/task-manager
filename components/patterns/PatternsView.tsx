@@ -8,9 +8,6 @@ import type {
 } from '@/lib/patterns/generatePatterns';
 
 export type PatternsViewProps = {
-  loading: boolean;
-  error: string | null;
-  onRetry: () => void;
   result: GeneratePatternsResult;
   busyKey: string | null;
   actionError: string | null;
@@ -19,10 +16,12 @@ export type PatternsViewProps = {
   onUndo: (action: PatternActionRow) => void;
 };
 
+/**
+ * Lessons — the optional, secondary section under the analytics.
+ * It keeps the real actions and undo, but never asks a quiz question and
+ * never shows near-miss hints.
+ */
 export default function PatternsView({
-  loading,
-  error,
-  onRetry,
   result,
   busyKey,
   actionError,
@@ -31,37 +30,16 @@ export default function PatternsView({
   onUndo,
 }: PatternsViewProps) {
   const [confirmId, setConfirmId] = useState<string | null>(null);
-  const { patterns, archive, waiting } = result;
-
-  if (error) {
-    return (
-      <button
-        type="button"
-        className="recalc-error"
-        onClick={onRetry}
-        disabled={loading}
-      >
-        {error}
-      </button>
-    );
-  }
-
-  if (loading) {
-    return (
-      <div className="pk-loading" aria-busy="true">
-        <div className="pk-skel tall" />
-        <div className="pk-skel" />
-        <div className="pk-skel short" />
-      </div>
-    );
-  }
+  const { patterns, archive } = result;
 
   return (
-    <div className="pk-body">
-      <p className="pk-intro">
-        Only what is strong enough to act on. Each one shows the proof and one
-        change Dokkit can make for you.
-      </p>
+    <section className="ls-section" aria-label="Lessons">
+      <div className="ls-head">
+        <h2 className="ls-title">Lessons</h2>
+        <p className="ls-sub">
+          Optional changes from work that repeats clearly. Apply one, or come back later.
+        </p>
+      </div>
 
       {actionError ? (
         <p className="pk-action-error" role="alert">
@@ -70,27 +48,9 @@ export default function PatternsView({
       ) : null}
 
       {patterns.length === 0 ? (
-        <section className="pk-empty" aria-label="No patterns yet">
-          <h2 className="pk-empty-title">Nothing strong enough to act on yet.</h2>
-          <p className="pk-empty-note">
-            Dokkit learns from your finished work: when you add and finish it,
-            the day you plan it for, the place or client, your estimates and
-            your meetings. It shows a pattern only when the same work repeats
-            clearly over different days. Nothing has repeated that clearly yet.
-          </p>
-          {waiting.length > 0 ? (
-            <>
-              <p className="pk-empty-sub">Almost there:</p>
-              <ul className="pk-waiting">
-                {waiting.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-        </section>
+        <p className="ls-empty">No repeating lessons right now. The analytics above still show your work.</p>
       ) : (
-        <div className="pk-card-list">
+        <div className="pk-card-list ls-card-list">
           {patterns.map((card, index) => {
             const busy = busyKey === card.id;
             const confirming = confirmId === card.id;
@@ -100,7 +60,7 @@ export default function PatternsView({
                 className={card.applied ? 'pk-card is-applied' : 'pk-card'}
                 style={{ animationDelay: `${Math.min(index, 4) * 45}ms` }}
               >
-                <h2 className="pk-claim">{card.claim}</h2>
+                <h3 className="pk-claim">{card.claim}</h3>
                 <p className="pk-consequence">{card.consequence}</p>
 
                 <div className="pk-evidence-line">
@@ -216,6 +176,6 @@ export default function PatternsView({
           </ul>
         </details>
       ) : null}
-    </div>
+    </section>
   );
 }

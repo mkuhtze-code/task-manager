@@ -263,7 +263,7 @@ function roundToQuarter(mins: number): number {
   return Math.max(15, Math.round(mins / 15) * 15);
 }
 
-function median(values: number[]): number {
+export function median(values: number[]): number {
   if (values.length === 0) return 0;
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
@@ -272,13 +272,13 @@ function median(values: number[]): number {
     : sorted[mid];
 }
 
-function capitalize(value: string): string {
+export function capitalize(value: string): string {
   const trimmed = value.trim();
   if (!trimmed) return value;
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
 }
 
-function titleCase(value: string): string {
+export function titleCase(value: string): string {
   return value
     .split(/\s+/)
     .filter(Boolean)
@@ -286,7 +286,7 @@ function titleCase(value: string): string {
     .join(' ');
 }
 
-function stemWord(word: string): string {
+export function stemWord(word: string): string {
   const mapped = STEMS[word];
   if (mapped) return mapped;
   if (word.length > 3 && word.endsWith('s') && !word.endsWith('ss')) {
@@ -304,7 +304,7 @@ export function tokenizeWords(text: string): string[] {
     .filter((word) => word.length > 1 && !STOPWORDS.has(word) && !/^\d+$/.test(word));
 }
 
-function rawWords(text: string): string[] {
+export function rawWords(text: string): string[] {
   return text
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
@@ -312,7 +312,7 @@ function rawWords(text: string): string[] {
     .filter(Boolean);
 }
 
-function jaccard(a: Set<string>, b: Set<string>): number {
+export function jaccard(a: Set<string>, b: Set<string>): number {
   if (a.size === 0 || b.size === 0) return 0;
   let inter = 0;
   for (const token of a) if (b.has(token)) inter += 1;
@@ -349,9 +349,9 @@ export function placeFrom(text: string, locationText?: string | null): string | 
   return null;
 }
 
-type Phrase = { key: string; tokens: string[] };
+export type Phrase = { key: string; tokens: string[] };
 
-function normalizePhrase(text: string): Phrase | null {
+export function normalizePhrase(text: string): Phrase | null {
   const words = rawWords(text)
     .map((word) => stemWord(word))
     .filter(
@@ -366,7 +366,7 @@ function normalizePhrase(text: string): Phrase | null {
   return { key: words.join(' '), tokens: words };
 }
 
-function normalizeClient(text: string): Phrase | null {
+export function normalizeClient(text: string): Phrase | null {
   const words = rawWords(text)
     .map((word) => stemWord(word))
     .filter(
@@ -381,9 +381,9 @@ function normalizeClient(text: string): Phrase | null {
   return { key: words.join(' '), tokens: words };
 }
 
-type ZonedParts = { date: string; weekday: number; hour: number; minute: number; year: number; minutesOfDay: number };
+export type ZonedParts = { date: string; weekday: number; hour: number; minute: number; year: number; minutesOfDay: number };
 
-function zonedParts(iso: string, timeZone?: string | null): ZonedParts | null {
+export function zonedParts(iso: string, timeZone?: string | null): ZonedParts | null {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
   try {
@@ -436,7 +436,7 @@ function zonedParts(iso: string, timeZone?: string | null): ZonedParts | null {
   }
 }
 
-function dateLabel(iso: string | null, timeZone?: string | null, nowYear?: number): string {
+export function dateLabel(iso: string | null, timeZone?: string | null, nowYear?: number): string {
   if (!iso) return '';
   const parts = zonedParts(iso, timeZone);
   const date = new Date(iso);
@@ -463,7 +463,7 @@ function nextWeekdayDate(now: Date, weekday: number): Date {
   return result;
 }
 
-function daysBetween(laterYmd: string, earlierYmd: string): number | null {
+export function daysBetween(laterYmd: string, earlierYmd: string): number | null {
   const later = Date.parse(`${laterYmd}T00:00:00.000Z`);
   const earlier = Date.parse(`${earlierYmd}T00:00:00.000Z`);
   if (!Number.isFinite(later) || !Number.isFinite(earlier)) return null;
@@ -483,7 +483,7 @@ function periodWordFor(hour: number): string {
   return 'night';
 }
 
-function slotLabel(minutesOfDay: number): string {
+export function slotLabel(minutesOfDay: number): string {
   const hour = Math.floor(minutesOfDay / 60);
   const minute = minutesOfDay % 60;
   const displayHour = hour % 12 === 0 ? 12 : hour % 12;
@@ -491,7 +491,7 @@ function slotLabel(minutesOfDay: number): string {
   return minute === 0 ? `${displayHour}${suffix}` : `${displayHour}:${String(minute).padStart(2, '0')}${suffix}`;
 }
 
-function clockLabel(minutesOfDay: number): string {
+export function clockLabel(minutesOfDay: number): string {
   const hour = Math.floor(minutesOfDay / 60);
   const minute = minutesOfDay % 60;
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
@@ -499,7 +499,7 @@ function clockLabel(minutesOfDay: number): string {
 
 /* ── Entity recognition (places, clients) ───────────────────────── */
 
-type EntityDictionaries = {
+export type EntityDictionaries = {
   places: Map<string, Phrase>;
   clients: Map<string, Phrase>;
   placeAlias: Map<string, string>;
@@ -508,7 +508,7 @@ type EntityDictionaries = {
   clientTokens: Set<string>;
 };
 
-type RawEntitySource = {
+export type RawEntitySource = {
   id: string;
   text: string;
   location_text?: string | null;
@@ -571,7 +571,7 @@ function canonicalKey(key: string, alias: Map<string, string>): string {
   return current;
 }
 
-function buildEntityDictionaries(
+export function buildEntityDictionaries(
   sources: RawEntitySource[],
   jobs: PatternJob[]
 ): EntityDictionaries {
@@ -724,7 +724,7 @@ function findPhraseInTokens(
   return phrases.get(canonical) ?? best;
 }
 
-function resolvePlace(
+export function resolvePlace(
   text: string,
   locationText: string | null | undefined,
   jobId: string | null | undefined,
@@ -758,7 +758,7 @@ function resolvePlace(
   return null;
 }
 
-function resolveClient(
+export function resolveClient(
   text: string,
   jobId: string | null | undefined,
   jobsById: Map<string, PatternJob>,
@@ -777,7 +777,7 @@ function resolveClient(
   return findPhraseInTokens(tokens, dict.clients, dict.clientAlias);
 }
 
-function kindTokensFor(text: string, entities: Phrase[]): Set<string> {
+export function kindTokensFor(text: string, entities: Phrase[]): Set<string> {
   const entityTokens = new Set<string>();
   for (const entity of entities) for (const token of entity.tokens) entityTokens.add(token);
   return new Set(tokenizeWords(text).filter((token) => !entityTokens.has(token)));
