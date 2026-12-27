@@ -361,8 +361,10 @@ export default function AnalyticsView({
           ))}
         </div>
         <p className="an-coverage">
-          Based on {data.coverage.doneLoaded} finished tasks, {data.coverage.openLoaded} open tasks and{' '}
-          {data.coverage.meetingsInRange} meetings · {data.rangeLabel}
+          Based on {data.coverage.doneLoaded} finished {data.coverage.doneLoaded === 1 ? 'task' : 'tasks'},{' '}
+          {data.coverage.openLoaded} open {data.coverage.openLoaded === 1 ? 'task' : 'tasks'} and{' '}
+          {data.coverage.meetingsInRange} {data.coverage.meetingsInRange === 1 ? 'meeting' : 'meetings'} ·{' '}
+          {data.rangeLabel}
         </p>
       </div>
 
