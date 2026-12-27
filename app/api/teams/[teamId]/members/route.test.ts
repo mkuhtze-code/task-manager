@@ -73,7 +73,7 @@ describe('POST /api/teams/[teamId]/members', () => {
     mocks.from.mockReturnValue(inviteCount(0));
   });
 
-  it('invites a person and returns the invited row', async () => {
+  it('invites a person and returns the same generic response', async () => {
     mocks.inviteTeamMember.mockResolvedValue({
       ok: true,
       value: { user_id: 'invitee-1', role: 'member', status: 'invited' },
@@ -81,11 +81,10 @@ describe('POST /api/teams/[teamId]/members', () => {
 
     const response = await call({ email: 'invitee@test.local' });
 
-    expect(response.status).toBe(201);
-    expect((await response.json()).member).toEqual({
-      userId: 'invitee-1',
-      role: 'member',
-      status: 'invited',
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      ok: true,
+      message: 'If that address has an account, the invite was created.',
     });
     expect(mocks.inviteTeamMember).toHaveBeenCalledWith(
       expect.anything(),

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin/requireAdmin';
+import { writeAdminAudit } from '@/lib/admin/audit';
 import { loadAdminUsers } from '@/lib/admin/usersServer';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 
@@ -43,6 +44,12 @@ export async function GET(req: NextRequest) {
   } catch {
     // Search still returns pages when user or team reads fail.
   }
+
+  await writeAdminAudit({
+    actorId: access.userId,
+    action: 'search.query',
+    metadata: { query: q, users: users.length, teams: teams.length },
+  });
 
   return NextResponse.json({ pages, users, teams });
 }

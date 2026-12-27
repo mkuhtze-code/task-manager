@@ -1,17 +1,17 @@
--- Team RLS scenario. Run against a disposable database after
--- supabase/tests/teams_rls_bootstrap.sql and the team migration.
---
--- Every claim is checked as the `authenticated` role with Supabase-style JWT
--- settings, so row level security is active. The scenario restores its own
--- data at the end, so it can run twice.
+-- Team RLS scenario. Run against a disposable database after the bootstrap,
+-- the legacy shape, the team migration and the team_members hardening
+-- migration. Every claim is checked as the `authenticated` role with
+-- Supabase-style JWT settings. The scenario restores its own data at the end.
 
 reset role;
 grant usage on schema public to authenticated;
-grant select, insert, update, delete on all tables in schema public to authenticated;
+-- RLS rules use reads and team row writes; team_members writes are service-role
+-- only and stay revoked (hardening migration).
+grant select on all tables in schema public to authenticated;
+grant insert, update, delete on public.teams to authenticated;
 grant execute on all functions in schema public to authenticated;
 
 -- ── The migration adopted the live shape ─────────────────────────────────
--- Read as the database owner, where RLS does not restrict.
 do $$
 declare
   owner_a uuid := '11111111-1111-4111-8111-111111111111';
@@ -21,6 +21,7 @@ declare
   v_owner uuid;
   v_role text;
   v_policies int;
+  v_member_policies int;
 begin
   select owner_id into v_owner from public.teams where id = lt;
   if v_owner is distinct from owner_a then
@@ -46,8 +47,21 @@ begin
   select count(*) into v_policies
   from pg_policies
   where schemaname = 'public' and tablename in ('teams', 'team_members');
-  if v_policies <> 10 then
-    raise exception 'expected 10 policies (8 rules + 2 OAuth restrictions), found %', v_policies;
+  if v_policies <> 7 then
+    raise exception 'expected 7 policies (7 rules + 2 OAuth restrictions minus 3 removed writes), found %', v_policies;
+  end if;
+
+  select count(*) into v_member_policies
+  from pg_policies
+  where schemaname = 'public' and tablename = 'team_members';
+  if v_member_policies <> 2 then
+    raise exception 'expected 2 team_members policies (read + OAuth deny), found %', v_member_policies;
+  end if;
+
+  if has_table_privilege('authenticated', 'public.team_members', 'insert')
+     or has_table_privilege('authenticated', 'public.team_members', 'update')
+     or has_table_privilege('authenticated', 'public.team_members', 'delete') then
+    raise exception 'authenticated still has team_members write privileges';
   end if;
 end
 $$;
@@ -60,13 +74,11 @@ set request.jwt.claims = '{"sub":"11111111-1111-4111-8111-111111111111","role":"
 do $$
 declare
   lt uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
-  lt2 uuid := 'aaaaaaaa-0000-4000-8000-000000000002';
   fresh uuid;
   v_name text;
   affected int;
   n int;
 begin
-  -- LT is owned; the legacy owner row on LT2 became an admin row, so both are readable.
   select count(*) into n from public.teams;
   if n <> 2 then raise exception 'owner should read 2 teams, saw %', n; end if;
 
@@ -81,28 +93,34 @@ begin
   values ('Fresh crew', '11111111-1111-4111-8111-111111111111')
   returning id into fresh;
 
-  insert into public.team_members (team_id, user_id, role)
-  values (fresh, '22222222-2222-4222-8222-222222222222', 'admin')
-  returning user_id into v_name;
-
+  -- Direct Data API writes to team_members are denied even for the owner.
   begin
     insert into public.team_members (team_id, user_id, role)
-    values (fresh, '33333333-3333-4333-8333-333333333333', 'owner');
-    raise exception 'an owner role row was accepted';
-  exception when check_violation then null;
+    values (fresh, '22222222-2222-4222-8222-222222222222', 'admin');
+    raise exception 'the owner inserted a team_members row through the Data API';
+  exception when insufficient_privilege then null;
   end;
 
-  delete from public.team_members
-  where team_id = lt and user_id = '11111111-1111-4111-8111-111111111111';
-  get diagnostics affected = row_count;
-  if affected <> 1 then raise exception 'owner could not leave the team'; end if;
+  begin
+    update public.team_members set role = 'member'
+    where team_id = lt and user_id = '22222222-2222-4222-8222-222222222222';
+    get diagnostics affected = row_count;
+    if FOUND and affected > 0 then
+      raise exception 'the owner updated team_members through the Data API';
+    end if;
+  exception when insufficient_privilege then null;
+  end;
+
+  begin
+    delete from public.team_members
+    where team_id = lt and user_id = '11111111-1111-4111-8111-111111111111';
+    raise exception 'the owner deleted a team_members row through the Data API';
+  exception when insufficient_privilege then null;
+  end;
 
   if not exists (select 1 from public.teams where id = lt) then
-    raise exception 'owner lost read access after leaving';
+    raise exception 'owner lost read access';
   end if;
-
-  insert into public.team_members (team_id, user_id, role)
-  values (lt, '11111111-1111-4111-8111-111111111111', 'admin');
 end
 $$;
 
@@ -163,14 +181,13 @@ set request.jwt.claims = '{"sub":"22222222-2222-4222-8222-222222222222","role":"
 do $$
 declare
   lt uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
-  v_member uuid;
   affected int;
   n int;
 begin
+  -- LT (admin), LT2 (owned). Fresh crew belongs to the owner only.
   select count(*) into n from public.teams;
-  -- LT (admin), LT2 (owned) and Fresh crew (admin seat added by its owner).
-  if n <> 3 then
-    raise exception 'admin should read 3 teams (owned and administered), saw %', n;
+  if n <> 2 then
+    raise exception 'admin should read 2 teams (owned and administered), saw %', n;
   end if;
 
   update public.teams set name = 'Admin hijack' where id = lt;
@@ -187,29 +204,40 @@ begin
   get diagnostics affected = row_count;
   if affected <> 0 then raise exception 'an admin deleted the team'; end if;
 
-  insert into public.team_members (team_id, user_id, role)
-  values (lt, '66666666-6666-4666-8666-666666666666', 'member')
-  returning user_id into v_member;
+  -- SEC-M-07: the admin cannot add, promote or remove through the Data API.
+  begin
+    insert into public.team_members (team_id, user_id, role)
+    values (lt, '66666666-6666-4666-8666-666666666666', 'member');
+    raise exception 'an admin inserted a team member through the Data API';
+  exception when insufficient_privilege then null;
+  end;
 
-  update public.team_members set role = 'admin'
-  where team_id = lt and user_id = '33333333-3333-4333-8333-333333333333';
-  get diagnostics affected = row_count;
-  if affected <> 1 then raise exception 'an admin could not promote a member'; end if;
-
-  update public.team_members set role = 'member'
-  where team_id = lt and user_id = '33333333-3333-4333-8333-333333333333';
+  begin
+    update public.team_members set role = 'admin'
+    where team_id = lt and user_id = '33333333-3333-4333-8333-333333333333';
+    get diagnostics affected = row_count;
+    if FOUND and affected > 0 then
+      raise exception 'an admin promoted a member through the Data API';
+    end if;
+  exception when insufficient_privilege then null;
+  end;
 
   begin
     update public.team_members set role = 'owner'
-    where team_id = lt and user_id = '22222222-2222-4222-8222-222222222222';
-    raise exception 'an owner role update was accepted';
-  exception when check_violation then null;
+    where team_id = lt and user_id = '33333333-3333-4333-8333-333333333333';
+    get diagnostics affected = row_count;
+    if FOUND and affected > 0 then
+      raise exception 'an owner role update was accepted';
+    end if;
+  exception when insufficient_privilege or check_violation then null;
   end;
 
-  delete from public.team_members
-  where team_id = lt and user_id = '44444444-4444-4444-8444-444444444444';
-  get diagnostics affected = row_count;
-  if affected <> 1 then raise exception 'an admin could not remove an invited row'; end if;
+  begin
+    delete from public.team_members
+    where team_id = lt and user_id = '44444444-4444-4444-8444-444444444444';
+    raise exception 'an admin removed an invite through the Data API';
+  exception when insufficient_privilege then null;
+  end;
 end
 $$;
 
@@ -237,18 +265,27 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  delete from public.team_members
-  where team_id = lt and user_id = '33333333-3333-4333-8333-333333333333';
-  get diagnostics affected = row_count;
-  if affected <> 1 then raise exception 'a member could not leave the team'; end if;
+  begin
+    delete from public.team_members
+    where team_id = lt and user_id = '33333333-3333-4333-8333-333333333333';
+    raise exception 'a member deleted their own membership through the Data API';
+  exception when insufficient_privilege then null;
+  end;
 
-  if (select count(*) from public.teams) <> 0 then
-    raise exception 'a person who left still reads the team';
+  if (select count(*) from public.teams) <> 1 then
+    raise exception 'a member lost read access after a denied write';
   end if;
 end
 $$;
 
--- ── Outsider after joining ───────────────────────────────────────────────
+-- ── Outsider after joining (set up as service/owner, then read as member) ─
+reset role;
+insert into public.team_members (team_id, user_id, role, status) values
+  ('aaaaaaaa-0000-4000-8000-000000000001', '66666666-6666-4666-8666-666666666666', 'member', 'active')
+on conflict (team_id, user_id)
+do update set role = excluded.role, status = excluded.status;
+
+set role authenticated;
 set request.jwt.claim.sub = '66666666-6666-4666-8666-666666666666';
 set request.jwt.claims = '{"sub":"66666666-6666-4666-8666-666666666666","role":"authenticated"}';
 

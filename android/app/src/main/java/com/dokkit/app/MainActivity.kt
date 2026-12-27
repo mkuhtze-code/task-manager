@@ -93,6 +93,7 @@ class MainActivity : Activity() {
     private var pendingAuthSeed: SupabaseSessionSeed? = null
     private var authTabOpen = false
     private var authSeedLoading = false
+    private var bridgesRegistered = false
     private var lastImeBottom = 0
 
     private val hideLoadingRunnable = Runnable { hideLoading() }
@@ -227,22 +228,14 @@ class MainActivity : Activity() {
         }
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
-            setAcceptThirdPartyCookies(webView, true)
+            // SEC-M-06: only first-party app cookies; no third-party tracking.
+            setAcceptThirdPartyCookies(webView, false)
         }
         voiceBridge = VoiceSourcesBridgeController(this) { webView }
-        webView.addJavascriptInterface(
-            VoiceSourcesJsInterface(voiceBridge),
-            VoiceSourcesBridgeController.JS_INTERFACE_NAME,
-        )
-        webView.addJavascriptInterface(
-            ShareFilesJsInterface(shareFilesBridge),
-            ShareFilesBridgeController.JS_INTERFACE_NAME,
-        )
         widgetsBridge = WidgetsBridgeController(this)
-        webView.addJavascriptInterface(
-            WidgetsJsInterface(widgetsBridge),
-            WidgetsBridgeController.JS_INTERFACE_NAME,
-        )
+        // Start URL is the trusted app origin. Bridges are removed when the
+        // WebView navigates to any page outside the Dokkit /app host+path.
+        registerBridges()
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val url = request?.url?.toString() ?: return false
@@ -253,6 +246,7 @@ class MainActivity : Activity() {
                 super.onPageStarted(view, url, favicon)
                 offlineOverlay.visibility = View.GONE
                 val value = url ?: return
+                updateBridgesFor(value)
                 if (urlPolicy.isAuthUrl(value)) {
                     view?.stopLoading()
                     openInCustomTab(value)
@@ -269,8 +263,7 @@ class MainActivity : Activity() {
                 injectPendingAuth()
                 hideLoading()
                 hideWebSplash(view)
-                view?.evaluateJavascript(VoiceSourcesBridgeScript.SCRIPT, null)
-                view?.evaluateJavascript(WidgetsBridgeController.SYNC_SESSION_SCRIPT, null)
+                evaluatePageScripts(view, url)
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
@@ -284,8 +277,7 @@ class MainActivity : Activity() {
                 injectPendingAuth()
                 hideLoading()
                 hideWebSplash(view)
-                view?.evaluateJavascript(VoiceSourcesBridgeScript.SCRIPT, null)
-                view?.evaluateJavascript(WidgetsBridgeController.SYNC_SESSION_SCRIPT, null)
+                evaluatePageScripts(view, url)
             }
 
             override fun onReceivedError(
@@ -341,6 +333,42 @@ class MainActivity : Activity() {
                 return true
             }
         }
+    }
+
+    private fun registerBridges() {
+        if (bridgesRegistered) return
+        webView.addJavascriptInterface(
+            VoiceSourcesJsInterface(voiceBridge),
+            VoiceSourcesBridgeController.JS_INTERFACE_NAME,
+        )
+        webView.addJavascriptInterface(
+            ShareFilesJsInterface(shareFilesBridge),
+            ShareFilesBridgeController.JS_INTERFACE_NAME,
+        )
+        webView.addJavascriptInterface(
+            WidgetsJsInterface(widgetsBridge),
+            WidgetsBridgeController.JS_INTERFACE_NAME,
+        )
+        bridgesRegistered = true
+    }
+
+    private fun unregisterBridges() {
+        if (!bridgesRegistered) return
+        webView.removeJavascriptInterface(VoiceSourcesBridgeController.JS_INTERFACE_NAME)
+        webView.removeJavascriptInterface(ShareFilesBridgeController.JS_INTERFACE_NAME)
+        webView.removeJavascriptInterface(WidgetsBridgeController.JS_INTERFACE_NAME)
+        bridgesRegistered = false
+    }
+
+    private fun updateBridgesFor(url: String?) {
+        if (urlPolicy.isInternal(url.orEmpty())) registerBridges() else unregisterBridges()
+    }
+
+    private fun evaluatePageScripts(view: WebView?, url: String?) {
+        if (view == null) return
+        if (!urlPolicy.isInternal(url.orEmpty())) return
+        view.evaluateJavascript(VoiceSourcesBridgeScript.SCRIPT, null)
+        view.evaluateJavascript(WidgetsBridgeController.SYNC_SESSION_SCRIPT, null)
     }
 
     private fun setupOfflineRetry() {
@@ -560,13 +588,13 @@ class MainActivity : Activity() {
     }
 
     private fun openExternal(url: String) {
+        // SEC-L-05: only safe browsing links leave the app. intent:, file:,
+        // content: and other schemes are blocked.
+        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
+        val scheme = uri.scheme?.lowercase().orEmpty()
+        if (scheme != "http" && scheme != "https" && scheme != "mailto" && scheme != "tel") return
         try {
-            val intent = if (url.startsWith("intent:", ignoreCase = true)) {
-                Intent.parseUri(url, Intent.URI_INTENT_SCHEME)
-            } else {
-                Intent(Intent.ACTION_VIEW, Uri.parse(url))
-            }
-            startActivity(intent)
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
         } catch (_: Exception) {
             // No app can open this link. Keep the user in Dokkit.
         }
@@ -960,7 +988,9 @@ class MainActivity : Activity() {
         webView.onResume()
         widgetsBridge.refresh()
         webView.post {
-            webView.evaluateJavascript(WidgetsBridgeController.SYNC_SESSION_SCRIPT, null)
+            if (urlPolicy.isInternal(webView.url.orEmpty())) {
+                webView.evaluateJavascript(WidgetsBridgeController.SYNC_SESSION_SCRIPT, null)
+            }
         }
         if (authTabOpen) {
             authTabOpen = false
@@ -984,9 +1014,7 @@ class MainActivity : Activity() {
         pendingWebPermission = null
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = null
-        webView.removeJavascriptInterface(VoiceSourcesBridgeController.JS_INTERFACE_NAME)
-        webView.removeJavascriptInterface(ShareFilesBridgeController.JS_INTERFACE_NAME)
-        webView.removeJavascriptInterface(WidgetsBridgeController.JS_INTERFACE_NAME)
+        unregisterBridges()
         shareFilesBridge.clear()
         clearSharedCache()
         webView.stopLoading()

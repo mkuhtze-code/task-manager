@@ -11,27 +11,22 @@ export type DigestErrorRow = {
   created_at: string;
 };
 
-/** Two callers are allowed: the `secret` query, or Vercel's Bearer header. */
-export function isDigestAuthorized(req: Request): boolean {
-  const expectedSecret = process.env.CRON_CHECK_SECRET;
-  const suppliedSecret = new URL(req.url).searchParams.get('secret');
-  if (expectedSecret && suppliedSecret === expectedSecret) return true;
-
-  const cronSecret = process.env.CRON_SECRET;
-  const authHeader = req.headers.get('authorization');
-  return Boolean(cronSecret) && authHeader === `Bearer ${cronSecret}`;
+/**
+ * Cron authorization: Authorization: Bearer <CRON_SECRET or CRON_CHECK_SECRET>.
+ * Header-only, fail closed. Query secrets and spoofable Vercel header/UA
+ * fallbacks are deliberately not accepted.
+ */
+export function isCronAuthorized(req: Request): boolean {
+  const authHeader = req.headers.get('authorization') ?? '';
+  for (const secret of [process.env.CRON_SECRET, process.env.CRON_CHECK_SECRET]) {
+    if (secret && authHeader === `Bearer ${secret}`) return true;
+  }
+  return false;
 }
 
-/**
- * True for a Vercel cron call. Vercel sends `vercel-cron/1.0` as the user
- * agent and an `x-vercel-cron-schedule` header. Anyone can fake these
- * headers, so the route also sends at most one email per UTC day.
- */
-export function isCronRequest(req: Request): boolean {
-  return (
-    req.headers.get('x-vercel-cron-schedule') !== null ||
-    (req.headers.get('user-agent') ?? '').startsWith('vercel-cron/')
-  );
+/** Digest route helper: same header-only Bearer rule as every other cron route. */
+export function isDigestAuthorized(req: Request): boolean {
+  return isCronAuthorized(req);
 }
 
 /** Start of the current UTC day, as an ISO string. */

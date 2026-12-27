@@ -2,23 +2,95 @@ package com.dokkit.app.widgets
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONObject
 
 /**
- * App-private widget storage. Holds the shared Supabase session, the last
- * remote cache and the offline queue. Nothing here is ever copied into a
- * widget view or a PendingIntent.
+ * Encrypts the widget session JSON with an Android Keystore AES-GCM key.
+ * The key never leaves the keystore; the stored value is base64(iv + cipher).
+ * Any failure drops the session instead of writing plaintext tokens.
+ */
+private object SessionVault {
+    private const val KEY_ALIAS = "dokkit_widget_session_key"
+    private const val TRANSFORMATION = "AES/GCM/NoPadding"
+    private const val IV_BYTES = 12
+    private const val TAG_BITS = 128
+    private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+
+    private fun key(): SecretKey? = runCatching {
+        val store = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        (store.getKey(KEY_ALIAS, null) as? SecretKey) ?: run {
+            val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+            generator.init(
+                KeyGenParameterSpec.Builder(
+                    KEY_ALIAS,
+                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+                )
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .build()
+            )
+            generator.generateKey()
+        }
+    }.getOrNull()
+
+    fun encrypt(plain: String): String? = runCatching {
+        val secret = key() ?: return null
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, secret)
+        val iv = cipher.iv
+        val encrypted = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+        Base64.encodeToString(iv + encrypted, Base64.NO_WRAP)
+    }.getOrNull()
+
+    fun decrypt(encoded: String): String? = runCatching {
+        val secret = key() ?: return null
+        val payload = Base64.decode(encoded, Base64.NO_WRAP)
+        if (payload.size <= IV_BYTES) return null
+        val iv = payload.copyOfRange(0, IV_BYTES)
+        val encrypted = payload.copyOfRange(IV_BYTES, payload.size)
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, secret, GCMParameterSpec(TAG_BITS, iv))
+        String(cipher.doFinal(encrypted), Charsets.UTF_8)
+    }.getOrNull()
+}
+
+/**
+ * App-private widget storage. Holds the shared Supabase session (encrypted with
+ * Android Keystore), the last remote cache and the offline queue. Nothing here
+ * is ever copied into a widget view or a PendingIntent.
  */
 class SharedPrefsWidgetStore(context: Context) : WidgetStateStore {
 
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    override fun session(): WidgetSession? = WidgetSessions.fromJson(prefs.getString(KEY_SESSION, null))
+    override fun session(): WidgetSession? {
+        val raw = prefs.getString(KEY_SESSION, null) ?: return null
+        val json = SessionVault.decrypt(raw)
+        if (json == null) {
+            prefs.edit().remove(KEY_SESSION).apply()
+            return null
+        }
+        return WidgetSessions.fromJson(json)
+    }
 
     override fun saveSession(session: WidgetSession?) {
         val editor = prefs.edit()
-        if (session == null) editor.remove(KEY_SESSION) else editor.putString(KEY_SESSION, session.toJson())
+        if (session == null) {
+            editor.remove(KEY_SESSION)
+        } else {
+            val encrypted = SessionVault.encrypt(session.toJson())
+            if (encrypted == null) editor.remove(KEY_SESSION) else editor.putString(KEY_SESSION, encrypted)
+        }
         editor.apply()
     }
 

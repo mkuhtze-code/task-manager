@@ -53,7 +53,6 @@ export async function GET(req: NextRequest) {
     accountTier: settings?.account_tier,
     billingStatus: settings?.billing_status || subRow?.status,
     userId: auth.userId,
-    email: auth.email,
   });
 
   const planKey = ent.tier;

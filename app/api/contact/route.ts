@@ -57,6 +57,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Message is too long.' }, { status: 400 });
   }
 
+  const validReplyEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(bodyEmail);
+
   const auth = await verifyUser(req);
   let userId: string | null = null;
   let submitterEmail: string | null = null;
@@ -67,10 +69,10 @@ export async function POST(req: NextRequest) {
     // account email. The optional app field never needs a secret.
     submitterEmail = anonymous
       ? null
-      : bodyEmail && bodyEmail.includes('@')
+      : validReplyEmail
         ? bodyEmail
         : auth.email || null;
-  } else if (!anonymous && bodyEmail && bodyEmail.includes('@')) {
+  } else if (!anonymous && validReplyEmail) {
     submitterEmail = bodyEmail;
   } else if (anonymous) {
     submitterEmail = null;

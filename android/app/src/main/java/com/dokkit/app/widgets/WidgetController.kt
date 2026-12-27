@@ -99,8 +99,6 @@ object WidgetController {
         NotificationController.reset(app)
     }
 
-    fun currentSessionJson(context: Context): String = store(context).session()?.toJson() ?: "null"
-
     /** A session refreshed natively is handed to the WebView on the next cold start. */
     fun pendingWebSeed(context: Context): Pair<String, String>? {
         val store = store(context)

@@ -33,6 +33,7 @@ vi.mock('@/lib/logError', () => ({ logError: vi.fn() }));
 import { GET as listUsers } from '@/app/api/admin/users/route';
 import { GET as getUser, PATCH as patchUser, DELETE as deleteUser } from '@/app/api/admin/users/[userId]/route';
 import { POST as setStatus } from '@/app/api/admin/users/[userId]/status/route';
+import { POST as legacySetStatus } from '@/app/api/admin/account-status/route';
 import { POST as signInLink } from '@/app/api/admin/users/[userId]/sign-in-link/route';
 import { GET as exportUser } from '@/app/api/admin/users/[userId]/export/route';
 import { GET as dataView } from '@/app/api/admin/users/[userId]/data/route';
@@ -197,7 +198,7 @@ describe('admin users API', () => {
     expect(lastAudit('users.delete').before_value.email).toBe('ben@example.com');
   });
 
-  it('suspends another user, blocks self-suspend and supports support-role read-only actions', async () => {
+  it('suspends another user, blocks self-suspend and denies support all writes', async () => {
     const self = await setStatus(req(`/api/admin/users/owner-1/status`, 'POST', { status: 'terminated' }), ctx({ userId: 'owner-1' }));
     expect(self.status).toBe(400);
     const ok = await setStatus(req(`/api/admin/users/${USER_A}/status`, 'POST', { status: 'terminated' }), ctx({ userId: USER_A }));
@@ -207,20 +208,53 @@ describe('admin users API', () => {
     reset('support', USER_A);
     const denied = await setStatus(req(`/api/admin/users/${USER_B}/status`, 'POST', { status: 'active' }), ctx({ userId: USER_B }));
     expect(denied.status).toBe(403);
+    const legacyDenied = await legacySetStatus(req('/api/admin/account-status', 'POST', { userId: USER_B, status: 'active' }));
+    expect(legacyDenied.status).toBe(403);
     const exported = await exportUser(req(`/api/admin/users/${USER_A}/export`), ctx({ userId: USER_A }));
-    expect(exported.status).toBe(200);
+    expect(exported.status).toBe(403);
+    const detail = await getUser(req(`/api/admin/users/${USER_A}`), ctx({ userId: USER_A }));
+    expect((await detail.json()).recentActivity).toEqual([]);
+    const data = await dataView(req(`/api/admin/users/${USER_A}/data`), ctx({ userId: USER_A }));
+    expect((await data.json()).recent.tasks).toEqual([]);
   });
 
-  it('creates a sign-in link without writing the link to the audit log', async () => {
-    const res = await signInLink(req(`/api/admin/users/${USER_A}/sign-in-link`, 'POST', {}), ctx({ userId: USER_A }));
+  it('blocks an admin from suspending another admin through either status route', async () => {
+    reset('admin', USER_A);
+    state.fake.tables.account_status.push({ user_id: 'owner-1', status: 'active' });
+    // USER_A is an admin, owner-1 is the owner: neither may be suspended by an admin.
+    const viaScoped = await setStatus(req(`/api/admin/users/owner-1/status`, 'POST', { status: 'terminated' }), ctx({ userId: 'owner-1' }));
+    expect(viaScoped.status).toBe(403);
+    const viaLegacy = await legacySetStatus(req('/api/admin/account-status', 'POST', { userId: 'owner-1', status: 'terminated' }));
+    expect(viaLegacy.status).toBe(403);
+    const selfAdmin = await legacySetStatus(req('/api/admin/account-status', 'POST', { userId: 'owner-1', status: 'active' }));
+    expect(selfAdmin.status).toBe(403);
+  });
+
+  it('allows the owner to use the legacy status route', async () => {
+    const res = await legacySetStatus(req('/api/admin/account-status', 'POST', { userId: USER_A, status: 'terminated' }));
+    expect(res.status).toBe(200);
+    expect(lastAudit('users.status_change').after_value).toEqual({ status: 'terminated' });
+  });
+
+  it('creates a sign-in link for the owner only with typed email and no link in the audit log', async () => {
+    const noConfirm = await signInLink(req(`/api/admin/users/${USER_A}/sign-in-link`, 'POST', {}), ctx({ userId: USER_A }));
+    expect(noConfirm.status).toBe(400);
+    const res = await signInLink(req(`/api/admin/users/${USER_A}/sign-in-link`, 'POST', { confirmEmail: 'amy@example.com' }), ctx({ userId: USER_A }));
     expect(res.status).toBe(200);
     const payload = await res.json();
     expect(payload.link).toContain('token=once');
     const audit = lastAudit('users.signin_link');
     expect(JSON.stringify(audit)).not.toContain('token=once');
+
+    reset('support', USER_A);
+    const supportDenied = await signInLink(req(`/api/admin/users/owner-1/sign-in-link`, 'POST', { confirmEmail: 'owner@example.com' }), ctx({ userId: 'owner-1' }));
+    expect(supportDenied.status).toBe(403);
+    reset('admin', USER_A);
+    const adminDenied = await signInLink(req(`/api/admin/users/owner-1/sign-in-link`, 'POST', { confirmEmail: 'owner@example.com' }), ctx({ userId: 'owner-1' }));
+    expect(adminDenied.status).toBe(403);
   });
 
-  it('exports redacted data without secrets', async () => {
+  it('exports redacted data for the owner and blocks admins', async () => {
     const res = await exportUser(req(`/api/admin/users/${USER_A}/export`), ctx({ userId: USER_A }));
     expect(res.status).toBe(200);
     const text = await res.text();
@@ -230,6 +264,10 @@ describe('admin users API', () => {
     expect(text).not.toContain('refresh_token');
     const payload = JSON.parse(text);
     expect(payload.settings.account_tier).toBe('premium');
+
+    reset('admin', USER_A);
+    const denied = await exportUser(req(`/api/admin/users/${USER_A}/export`), ctx({ userId: USER_A }));
+    expect(denied.status).toBe(403);
   });
 
   it('serves a read-only data view with counts and no write path', async () => {

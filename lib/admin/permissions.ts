@@ -22,11 +22,9 @@ export const ADMIN_ROLES: AdminRole[] = ['owner', 'admin', 'support'];
 export const USER_ROLES: UserRole[] = ['user', 'support', 'admin', 'owner'];
 
 const ROLE_PERMISSIONS: Record<AdminRole, AdminPermission[]> = {
-  support: ['view', 'users.export', 'users.signin_link'],
+  support: ['view'],
   admin: [
     'view',
-    'users.export',
-    'users.signin_link',
     'users.write',
     'users.delete',
     'teams.write',
@@ -77,6 +75,17 @@ export function roleLabel(role: UserRole): string {
 /** An admin cannot delete, suspend or demote themselves. */
 export function isSelfTarget(actorId: string, targetId: string): boolean {
   return actorId === targetId;
+}
+
+/** Only the owner can suspend or reactivate another admin or the owner. */
+export function canChangeAccountStatus(actorRole: AdminRole, targetRole: UserRole): boolean {
+  if (targetRole === 'owner' || targetRole === 'admin') return actorRole === 'owner';
+  return true;
+}
+
+/** Only the owner may mint a sign-in link for another account. */
+export function canMintSignInLink(role: AdminRole): boolean {
+  return role === 'owner';
 }
 
 /** The last owner cannot be removed or demoted. */

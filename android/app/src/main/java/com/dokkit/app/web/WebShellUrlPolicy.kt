@@ -55,16 +55,17 @@ class WebShellUrlPolicy(appUrl: String) {
         }
         if (scheme == "dover") {
             val host = runCatching { URI(value) }.getOrNull()?.host?.lowercase()
-            return if (host == "app" || host == "open" || host == "session") {
+            return if (host == "app" || host == "open") {
                 ShellUrlAction.LOAD_IN_APP
             } else {
-                ShellUrlAction.OPEN_EXTERNAL
+                ShellUrlAction.BLOCK
             }
         }
         if (scheme == "http" || scheme == "https") {
             return if (isInternal(value)) ShellUrlAction.LOAD_IN_APP else ShellUrlAction.OPEN_EXTERNAL
         }
-        return ShellUrlAction.OPEN_EXTERNAL
+        if (scheme == "mailto" || scheme == "tel") return ShellUrlAction.OPEN_EXTERNAL
+        return ShellUrlAction.BLOCK
     }
 
     /**
@@ -77,56 +78,32 @@ class WebShellUrlPolicy(appUrl: String) {
         val uri = runCatching { URI(value) }.getOrNull() ?: return null
         if (uri.scheme?.lowercase() == "dover") {
             return when (uri.host?.lowercase()) {
-                "app", "session" -> startUrl
+                "app" -> startUrl
                 "open" -> {
                     val encoded = queryParam(uri.rawQuery, "url")
                     val decoded = encoded?.let {
                         runCatching { URLDecoder.decode(it, "UTF-8") }.getOrNull()
                     }
-                    if (decoded != null && isInternal(decoded)) decoded else startUrl
+                    // Custom-scheme open is internal navigation only. It never
+                    // carries sign-in credentials; HTTPS App Links do that.
+                    if (decoded != null && isInternal(decoded) && !hasAuthParams(decoded)) decoded else startUrl
                 }
                 else -> null
             }
         }
-        return if (decisionFor(value) == ShellUrlAction.LOAD_IN_APP) value else null
+        return if (decisionFor(value) == ShellUrlAction.LOAD_IN_APP && !hasTokenParams(value)) value else null
     }
 
     /**
-     * Parse a Supabase sign-in return: an App Link with tokens in the query or
-     * hash, a PKCE `code` on the app or account path, or a `dover://session`
-     * handoff from the browser. Returns null for normal in-app URLs.
+     * Parse a Supabase sign-in return from a verified HTTPS App Link only.
+     * Tokens in the query/hash or a PKCE `code` on the app or account path are
+     * accepted. The custom `dover://` scheme never carries credentials.
      */
     fun authReturnFor(rawUrl: String?): AuthReturn? {
         val value = rawUrl?.trim().orEmpty()
         if (value.isEmpty()) return null
         val uri = runCatching { URI(value) }.getOrNull() ?: return null
         val scheme = uri.scheme?.lowercase().orEmpty()
-        if (scheme == "dover") {
-            return when (uri.host?.lowercase()) {
-                "session" -> {
-                    val params = paramsFrom(uri.rawQuery) + paramsFrom(uri.rawFragment)
-                    val access = params["access_token"]?.takeIf { it.isNotBlank() }
-                    val refresh = params["refresh_token"]?.takeIf { it.isNotBlank() }
-                    val code = params["code"]?.takeIf { it.isNotBlank() }
-                    if (access == null && code == null) null
-                    else AuthReturn(
-                        accessToken = access,
-                        refreshToken = refresh,
-                        expiresIn = params["expires_in"]?.toLongOrNull(),
-                        tokenType = params["token_type"]?.takeIf { it.isNotBlank() },
-                        code = code,
-                        fallbackUrl = startUrl,
-                    )
-                }
-                "open" -> {
-                    val encoded = queryParam(uri.rawQuery, "url") ?: return null
-                    val decoded = runCatching { URLDecoder.decode(encoded, "UTF-8") }.getOrNull()
-                        ?: return null
-                    authReturnFor(decoded)
-                }
-                else -> null
-            }
-        }
         if (scheme != "http" && scheme != "https") return null
         if (!isInternal(value)) return null
         val params = paramsFrom(uri.rawQuery) + paramsFrom(uri.rawFragment)
@@ -175,6 +152,18 @@ class WebShellUrlPolicy(appUrl: String) {
     /** App Links and auth callbacks on the Dokkit hosts belong in the app. */
     fun isReturnUrl(rawUrl: String?): Boolean = rawUrl != null && isInternal(rawUrl)
 
+    private fun hasAuthParams(rawUrl: String): Boolean {
+        val uri = runCatching { URI(rawUrl) }.getOrNull() ?: return true
+        val params = paramsFrom(uri.rawQuery) + paramsFrom(uri.rawFragment)
+        return params.keys.any { it in AUTH_QUERY_KEYS }
+    }
+
+    private fun hasTokenParams(rawUrl: String): Boolean {
+        val uri = runCatching { URI(rawUrl) }.getOrNull() ?: return true
+        val params = paramsFrom(uri.rawQuery) + paramsFrom(uri.rawFragment)
+        return params.keys.any { it in TOKEN_QUERY_KEYS }
+    }
+
     private fun queryParam(rawQuery: String?, key: String): String? {
         val query = rawQuery ?: return null
         for (part in query.split('&')) {
@@ -219,13 +208,16 @@ class WebShellUrlPolicy(appUrl: String) {
     companion object {
         const val DEFAULT_APP_URL = "https://www.dokkit.space/app"
 
-        private val AUTH_QUERY_KEYS = setOf(
+        private val TOKEN_QUERY_KEYS = setOf(
             "access_token",
             "refresh_token",
-            "expires_in",
-            "token_type",
             "provider_token",
             "provider_refresh_token",
+        )
+
+        private val AUTH_QUERY_KEYS = TOKEN_QUERY_KEYS + setOf(
+            "expires_in",
+            "token_type",
             "type",
             "code",
         )

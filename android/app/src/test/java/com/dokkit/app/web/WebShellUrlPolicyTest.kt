@@ -41,9 +41,10 @@ class WebShellUrlPolicyTest {
             assertTrue(url, policy.isInternal(url))
             assertTrue(url, policy.isReturnUrl(url))
             assertEquals(url, ShellUrlAction.LOAD_IN_APP, policy.decisionFor(url))
-            assertEquals(url, url, policy.resolveAppLink(url))
         }
-        assertEquals(magic, policy.resolveAppLink(magic))
+        // Token-bearing HTTPS App Links are parsed by authReturnFor and never
+        // loaded as a page URL. Plain callback links still resolve.
+        assertNull(policy.resolveAppLink(magic))
         assertEquals(calendar, policy.resolveAppLink(calendar))
     }
 
@@ -51,19 +52,24 @@ class WebShellUrlPolicyTest {
     fun resolvesTheDoverCustomSchemeFallback() {
         assertEquals(ShellUrlAction.LOAD_IN_APP, policy.decisionFor("dover://app"))
         assertEquals(policy.startUrl, policy.resolveAppLink("dover://app"))
-        val inner = "https://dokkit.space/app?code=one-time#access_token=abc"
+        val inner = "https://dokkit.space/app/jobs?tab=1"
         val encoded = URLEncoder.encode(inner, "UTF-8")
         val fallback = "dover://open?url=$encoded"
         assertEquals(ShellUrlAction.LOAD_IN_APP, policy.decisionFor(fallback))
         assertEquals(inner, policy.resolveAppLink(fallback))
+        // Custom-scheme open is navigation only and rejects credentials or codes.
         val auth = "https://www.dokkit.space/app/api/auth/google-calendar/callback?code=1"
-        assertEquals(auth, policy.resolveAppLink("dover://open?url=${URLEncoder.encode(auth, "UTF-8")}"))
+        assertEquals(
+            policy.startUrl,
+            policy.resolveAppLink("dover://open?url=${URLEncoder.encode(auth, "UTF-8")}"),
+        )
         assertEquals(
             policy.startUrl,
             policy.resolveAppLink("dover://open?url=${URLEncoder.encode("https://example.com/app", "UTF-8")}"),
         )
         assertNull(policy.resolveAppLink("dover://other"))
-        assertEquals(ShellUrlAction.OPEN_EXTERNAL, policy.decisionFor("dover://other"))
+        assertEquals(ShellUrlAction.BLOCK, policy.decisionFor("dover://other"))
+        assertEquals(ShellUrlAction.BLOCK, policy.decisionFor("dover://session?access_token=abc&refresh_token=def"))
         assertEquals(ShellUrlAction.OPEN_EXTERNAL, policy.decisionFor("https://example.com/app"))
     }
 
@@ -107,20 +113,20 @@ class WebShellUrlPolicyTest {
     }
 
     @Test
-    fun parsesDoverSessionHandoffAndIgnoresNormalLinks() {
+    fun rejectsCustomSchemeSessionHandoffAndIgnoresNormalLinks() {
         val handoff = "dover://session?access_token=abc&refresh_token=def&expires_in=1800&token_type=bearer&type=magiclink"
-        assertEquals(ShellUrlAction.LOAD_IN_APP, policy.decisionFor(handoff))
-        assertEquals(policy.startUrl, policy.resolveAppLink(handoff))
-        val parsed = policy.authReturnFor(handoff)
-        assertTrue(parsed != null)
-        assertEquals("abc", parsed!!.accessToken)
-        assertEquals("def", parsed.refreshToken)
-        assertEquals(1800L, parsed.expiresIn)
-        assertEquals(policy.startUrl, parsed.fallbackUrl)
+        assertEquals(ShellUrlAction.BLOCK, policy.decisionFor(handoff))
+        assertNull(policy.resolveAppLink(handoff))
+        assertNull(policy.authReturnFor(handoff))
 
         val viaOpen = "dover://open?url=" + URLEncoder.encode(handoff, "UTF-8")
-        assertEquals("abc", policy.authReturnFor(viaOpen)?.accessToken)
-        assertEquals("abc", policy.authReturnFor("dover://open?url=" + URLEncoder.encode("https://www.dokkit.space/app#access_token=abc&refresh_token=def", "UTF-8"))?.accessToken)
+        assertNull(policy.authReturnFor(viaOpen))
+        assertNull(policy.authReturnFor("dover://open?url=" + URLEncoder.encode("https://www.dokkit.space/app#access_token=abc&refresh_token=def", "UTF-8")))
+
+        // Only a verified HTTPS App Link on the Dokkit host carries a session.
+        val https = "https://www.dokkit.space/app#access_token=abc&refresh_token=def&expires_in=1800"
+        assertEquals("abc", policy.authReturnFor(https)?.accessToken)
+        assertEquals("def", policy.authReturnFor(https)?.refreshToken)
 
         assertNull(policy.authReturnFor("https://www.dokkit.space/app"))
         assertNull(policy.authReturnFor("https://www.dokkit.space/app/jobs?tab=open"))
@@ -152,8 +158,10 @@ class WebShellUrlPolicyTest {
     fun opensPhoneLinksOutsideAndBlocksScriptUrls() {
         assertEquals(ShellUrlAction.OPEN_EXTERNAL, policy.decisionFor("mailto:support@dokkit.space"))
         assertEquals(ShellUrlAction.OPEN_EXTERNAL, policy.decisionFor("tel:+6421000000"))
-        assertEquals(ShellUrlAction.OPEN_EXTERNAL, policy.decisionFor("geo:0,0?q=Site"))
-        assertEquals(ShellUrlAction.OPEN_EXTERNAL, policy.decisionFor("intent://scan/#Intent;scheme=zxing;end"))
+        assertEquals(ShellUrlAction.BLOCK, policy.decisionFor("geo:0,0?q=Site"))
+        assertEquals(ShellUrlAction.BLOCK, policy.decisionFor("intent://scan/#Intent;scheme=zxing;end"))
+        assertEquals(ShellUrlAction.BLOCK, policy.decisionFor("file:///etc/passwd"))
+        assertEquals(ShellUrlAction.BLOCK, policy.decisionFor("content://com.example/secret"))
         assertEquals(ShellUrlAction.BLOCK, policy.decisionFor("javascript:alert(1)"))
         assertEquals(ShellUrlAction.LOAD_IN_APP, policy.decisionFor("about:blank"))
     }

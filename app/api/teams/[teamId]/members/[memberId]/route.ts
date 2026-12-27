@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
+import { checkRateLimit } from '@/lib/ratelimit';
 import { logError } from '@/lib/logError';
 import { changeTeamMemberRole, removeTeamMember } from '@/lib/teams/service';
 import { createSupabaseTeamStore } from '@/lib/teams/store';
@@ -27,6 +28,8 @@ export async function PATCH(request: NextRequest, context: Params) {
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
+  const rate = await checkRateLimit(`user:${auth.userId}:team-role`);
+  if (!rate.allowed) return NextResponse.json({ error: 'Too many requests, try again shortly.' }, { status: 429 });
   const invalid = badIds(params);
   if (invalid) return invalid;
 
@@ -77,6 +80,8 @@ export async function DELETE(request: NextRequest, context: Params) {
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
+  const rate = await checkRateLimit(`user:${auth.userId}:team-remove`);
+  if (!rate.allowed) return NextResponse.json({ error: 'Too many requests, try again shortly.' }, { status: 429 });
   const invalid = badIds(params);
   if (invalid) return invalid;
 

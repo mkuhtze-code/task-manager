@@ -5,7 +5,6 @@ import android.webkit.JavascriptInterface
 
 interface WidgetsBridgeHost {
     fun publishSession(json: String?)
-    fun currentSessionJson(): String
     fun refresh()
     fun clearSession()
 }
@@ -13,9 +12,6 @@ interface WidgetsBridgeHost {
 class WidgetsJsInterface(private val host: WidgetsBridgeHost) {
     @JavascriptInterface
     fun publishSession(json: String?) = host.publishSession(json)
-
-    @JavascriptInterface
-    fun currentSession(): String = host.currentSessionJson()
 
     @JavascriptInterface
     fun refresh() = host.refresh()
@@ -33,8 +29,6 @@ class WidgetsBridgeController(context: Context) : WidgetsBridgeHost {
         }
     }
 
-    override fun currentSessionJson(): String = WidgetController.currentSessionJson(app)
-
     override fun refresh() {
         WidgetController.syncAsync(app)
     }
@@ -47,11 +41,11 @@ class WidgetsBridgeController(context: Context) : WidgetsBridgeHost {
         const val JS_INTERFACE_NAME = "DokkitWidgetsNative"
 
         /**
-         * Runs inside the WebView after a page loads and on resume. With the
-         * current web bundle the bridge component keeps the session fresh; this
-         * script also covers an older deployed bundle by reading the Supabase
-         * session straight from localStorage. If native refreshed the session
-         * more recently, the newer tokens are handed back through DokkitAuth.
+         * Runs inside the WebView after a trusted app page loads and on resume.
+         * The bridge component keeps the session fresh; this script also covers
+         * an older deployed bundle by reading the Supabase session straight from
+         * localStorage and publishing it one way to native. Native never hands
+         * the stored session back to page JavaScript.
          */
         val SYNC_SESSION_SCRIPT: String = """
             (function(){
@@ -79,21 +73,6 @@ class WidgetsBridgeController(context: Context) : WidgetsBridgeHost {
                   expires_at: best.expires_at || (nowSec + (best.expires_in || 3600)),
                   user_id: (best.user && best.user.id) || ''
                 };
-                try {
-                  var nativeRaw = nativeBridge.currentSession();
-                  var current = nativeRaw && nativeRaw !== 'null' ? JSON.parse(nativeRaw) : null;
-                  if (current && current.expires_at && current.user_id === payload.user_id &&
-                      current.expires_at > payload.expires_at + 30 &&
-                      window.DokkitAuth && typeof window.DokkitAuth.applySession === 'function') {
-                    window.DokkitAuth.applySession({
-                      access_token: current.access_token,
-                      refresh_token: current.refresh_token,
-                      expires_in: Math.max(60, current.expires_at - nowSec),
-                      token_type: 'bearer'
-                    });
-                    return;
-                  }
-                } catch (e) {}
                 nativeBridge.publishSession(JSON.stringify(payload));
               } catch (e) {}
             })();

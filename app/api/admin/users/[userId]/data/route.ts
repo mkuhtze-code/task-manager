@@ -54,12 +54,15 @@ export async function GET(req: NextRequest, ctx: Params) {
         meetings: counts[2].count ?? 0,
         trips: counts[3].count ?? 0,
       },
-      recent: {
-        tasks: (tasks.data || []).map((t: any) => ({ id: t.id, title: t.text, status: t.status, at: t.created_at })),
-        jobs: (jobs.data || []).map((j: any) => ({ id: j.id, title: j.name, at: j.created_at })),
-        meetings: (meetings.data || []).map((m: any) => ({ id: m.id, title: m.text, status: m.status, at: m.created_at })),
-        trips: (trips.data || []).map((tr: any) => ({ id: tr.id, title: tr.name, at: tr.created_at })),
-      },
+      // Support sees counts and account metadata only, never content titles.
+      recent: access.role === 'support'
+        ? { tasks: [], jobs: [], meetings: [], trips: [] }
+        : {
+            tasks: (tasks.data || []).map((t: any) => ({ id: t.id, title: t.text, status: t.status, at: t.created_at })),
+            jobs: (jobs.data || []).map((j: any) => ({ id: j.id, title: j.name, at: j.created_at })),
+            meetings: (meetings.data || []).map((m: any) => ({ id: m.id, title: m.text, status: m.status, at: m.created_at })),
+            trips: (trips.data || []).map((tr: any) => ({ id: tr.id, title: tr.name, at: tr.created_at })),
+          },
       generatedAt: new Date().toISOString(),
     });
   } catch (error) {

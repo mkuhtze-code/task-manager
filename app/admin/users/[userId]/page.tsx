@@ -132,11 +132,15 @@ export default function AdminUserDetailPage() {
 
   async function createSignInLink() {
     setSignInLink('');
+    const typed = window.prompt(
+      'Owner only. Type the account email to confirm creating a sign-in link. The user will be notified.'
+    );
+    if (!typed || !typed.trim()) return;
     const payload = await call<{ link: string }>(
       'link',
       `/api/admin/users/${userId}/sign-in-link`,
-      { method: 'POST', body: JSON.stringify({}) },
-      'Sign-in link created. It is shown once and never stored.'
+      { method: 'POST', body: JSON.stringify({ confirmEmail: typed }) },
+      'Sign-in link created. The user was notified. It is shown once and never stored.'
     );
     if (payload?.link) setSignInLink(payload.link);
   }
@@ -354,7 +358,7 @@ export default function AdminUserDetailPage() {
 
           <div className="adm-action-card">
             <div className="adm-action-card-title">Send a sign-in link</div>
-            <p className="adm-action-card-copy">Creates a one-time magic link. It is shown once here and never stored or written to the audit log.</p>
+            <p className="adm-action-card-copy">Owner only. Creates a one-time magic link after you type the account email. The user is notified by email. The link is shown once here and never stored or written to the audit log.</p>
             <button type="button" className="adm-btn" onClick={createSignInLink} disabled={busy === 'link' || isSuspended || !u.email}>
               {busy === 'link' ? 'Creating…' : 'Create sign-in link'}
             </button>

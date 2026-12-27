@@ -5,8 +5,6 @@ import { supabase } from '@/lib/supabaseClient';
 import {
   buildWidgetSessionPayload,
   getWidgetBridge,
-  readNativeWidgetSession,
-  shouldAdoptNativeSession,
   WIDGET_REFRESH_MS,
 } from '@/lib/android/widgetBridge';
 
@@ -39,24 +37,9 @@ export default function AndroidWidgetBridge() {
         }
         const web = buildWidgetSessionPayload(session);
         if (!web) return;
-        const native = readNativeWidgetSession(bridge);
-        if (shouldAdoptNativeSession(web, native) && native) {
-          const adopted = await supabase.auth.setSession({
-            access_token: native.access_token,
-            refresh_token: native.refresh_token,
-          });
-          if (!adopted.error) {
-            const next = buildWidgetSessionPayload(adopted.data.session);
-            if (next && !disposed) {
-              try {
-                bridge!.publishSession(JSON.stringify(next));
-              } catch {
-                /* bridge gone */
-              }
-            }
-            return;
-          }
-        }
+        // Native no longer exposes its stored session to page JavaScript.
+        // The WebView keeps its own session; a natively refreshed session is
+        // seeded into the WebView on the next cold start.
         if (!disposed) {
           try {
             bridge!.publishSession(JSON.stringify(web));

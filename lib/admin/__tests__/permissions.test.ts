@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canChangeAccountStatus,
+  canMintSignInLink,
   hasPermission,
   isAdminRole,
   isUserRole,
@@ -17,10 +19,10 @@ import {
 } from '@/lib/admin/consoleData';
 
 describe('admin permission matrix', () => {
-  it('support is read-only plus export and sign-in link', () => {
+  it('support is view-only', () => {
     expect(hasPermission('support', 'view')).toBe(true);
-    expect(hasPermission('support', 'users.export')).toBe(true);
-    expect(hasPermission('support', 'users.signin_link')).toBe(true);
+    expect(hasPermission('support', 'users.export')).toBe(false);
+    expect(hasPermission('support', 'users.signin_link')).toBe(false);
     expect(hasPermission('support', 'users.write')).toBe(false);
     expect(hasPermission('support', 'users.delete')).toBe(false);
     expect(hasPermission('support', 'roles.write')).toBe(false);
@@ -33,6 +35,8 @@ describe('admin permission matrix', () => {
     expect(hasPermission('admin', 'teams.write')).toBe(true);
     expect(hasPermission('admin', 'credits.write')).toBe(true);
     expect(hasPermission('admin', 'announcements.write')).toBe(true);
+    expect(hasPermission('admin', 'users.export')).toBe(false);
+    expect(hasPermission('admin', 'users.signin_link')).toBe(false);
     expect(hasPermission('admin', 'roles.write')).toBe(false);
     expect(hasPermission('admin', 'plans.write')).toBe(false);
     expect(hasPermission('admin', 'settings.write')).toBe(false);
@@ -40,9 +44,21 @@ describe('admin permission matrix', () => {
   });
 
   it('owner has every permission', () => {
-    for (const p of ['view', 'users.write', 'users.delete', 'roles.write', 'plans.write', 'settings.write', 'flags.write'] as const) {
+    for (const p of ['view', 'users.write', 'users.delete', 'users.export', 'users.signin_link', 'roles.write', 'plans.write', 'settings.write', 'flags.write'] as const) {
       expect(hasPermission('owner', p)).toBe(true);
     }
+  });
+
+  it('only an owner can change an admin or owner account status and mint sign-in links', () => {
+    expect(canChangeAccountStatus('admin', 'user')).toBe(true);
+    expect(canChangeAccountStatus('admin', 'support')).toBe(true);
+    expect(canChangeAccountStatus('admin', 'admin')).toBe(false);
+    expect(canChangeAccountStatus('admin', 'owner')).toBe(false);
+    expect(canChangeAccountStatus('owner', 'admin')).toBe(true);
+    expect(canChangeAccountStatus('owner', 'owner')).toBe(true);
+    expect(canMintSignInLink('owner')).toBe(true);
+    expect(canMintSignInLink('admin')).toBe(false);
+    expect(canMintSignInLink('support')).toBe(false);
   });
 
   it('validates roles and protects self and the last owner', () => {

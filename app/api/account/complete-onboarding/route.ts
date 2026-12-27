@@ -29,6 +29,19 @@ export async function POST(req: NextRequest) {
   }
 
   const userId = authData.user.id;
+
+  const { data: account, error: accountError } = await supabaseAdmin
+    .from('account_status')
+    .select('status')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (accountError) {
+    return NextResponse.json({ error: 'Could not verify account access' }, { status: 503 });
+  }
+  if (!account || account.status !== 'active') {
+    return NextResponse.json({ error: 'This account is no longer active' }, { status: 403 });
+  }
+
   let body: Record<string, unknown> = {};
   try {
     body = await req.json();

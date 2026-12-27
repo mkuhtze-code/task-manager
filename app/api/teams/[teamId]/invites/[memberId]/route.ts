@@ -87,6 +87,8 @@ export async function DELETE(request: NextRequest, context: Params) {
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
+  const rate = await checkRateLimit(`user:${auth.userId}:team-invite-cancel`);
+  if (!rate.allowed) return NextResponse.json({ error: 'Too many requests, try again shortly.' }, { status: 429 });
   const invalid = badIds(params);
   if (invalid) return invalid;
 

@@ -39,7 +39,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  if (isOwnerAccount({ userId: auth.userId, email: auth.email })) {
+  const { data: ownerRow } = await supabaseAdmin
+    .from('admins')
+    .select('role')
+    .eq('user_id', auth.userId)
+    .maybeSingle();
+  const isOwner = (ownerRow as { role?: unknown } | null)?.role === 'owner' ||
+    isOwnerAccount({ userId: auth.userId });
+  if (isOwner) {
     return NextResponse.json(
       {
         error: 'This is the Dokkit owner account. It already has full access.',
@@ -84,7 +91,7 @@ export async function POST(req: NextRequest) {
     accountTier: settings?.account_tier as string | undefined,
     billingStatus: settings?.billing_status as string | undefined,
     userId: auth.userId,
-    email: auth.email,
+    isOwner,
   });
 
   if (ent.isPro) {
