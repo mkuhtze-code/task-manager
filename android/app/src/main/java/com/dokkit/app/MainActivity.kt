@@ -93,6 +93,7 @@ class MainActivity : Activity() {
     private var pendingAuthSeed: SupabaseSessionSeed? = null
     private var authTabOpen = false
     private var authSeedLoading = false
+    private var lastImeBottom = 0
 
     private val hideLoadingRunnable = Runnable { hideLoading() }
 
@@ -185,15 +186,29 @@ class MainActivity : Activity() {
             statusBarBar.layoutParams = statusBarBar.layoutParams.apply {
                 height = bars.top
             }
+            // The keyboard overlays the WebView. Pad only for system bars here
+            // and publish the IME height so the web layer can keep fields and
+            // sheet actions above the keyboard.
             shellContent.setPadding(
                 bars.left,
                 bars.top,
                 bars.right,
-                maxOf(bars.bottom, ime.bottom),
+                bars.bottom,
             )
+            lastImeBottom = ime.bottom
+            publishImeInset()
             insets
         }
         ViewCompat.requestApplyInsets(root)
+    }
+
+    private fun publishImeInset() {
+        if (!::webView.isInitialized) return
+        val px = lastImeBottom
+        webView.evaluateJavascript(
+            "(function(){var r=document.documentElement;if(r){r.style.setProperty('--ime-inset','${px}px');}})();",
+            null,
+        )
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -260,6 +275,7 @@ class MainActivity : Activity() {
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
+                publishImeInset()
                 lastFailedUrl = null
                 if (authSeedLoading && urlPolicy.isReturnUrl(url)) {
                     authSeedLoading = false

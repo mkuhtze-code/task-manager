@@ -1016,7 +1016,7 @@ export default function JobDetailPage() {
                   </span>
                 )}
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <TeamItemAction
                   item={{ kind: 'job', id: jobId, title: job.name }}
                   label="Give job to a teammate"

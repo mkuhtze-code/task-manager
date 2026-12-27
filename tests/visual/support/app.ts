@@ -64,6 +64,132 @@ export const API_FIXTURES: Array<{ match: RegExp; body: unknown }> = [
     },
   },
   { match: /\/api\/incoming\/proposals$/, body: { count: 0, proposals: [] } },
+
+];
+
+
+export const TEAMS_API_FIXTURES: Array<{ match: RegExp; body: unknown }> = [
+{
+  // Teams home needs a real board; without it the view throws an error.
+  match: /\/api\/teams\/dashboard$/,
+  body: {
+    mode: 'dashboard',
+    teams: [{ teamId: 'team-1', teamName: 'Ashworth crew', role: 'owner' }],
+    boards: [
+      {
+        teamId: 'team-1',
+        teamName: 'Ashworth crew',
+        viewerRole: 'owner',
+        canManage: true,
+        members: [
+          {
+            userId: '00000000-0000-4000-8000-000000000001',
+            role: 'owner',
+            isOwner: true,
+            isViewer: true,
+            joinedAt: null,
+            email: 'visual@dokkit.test',
+            displayName: 'Visual Baseline',
+          },
+          {
+            userId: '22222222-2222-4222-8222-222222222222',
+            role: 'member',
+            isOwner: false,
+            isViewer: false,
+            joinedAt: null,
+            email: 'sam@example.com',
+            displayName: 'Sam',
+          },
+        ],
+        work: [
+          {
+            id: 'assignment-1',
+            kind: 'job',
+            title: 'Riverside roof',
+            status: 'open',
+            statusLabel: 'Open',
+            createdAt: '2026-12-15T09:00:00.000Z',
+            createdById: '22222222-2222-4222-8222-222222222222',
+            createdByName: 'Visual Baseline',
+            targetUserId: '22222222-2222-4222-8222-222222222222',
+            targetName: 'Sam',
+            progress: { total: 2, done: 1 },
+            scheduledDate: '2026-12-20',
+            startsAt: null,
+            resultId: null,
+          },
+        ],
+        offers: [],
+        reports: [
+          {
+            id: 'report-1',
+            teamId: 'team-1',
+            assignmentId: 'assignment-1',
+            assignmentTitle: 'Riverside roof',
+            assignmentKind: 'job',
+            targetUserId: '22222222-2222-4222-8222-222222222222',
+            reporterId: '22222222-2222-4222-8222-222222222222',
+            reporterName: 'Sam',
+            status: 'on_track',
+            statusLabel: 'On track',
+            note: 'Scaffold is up.',
+            photoUrl: null,
+            createdAt: '2026-12-15T10:00:00.000Z',
+          },
+        ],
+      },
+    ],
+    myWork: null,
+  },
+},
+{
+  match: /\/api\/teams\/team-1$/,
+  body: {
+    team: {
+      id: 'team-1',
+      name: 'Ashworth crew',
+      ownerId: '00000000-0000-4000-8000-000000000001',
+      viewerRole: 'owner',
+      isOwner: true,
+      canInvite: true,
+      canManageMembers: true,
+      canDeleteTeam: true,
+      activeSeats: 2,
+      seatLimit: 5,
+      members: [
+        {
+          userId: '00000000-0000-4000-8000-000000000001',
+          role: 'admin',
+          isOwner: true,
+          isViewer: true,
+          joinedAt: null,
+          email: 'visual@dokkit.test',
+          displayName: 'Visual Baseline',
+        },
+        {
+          userId: 'member-1',
+          role: 'member',
+          isOwner: false,
+          isViewer: false,
+          joinedAt: null,
+          email: 'jamie@example.com',
+          displayName: 'Jamie',
+        },
+      ],
+      pendingInvites: [
+        {
+          userId: 'invitee-1',
+          role: 'member',
+          email: 'sam@example.com',
+          displayName: 'Sam',
+        },
+      ],
+      activity: [],
+    },
+  },
+},
+{ match: /\/api\/teams\/invites$/, body: { invites: [] } },
+{ match: /\/api\/teams$/, body: { teams: [{ teamId: 'team-1', teamName: 'Ashworth crew', role: 'owner' }] } },
 ];
 
 export type RestFixtureOverrides = Record<string, unknown[]>;
@@ -88,6 +214,7 @@ export const FREE_SUBSCRIPTION_ROW = {
 
 export type StubBackendOptions = {
   subscriptionRow?: typeof SUBSCRIPTION_ROW;
+  apiFixtures?: Array<{ match: RegExp; body: unknown }>;
 };
 
 /** Answers Supabase REST, Supabase auth and Dokkit `/api/*` with fixtures. */
@@ -178,9 +305,10 @@ export async function stubBackend(
 
   // The app's own API. Unknown endpoints answer 200 + {} rather than a 500 so a
   // new call cannot silently strand a surface in its loading state.
+  const apiFixtures = [...(options.apiFixtures ?? []), ...API_FIXTURES];
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
-    const hit = API_FIXTURES.find((fixture) => fixture.match.test(path));
+    const hit = apiFixtures.find((fixture) => fixture.match.test(path));
     await route.fulfill({
       status: 200,
       contentType: 'application/json',

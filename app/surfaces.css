@@ -4662,6 +4662,7 @@ button.ins-detail-state--error {
 .job-detail-surface .job-detail-header .app-title { font-size: clamp(1.65rem, 3.4vw, 2.45rem); font-weight: 790; letter-spacing: -.06em; line-height: 1.02; }
 .job-detail-surface .job-head { display: grid; gap: 16px; min-height: 0; margin: 0 0 14px; padding: 18px 20px 15px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--surface) 72%, var(--paper)); box-shadow: 0 8px 24px rgba(26,41,51,.045); }
 .job-detail-surface .job-head__identity { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; min-width: 0; }
+.job-detail-surface .job-head__identity > div:last-child { flex-wrap: wrap; }
 .job-detail-surface .job-head-left { display: grid; justify-items: start; gap: 6px; }
 .job-detail-surface .job-head__eyebrow { color: var(--steel); font-size: 9px; font-weight: 850; letter-spacing: .14em; }
 .job-detail-surface .job-head-context { color: var(--ink); font-size: var(--text-ui); font-weight: 720; }
@@ -8730,7 +8731,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
     --landscape-safe-bottom: env(safe-area-inset-bottom, 0px);
     --landscape-safe-left: env(safe-area-inset-left, 0px);
     --landscape-safe-right: env(safe-area-inset-right, 0px);
-    --landscape-kb: var(--kb-inset, 0px);
+    --landscape-kb: max(var(--kb-inset, 0px), var(--ime-inset, 0px));
   }
 
   html,
@@ -10253,6 +10254,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
   }
 
   .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument .experience-filter-bar .segmented-btn {
+    min-width: 44px;
     min-height: 44px;
     padding: 0 4px;
     border-radius: 9px;
@@ -11197,8 +11199,1841 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
 }
 
 /* Short landscape phones: keep at least one agenda row above the 48px dock. */
+@media (orientation: landscape) and (max-width: 780px) and (min-width: 600px) {
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-head-location {
+    display: none;
+  }
+}
+
 @media (orientation: landscape) and (max-height: 380px) and (min-width: 600px) {
   .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-day .calendar-fit {
+    display: none;
+  }
+}
+
+/*
+ * Phone landscape completeness pass.
+ * Adds compact chrome for the settings, help, team, incoming and detail
+ * surfaces, plus deliberate two-pane layouts where the wide screen fits two
+ * columns. Scope: the handheld landscape frame only. Portrait stays untouched.
+ */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 600px), (min-aspect-ratio: 4/3) and (max-height: 520px) and (min-width: 600px) {
+  /* Keep scroll content clear of the keyboard too, not only sheets. */
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace {
+    padding-bottom: calc(var(--landscape-dock-h) + var(--landscape-safe-bottom) + 8px + var(--landscape-kb));
+    scroll-padding-bottom: calc(var(--landscape-dock-h) + var(--landscape-safe-bottom) + 8px + var(--landscape-kb));
+  }
+
+  /* Pages that own their scroll panes fill the workspace. */
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.help-page),
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.prefs-page),
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.account-portal),
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.teams-portal),
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.team-portal),
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.job-detail-surface),
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.meeting-detail-surface),
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.travel-detail-surface) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.help-page) > *,
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.prefs-page) > *,
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.account-portal) > *,
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.teams-portal) > *,
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.team-portal) > *,
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.job-detail-surface) > *,
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.meeting-detail-surface) > *,
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace:has(.travel-detail-surface) > * {
+    flex: 0 0 auto;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .experience-mobile-frame__workspace > :is(
+    .help-page,
+    .prefs-page,
+    .account-portal,
+    .teams-portal,
+    .team-portal,
+    .job-detail-surface,
+    .meeting-detail-surface,
+    .travel-detail-surface
+  ) {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+    max-height: 100%;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* One compact header row everywhere a page still stacks title rows. */
+  /* ---------------------------------------------------------------- */
+  .experience-mobile-frame.is-phone-landscape :is(.help-page, .prefs-page, .account-portal, .teams-portal, .team-portal) > .app-header,
+  .experience-mobile-frame.is-phone-landscape .account-portal > .app-header {
+    position: static;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    margin: 0 0 6px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+  }
+
+  .experience-mobile-frame.is-phone-landscape :is(.help-page, .prefs-page, .account-portal, .teams-portal, .team-portal) > .app-header .app-header-left,
+  .experience-mobile-frame.is-phone-landscape .account-portal > .app-header .app-header-left {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape :is(.help-page, .prefs-page, .account-portal, .teams-portal, .team-portal) > .app-header .app-title,
+  .experience-mobile-frame.is-phone-landscape .account-portal > .app-header .app-title {
+    margin: 0;
+    overflow: hidden;
+    font-size: 18px;
+    line-height: 1.1;
+    letter-spacing: -0.035em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape :is(.help-page, .prefs-page, .account-portal, .teams-portal, .team-portal) > .app-header .app-header-right,
+  .experience-mobile-frame.is-phone-landscape .account-portal > .app-header .app-header-right {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape :is(.help-page, .prefs-page, .account-portal, .teams-portal, .team-portal) > .app-header .ins-nav-done,
+  .experience-mobile-frame.is-phone-landscape :is(.help-page, .prefs-page, .account-portal, .teams-portal, .team-portal) > .app-header .gear-btn,
+  .experience-mobile-frame.is-phone-landscape .account-portal > .app-header .ins-nav-done {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 10px;
+    font-size: var(--text-xs);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Help: compact header, wider hero and two-column content.          */
+  /* ---------------------------------------------------------------- */
+  .experience-mobile-frame.is-phone-landscape .help-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0 2px 8px 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    align-content: start;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page > .app-header,
+  .experience-mobile-frame.is-phone-landscape .help-page > .help-tabs {
+    grid-column: 1 / -1;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-tabs__list {
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-tabs__tab {
+    min-height: 44px;
+    font-size: var(--text-xs);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-hero {
+    gap: 4px;
+    padding: 9px 11px;
+    border-radius: 12px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-hero__kicker {
+    font-size: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-hero__title {
+    font-size: 19px;
+    line-height: 1.1;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-hero__read {
+    overflow: visible;
+    font-size: var(--text-kicker);
+    line-height: 1.4;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page:is(:has(.help-tutorial-list), :has(.help-faq), :has(.help-contact)) {
+    grid-template-columns: minmax(180px, 0.72fr) minmax(0, 1.55fr);
+    grid-template-rows: auto auto auto auto auto;
+    align-items: start;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page:is(:has(.help-tutorial-list), :has(.help-faq), :has(.help-contact)) > .help-hero {
+    grid-column: 1;
+    grid-row: 3 / span 3;
+    align-self: start;
+    margin: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-progress {
+    gap: 4px;
+    margin-top: 2px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-progress__row {
+    gap: 2px 6px;
+    font-size: var(--text-kicker);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-section-title {
+    grid-column: 2;
+    grid-row: 3;
+    margin: 0;
+    font-size: var(--text-sm);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-tutorial-list {
+    grid-column: 2;
+    grid-row: 4;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-tutorial-card {
+    gap: 3px;
+    padding: 8px 10px;
+    border-radius: 10px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-tutorial-card__top,
+  .experience-mobile-frame.is-phone-landscape .help-page .help-tutorial-card__foot {
+    font-size: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-tutorial-card__number {
+    font-size: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-tutorial-card__title {
+    font-size: var(--text-sm);
+    line-height: 1.2;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-tutorial-card__promise {
+    overflow: visible;
+    font-size: var(--text-kicker);
+    line-height: 1.35;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-more {
+    grid-column: 2;
+    grid-row: 5;
+    align-self: start;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-panel {
+    gap: 5px;
+    padding: 9px 11px;
+    border-radius: 10px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-more__links,
+  .experience-mobile-frame.is-phone-landscape .help-page .help-tutorial-footer {
+    gap: 6px;
+  }
+
+  /* Tutorial detail: compact overview, then a dense step grid. */
+  .experience-mobile-frame.is-phone-landscape .help-page:has(.help-tutorial-hero) .help-crumbs {
+    margin: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page:has(.help-tutorial-hero) .help-tutorial-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 3px 10px;
+    padding: 8px 11px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page:has(.help-tutorial-hero) .help-tutorial-hero .help-hero__kicker {
+    grid-column: 1 / -1;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page:has(.help-tutorial-hero) .help-tutorial-hero .help-hero__title {
+    grid-column: 1;
+    font-size: 17px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page:has(.help-tutorial-hero) .help-tutorial-hero :is(.help-hero__read, .help-hero__when, .help-hero__intro) {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page:has(.help-tutorial-hero) .help-tutorial-hero .help-progress {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    min-width: 112px;
+    margin: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    align-items: start;
+    gap: 7px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-step {
+    gap: 4px;
+    padding: 8px 10px;
+    border-radius: 10px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-step__head {
+    gap: 6px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-step__number {
+    width: 22px;
+    height: 22px;
+    font-size: 10px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-step__title {
+    font-size: var(--text-xs);
+    line-height: 1.25;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-step__body {
+    overflow: visible;
+    font-size: var(--text-kicker);
+    line-height: 1.4;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-step__actions {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .btn,
+  .experience-mobile-frame.is-phone-landscape .help-page .help-step__skip {
+    min-height: 44px;
+    font-size: var(--text-kicker);
+  }
+
+  /* FAQ: questions in two columns beside the hero. */
+  .experience-mobile-frame.is-phone-landscape .help-page .help-faq {
+    grid-column: 2;
+    grid-row: 3 / span 2;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 7px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-faq__item {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow: var(--elevation-paper);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-faq__item:first-child {
+    border-top: 1px solid var(--line);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-faq__question {
+    min-height: 44px;
+    padding: 7px 10px;
+    font-size: var(--text-xs);
+    line-height: 1.3;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-faq__answer {
+    padding: 0 10px 9px;
+  }
+
+  /* Contact: form beside the hero. */
+  .experience-mobile-frame.is-phone-landscape .help-page .help-contact {
+    grid-column: 2;
+    grid-row: 3 / span 3;
+    align-self: start;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-contact__form {
+    gap: 9px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page .help-contact__input,
+  .experience-mobile-frame.is-phone-landscape .help-page .help-contact__kind-btn {
+    min-height: 44px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .help-page textarea.help-contact__input {
+    min-height: 76px;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Preferences: fixed section nav, compact hero, scrolling content.  */
+  /* ---------------------------------------------------------------- */
+  .experience-mobile-frame.is-phone-landscape .prefs-page {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .prefs-page > .prefs-body {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: 184px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 6px 10px;
+    width: 100%;
+    min-height: 0;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .prefs-page .prefs-layout {
+    display: contents;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .prefs-page .prefs-hero {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    min-height: 0;
+    margin: 0;
+    padding: 7px 10px;
+    border-radius: 10px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .prefs-page .prefs-hero::after {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .prefs-page .prefs-hero__eyebrow {
+    font-size: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .prefs-page .prefs-hero h1 {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.15;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .prefs-page .prefs-hero :is(.prefs-intro, .settings-help) {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .prefs-page .prefs-nav {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    position: static;
+    top: auto;
+    z-index: auto;
+    display: grid;
+    gap: 2px;
+    width: auto;
+    max-height: 100%;
+    margin: 0;
+    padding: 4px;
+    overflow-y: auto;
+    border-radius: 8px;
+    box-shadow: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .prefs-page .prefs-nav__label {
+    display: block;
+    padding: 2px 6px 3px;
+    font-size: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .prefs-page .prefs-nav a {
+    flex: initial;
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: var(--text-kicker);
+    line-height: 1.2;
+    white-space: normal;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .prefs-page .prefs-content {
+    grid-column: 2;
+    grid-row: 2;
+    display: grid;
+    align-content: start;
+    gap: 12px;
+    min-height: 0;
+    height: 100%;
+    padding: 0 4px 10px 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .prefs-page .prefs-content .prefs-section {
+    gap: 6px;
+    scroll-margin-top: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .prefs-page .prefs-content .prefs-section-label {
+    padding: 0 0 3px;
+    font-size: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .prefs-page .prefs-content .settings-panel {
+    gap: 8px;
+    padding: 9px 10px;
+    border-radius: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .prefs-page .prefs-content :is(button, .btn, .ux-button, input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+    min-height: 44px;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Account: nav rail, compact identity band, cards beside it.        */
+  /* ---------------------------------------------------------------- */
+  .experience-mobile-frame.is-phone-landscape .account-portal {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .account-portal .account-layout {
+    flex: 1 1 auto;
+    grid-template-columns: 176px minmax(0, 1fr);
+    grid-template-areas: "nav hero" "nav main";
+    align-items: start;
+    gap: 8px 12px;
+    min-height: 0;
+    margin: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .account-portal .account-subnav {
+    grid-area: nav;
+    position: static;
+    top: auto;
+    z-index: auto;
+    display: grid;
+    gap: 2px;
+    max-height: 100%;
+    padding: 4px;
+    overflow-y: auto;
+    border-radius: 8px;
+    box-shadow: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .account-portal .account-subnav-item {
+    flex: initial;
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: var(--text-kicker);
+    line-height: 1.2;
+    white-space: normal;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .account-portal .account-hero {
+    grid-area: hero;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-height: 0;
+    margin: 0;
+    padding: 8px 10px;
+    overflow: visible;
+    border-radius: 12px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .account-portal .account-hero::after {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .account-portal .account-hero__eyebrow {
+    flex: 1 0 100%;
+    font-size: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .account-portal .account-hero h1 {
+    margin: 0;
+    overflow: hidden;
+    font-size: 15px;
+    line-height: 1.15;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .account-portal .account-hero :is(.account-hero__read, .account-muted) {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .account-portal .account-hero__meta {
+    gap: 3px 8px;
+    margin: 0;
+    font-size: 9px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .account-portal .account-main {
+    grid-area: main;
+    gap: 8px;
+    min-height: 0;
+    align-self: start;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .account-portal .account-card {
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 4px 10px 4px 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .account-portal .account-card-title {
+    font-size: 16px;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Incoming and Connections: compact dark desk, content above dock.  */
+  /* ---------------------------------------------------------------- */
+  .experience-mobile-frame.is-phone-landscape .incoming-page {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0 2px 8px 0;
+    gap: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .incoming-page__header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 12px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .incoming-page__identity {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-width: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .incoming-page__eyebrow {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .incoming-page__identity h1 {
+    margin: 0;
+    font-size: 17px;
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .incoming-page__identity p {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .incoming-page .incoming-page__back {
+    width: auto;
+    min-height: 44px;
+    padding: 0 6px;
+    gap: 4px;
+    font-size: var(--text-kicker);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .incoming-page .incoming-page__back span:first-child {
+    width: 22px;
+    height: 22px;
+    font-size: 13px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .incoming-page__header > .btn,
+  .experience-mobile-frame.is-phone-landscape .incoming-page__header > button {
+    flex: 0 0 auto;
+    min-height: 44px;
+    align-self: center;
+    padding: 0 10px;
+    font-size: var(--text-kicker);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .incoming-page__section-heading {
+    padding-bottom: 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .incoming-page__section-heading h2 {
+    font-size: var(--text-sm);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .incoming-page:not(.connections-page) .incoming-page__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .incoming-page:not(.connections-page) .incoming-page__item {
+    gap: 6px;
+    padding: 9px 10px;
+    border-radius: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .incoming-page:not(.connections-page) .incoming-page__proposals {
+    gap: 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .incoming-page:not(.connections-page) .incoming-page__proposals li {
+    padding: 4px 6px;
+    font-size: var(--text-kicker);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .connections-page__columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .connections-page__columns > * {
+    min-width: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .connections-page__columns > .calendar-connections {
+    grid-column: 1;
+    grid-row: 1;
+    gap: 6px;
+    padding: 9px 10px;
+    border-radius: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .connections-page .calendar-connections {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .connections-page .calendar-connections > .settings-help {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .connections-page .calendar-connections__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .connections-page .calendar-connections__head small {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .connections-page .calendar-connections__head strong {
+    font-size: 14px;
+    line-height: 1.2;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .connections-page .calendar-connections__head > span {
+    font-size: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .connections-page .calendar-connections__item {
+    gap: 6px;
+    padding: 8px 9px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .connections-page .calendar-connections__list {
+    gap: 6px;
+    font-size: var(--text-kicker);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .connections-page .incoming-page__mailbox {
+    gap: 8px;
+    padding: 9px 10px;
+    border-radius: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .connections-page__done {
+    margin-top: 8px;
+    padding-top: 4px;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Teams: dashboard two columns, setup cards in two columns.         */
+  /* ---------------------------------------------------------------- */
+  .experience-mobile-frame.is-phone-landscape .teams-portal,
+  .experience-mobile-frame.is-phone-landscape .team-portal {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .teams-portal > .teams-portal__main {
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0 2px 8px 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .teams-portal .teams-home {
+    width: 100%;
+    gap: 8px;
+    margin: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .teams-portal .teams-home__board {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .teams-portal .teams-home__hero {
+    grid-column: 1;
+    gap: 2px;
+    padding: 8px 10px;
+    border-radius: 10px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .teams-portal .teams-home__kicker {
+    font-size: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .teams-portal .teams-home__title {
+    font-size: 16px;
+    line-height: 1.1;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .teams-portal .teams-home__meta {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .teams-portal .teams-home__setup-link {
+    min-height: 44px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .teams-portal .teams-home__stats {
+    grid-column: 2;
+    align-self: stretch;
+    gap: 5px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .teams-portal .teams-home__stat {
+    gap: 1px;
+    padding: 5px 6px;
+    border-radius: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .teams-portal .teams-home__stat strong {
+    font-size: 15px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .teams-portal .teams-home__stat span {
+    font-size: 7px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .teams-portal .teams-home__section {
+    gap: 5px;
+    padding: 8px 10px;
+    border-radius: 10px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .teams-portal .teams-home__section-heading {
+    font-size: var(--text-xs);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .teams-portal .teams-home__fold-summary,
+  .experience-mobile-frame.is-phone-landscape .teams-portal .teams-home__row {
+    min-height: 44px;
+    padding: 6px 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .teams-portal .teams-home__item-title {
+    font-size: var(--text-xs);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .teams-portal .teams-home__item-sub,
+  .experience-mobile-frame.is-phone-landscape .teams-portal .teams-home__member-work {
+    font-size: var(--text-meta);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .teams-portal .teams-home__member {
+    gap: 2px;
+    padding: 6px 8px;
+    border-radius: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .team-portal .team-screen {
+    flex: 1 1 auto;
+    gap: 8px;
+    width: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0 2px 8px 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .team-portal .team-detail {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 8px 10px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .team-portal .team-detail > .team-title {
+    grid-column: 1 / -1;
+    font-size: 18px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .team-portal .team-detail > .team-meta {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: var(--text-kicker);
+    line-height: 1.35;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .team-portal .team-detail > :is(.team-seat-limit, .team-notice, .team-error) {
+    grid-column: 1 / -1;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .team-portal .team-card {
+    min-width: 0;
+    padding: 9px 10px;
+    border-radius: 4px 10px 4px 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .team-portal .team-member {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .team-portal .team-invite-form {
+    gap: 6px;
+    margin-top: 6px;
+    padding-bottom: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .team-portal .team-input,
+  .experience-mobile-frame.is-phone-landscape .team-portal .team-action,
+  .experience-mobile-frame.is-phone-landscape .team-portal .btn {
+    min-height: 44px;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Job detail: compact header and head, vertical tabs, scrolling plan */
+  /* ---------------------------------------------------------------- */
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface {
+    display: grid;
+    grid-template-columns: 128px minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    align-items: start;
+    gap: 4px 10px;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface > .job-detail-header {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 0 2px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface > .job-detail-header .app-header-left {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface > .job-detail-header .app-header-right {
+    flex: 0 0 auto;
+    gap: 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface > .job-detail-header :is(.ins-nav-up, .meeting-pill, .job-switcher-trigger, .job-head-edit) {
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: var(--text-kicker);
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface > .job-head {
+    grid-column: 2;
+    grid-row: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 36px;
+    margin: 0;
+    padding: 2px 8px;
+    border-radius: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-head__identity {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 5px 8px;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-head__eyebrow {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-head__identity > div {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 2px 8px;
+    min-width: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface :is(.job-head-context, .job-head-location) {
+    font-size: var(--text-kicker);
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-head__identity > div:last-child {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-head__identity > div:last-child button {
+    min-height: 44px;
+    padding: 0 6px;
+    font-size: var(--text-kicker);
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-head__identity > div:first-child {
+    flex: 0 1 auto;
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-head__metrics {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-head__metrics > div {
+    gap: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-head__metrics strong {
+    font-size: 14px;
+    letter-spacing: -0.03em;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-head__metrics span {
+    font-size: 7px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-head__progress {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface > .job-focus-bridge {
+    grid-column: 2;
+    grid-row: 3;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 8px;
+    border-radius: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-focus-bridge__copy {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-focus-bridge__eyebrow,
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-focus-bridge p {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-focus-bridge h2 {
+    margin: 0;
+    overflow: hidden;
+    font-size: var(--text-kicker);
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-focus-bridge__action {
+    flex: 0 0 auto;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface :is(.job-focus-bridge__action .btn-steel, .job-focus-bridge__state) {
+    width: auto;
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: var(--text-kicker);
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface > .job-mobile-tabs {
+    grid-column: 1;
+    grid-row: 2 / span 3;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    align-self: stretch;
+    max-height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 2px;
+    overflow-y: auto;
+    border-radius: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-mobile-tab {
+    flex: 0 0 auto;
+    min-height: 44px;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 0 8px;
+    font-size: var(--text-kicker);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface > .job-workspace-layout {
+    grid-column: 2;
+    grid-row: 4;
+    display: block;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    margin: 0;
+    padding: 0 4px 8px 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-workspace-layout > .ins-detail-section--tasks,
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-library,
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-more,
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-drive-section {
+    min-width: 0;
+    padding: 8px 10px;
+    border-radius: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .ins-detail-section__header {
+    position: static;
+    padding: 2px 0 6px;
+    backdrop-filter: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-group-label {
+    min-height: 0;
+    margin: 4px 0 2px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .check-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .job-detail-surface .job-group-toggle {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding-block: 8px;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Meeting detail: compact topbar, hero left, record right.          */
+  /* ---------------------------------------------------------------- */
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface > .commitment-topbar {
+    flex: 0 0 auto;
+    min-height: 44px;
+    margin: 0 0 6px;
+    padding: 0 0 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface > .commitment-topbar :is(.ins-nav-up, .commitment-team-action) {
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: var(--text-kicker);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface > .commitment-page {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 0 4px 8px 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface .commitment-main {
+    display: grid;
+    grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
+    align-items: start;
+    align-content: start;
+    gap: 8px 10px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface .commitment-main > * {
+    min-width: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface .commitment-main > :is(.commitment-page-error, .commitment-copied) {
+    grid-column: 1 / -1;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface .commitment-main > .commitment-brief {
+    grid-column: 1;
+    grid-row: 1 / span 8;
+    align-self: start;
+    gap: 6px;
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 10px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface .commitment-brief__head {
+    gap: 6px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface .commitment-brief__title {
+    max-width: none;
+    font-size: 16px;
+    line-height: 1.14;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface .commitment-brief__facts {
+    gap: 2px 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface .commitment-brief__fact dt {
+    font-size: 7px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface .commitment-brief__fact dd {
+    font-size: var(--text-kicker);
+    line-height: 1.35;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface .commitment-next-step {
+    gap: 4px;
+    margin: 0;
+    padding: 6px 8px;
+    border-radius: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface .commitment-next-step__detail {
+    font-size: var(--text-kicker);
+    line-height: 1.4;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface .commitment-next-step__actions {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface .commitment-btn {
+    min-height: 44px;
+    padding: 0 10px;
+    font-size: var(--text-kicker);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface .commitment-main > .commitment-block {
+    grid-column: 2;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 10px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface .commitment-main > .commitment-more {
+    grid-column: 2;
+    margin: 0;
+    padding: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface .commitment-section-head {
+    margin: 0;
+    padding: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface .commitment-section-head h2 {
+    font-size: var(--text-sm);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface .commitment-fact {
+    grid-template-columns: minmax(72px, 92px) minmax(0, 1fr);
+    gap: 2px 8px;
+    padding: 5px 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface .commitment-fact__label {
+    font-size: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface .commitment-fact__value,
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface .commitment-prose {
+    font-size: var(--text-kicker);
+    line-height: 1.4;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface .commitment-more-row {
+    min-height: 44px;
+    padding: 6px 8px;
+  }
+
+  /* The mobile next-step bar repeats the hero action and covers content. */
+  .experience-mobile-frame.is-phone-landscape .meeting-detail-surface .commitment-mobile-next {
+    display: none;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Travel detail: compact header, day panel left, sequence right.    */
+  /* ---------------------------------------------------------------- */
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface {
+    display: grid;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    align-items: start;
+    gap: 0 10px;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface > .travel-detail-header {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 0 4px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface .travel-detail-header .app-header-left {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface .travel-detail-identity {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface .ins-travel-eyebrow {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface .travel-detail-title {
+    margin: 0;
+    overflow: hidden;
+    font-size: 17px;
+    line-height: 1.1;
+    letter-spacing: -0.04em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface .travel-detail-header :is(.ins-nav-up, .trip-timezone-trigger, button) {
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: var(--text-kicker);
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface > .trip-record-panel {
+    grid-column: 1;
+    grid-row: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 44px;
+    padding: 2px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface .trip-record-panel__identity {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    min-width: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface .trip-record-panel__kicker {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface .trip-record-panel__context {
+    gap: 2px 6px;
+    font-size: var(--text-kicker);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface .trip-record-panel__action {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 0 9px;
+    font-size: var(--text-kicker);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface > .trip-day-strip {
+    grid-column: 2;
+    grid-row: 2;
+    gap: 5px;
+    min-width: 0;
+    padding: 2px 0;
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface .trip-day-chip {
+    flex: 0 0 54px;
+    min-height: 44px;
+    gap: 0;
+    padding: 2px 4px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface .trip-day-chip-wd {
+    font-size: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface .trip-day-chip-num {
+    font-size: 14px;
+    line-height: 1.1;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface .trip-day-chip-pos {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface > .trip-day-panel {
+    grid-column: 1;
+    grid-row: 3;
+    align-self: stretch;
+    gap: 6px;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 6px 4px 8px 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface .ins-travel-day__name h2 {
+    font-size: 16px;
+    line-height: 1.15;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface .ins-travel-day__pulse {
+    gap: 2px 8px;
+    font-size: var(--text-kicker);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface .ins-travel-day__primary {
+    justify-content: flex-start;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface .trip-day-add-stop {
+    width: auto;
+    min-height: 44px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface .trip-day-plan-glance {
+    gap: 6px;
+    padding-top: 6px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface .trip-day-plan-glance__item strong {
+    font-size: 15px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface .ins-travel-tools button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: var(--text-kicker);
+    justify-content: center;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface > .ins-detail-section--travel-day {
+    grid-column: 2;
+    grid-row: 3;
+    align-self: stretch;
+    gap: 0;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 4px 4px 8px 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface .ins-detail-section__header {
+    padding: 2px 0 6px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-detail-surface > .recalc-error {
+    grid-column: 2;
+    grid-row: 2;
+    z-index: 2;
+    align-self: center;
+    justify-self: end;
+    min-height: 44px;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Jobs and Travel list controls: no clipped search at wider heights */
+  /* ---------------------------------------------------------------- */
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-controls {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-controls__utility {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-controls__utility .search-expand--surface {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .jobs-shell .jobs-controls__utility .surface-search {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .surface-controls.surface-controls--instrument {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .surface-controls .search-expand--surface {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .travel-shell .surface-controls .search-expand--surface > .surface-search {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* Travel banner keeps a 44px touch target in the compact strip. */
+  .experience-mobile-frame.is-phone-landscape .travel-aware-banner {
+    min-height: 44px;
+    padding-block: 2px;
+  }
+
+  /* Meetings filters stay on one row so two rows remain above the dock. */
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    align-items: center;
+    gap: 4px 5px;
+    width: 100%;
+    margin: 0 0 4px;
+    padding: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument > * {
+    min-width: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument > .surface-date-picker-pill {
+    padding: 0 7px;
+    font-size: var(--text-kicker);
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument .experience-filter-bar {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    width: auto;
+    gap: 2px;
+    flex-wrap: nowrap;
+    overflow: visible;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument .experience-filter-bar .segmented-btn {
+    width: auto;
+    min-width: 44px;
+    padding: 0 5px;
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument > .search-expand--surface {
+    grid-column: 3;
+    grid-row: 1;
+    flex: 1 1 80px;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .meetings-shell .surface-controls.surface-controls--instrument > .search-expand--surface .surface-search {
+    width: 100%;
+    min-width: 0;
+    padding: 0 7px;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Sheets, depth sheets, calendar entry and keyboard insets.         */
+  /* ---------------------------------------------------------------- */
+  .experience-mobile-frame.is-phone-landscape .ins-depth-backdrop {
+    align-items: flex-end;
+    padding: max(4px, var(--landscape-safe-top)) max(8px, var(--landscape-safe-right))
+      calc(4px + var(--landscape-safe-bottom) + var(--landscape-kb)) max(8px, var(--landscape-safe-left));
+  }
+
+  .experience-mobile-frame.is-phone-landscape .ins-depth-sheet {
+    display: flex;
+    flex-direction: column;
+    width: min(680px, 100%);
+    max-width: 100%;
+    max-height: calc(100dvh - var(--landscape-safe-top) - var(--landscape-safe-bottom) - var(--landscape-kb) - 10px);
+    margin-inline: auto;
+    padding: 10px 12px calc(10px + var(--landscape-safe-bottom) + var(--landscape-kb));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 14px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .ins-depth-sheet__header {
+    position: sticky;
+    top: -10px;
+    z-index: 3;
+    margin: -10px -12px 0;
+    padding: 8px 12px;
+    background: var(--surface);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-entry {
+    place-items: end center;
+    padding: max(4px, var(--landscape-safe-top)) max(8px, var(--landscape-safe-right))
+      calc(4px + var(--landscape-safe-bottom) + var(--landscape-kb)) max(8px, var(--landscape-safe-left));
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-entry__sheet {
+    width: min(640px, 100%);
+    max-height: calc(100dvh - var(--landscape-safe-top) - var(--landscape-safe-bottom) - var(--landscape-kb) - 10px);
+    gap: 8px;
+    padding: 10px 12px calc(10px + var(--landscape-safe-bottom) + var(--landscape-kb));
+    overflow-y: auto;
+    border-radius: 14px;
+    box-shadow: var(--elevation-overlay);
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-entry__form,
+  .experience-mobile-frame.is-phone-landscape .calendar-entry__task {
+    gap: 8px;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .calendar-entry__form input,
+  .experience-mobile-frame.is-phone-landscape .calendar-entry__form select,
+  .experience-mobile-frame.is-phone-landscape .calendar-entry__form textarea,
+  .experience-mobile-frame.is-phone-landscape .calendar-entry :is(.calendar-entry__primary, .calendar-entry__secondary, .calendar-entry__close, .calendar-entry__tabs button) {
+    min-height: 44px;
+  }
+
+  /* Calendar small markers keep a 44px hit area in landscape. */
+  .experience-mobile-frame.is-phone-landscape .calendar-shell .calendar-marker::after {
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+  }
+
+  /* Walkthrough popovers are portalled to body, so style them unscoped. */
+}
+
+/* Walkthrough coach marks and offer in phone landscape (portalled to body). */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 600px), (min-aspect-ratio: 4/3) and (max-height: 520px) and (min-width: 600px) {
+  .walkthrough-popover {
+    width: min(300px, calc(100vw - 16px));
+    gap: 6px;
+    max-height: calc(100dvh - 16px);
+    padding: 10px 12px;
+    overflow-y: auto;
+  }
+
+  .walkthrough-popover[data-placement="dock-bottom"],
+  .walkthrough-popover[data-placement="dock-top"] {
+    width: min(420px, calc(100vw - 16px));
+    padding: 6px 10px;
+  }
+
+  .walkthrough-popover__text {
+    font-size: var(--text-xs);
+    line-height: 1.35;
+  }
+
+  .walkthrough-offer {
+    bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+    width: min(380px, calc(100vw - 16px));
+    gap: 6px;
+    padding: 10px 12px;
+  }
+}
+
+
+/* Short landscape (360px tall): keep two Today rows above the dock. */
+@media (orientation: landscape) and (max-height: 380px) and (min-width: 600px) {
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__task-row,
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__commitment {
+    min-height: 44px;
+    padding: 4px 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .today-landscape-main .today-period-board__period-heading {
     display: none;
   }
 }
