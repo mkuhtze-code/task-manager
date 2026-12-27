@@ -547,17 +547,17 @@ for (const theme of ['light', 'dark'] as const) {
         await expectStandalonePublicPage(anon, `${prefix} reset invalid`);
         await expectAuditRules(anon, `${prefix} reset invalid`);
 
-        // Analytics (Patterns) with seeded evidence.
+        // Analytics with seeded history.
         await page.setViewportSize({ width: size.width, height: size.height });
         await gotoSurface(page, '/app/analytics');
-        await expect(page.locator('.pk-body')).toBeVisible({ timeout: 15_000 });
-        await expect(page.locator('.pk-card').first()).toBeVisible();
+        await expect(page.locator('.an-body')).toBeVisible({ timeout: 15_000 });
+        await expect(page.locator('.an-card').first()).toBeVisible();
         await expectAuditRules(page, `${prefix} analytics`);
-        const summary = page.locator('.pk-evidence summary').first();
-        await summary.click();
-        await expect(page.locator('.pk-evidence').first()).toHaveAttribute('open', '');
-        await expectAuditRules(page, `${prefix} analytics evidence open`);
-        await summary.click();
+        await page.getByRole('button', { name: /^Show \d+ finished tasks in the last/ }).first().click();
+        await expect(page.locator('.an-drill')).toBeVisible();
+        await expectAuditRules(page, `${prefix} analytics drilldown`);
+        await page.getByRole('button', { name: 'Close', exact: true }).click();
+        await expect(page.locator('.an-drill')).toHaveCount(0);
         if (phoneCheck) {
           await expectKeyboardFocusVisible(page, `${prefix} analytics`, 30);
         }
@@ -771,8 +771,9 @@ for (const theme of ['light', 'dark'] as const) {
       await preparePage(analyticsEmpty, theme);
       await analyticsEmpty.setViewportSize({ width: 360, height: 800 });
       await analyticsEmpty.goto('/app/analytics', { waitUntil: 'load' });
-      await expect(analyticsEmpty.locator('.pk-body')).toBeVisible({ timeout: 15_000 });
-      await expect(analyticsEmpty.locator('.pk-empty-note').first()).toBeVisible();
+      await expect(analyticsEmpty.locator('.an-body')).toBeVisible({ timeout: 15_000 });
+      await expect(analyticsEmpty.getByText('No finished tasks in the last 30 days.').first()).toBeVisible();
+      await expect(analyticsEmpty.locator('.an-vchart-wrap, .an-hchart')).toHaveCount(0);
       await expectAuditRules(analyticsEmpty, `${theme} analytics empty`);
       await analyticsEmpty.close();
 
@@ -787,7 +788,27 @@ for (const theme of ['light', 'dark'] as const) {
       await expectAuditRules(page, `${theme} analytics error`);
       await page.unroute('**/rest/v1/tasks**');
       await page.reload({ waitUntil: 'load' });
-      await expect(page.locator('.pk-body')).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('.an-body')).toBeVisible({ timeout: 15_000 });
+
+      // Analytics filters and drilldown with real history.
+      await page.getByRole('button', { name: '90 days', exact: true }).click();
+      await expect(page.getByRole('button', { name: '90 days', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await expectAuditRules(page, `${theme} analytics 90 days`);
+      await page.getByRole('button', { name: '12 months', exact: true }).click();
+      await expect(page.getByRole('button', { name: '12 months', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await expectAuditRules(page, `${theme} analytics 12 months`);
+      await page.getByRole('button', { name: '30 days', exact: true }).click();
+      const kindSelect = page.getByLabel('Kind of work');
+      await kindSelect.selectOption({ index: 1 });
+      await expectAuditRules(page, `${theme} analytics kind filter`);
+      await page.locator('.an-card', { hasText: 'Where your time goes' }).locator('.an-brow').first().click();
+      await expect(page.locator('.an-drill')).toBeVisible();
+      await expectAuditRules(page, `${theme} analytics breakdown drilldown`);
+      await page.getByRole('button', { name: 'Close', exact: true }).click();
+      await kindSelect.selectOption('');
+      await page.getByRole('button', { name: 'Place' }).click();
+      await expect(page.getByRole('button', { name: 'Place' })).toHaveAttribute('aria-pressed', 'true');
+      await expectAuditRules(page, `${theme} analytics place breakdown`);
 
       // Teams: member offers, report form, error/empty states and detail confirmations.
       // Teams member view.
@@ -859,7 +880,7 @@ for (const theme of ['light', 'dark'] as const) {
         await anon.setViewportSize({ width: viewport.width, height: viewport.height });
 
         await gotoSurface(page, '/app/analytics');
-        await expect(page.locator('.pk-body')).toBeVisible({ timeout: 15_000 });
+        await expect(page.locator('.an-body')).toBeVisible({ timeout: 15_000 });
         await expect(page).toHaveScreenshot(`analytics-${theme}-${viewport.name}.png`);
 
         await gotoSurface(anon, '/app/welcome');

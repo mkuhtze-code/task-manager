@@ -40,12 +40,12 @@ const SURFACES = [
     marker: /Work arriving from email and connected tools/,
     seed: 'tile delivery',
   },
-  // The learning summary is analytics-only vocabulary and survives both states.
+  // The analytics summary is analytics-only vocabulary and survives both states.
   {
     name: 'analytics',
     path: '/app/analytics',
-    marker: /Only what is strong enough to act on|Nothing strong enough to act on/,
-    seed: 'Matakana',
+    marker: /Work completed|Where your time goes/,
+    seed: 'chase invoice',
     rest: ANALYTICS_FIXTURES,
   },
   { name: 'preferences', path: '/app/preferences', marker: /How Dokkit behaves for you/ },

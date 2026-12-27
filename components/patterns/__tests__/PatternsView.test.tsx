@@ -45,9 +45,6 @@ const card: PatternCard = {
 };
 
 const baseProps = {
-  loading: false,
-  error: null,
-  onRetry: vi.fn(),
   busyKey: null,
   actionError: null,
   onApply: vi.fn(),
@@ -55,21 +52,23 @@ const baseProps = {
   onUndo: vi.fn(),
 };
 
-describe('PatternsView', () => {
-  it('shows a calm empty state that says what it is waiting to learn', () => {
+describe('PatternsView — secondary lessons section', () => {
+  it('shows a short honest empty state with no quiz wording or near-miss hints', () => {
     const { container } = render(
       <PatternsView
         {...baseProps}
         result={{
           ...EMPTY,
-          waiting: ['“site visit” has 2 timed tasks. It needs 3.'],
+          waiting: ['“site visit” shows the same time gap 4 times, but the newest example is from Jun.'],
         }}
       />
     );
-    expect(screen.getByText('Nothing strong enough to act on yet.')).toBeTruthy();
-    expect(container.textContent).toMatch(/at least 3 examples over 2 different days/);
-    expect(container.textContent).toMatch(/site visit/);
-    expect(container.querySelector('.pk-empty-note')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Lessons' })).toBeTruthy();
+    expect(screen.getByText('No repeating lessons right now. The analytics above still show your work.')).toBeTruthy();
+    expect(container.textContent).not.toMatch(/Almost there/);
+    expect(container.textContent).not.toMatch(/Nothing strong enough/);
+    expect(container.textContent).not.toMatch(/Dokkit learns from/);
+    expect(container.textContent).not.toMatch(/newest example is from Jun/);
   });
 
   it('shows the claim, evidence and consequence, and confirms before applying', () => {
@@ -79,7 +78,6 @@ describe('PatternsView', () => {
     expect(screen.getByText('See the 3 examples')).toBeTruthy();
     expect(screen.getByText('Site visit at Matakana')).toBeTruthy();
 
-    // Tapping the action shows exactly what will change before confirm.
     fireEvent.click(screen.getByRole('button', { name: 'Use 1h 40m for site visit' }));
     expect(screen.getByText(card.action.preview)).toBeTruthy();
     expect(baseProps.onApply).not.toHaveBeenCalled();
@@ -111,9 +109,7 @@ describe('PatternsView', () => {
         },
       },
     };
-    const { container } = render(
-      <PatternsView {...baseProps} result={{ ...EMPTY, patterns: [appliedCard] }} />
-    );
+    render(<PatternsView {...baseProps} result={{ ...EMPTY, patterns: [appliedCard] }} />);
     expect(screen.getByText('Capture now offers 1h 40m for site visit.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(baseProps.onUndo).toHaveBeenCalledWith(appliedCard.applied!.action);
@@ -145,9 +141,6 @@ describe('PatternsView', () => {
     );
     fireEvent.click(screen.getByText(/Hidden or applied earlier/));
     fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
-    expect(baseProps.onUndo).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'dismiss-1' })
-    );
-    expect(container).toBeTruthy();
+    expect(baseProps.onUndo).toHaveBeenCalledWith(expect.objectContaining({ id: 'dismiss-1' }));
   });
 });

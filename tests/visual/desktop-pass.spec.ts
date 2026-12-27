@@ -286,17 +286,19 @@ test('desktop: Help, Patterns, Preferences, Account, Incoming, Calendar and regi
       .evaluateAll((nodes) => nodes.slice(0, 3).map((node) => Math.round(node.getBoundingClientRect().x)));
     expect(new Set(helpXs).size).toBe(viewport.width >= 1600 ? 3 : 2);
 
-    // Patterns: shared width with lesson cards side by side.
+    // Analytics: shared width with wide cards and paired cards side by side.
     await gotoSurface(page, '/app/analytics');
-    await expect(page.locator('.pk-body')).toBeVisible({ timeout: 20_000 });
-    const patterns = await page.locator('.patterns-shell').boundingBox();
-    expect(patterns).not.toBeNull();
-    expect(patterns!.width).toBeGreaterThan(900);
-    expect(patterns!.width).toBeLessThanOrEqual(1370);
-    const pkCards = page.locator('.pk-card-list .pk-card');
-    expect(await pkCards.count()).toBeGreaterThan(1);
-    const pkXs = await pkCards.evaluateAll((nodes) => nodes.slice(0, 2).map((node) => Math.round(node.getBoundingClientRect().x)));
-    expect(pkXs[1]).toBeGreaterThan(pkXs[0] + 100);
+    await expect(page.locator('.an-body')).toBeVisible({ timeout: 20_000 });
+    const analytics = await page.locator('.patterns-shell').boundingBox();
+    expect(analytics).not.toBeNull();
+    expect(analytics!.width).toBeGreaterThan(900);
+    expect(analytics!.width).toBeLessThanOrEqual(1370);
+    const anCards = page.locator('.an-grid .an-card');
+    expect(await anCards.count()).toBeGreaterThan(1);
+    const halfCards = page.locator('.an-grid .an-card--half');
+    expect(await halfCards.count()).toBeGreaterThan(1);
+    const halfXs = await halfCards.evaluateAll((nodes) => nodes.slice(0, 2).map((node) => Math.round(node.getBoundingClientRect().x)));
+    expect(halfXs[1]).toBeGreaterThan(halfXs[0] + 100);
 
     // Preferences: the page header shares the centred body width.
     await gotoSurface(page, '/app/preferences');
@@ -362,13 +364,13 @@ test('desktop: Help, Patterns, Preferences, Account, Incoming, Calendar and regi
   expect(phoneHelpXs[0]).toBe(phoneHelpXs[1]);
 
   await gotoSurface(page, '/app/analytics');
-  await expect(page.locator('.pk-body')).toBeVisible({ timeout: 20_000 });
-  const phonePatterns = await page.locator('.patterns-shell').boundingBox();
-  expect(phonePatterns!.width).toBeLessThanOrEqual(391);
-  const phonePkXs = await page
-    .locator('.pk-card-list .pk-card')
+  await expect(page.locator('.an-body')).toBeVisible({ timeout: 20_000 });
+  const phoneAnalytics = await page.locator('.patterns-shell').boundingBox();
+  expect(phoneAnalytics!.width).toBeLessThanOrEqual(391);
+  const phoneAnXs = await page
+    .locator('.an-grid .an-card')
     .evaluateAll((nodes) => nodes.slice(0, 2).map((node) => Math.round(node.getBoundingClientRect().x)));
-  expect(phonePkXs[0]).toBe(phonePkXs[1]);
+  expect(phoneAnXs[0]).toBe(phoneAnXs[1]);
 
   await gotoSurface(page, '/app/incoming');
   const phoneIncoming = await page.locator('.incoming-page').boundingBox();
@@ -396,7 +398,7 @@ test('desktop: wide-space visual baselines for the changed screens', async ({ pa
   await expect(page).toHaveScreenshot('help-desktop-2560.png');
 
   await gotoSurface(page, '/app/analytics');
-  await expect(page.locator('.pk-card-list')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.an-grid')).toBeVisible({ timeout: 20_000 });
   await settle(page);
   await expect(page).toHaveScreenshot('patterns-desktop-2560.png');
 

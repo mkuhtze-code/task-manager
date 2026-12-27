@@ -106,7 +106,7 @@ describe('desktop sidebar', () => {
     const more = within(sidebar).getByRole('navigation', { name: 'More' });
     const incoming = await within(more).findByRole('link', { name: /Incoming/ });
     await waitFor(() => expect(incoming.textContent).toContain('3'));
-    expect(within(more).getByRole('link', { name: 'Patterns' })).toBeTruthy();
+    expect(within(more).getByRole('link', { name: 'Analytics' })).toBeTruthy();
     expect(within(more).getByRole('link', { name: 'Connections' })).toBeTruthy();
     expect(within(more).getByRole('link', { name: 'Contact' })).toBeTruthy();
 

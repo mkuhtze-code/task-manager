@@ -30,8 +30,8 @@ const MORE_ITEMS: NavItem[] = [
     match: (p) => p === '/help' || p.startsWith('/help/'),
   },
   {
-    key: 'patterns',
-    label: 'Patterns',
+    key: 'analytics',
+    label: 'Analytics',
     path: '/analytics',
     match: (p) => p === '/analytics' || p.startsWith('/analytics/'),
   },

@@ -100,6 +100,10 @@ export async function applyPatternAction(params: {
     const text = typeof action.payload.text === 'string' ? action.payload.text : `Plan ${card.label}`;
     const mins = typeof action.payload.mins === 'number' ? action.payload.mins : 60;
     const date = typeof action.payload.date === 'string' ? action.payload.date : null;
+    const intendedTime =
+      typeof action.payload.intended_time === 'string' && /^\d{2}:\d{2}$/.test(action.payload.intended_time)
+        ? action.payload.intended_time
+        : null;
     if (!date) return { ok: false, error: 'No day was chosen for this task.' };
 
     let taskId: string | null = null;
@@ -113,6 +117,7 @@ export async function applyPatternAction(params: {
           surface_date: date,
           source: 'planned',
           status: 'pending',
+          ...(intendedTime ? { intended_time: intendedTime } : {}),
         })
         .select('id')
         .single()) as { data?: unknown; error?: unknown };
@@ -130,7 +135,7 @@ export async function applyPatternAction(params: {
       month: 'short',
       timeZone: 'UTC',
     });
-    const summary = `Planned “${text}” for ${dateLabel}, ${formatMins(mins)}.`;
+    const summary = `Planned “${text}” for ${dateLabel}${intendedTime ? ` at ${intendedTime}` : ''}, ${formatMins(mins)}.`;
     const result = await upsertAction(client, userId, card, 'weekday_task', summary, {
       ...basePayload,
       task_id: taskId,

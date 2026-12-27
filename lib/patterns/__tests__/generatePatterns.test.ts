@@ -23,17 +23,19 @@ function task(overrides: Partial<PatternTask> & { id: string; text: string }): P
 }
 
 describe('pattern generation gating', () => {
-  it('waits for three timed examples before it shows a duration pattern', () => {
+  it('never teases with junk count near-misses like "timer has 2 timed tasks"', () => {
     const result = generatePatterns({
       tasks: [
         task({ id: '1', text: 'Site visit at Matakana', actual_mins: 100, completed_at: '2026-12-01T10:00:00.000Z' }),
         task({ id: '2', text: 'Site visit at Bramble', actual_mins: 102, completed_at: '2026-12-05T10:00:00.000Z' }),
+        task({ id: '3', text: 'timer', actual_mins: 10, completed_at: '2026-12-03T10:00:00.000Z' }),
+        task({ id: '4', text: 'timer', actual_mins: 12, completed_at: '2026-12-06T10:00:00.000Z' }),
       ],
       now: NOW,
     });
     expect(result.patterns).toHaveLength(0);
-    expect(result.waiting.join(' ')).toMatch(/site visit/i);
-    expect(result.waiting.join(' ')).toMatch(/needs 3/i);
+    expect(result.waiting).toHaveLength(0);
+    expect(result.waiting.join(' ')).not.toMatch(/needs 3|has 2 timed/i);
   });
 
   it('shows a duration pattern only when the gap is real and repeated on different days', () => {
@@ -202,6 +204,269 @@ describe('pattern decisions and archive', () => {
     expect(durationRulesFromActions([row])).toEqual([
       { id: 'rule-1', label: 'site visit', tokens: ['site', 'visit'], mins: 100 },
     ]);
+  });
+});
+
+describe('owner-shaped history (many completed tasks, mostly untimed)', () => {
+  function untimed(overrides: Partial<PatternTask> & { id: string; text: string }): PatternTask {
+    return {
+      status: 'done',
+      source: 'planned',
+      estimate_mins: 45,
+      logged_mins: 0,
+      actual_mins: null,
+      actual_source: null,
+      started_at: null,
+      created_at: null,
+      completed_at: '2026-12-10T10:00:00.000Z',
+      surface_date: null,
+      location_text: null,
+      job_id: null,
+      ...overrides,
+    };
+  }
+
+  it('finds up to five useful patterns from untimed history across several signal classes', () => {
+    const tasks: PatternTask[] = [];
+
+    // Six measured "Check qs" tasks: 55m real vs 30m planned.
+    const checkDays = ['2026-11-03', '2026-11-07', '2026-11-11', '2026-11-15', '2026-11-19', '2026-11-23'];
+    checkDays.forEach((day, i) => {
+      tasks.push(
+        task({
+          id: `check-${i}`,
+          text: i % 2 === 0 ? 'Check qs' : 'check qs for job',
+          estimate_mins: 30,
+          actual_mins: 55,
+          actual_source: 'measured',
+          created_at: `${day}T09:00:00.000Z`,
+          completed_at: `${day}T10:00:00.000Z`,
+        })
+      );
+    });
+
+    // Eight untimed site visits to Herald Island, same-day add to tick-off,
+    // on Tuesdays. Titles vary and two spellings differ in case and wording.
+    const tuesdays = [
+      '2026-11-03', '2026-11-10', '2026-11-17', '2026-11-24',
+      '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22',
+    ];
+    tuesdays.forEach((day, i) => {
+      tasks.push(
+        untimed({
+          id: `herald-${i}`,
+          text: i % 2 === 0 ? 'Herald Island site visit' : 'Site visit at Herald Island',
+          location_text: i % 2 === 0 ? null : 'Herald Island',
+          estimate_mins: 45,
+          created_at: `${day}T08:00:00.000Z`,
+          completed_at: `${day}T10:00:00.000Z`,
+        })
+      );
+    });
+
+    // Six untimed invoices planned for one day and ticked off the next.
+    const carryDays = [
+      ['2026-11-02', '2026-11-03'], ['2026-11-09', '2026-11-10'], ['2026-11-16', '2026-11-17'],
+      ['2026-11-23', '2026-11-24'], ['2026-11-30', '2026-12-01'], ['2026-12-07', '2026-12-08'],
+    ];
+    carryDays.forEach(([planned, done], i) => {
+      tasks.push(
+        untimed({
+          id: `invoice-${i}`,
+          text: `Chase invoice 20${40 + i}`,
+          estimate_mins: 15,
+          surface_date: planned,
+          created_at: `${planned}T15:00:00.000Z`,
+          completed_at: `${done}T11:00:00.000Z`,
+        })
+      );
+    });
+
+    // One-off noise: 200 distinct untimed tasks that should never make a card.
+    for (let i = 0; i < 200; i += 1) {
+      tasks.push(
+        untimed({
+          id: `noise-${i}`,
+          text: `unique oddment ${i} ${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + (i % 23))}`,
+          estimate_mins: 15,
+          created_at: `2026-10-${String(1 + (i % 20)).padStart(2, '0')}T09:00:00.000Z`,
+          completed_at: `2026-10-${String(1 + (i % 20)).padStart(2, '0')}T10:00:00.000Z`,
+        })
+      );
+    }
+
+    const meetings: PatternMeeting[] = tuesdays.map((day, i) => ({
+      id: `inspection-${i}`,
+      text: 'Roof inspection',
+      duration_mins: 45,
+      start_time: `${day}T09:00:00.000Z`,
+      status: 'completed',
+      kind: 'inspection',
+      created_at: `${day}T09:00:00.000Z`,
+    }));
+
+    const result = generatePatterns({
+      tasks,
+      meetings,
+      now: '2026-12-26T12:00:00.000Z',
+      timeZone: 'UTC',
+    });
+
+    expect(result.patterns.length).toBeGreaterThanOrEqual(4);
+    expect(result.patterns.length).toBeLessThanOrEqual(5);
+    const kinds = new Set(result.patterns.map((p) => p.kind));
+    expect(kinds.size).toBeGreaterThanOrEqual(3);
+    expect(kinds.has('duration')).toBe(true);
+    expect(kinds.has('weekday')).toBe(true);
+    expect(kinds.has('meeting')).toBe(true);
+    expect(result.patterns.map((p) => p.claim).join(' ')).toMatch(/Check qs takes about 55m/);
+    expect(result.patterns.map((p) => p.claim).join(' ')).toMatch(/Most of your inspections start at 9am on Tuesdays/);
+    expect(result.patterns.map((p) => p.claim).join(' ')).toMatch(/Herald Island/);
+    for (const card of result.patterns) {
+      expect(card.count).toBeGreaterThanOrEqual(3);
+      expect(card.examples.length).toBeGreaterThan(0);
+      expect(card.examples.every((example) => /^\d{1,2} \w{3}/.test(example.dateLabel))).toBe(true);
+      expect(card.firstSeen).toBeTruthy();
+      expect(card.lastSeen).toBeTruthy();
+    }
+  });
+
+  it('learns a reschedule pattern from planned day versus completed day', () => {
+    const pairs = [
+      ['2026-11-02', '2026-11-03'], ['2026-11-09', '2026-11-10'], ['2026-11-16', '2026-11-17'],
+      ['2026-11-23', '2026-11-24'], ['2026-11-30', '2026-12-01'], ['2026-12-07', '2026-12-08'],
+    ];
+    const tasks = pairs.map(([planned, done], i) =>
+      untimed({
+        id: `inv-${i}`,
+        text: `Chase invoice 20${40 + i}`,
+        estimate_mins: 15,
+        surface_date: planned,
+        created_at: `${planned}T15:00:00.000Z`,
+        completed_at: `${done}T11:00:00.000Z`,
+      })
+    );
+    const result = generatePatterns({ tasks, now: NOW, timeZone: 'UTC' });
+    const carry = result.patterns.find((p) => p.kind === 'carry');
+    expect(carry).toBeTruthy();
+    expect(carry!.claim).toBe('Chase invoice usually slips past the day you plan it for.');
+    expect(carry!.count).toBe(6);
+    expect(carry!.examples[0].meta).toMatch(/planned .* · done/);
+    expect(carry!.action.kind).toBe('weekday_task');
+  });
+
+  it('recognises clients and places from job links, not exact titles', () => {
+    const jobs = [
+      {
+        id: 'job-1',
+        name: 'Ashworth kitchen refit',
+        client: 'Ashworth',
+        location_text: '14 Kauri Road, Matakana',
+      },
+    ];
+    const tasks = [
+      'Fit new bench top at 14 Kauri Road',
+      'Second fix for the kitchen',
+      'Hang cupboard doors and trim',
+      'Seal the new bench top',
+    ].map((text, i) =>
+      task({
+        id: `job-task-${i}`,
+        text,
+        job_id: 'job-1',
+        actual_mins: 180,
+        estimate_mins: 60,
+        completed_at: `2026-12-0${i + 1}T10:00:00.000Z`,
+      })
+    );
+    const result = generatePatterns({ tasks, jobs, now: NOW, timeZone: 'UTC' });
+    const claims = result.patterns.map((p) => p.claim);
+    expect(claims).toContain('Work at Kauri takes about 3h.');
+    expect(claims).toContain('Work for Ashworth takes about 3h.');
+  });
+
+  it('recognises Herald Island variants as one place instead of splitting them', () => {
+    const tasks: PatternTask[] = [
+      task({ id: '1', text: 'Herald Island site visit', actual_mins: 180, estimate_mins: 60, completed_at: '2026-12-01T10:00:00.000Z' }),
+      task({ id: '2', text: 'herald island', actual_mins: 175, estimate_mins: 60, completed_at: '2026-12-05T10:00:00.000Z' }),
+      task({ id: '3', text: 'Site visit at Herald Island', actual_mins: 180, estimate_mins: 60, completed_at: '2026-12-09T10:00:00.000Z' }),
+      task({ id: '4', text: 'Herald Island site visit', actual_mins: 190, estimate_mins: 60, completed_at: '2026-12-13T10:00:00.000Z' }),
+    ];
+    const result = generatePatterns({ tasks, now: NOW, timeZone: 'UTC' });
+    const place = result.patterns.find((p) => p.kind === 'place');
+    expect(place).toBeTruthy();
+    expect(place!.claim).toBe('Work at Herald Island takes about 3h.');
+    expect(place!.count).toBe(4);
+    expect(place!.label).toBe('herald island');
+  });
+
+  it('uses prediction history when task timers were never used, ignoring inferred minutes', () => {
+    const days = ['2026-12-01', '2026-12-04', '2026-12-07', '2026-12-10'];
+    const tasks = days.map((day, i) =>
+      untimed({
+        id: `order-${i}`,
+        text: 'Order materials',
+        estimate_mins: 30,
+        created_at: `${day}T08:00:00.000Z`,
+        completed_at: `${day}T08:30:00.000Z`,
+      })
+    );
+    const predictions = days.map((day, i) => ({
+      id: `p-${i}`,
+      task_text: 'Order materials for site',
+      cluster_label: 'order materials',
+      estimated_mins: 30,
+      suggested_mins: 30,
+      actual_mins: 80,
+      actual_source: 'measured',
+      completed_at: `${day}T09:00:00.000Z`,
+    }));
+    // A lifecycle-only row must not be counted as a measurement.
+    predictions.push({
+      id: 'p-lifecycle',
+      task_text: 'Order materials for site',
+      cluster_label: 'order materials',
+      estimated_mins: 30,
+      suggested_mins: 30,
+      actual_mins: 400,
+      actual_source: 'lifecycle',
+      completed_at: '2026-12-11T09:00:00.000Z',
+    });
+    const result = generatePatterns({ tasks, predictions, now: NOW, timeZone: 'UTC' });
+    const duration = result.patterns.find(
+      (p) => p.kind === 'duration' && /Order materials/.test(p.claim)
+    );
+    expect(duration).toBeTruthy();
+    expect(duration!.count).toBe(4);
+    expect(duration!.claim).toMatch(/takes about 1h 20m, not the 30m your estimates allow/);
+    expect(duration!.action.kind).toBe('duration_rule');
+  });
+
+  it('still rejects noise: one-off tasks and weak gaps make no pattern and no near-miss', () => {
+    const tasks: PatternTask[] = [];
+    for (let i = 0; i < 40; i += 1) {
+      tasks.push(
+        untimed({
+          id: `n-${i}`,
+          text: `Misc item ${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + ((i * 7) % 26))}`,
+          estimate_mins: 15,
+          created_at: `2026-12-${String(1 + (i % 20)).padStart(2, '0')}T09:00:00.000Z`,
+          completed_at: `2026-12-${String(1 + (i % 20)).padStart(2, '0')}T09:20:00.000Z`,
+        })
+      );
+    }
+    // A two-example kind with a big gap is not strong enough and is not teased.
+    tasks.push(task({ id: 't1', text: 'timer', actual_mins: 99, estimate_mins: 15, completed_at: '2026-12-01T10:00:00.000Z' }));
+    tasks.push(task({ id: 't2', text: 'timer', actual_mins: 101, estimate_mins: 15, completed_at: '2026-12-04T10:00:00.000Z' }));
+    // A third kind with no real gap is also rejected.
+    ['2026-12-02', '2026-12-05', '2026-12-08', '2026-12-11'].forEach((day, i) => {
+      tasks.push(
+        task({ id: `g-${i}`, text: 'Check gauge', actual_mins: 31, estimate_mins: 30, completed_at: `${day}T10:00:00.000Z` })
+      );
+    });
+    const result = generatePatterns({ tasks, now: NOW, timeZone: 'UTC' });
+    expect(result.patterns).toHaveLength(0);
+    expect(result.waiting).toHaveLength(0);
   });
 });
 
