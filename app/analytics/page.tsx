@@ -11,7 +11,9 @@ import {
   type GeneratePatternsResult,
   type PatternActionRow,
   type PatternCard,
+  type PatternJob,
   type PatternMeeting,
+  type PatternPrediction,
   type PatternTask,
 } from '@/lib/patterns/generatePatterns';
 import {
@@ -28,6 +30,8 @@ export default function Analytics() {
   const [error, setError] = useState<string | null>(null);
   const [tasks, setTasks] = useState<PatternTask[]>([]);
   const [meetings, setMeetings] = useState<PatternMeeting[]>([]);
+  const [jobs, setJobs] = useState<PatternJob[]>([]);
+  const [predictions, setPredictions] = useState<PatternPrediction[]>([]);
   const [actions, setActions] = useState<PatternActionRow[]>([]);
   const [timeZone, setTimeZone] = useState<string | null>(null);
   const [workDays, setWorkDays] = useState<number[] | null>(null);
@@ -51,7 +55,7 @@ export default function Analytics() {
       .eq('user_id', userId)
       .eq('status', 'done')
       .order('completed_at', { ascending: false })
-      .limit(500);
+      .limit(1000);
 
     if (taskErr) {
       console.error(taskErr);
@@ -60,24 +64,42 @@ export default function Analytics() {
       return;
     }
 
-    const [{ data: meetingData }, settingsRes, patternActions] = await Promise.all([
-      supabase
-        .from('meetings')
-        .select('id, text, duration_mins, start_time, status, kind, location_text, created_at')
-        .eq('user_id', userId)
-        .limit(200),
-      supabase
-        .from('user_settings')
-        .select('*')
-        .eq('user_id', userId)
-        .maybeSingle(),
-      loadPatternActions(supabase, userId),
-    ]);
+    const [{ data: meetingData }, { data: jobData }, { data: predictionData }, settingsRes, patternActions] =
+      await Promise.all([
+        supabase
+          .from('meetings')
+          .select(
+            'id, text, duration_mins, start_time, planned_date, status, kind, location_text, job_id, created_at'
+          )
+          .eq('user_id', userId)
+          .limit(500),
+        supabase
+          .from('jobs')
+          .select('id, name, client, location_text')
+          .eq('user_id', userId)
+          .limit(500),
+        supabase
+          .from('prediction_log')
+          .select(
+            'id, task_text, cluster_label, estimated_mins, suggested_mins, actual_mins, actual_source, logged_at, completed_at'
+          )
+          .eq('user_id', userId)
+          .order('completed_at', { ascending: false })
+          .limit(500),
+        supabase
+          .from('user_settings')
+          .select('*')
+          .eq('user_id', userId)
+          .maybeSingle(),
+        loadPatternActions(supabase, userId),
+      ]);
 
     const settingsRow = (settingsRes as { data?: Record<string, unknown> | null })?.data ?? null;
 
     setTasks((taskData as PatternTask[]) || []);
     setMeetings((meetingData as PatternMeeting[]) || []);
+    setJobs((jobData as PatternJob[]) || []);
+    setPredictions((predictionData as PatternPrediction[]) || []);
     setActions(patternActions);
     setTimeZone(
       typeof settingsRow?.timezone === 'string' ? (settingsRow.timezone as string) : null
@@ -100,12 +122,14 @@ export default function Analytics() {
       generatePatterns({
         tasks,
         meetings,
+        jobs,
+        predictions,
         actions,
         now: loadedAt,
         timeZone,
         workDays,
       }),
-    [tasks, meetings, actions, loadedAt, timeZone, workDays]
+    [tasks, meetings, jobs, predictions, actions, loadedAt, timeZone, workDays]
   );
 
   const userId = session?.user?.id ?? null;

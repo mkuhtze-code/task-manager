@@ -73,9 +73,10 @@ export default function PatternsView({
         <section className="pk-empty" aria-label="No patterns yet">
           <h2 className="pk-empty-title">Nothing strong enough to act on yet.</h2>
           <p className="pk-empty-note">
-            Dokkit shows a pattern only when it has at least 3 examples over 2
-            different days. It is waiting for more finished work with a real
-            time, a place, or a meeting.
+            Dokkit learns from your finished work: when you add and finish it,
+            the day you plan it for, the place or client, your estimates and
+            your meetings. It shows a pattern only when the same work repeats
+            clearly over different days. Nothing has repeated that clearly yet.
           </p>
           {waiting.length > 0 ? (
             <>

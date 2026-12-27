@@ -56,20 +56,29 @@ const baseProps = {
 };
 
 describe('PatternsView', () => {
-  it('shows a calm empty state that says what it is waiting to learn', () => {
+  it('shows a calm empty state that says what it learns from and hides junk near-misses', () => {
+    const { container } = render(
+      <PatternsView {...baseProps} result={{ ...EMPTY, waiting: [] }} />
+    );
+    expect(screen.getByText('Nothing strong enough to act on yet.')).toBeTruthy();
+    expect(container.textContent).toMatch(/when you add and finish it/);
+    expect(container.textContent).toMatch(/different days/);
+    expect(container.textContent).not.toMatch(/Almost there/);
+    expect(container.querySelector('.pk-empty-note')).toBeTruthy();
+  });
+
+  it('shows a meaningful near-miss only when the result supplies one', () => {
     const { container } = render(
       <PatternsView
         {...baseProps}
         result={{
           ...EMPTY,
-          waiting: ['“site visit” has 2 timed tasks. It needs 3.'],
+          waiting: ['“site visit” shows the same time gap 4 times, but the newest example is from Jun.'],
         }}
       />
     );
-    expect(screen.getByText('Nothing strong enough to act on yet.')).toBeTruthy();
-    expect(container.textContent).toMatch(/at least 3 examples over 2 different days/);
-    expect(container.textContent).toMatch(/site visit/);
-    expect(container.querySelector('.pk-empty-note')).toBeTruthy();
+    expect(container.textContent).toMatch(/Almost there/);
+    expect(container.textContent).toMatch(/newest example is from Jun/);
   });
 
   it('shows the claim, evidence and consequence, and confirms before applying', () => {
