@@ -95,9 +95,13 @@ export function useKeyboardViewport(active: boolean): void {
     const viewport = window.visualViewport;
 
     const update = () => {
-      const inset = viewport
+      const viewportInset = viewport
         ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
         : 0;
+      // Android publishes the overlay keyboard height as --ime-inset because
+      // its WebView window does not resize under edge-to-edge.
+      const nativeInset = Number.parseFloat(getComputedStyle(root).getPropertyValue('--ime-inset')) || 0;
+      const inset = Math.max(viewportInset, nativeInset);
       root.style.setProperty('--kb-inset', `${Math.round(inset)}px`);
       root.classList.toggle('is-keyboard-open', inset > 80);
     };
