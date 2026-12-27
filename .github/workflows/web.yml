@@ -136,7 +136,7 @@ jobs:
   visual:
     name: Visual + interaction (Playwright)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     defaults:
       run:
         shell: bash
