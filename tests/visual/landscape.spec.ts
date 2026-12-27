@@ -78,6 +78,54 @@ const MEETINGS = [
     summary: null,
     updated_at: '2026-03-01T09:00:00.000Z',
   },
+  {
+    id: 'm1000000-0000-4000-8000-000000000003',
+    user_id: TEST_USER_ID,
+    text: 'Walking cast review at the orthopaedic clinic',
+    kind: 'appointment',
+    status: 'scheduled',
+    duration_mins: 30,
+    start_time: '2026-03-03T11:00:00.000Z',
+    source: 'manual',
+    created_at: '2026-02-24T09:00:00.000Z',
+    job_id: null,
+    location_text: 'Pukekohe, New Zealand 2120',
+    notes: null,
+    summary: null,
+    updated_at: '2026-03-01T09:00:00.000Z',
+  },
+  {
+    id: 'm1000000-0000-4000-8000-000000000004',
+    user_id: TEST_USER_ID,
+    text: 'Walking cast',
+    kind: 'appointment',
+    status: 'scheduled',
+    duration_mins: 30,
+    start_time: null,
+    source: 'manual',
+    created_at: '2026-02-24T09:00:00.000Z',
+    job_id: null,
+    location_text: 'Pukekohe, New Zealand 2120',
+    notes: null,
+    summary: null,
+    updated_at: '2026-03-01T09:00:00.000Z',
+  },
+  ...Array.from({ length: 6 }, (_, i) => ({
+    id: `m1000000-0000-4000-8000-0000000000${10 + i}`,
+    user_id: TEST_USER_ID,
+    text: `Site follow-up ${i + 1}`,
+    kind: 'meeting',
+    status: 'scheduled',
+    duration_mins: 30,
+    start_time: `2026-03-${String(4 + i).padStart(2, '0')}T10:00:00.000Z`,
+    source: 'manual',
+    created_at: '2026-02-24T09:00:00.000Z',
+    job_id: null,
+    location_text: null,
+    notes: null,
+    summary: null,
+    updated_at: '2026-03-01T09:00:00.000Z',
+  })),
 ];
 
 const USER_SETTINGS = [
@@ -194,6 +242,20 @@ async function expectMinTouchTargets(page: Page, rootSelector: string) {
     return out.slice(0, 8);
   });
   expect(offenders, `${rootSelector} has controls under 44px`).toEqual([]);
+}
+
+async function expectSafeTopRespected(page: Page, selector: string) {
+  const frame = page.locator('.experience-mobile-frame');
+  const before = await page.locator(selector).first().boundingBox();
+  expect(before, `${selector} is missing`).not.toBeNull();
+  expect(before!.y, `${selector} starts above the screen`).toBeGreaterThanOrEqual(-1);
+  await frame.evaluate((el) => el.style.setProperty('--landscape-safe-top', '18px'));
+  await page.waitForTimeout(80);
+  const after = await page.locator(selector).first().boundingBox();
+  expect(after, `${selector} is missing after safe top`).not.toBeNull();
+  expect(after!.y, `${selector} does not move below the landscape safe area`).toBeGreaterThanOrEqual(before!.y + 17);
+  await frame.evaluate((el) => el.style.removeProperty('--landscape-safe-top'));
+  await page.waitForTimeout(40);
 }
 
 async function expectSheetFits(page: Page, selector: string, topExtra = 0) {
@@ -334,6 +396,7 @@ for (const viewport of VIEWPORTS) {
       .toBeGreaterThanOrEqual(2);
     expect(await scrollableOverflow(page, '.today-landscape-main')).toBeGreaterThan(40);
     await expect(pane.locator('[data-testid="today-landscape-next"]')).toBeVisible();
+    await expectSafeTopRespected(page, '.today-unified-scroll__header .today-redesign-mobile');
 
     // Capture lives inside the dock and does not float over the panes.
     const dock = page.locator('[data-instrument-dock]');
@@ -377,6 +440,7 @@ for (const viewport of VIEWPORTS) {
     await expect(page.locator('.calendar-shell .calendar-header')).toBeHidden();
     await expectSideBySide(page, '.calendar-timeline', '.calendar-day', 100);
     await expectDockDoesNotOverlap(page, '.calendar-timeline');
+    await expectSafeTopRespected(page, '.calendar-shell .calendar-toolbar');
     expect(await scrollableOverflow(page, '.calendar-shell .calendar-timeline')).toBeGreaterThan(46);
 
     // The agenda shows content above the dock.
@@ -430,10 +494,83 @@ for (const viewport of VIEWPORTS) {
 
     const hero = await page.locator('.meetings-shell > .ins-surface-instrument').boundingBox();
     expect(hero!.height).toBeLessThanOrEqual(60);
+    expect(hero!.y).toBeGreaterThanOrEqual(-1);
+    await expectSafeTopRespected(page, '.meetings-shell > .ins-surface-instrument');
     await expect
       .poll(() => countRowsAboveDock(page, '.meetings-landscape-list a.ins-object-row'), { timeout: 10_000 })
       .toBeGreaterThanOrEqual(2);
-    expect(await scrollableOverflow(page, '[data-testid="meetings-landscape-detail"]')).toBeGreaterThan(20);
+    await expect(detail.locator('.commitment-brief')).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(650); // let the row entrance animation settle
+
+    // Layout audit: one chip row with no cut-off chip, no row collision, and
+    // every badge, marker and title inside its own row.
+    const audit = await page.evaluate(() => {
+      const box = (el: Element) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height }; };
+      const listEl = document.querySelector('.meetings-landscape-list') as HTMLElement;
+      const filterEl = document.querySelector('.meetings-shell .experience-filter-bar') as HTMLElement;
+      const scrollEl = document.querySelector('.meetings-landscape-detail__scroll') as HTMLElement;
+      const detailEl = document.querySelector('[data-testid="meetings-landscape-detail"]') as HTMLElement;
+      const dockEl = document.querySelector('[data-instrument-dock]') as HTMLElement;
+      const heroEl = document.querySelector('.meetings-landscape-detail .commitment-brief') as HTMLElement;
+      const chips = Array.from(document.querySelectorAll('.meetings-shell .experience-filter-bar .segmented-btn')).map((el) => ({ text: (el.textContent ?? '').trim(), ...box(el) }));
+      const headings = Array.from(document.querySelectorAll('.meetings-landscape-list .meeting-section > header')).map((el) => ({ text: (el.textContent ?? '').trim(), ...box(el) }));
+      const rows = Array.from(document.querySelectorAll('.meetings-landscape-list a.ins-object-row')).map((el) => {
+        const tag = el.querySelector('.meeting-source-tag');
+        const marker = el.querySelector('.meeting-row__marker');
+        const title = el.querySelector('.ins-object-row__identity');
+        const glance = el.querySelector('.ins-object-row__glance');
+        return { text: (title?.textContent ?? '').trim(), ...box(el), title: title ? box(title) : null, glance: glance ? box(glance) : null, tag: tag ? box(tag) : null, marker: marker ? box(marker) : null };
+      });
+      const facts = Array.from(document.querySelectorAll('.meetings-landscape-detail .commitment-brief__fact')).map((el) => {
+        const dd = el.querySelector('dd') as HTMLElement;
+        return { label: (el.querySelector('dt')?.textContent ?? '').trim(), value: dd.textContent ?? '', box: box(dd), scrollW: dd.scrollWidth, clientW: dd.clientWidth, scrollH: dd.scrollHeight, clientH: dd.clientHeight };
+      });
+      return { list: box(listEl), filter: box(filterEl), scroll: box(scrollEl), detail: box(detailEl), dock: box(dockEl), scrollH: scrollEl.scrollHeight, clientH: scrollEl.clientHeight, heroBorderTop: parseFloat(getComputedStyle(heroEl).borderTopWidth), chips, headings, rows, facts };
+    });
+
+    expect(audit.rows.length).toBeGreaterThanOrEqual(3);
+    expect(audit.chips.length).toBe(3);
+    for (const chip of audit.chips) {
+      expect(Math.abs(chip.top - audit.chips[0].top), `chip ${chip.text} wrapped to another row`).toBeLessThanOrEqual(1);
+      expect(chip.left, `chip ${chip.text} starts off the pane`).toBeGreaterThanOrEqual(audit.list.left - 1);
+      expect(chip.right, `chip ${chip.text} is cut off at the pane edge`).toBeLessThanOrEqual(audit.list.right + 1);
+      expect(chip.right, `chip ${chip.text} is cut off in the chip row`).toBeLessThanOrEqual(audit.filter.right + 1);
+      expect(chip.height).toBeGreaterThanOrEqual(43.5);
+    }
+    for (const heading of audit.headings) {
+      for (const row of audit.rows) {
+        const overlaps = row.top < heading.bottom - 1 && row.bottom > heading.top + 1 && row.left < heading.right && row.right > heading.left;
+        expect(overlaps, `row "${row.text}" overlaps heading "${heading.text}"`).toBe(false);
+      }
+    }
+    for (let i = 0; i < audit.rows.length; i++) {
+      const row = audit.rows[i];
+      for (const part of [row.title, row.glance, row.tag, row.marker]) {
+        if (!part) continue;
+        expect(part.top, `row "${row.text}" part starts above its row`).toBeGreaterThanOrEqual(row.top - 1);
+        expect(part.bottom, `row "${row.text}" part ends below its row`).toBeLessThanOrEqual(row.bottom + 1);
+        expect(part.left, `row "${row.text}" part starts left of its row`).toBeGreaterThanOrEqual(row.left - 1);
+        expect(part.right, `row "${row.text}" part ends right of its row`).toBeLessThanOrEqual(row.right + 1);
+      }
+      if (row.tag && row.title) {
+        const verticalOverlap = row.title.top < row.tag.bottom && row.title.bottom > row.tag.top;
+        if (verticalOverlap) expect(row.title.right, `title in "${row.text}" runs into its badge`).toBeLessThanOrEqual(row.tag.left + 1);
+      }
+      for (let j = i + 1; j < audit.rows.length; j++) {
+        const next = audit.rows[j];
+        const overlaps = row.top < next.bottom - 1 && row.bottom > next.top + 1;
+        expect(overlaps, `row "${row.text}" overlaps row "${next.text}"`).toBe(false);
+      }
+    }
+    expect(audit.detail.bottom, 'detail pane runs under the dock').toBeLessThanOrEqual(audit.dock.top + 2);
+    expect(audit.scroll.bottom, 'detail scroll area runs under the dock').toBeLessThanOrEqual(audit.dock.top + 2);
+    expect(audit.scrollH - audit.clientH, 'detail pane is not a real scroll area').toBeGreaterThan(20);
+    expect(audit.heroBorderTop, 'stray accent line at the top of the detail pane').toBeLessThanOrEqual(1);
+    for (const fact of audit.facts) {
+      expect(fact.scrollW, `${fact.label} value is clipped horizontally`).toBeLessThanOrEqual(fact.clientW + 1);
+      expect(fact.scrollH, `${fact.label} value is clipped vertically`).toBeLessThanOrEqual(fact.clientH + 1);
+    }
+    await expectNoPageOverflow(page);
 
     // Selecting another row updates the right pane without navigating away.
     const second = page.locator('.meetings-landscape-list a.ins-object-row[data-experience-object="meeting"]').nth(1);
@@ -442,6 +579,48 @@ for (const viewport of VIEWPORTS) {
     await expect(page).toHaveURL(/\/app\/meetings$/);
     await expect(detail).toContainText('Quote review — Ashworth');
     await expect(page.locator('.meeting-edit-sheet, .capture-sheet[role="dialog"]')).toHaveCount(0);
+
+    // The long appointment time and place are readable when its row is picked.
+    const appointment = page.locator('.meetings-landscape-list a.ins-object-row', { hasText: 'Walking cast review' });
+    await expect(appointment).toContainText(/appointment/i);
+    await appointment.click();
+    await expect(detail).toContainText('Walking cast review at the orthopaedic clinic');
+    await expect(detail.locator('.commitment-brief')).toContainText('Pukekohe, New Zealand 2120');
+    const whenValue = detail.locator('.commitment-brief__fact', { hasText: 'When' }).locator('dd');
+    await expect(whenValue).toContainText('11a → 11:30a');
+    await whenValue.scrollIntoViewIfNeeded();
+    const appointmentAudit = await page.evaluate(() => {
+      const box = (el: Element) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height }; };
+      const scrollEl = document.querySelector('.meetings-landscape-detail__scroll') as HTMLElement;
+      const dockEl = document.querySelector('[data-instrument-dock]') as HTMLElement;
+      const facts = Array.from(document.querySelectorAll('.meetings-landscape-detail .commitment-brief__fact')).map((el) => {
+        const dd = el.querySelector('dd') as HTMLElement;
+        return { label: (el.querySelector('dt')?.textContent ?? '').trim(), value: dd.textContent ?? '', box: box(dd), scrollW: dd.scrollWidth, clientW: dd.clientWidth, scrollH: dd.scrollHeight, clientH: dd.clientHeight };
+      });
+      return { scroll: box(scrollEl), dock: box(dockEl), facts };
+    });
+    for (const fact of appointmentAudit.facts) {
+      expect(fact.scrollW, `${fact.label} is clipped horizontally`).toBeLessThanOrEqual(fact.clientW + 1);
+      expect(fact.box.right, `${fact.label} runs outside the pane`).toBeLessThanOrEqual(appointmentAudit.scroll.right + 1);
+      expect(fact.scrollH, `${fact.label} is clipped vertically`).toBeLessThanOrEqual(fact.clientH + 1);
+    }
+    const whenFact = appointmentAudit.facts.find((f) => f.label === 'When')!;
+    expect(whenFact.box.bottom, 'When value is cut off below the scroll pane').toBeLessThanOrEqual(appointmentAudit.scroll.bottom + 1);
+    expect(appointmentAudit.scroll.bottom).toBeLessThanOrEqual(appointmentAudit.dock.top + 2);
+
+    // Scrolling to the end leaves the last card above the dock, not under it.
+    const endAudit = await page.evaluate(() => {
+      const scrollEl = document.querySelector('.meetings-landscape-detail__scroll') as HTMLElement;
+      scrollEl.scrollTop = scrollEl.scrollHeight;
+      const last = (scrollEl.lastElementChild?.lastElementChild ?? scrollEl.lastElementChild) as HTMLElement;
+      const r = last.getBoundingClientRect();
+      const sr = scrollEl.getBoundingClientRect();
+      const dock = document.querySelector('[data-instrument-dock]')!.getBoundingClientRect();
+      return { lastBottom: r.bottom, scrollBottom: sr.bottom, dockTop: dock.top, scrollTop: scrollEl.scrollTop, scrollH: scrollEl.scrollHeight, clientH: scrollEl.clientHeight };
+    });
+    expect(endAudit.scrollTop + endAudit.clientH).toBeGreaterThanOrEqual(endAudit.scrollH - 2);
+    expect(endAudit.scrollBottom).toBeLessThanOrEqual(endAudit.dockTop + 2);
+    expect(endAudit.lastBottom, 'last detail card sits under the dock').toBeLessThanOrEqual(endAudit.scrollBottom + 2);
     await expectNoPageOverflow(page);
   });
 
@@ -451,6 +630,7 @@ for (const viewport of VIEWPORTS) {
     await expect(page.locator('.jobs-shell .ins-object-row').first()).toBeVisible({ timeout: 20_000 });
     const jobsHero = await page.locator('.jobs-shell .jobs-instrument').boundingBox();
     expect(jobsHero!.height).toBeLessThanOrEqual(60);
+    await expectSafeTopRespected(page, '.jobs-shell .jobs-instrument');
     const jobsPad = await page
       .locator('.experience-mobile-frame__workspace')
       .evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
@@ -466,6 +646,7 @@ for (const viewport of VIEWPORTS) {
     await expect(page.locator('.travel-shell .travel-row').first()).toBeVisible({ timeout: 20_000 });
     const travelHero = await page.locator('.travel-shell .ins-surface-instrument').boundingBox();
     expect(travelHero!.height).toBeLessThanOrEqual(60);
+    await expectSafeTopRespected(page, '.travel-shell .ins-surface-instrument');
     const travelPad = await page
       .locator('.experience-mobile-frame__workspace')
       .evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
@@ -801,6 +982,18 @@ test('landscape 844x390: key surfaces match the landscape visual baselines', asy
   await page.locator('.trip-day-panel').waitFor({ timeout: 20_000 });
   await expect(page).toHaveScreenshot('landscape-travel-detail.png', { timeout: 15_000 });
 });
+
+for (const viewport of VIEWPORTS) {
+  const label = `${viewport.width}x${viewport.height}`;
+
+  test(`landscape ${label}: Meetings matches the landscape visual baseline`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await openLandscape(page, '/app/meetings', viewport);
+    await page.locator('.meetings-landscape-list a.ins-object-row').first().waitFor({ timeout: 20_000 });
+    await page.locator('.meetings-landscape-detail .commitment-brief').waitFor({ timeout: 20_000 });
+    await expect(page).toHaveScreenshot(`landscape-meetings-${label}.png`, { timeout: 15_000 });
+  });
+}
 
 test('portrait 390x844: landscape rules stay off and key screens keep their portrait layout', async ({ page }) => {
   test.setTimeout(120_000);
