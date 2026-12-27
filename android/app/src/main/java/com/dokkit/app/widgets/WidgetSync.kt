@@ -9,6 +9,8 @@ data class RemoteCache(
     val meetings: List<WidgetMeeting> = emptyList(),
     val fetchedAtMillis: Long = 0L,
     val maxOrderIndex: Int = 0,
+    val calendarEvents: List<WidgetCalendarEvent> = emptyList(),
+    val workSettings: WidgetWorkSettings? = null,
 )
 
 /** App-private storage contract, backed by SharedPreferences on the phone. */
@@ -46,6 +48,8 @@ interface WidgetRemote {
     fun refresh(session: WidgetSession, nowSeconds: Long): RefreshOutcome
     fun fetchTasks(session: WidgetSession): RemoteResult<List<WidgetTask>>
     fun fetchMeetings(session: WidgetSession): RemoteResult<List<WidgetMeeting>>
+    fun fetchCalendarEvents(session: WidgetSession): RemoteResult<List<WidgetCalendarEvent>>
+    fun fetchSettings(session: WidgetSession): RemoteResult<WidgetWorkSettings?>
     fun insertCapture(session: WidgetSession, capture: QueuedCapture, today: String): PushOutcome
     fun completeTask(session: WidgetSession, completion: QueuedCompletion): PushOutcome
 }
@@ -76,6 +80,8 @@ object WidgetState {
             pendingCaptures = queue.captures,
             fetchedAtMillis = cache.fetchedAtMillis,
             staleOffline = store.staleOffline(),
+            workSettings = cache.workSettings,
+            calendarEvents = cache.calendarEvents,
         )
         return built.copy(maxOrderIndex = maxOf(built.maxOrderIndex, cache.maxOrderIndex))
     }
@@ -213,32 +219,42 @@ class WidgetSyncEngine(
                 pendingInsertions.maxOfOrNull { it.orderIndex } ?: 0,
             )
             val meetingsResult = fetchWithRefresh({ remote.fetchMeetings(session!!) }, { tryRefresh() })
-            when (meetingsResult) {
-                is RemoteResult.Success -> {
-                    store.saveCache(
-                        RemoteCache(
-                            tasks = withoutDone,
-                            meetings = meetingsResult.value,
-                            fetchedAtMillis = now,
-                            maxOrderIndex = maxOrder,
-                        ),
-                    )
-                    store.setStaleOffline(false)
-                    return SyncResult.Success(WidgetState.snapshot(store, now, zone))
-                }
-                RemoteResult.Unauthorized -> return signedOutOrOffline(now, zone)
-                RemoteResult.Retry -> {
-                    val existing = store.loadCache()
-                    store.saveCache(
-                        RemoteCache(
-                            tasks = withoutDone,
-                            meetings = existing.meetings,
-                            fetchedAtMillis = existing.fetchedAtMillis,
-                            maxOrderIndex = maxOrder,
-                        ),
-                    )
-                }
+            val eventsResult = fetchWithRefresh({ remote.fetchCalendarEvents(session!!) }, { tryRefresh() })
+            val settingsResult = fetchWithRefresh({ remote.fetchSettings(session!!) }, { tryRefresh() })
+            if (meetingsResult is RemoteResult.Unauthorized ||
+                eventsResult is RemoteResult.Unauthorized ||
+                settingsResult is RemoteResult.Unauthorized
+            ) {
+                return signedOutOrOffline(now, zone)
             }
+            val allFresh = meetingsResult is RemoteResult.Success &&
+                eventsResult is RemoteResult.Success &&
+                settingsResult is RemoteResult.Success
+            if (allFresh) {
+                store.saveCache(
+                    RemoteCache(
+                        tasks = withoutDone,
+                        meetings = freshOr(meetingsResult, emptyList()),
+                        fetchedAtMillis = now,
+                        maxOrderIndex = maxOrder,
+                        calendarEvents = freshOr(eventsResult, emptyList()),
+                        workSettings = freshOr(settingsResult, null),
+                    ),
+                )
+                store.setStaleOffline(false)
+                return SyncResult.Success(WidgetState.snapshot(store, now, zone))
+            }
+            val existing = store.loadCache()
+            store.saveCache(
+                RemoteCache(
+                    tasks = withoutDone,
+                    meetings = freshOr(meetingsResult, existing.meetings),
+                    fetchedAtMillis = existing.fetchedAtMillis,
+                    maxOrderIndex = maxOrder,
+                    calendarEvents = freshOr(eventsResult, existing.calendarEvents),
+                    workSettings = freshOr(settingsResult, existing.workSettings),
+                ),
+            )
         } else if (tasksResult is RemoteResult.Unauthorized) {
             return signedOutOrOffline(now, zone)
         }
@@ -252,6 +268,9 @@ class WidgetSyncEngine(
         store.setStaleOffline(true)
         return SyncResult.Offline(WidgetState.snapshot(store, now, zone))
     }
+
+    private fun <T> freshOr(result: RemoteResult<T>, fallback: T): T =
+        if (result is RemoteResult.Success) result.value else fallback
 
     private fun mergeInserted(
         tasks: List<WidgetTask>,

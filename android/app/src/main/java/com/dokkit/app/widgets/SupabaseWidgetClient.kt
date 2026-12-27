@@ -79,7 +79,7 @@ class SupabaseWidgetClient(
     }
 
     override fun fetchTasks(session: WidgetSession): RemoteResult<List<WidgetTask>> {
-        val columns = "id,text,status,estimate_mins,due_today,due_date,order_index,created_at,surface_date,intended_time,team_offer_id,team_offer_acknowledged_at"
+        val columns = "id,text,status,estimate_mins,logged_mins,started_at,due_today,due_date,order_index,created_at,surface_date,intended_time,time_role,depends_on_task_id,team_offer_id,team_offer_acknowledged_at"
         val path = "/rest/v1/tasks?select=${enc(columns)}" +
             "&user_id=eq.${enc(session.userId)}" +
             "&status=neq.done" +
@@ -101,6 +101,10 @@ class SupabaseWidgetClient(
                     createdAt = item.optString("created_at"),
                     surfaceDate = item.optString("surface_date").takeIf { it.isNotEmpty() && it != "null" },
                     intendedTime = item.optString("intended_time").takeIf { it.isNotEmpty() && it != "null" },
+                    loggedMins = item.optDouble("logged_mins", 0.0).let { if (it.isFinite()) it else 0.0 },
+                    startedAt = item.optString("started_at").takeIf { it.isNotEmpty() && it != "null" },
+                    timeRole = item.optString("time_role").takeIf { it.isNotEmpty() && it != "null" },
+                    dependsOnTaskId = item.optString("depends_on_task_id").takeIf { it.isNotEmpty() && it != "null" },
                     dueDate = item.optString("due_date").takeIf { it.isNotEmpty() && it != "null" },
                     teamOfferId = item.optString("team_offer_id").takeIf { it.isNotEmpty() && it != "null" },
                     teamOfferAcknowledged = item.optString("team_offer_acknowledged_at")
@@ -145,6 +149,70 @@ class SupabaseWidgetClient(
                 )
             }
             meetings
+        }
+    }
+
+    override fun fetchCalendarEvents(session: WidgetSession): RemoteResult<List<WidgetCalendarEvent>> {
+        val zone = ZoneId.systemDefault()
+        val dayStart = LocalDate.now(zone).atStartOfDay(zone).toInstant().toString()
+        val dayEnd = LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant().toString()
+        val columns = "id,title,start_at,end_at,all_day,status"
+        val path = "/rest/v1/calendar_events?select=${enc(columns)}" +
+            "&user_id=eq.${enc(session.userId)}" +
+            "&status=neq.cancelled" +
+            "&start_at=gte.${enc(dayStart)}" +
+            "&start_at=lte.${enc(dayEnd)}" +
+            "&order=start_at.asc" +
+            "&limit=100"
+        return readList(path, session.accessToken) { array ->
+            val events = mutableListOf<WidgetCalendarEvent>()
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                val id = item.optString("id").trim()
+                if (id.isEmpty()) continue
+                val start = parseTimestamp(item.optString("start_at")) ?: continue
+                val end = parseTimestamp(item.optString("end_at")) ?: continue
+                if (end <= start) continue
+                events += WidgetCalendarEvent(
+                    id = id,
+                    title = item.optString("title"),
+                    startAtMillis = start,
+                    endAtMillis = end,
+                    allDay = item.optBoolean("all_day", false),
+                    status = item.optString("status", "confirmed"),
+                )
+            }
+            events
+        }
+    }
+
+    override fun fetchSettings(session: WidgetSession): RemoteResult<WidgetWorkSettings?> {
+        val columns = "work_start,work_end,work_days"
+        val path = "/rest/v1/user_settings?select=${enc(columns)}" +
+            "&user_id=eq.${enc(session.userId)}" +
+            "&limit=1"
+        val result = readList(path, session.accessToken) { array ->
+            val items = mutableListOf<WidgetWorkSettings>()
+            val item = array.optJSONObject(0) ?: return@readList items
+            val days = mutableListOf<Int>()
+            val dayArray = item.optJSONArray("work_days")
+            if (dayArray != null) {
+                for (index in 0 until dayArray.length()) {
+                    val day = dayArray.optInt(index, -1)
+                    if (day in 0..6) days += day
+                }
+            }
+            items += WidgetWorkSettings(
+                workStart = item.optString("work_start").takeIf { it.isNotBlank() && it != "null" } ?: "08:00",
+                workEnd = item.optString("work_end").takeIf { it.isNotBlank() && it != "null" } ?: "16:00",
+                workDays = days.ifEmpty { listOf(1, 2, 3, 4, 5) },
+            )
+            items
+        }
+        return when (result) {
+            is RemoteResult.Success -> RemoteResult.Success(result.value.firstOrNull())
+            RemoteResult.Unauthorized -> RemoteResult.Unauthorized
+            RemoteResult.Retry -> RemoteResult.Retry
         }
     }
 

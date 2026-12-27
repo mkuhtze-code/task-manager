@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <!-- Track, then a 64% rest-of-day arc from the top clockwise. -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M50,10 A40,40 0 1 1 50,90 A40,40 0 1 1 50,10"
+        android:strokeColor="@color/widget_ring_track"
+        android:strokeLineCap="round"
+        android:strokeWidth="8" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M50,10 A40,40 0 1 1 19.18,75.5"
+        android:strokeColor="@color/widget_ring_arc"
+        android:strokeLineCap="round"
+        android:strokeWidth="8" />
+</vector>

@@ -49,6 +49,10 @@ class SharedPrefsWidgetStore(context: Context) : WidgetStateStore {
                     createdAt = item.optString("created_at"),
                     surfaceDate = item.optString("surface_date").takeIf { it.isNotEmpty() },
                     intendedTime = item.optString("intended_time").takeIf { it.isNotEmpty() },
+                    loggedMins = item.optDouble("logged_mins", 0.0).let { if (it.isFinite()) it else 0.0 },
+                    startedAt = item.optString("started_at").takeIf { it.isNotEmpty() && it != "null" },
+                    timeRole = item.optString("time_role").takeIf { it.isNotEmpty() && it != "null" },
+                    dependsOnTaskId = item.optString("depends_on_task_id").takeIf { it.isNotEmpty() && it != "null" },
                     dueDate = item.optString("due_date").takeIf { it.isNotEmpty() },
                     teamOfferId = item.optString("team_offer_id").takeIf { it.isNotEmpty() },
                     teamOfferAcknowledged = item.optBoolean("team_offer_acknowledged", false),
@@ -74,11 +78,47 @@ class SharedPrefsWidgetStore(context: Context) : WidgetStateStore {
                 )
             }
         }
+        val events = mutableListOf<WidgetCalendarEvent>()
+        val eventArray = json.optJSONArray("events")
+        if (eventArray != null) {
+            for (index in 0 until eventArray.length()) {
+                val item = eventArray.optJSONObject(index) ?: continue
+                val id = item.optString("id").trim()
+                val start = item.optLong("start_at", 0L)
+                val end = item.optLong("end_at", 0L)
+                if (id.isEmpty() || end <= start) continue
+                events += WidgetCalendarEvent(
+                    id = id,
+                    title = item.optString("title"),
+                    startAtMillis = start,
+                    endAtMillis = end,
+                    allDay = item.optBoolean("all_day", false),
+                    status = item.optString("status", "confirmed"),
+                )
+            }
+        }
+        val workSettings = json.optJSONObject("work_settings")?.let { item ->
+            val days = mutableListOf<Int>()
+            val dayArray = item.optJSONArray("work_days")
+            if (dayArray != null) {
+                for (index in 0 until dayArray.length()) {
+                    val day = dayArray.optInt(index, -1)
+                    if (day in 0..6) days += day
+                }
+            }
+            WidgetWorkSettings(
+                workStart = item.optString("work_start", "08:00").takeIf { it.isNotBlank() } ?: "08:00",
+                workEnd = item.optString("work_end", "16:00").takeIf { it.isNotBlank() } ?: "16:00",
+                workDays = days.ifEmpty { listOf(1, 2, 3, 4, 5) },
+            )
+        }
         return RemoteCache(
             tasks = tasks,
             meetings = meetings,
             fetchedAtMillis = json.optLong("fetched_at", 0L),
             maxOrderIndex = json.optInt("max_order", 0),
+            calendarEvents = events,
+            workSettings = workSettings,
         )
     }
 
@@ -98,6 +138,10 @@ class SharedPrefsWidgetStore(context: Context) : WidgetStateStore {
                         put("created_at", task.createdAt)
                         task.surfaceDate?.let { put("surface_date", it) }
                         task.intendedTime?.let { put("intended_time", it) }
+                        if (task.loggedMins > 0.0) put("logged_mins", task.loggedMins)
+                        task.startedAt?.let { put("started_at", it) }
+                        task.timeRole?.let { put("time_role", it) }
+                        task.dependsOnTaskId?.let { put("depends_on_task_id", it) }
                         task.dueDate?.let { put("due_date", it) }
                         task.teamOfferId?.let { put("team_offer_id", it) }
                         if (task.teamOfferAcknowledged) put("team_offer_acknowledged", true)
@@ -118,6 +162,27 @@ class SharedPrefsWidgetStore(context: Context) : WidgetStateStore {
                     })
                 }
             })
+            put("events", org.json.JSONArray().apply {
+                cache.calendarEvents.forEach { event ->
+                    put(JSONObject().apply {
+                        put("id", event.id)
+                        put("title", event.title)
+                        put("start_at", event.startAtMillis)
+                        put("end_at", event.endAtMillis)
+                        put("all_day", event.allDay)
+                        put("status", event.status)
+                    })
+                }
+            })
+            cache.workSettings?.let { settings ->
+                put("work_settings", JSONObject().apply {
+                    put("work_start", settings.workStart)
+                    put("work_end", settings.workEnd)
+                    put("work_days", org.json.JSONArray().apply {
+                        settings.workDays.forEach { put(it) }
+                    })
+                })
+            }
         }
         prefs.edit().putString(KEY_CACHE, json.toString()).apply()
     }

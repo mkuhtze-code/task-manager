@@ -22,6 +22,10 @@ data class WidgetTask(
     val surfaceDate: String? = null,
     val intendedTime: String? = null,
     val pending: Boolean = false,
+    val loggedMins: Double = 0.0,
+    val startedAt: String? = null,
+    val timeRole: String? = null,
+    val dependsOnTaskId: String? = null,
     // Used by the notification planner; the widgets ignore these.
     val dueDate: String? = null,
     val teamOfferId: String? = null,
@@ -39,6 +43,22 @@ data class WidgetMeeting(
     val source: String? = null,
 )
 
+data class WidgetCalendarEvent(
+    val id: String,
+    val title: String,
+    val startAtMillis: Long,
+    val endAtMillis: Long,
+    val allDay: Boolean = false,
+    val status: String = "confirmed",
+)
+
+/** Work window from user_settings, with the same defaults as the web app. */
+data class WidgetWorkSettings(
+    val workStart: String = "08:00",
+    val workEnd: String = "16:00",
+    val workDays: List<Int> = listOf(1, 2, 3, 4, 5),
+)
+
 data class TodaySnapshot(
     val signedIn: Boolean = false,
     val fetchedAtMillis: Long = 0L,
@@ -48,6 +68,13 @@ data class TodaySnapshot(
     val maxOrderIndex: Int = 0,
     val queuedCount: Int = 0,
     val staleOffline: Boolean = false,
+    val workSettings: WidgetWorkSettings? = null,
+    val calendarEvents: List<WidgetCalendarEvent> = emptyList(),
+    val isWorkDay: Boolean = false,
+    val committedMins: Int = 0,
+    val workdayLeftMins: Int = 0,
+    val nextFixedTitle: String? = null,
+    val nextFixedStartMillis: Long? = null,
 )
 
 enum class MeetingTimeState { NOW, UPCOMING, PAST, DONE, NONE }
@@ -235,6 +262,8 @@ object TodaySnapshotBuilder {
         pendingCaptures: List<QueuedCapture> = emptyList(),
         fetchedAtMillis: Long = nowMillis,
         staleOffline: Boolean = false,
+        workSettings: WidgetWorkSettings? = null,
+        calendarEvents: List<WidgetCalendarEvent> = emptyList(),
     ): TodaySnapshot {
         val today = TodayClock.localDate(nowMillis, zone)
         val remoteMaxOrder = tasks.maxOfOrNull { it.orderIndex } ?: 0
@@ -262,6 +291,14 @@ object TodaySnapshotBuilder {
             remoteMaxOrder,
             captureTasks.maxOfOrNull { it.orderIndex } ?: 0,
         )
+        val ring = DayRingRules.compute(
+            tasks = visible,
+            meetings = meetings,
+            calendarEvents = calendarEvents,
+            settings = workSettings,
+            nowMillis = nowMillis,
+            zone = zone,
+        )
         return TodaySnapshot(
             signedIn = true,
             fetchedAtMillis = fetchedAtMillis,
@@ -271,6 +308,13 @@ object TodaySnapshotBuilder {
             maxOrderIndex = maxOrder,
             queuedCount = pendingCaptures.size + pendingCompletions.size,
             staleOffline = staleOffline,
+            workSettings = workSettings,
+            calendarEvents = calendarEvents,
+            isWorkDay = ring.isWorkDay,
+            committedMins = ring.committedMins,
+            workdayLeftMins = ring.workdayLeftMins,
+            nextFixedTitle = ring.nextFixedTitle,
+            nextFixedStartMillis = ring.nextFixedStartMillis,
         )
     }
 
@@ -293,4 +337,226 @@ object TodaySnapshotBuilder {
 
     fun zoneNowLabel(nowMillis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
         Instant.ofEpochMilli(nowMillis).atZone(zone).toString()
+}
+
+enum class DayDialState { OUTSIDE, ENDED, OVER, FULL, CLEAR, AVAILABLE }
+
+data class DayDialModel(
+    val state: DayDialState,
+    val committedMins: Int,
+    val workdayLeftMins: Int,
+    val roomMins: Int,
+    val overMins: Int,
+    val ratio: Double,
+    val percent: Int,
+)
+
+/** Exact Kotlin mirror of deriveDayDialModel in lib/today/dayDial.ts. */
+object DayDialMath {
+    fun wholeMinutes(value: Double): Int {
+        if (!value.isFinite()) return 0
+        return maxOf(0, Math.round(value).toInt())
+    }
+
+    fun derive(
+        committedMins: Int,
+        workdayLeftMins: Int,
+        isWorkDay: Boolean,
+    ): DayDialModel {
+        val committed = maxOf(committedMins, 0)
+        val left = maxOf(workdayLeftMins, 0)
+        val state = when {
+            !isWorkDay -> DayDialState.OUTSIDE
+            left <= 0 -> DayDialState.ENDED
+            committed > left -> DayDialState.OVER
+            committed == left -> DayDialState.FULL
+            committed == 0 -> DayDialState.CLEAR
+            else -> DayDialState.AVAILABLE
+        }
+        val roomMins = when (state) {
+            DayDialState.AVAILABLE, DayDialState.FULL, DayDialState.CLEAR ->
+                maxOf(left - committed, 0)
+            else -> 0
+        }
+        val overMins = if (state == DayDialState.OVER) committed - left else 0
+        val ratio = if (state == DayDialState.OUTSIDE || state == DayDialState.ENDED || left <= 0) {
+            0.0
+        } else {
+            (committed.toDouble() / left.toDouble()).coerceIn(0.0, 1.0)
+        }
+        val percent = if (state == DayDialState.OUTSIDE || state == DayDialState.ENDED) {
+            0
+        } else {
+            Math.round(ratio * 100.0).toInt()
+        }
+        return DayDialModel(
+            state = state,
+            committedMins = committed,
+            workdayLeftMins = left,
+            roomMins = roomMins,
+            overMins = overMins,
+            ratio = ratio,
+            percent = percent,
+        )
+    }
+}
+
+data class DayRingSnapshotValues(
+    val isWorkDay: Boolean,
+    val committedMins: Int,
+    val workdayLeftMins: Int,
+    val nextFixedTitle: String?,
+    val nextFixedStartMillis: Long?,
+)
+
+/**
+ * Builds the rest-of-workday numbers the Day Ring widget shows, from the same
+ * sources Today reads: user_settings work window, open tasks, today's meetings
+ * and today's calendar events. Fixed commitments clip to [now, work end] and
+ * overlap counts once, like computeAvailability in lib/calendar/planning.ts.
+ */
+object DayRingRules {
+    private val DEFAULT_WORK_DAYS = listOf(1, 2, 3, 4, 5)
+    private const val DEFAULT_WORK_START_MINS = 8 * 60
+    private const val DEFAULT_WORK_END_MINS = 16 * 60
+
+    private fun parseClockMinutes(value: String?): Int? {
+        val match = Regex("^([01]?\\d|2[0-3]):([0-5]\\d)").find(value?.trim().orEmpty()) ?: return null
+        return match.groupValues[1].toInt() * 60 + match.groupValues[2].toInt()
+    }
+
+    fun compute(
+        tasks: List<WidgetTask>,
+        meetings: List<WidgetMeeting>,
+        calendarEvents: List<WidgetCalendarEvent>,
+        settings: WidgetWorkSettings?,
+        nowMillis: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): DayRingSnapshotValues {
+        val workDays = settings?.workDays?.takeIf { it.isNotEmpty() } ?: DEFAULT_WORK_DAYS
+        val startMins = parseClockMinutes(settings?.workStart) ?: DEFAULT_WORK_START_MINS
+        val endMins = parseClockMinutes(settings?.workEnd) ?: DEFAULT_WORK_END_MINS
+        val now = Instant.ofEpochMilli(nowMillis).atZone(zone)
+        val todayDow = now.dayOfWeek.value % 7
+        val isWorkDay = workDays.contains(todayDow) && endMins > startMins
+        val nowMins = now.hour * 60 + now.minute
+        val workdayLeftMins = if (isWorkDay) maxOf(endMins - nowMins, 0) else 0
+        val today = now.toLocalDate().toString()
+        val workEndMillis = now.toLocalDate().atStartOfDay(zone)
+            .plusMinutes(endMins.toLong()).toInstant().toEpochMilli()
+        val dayEndMillis = now.toLocalDate().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+
+        val openMeetings = meetings.filter {
+            it.source != "outlook" && MeetingRules.isOpen(it) &&
+                it.status != "completed" && it.status != "no_show"
+        }
+        val intervals = mutableListOf<Pair<Long, Long>>()
+        for (meeting in openMeetings) {
+            val start = meeting.startAtMillis ?: continue
+            if (meeting.durationMins <= 0) continue
+            val end = start + meeting.durationMins * 60_000L
+            if (end > start) intervals += start to end
+        }
+        for (event in calendarEvents) {
+            if (event.status == "cancelled") continue
+            if (event.endAtMillis > event.startAtMillis) intervals += event.startAtMillis to event.endAtMillis
+        }
+        val blockedMins = if (isWorkDay && workdayLeftMins > 0) {
+            blockedMinutes(intervals, nowMillis, minOf(workEndMillis, dayEndMillis))
+        } else {
+            0.0
+        }
+        val untimedManualMins = openMeetings
+            .filter { it.startAtMillis == null && it.plannedDate.isNullOrBlank() && it.durationMins > 0 }
+            .sumOf { it.durationMins }
+        val taskMins = tasks
+            .filter { task -> !isWaiting(task) && isDemandToday(task, today) }
+            .sumOf { remainingTaskMins(it, nowMillis) }
+        val committedMins = DayDialMath.wholeMinutes(blockedMins + untimedManualMins + taskMins)
+        val nextFixed = nextFixedCommitment(openMeetings, calendarEvents, nowMillis, dayEndMillis)
+        return DayRingSnapshotValues(
+            isWorkDay = isWorkDay,
+            committedMins = committedMins,
+            workdayLeftMins = workdayLeftMins,
+            nextFixedTitle = nextFixed?.first,
+            nextFixedStartMillis = nextFixed?.second,
+        )
+    }
+
+    private fun isWaiting(task: WidgetTask): Boolean =
+        !task.dependsOnTaskId.isNullOrBlank() || task.timeRole == "conditional"
+
+    private fun isDemandToday(task: WidgetTask, today: String): Boolean {
+        val due = task.dueDate?.take(10).orEmpty()
+        val surface = task.surfaceDate?.take(10).orEmpty()
+        return !(due.isNotEmpty() && due > today && surface.isEmpty())
+    }
+
+    private fun remainingTaskMins(task: WidgetTask, nowMillis: Long): Double {
+        var logged = task.loggedMins.coerceAtLeast(0.0)
+        if (task.status == "active" && !task.startedAt.isNullOrBlank()) {
+            val startedMs = runCatching { Instant.parse(task.startedAt).toEpochMilli() }.getOrNull()
+            if (startedMs != null) logged += maxOf(0L, nowMillis - startedMs) / 60_000.0
+        }
+        return maxOf(task.estimateMins.toDouble() - logged, 0.0)
+    }
+
+    private fun blockedMinutes(
+        intervals: List<Pair<Long, Long>>,
+        fromMillis: Long,
+        toMillis: Long,
+    ): Double {
+        if (toMillis <= fromMillis) return 0.0
+        val clipped = intervals
+            .map { (start, end) -> maxOf(start, fromMillis) to minOf(end, toMillis) }
+            .filter { (start, end) -> end > start }
+            .sortedBy { it.first }
+        var totalMs = 0L
+        var cursor = Long.MIN_VALUE
+        var currentEnd = Long.MIN_VALUE
+        for ((start, end) in clipped) {
+            if (cursor == Long.MIN_VALUE) {
+                cursor = start
+                currentEnd = end
+            } else if (start <= currentEnd) {
+                currentEnd = maxOf(currentEnd, end)
+            } else {
+                totalMs += currentEnd - cursor
+                cursor = start
+                currentEnd = end
+            }
+        }
+        if (cursor != Long.MIN_VALUE) totalMs += currentEnd - cursor
+        return Math.round(totalMs / 60_000.0).toDouble()
+    }
+
+    private data class FixedCandidate(val title: String, val start: Long, val end: Long)
+
+    private fun nextFixedCommitment(
+        meetings: List<WidgetMeeting>,
+        events: List<WidgetCalendarEvent>,
+        nowMillis: Long,
+        dayEndMillis: Long,
+    ): Pair<String, Long>? {
+        val candidates = mutableListOf<FixedCandidate>()
+        for (meeting in meetings) {
+            val start = meeting.startAtMillis ?: continue
+            if (meeting.durationMins <= 0) continue
+            val end = start + meeting.durationMins * 60_000L
+            candidates += FixedCandidate(meeting.text.trim().ifEmpty { "Commitment" }, start, end)
+        }
+        for (event in events) {
+            if (event.status == "cancelled" || event.allDay) continue
+            candidates += FixedCandidate(
+                event.title.trim().ifEmpty { "Calendar event" },
+                event.startAtMillis,
+                event.endAtMillis,
+            )
+        }
+        return candidates
+            .filter { it.end > it.start && it.start > nowMillis && it.start < dayEndMillis }
+            .sortedWith(compareBy({ it.start }, { it.end }))
+            .firstOrNull()
+            ?.let { it.title to it.start }
+    }
 }

@@ -18,6 +18,9 @@
     <color name="widget_steel">#8DA8FF</color>
     <color name="widget_on_accent">#101A24</color>
     <color name="widget_check_ring">#6E7D86</color>
+    <color name="widget_ring_track">#33434D</color>
+    <color name="widget_ring_arc">#8DA8FF</color>
+    <color name="widget_ring_over">#FFC08A</color>
     <color name="widget_scrim">#CC020609</color>
     <color name="widget_field">#192228</color>
     <color name="widget_success">#7BD8A4</color>
