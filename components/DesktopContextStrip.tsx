@@ -13,7 +13,7 @@ function contextForPath(pathname: string): Context | null {
   if (pathname.startsWith('/meetings/')) return { kicker: 'Meetings', headline: 'Conversations in time, connected to work and the day' };
   if (pathname.startsWith('/travel/')) return { kicker: 'Travel', headline: 'Movement through time and place, connected to the day' };
 
-  if (pathname.startsWith('/analytics')) return { kicker: 'Patterns', headline: 'How Dokkit learns from reality' };
+  if (pathname.startsWith('/analytics')) return { kicker: 'Analytics', headline: 'How your work, time and meetings add up' };
   if (pathname.startsWith('/preferences')) return { kicker: 'Settings', headline: 'How Dokkit behaves' };
   if (pathname.startsWith('/account')) return { kicker: 'Settings', headline: 'Account' };
   if (pathname.startsWith('/contact') || pathname === '/feedback') return { kicker: 'Support', headline: 'Contact Dokkit' };

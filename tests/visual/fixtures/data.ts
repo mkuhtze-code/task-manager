@@ -529,9 +529,59 @@ export const INCOMING_BATCHES = [
  * the shared fixtures. The ledger needs them: without closings the surface can
  * only photograph its empty state.
  */
+/** Past meetings give the analytics page a real weekday and regular-slot shape. */
+const analyticsMeetings = [
+  ...meetings,
+  {
+    id: 'hm1000000-0000-4000-8000-000000000001',
+    user_id: USER_ID,
+    text: 'Client call — Holloway',
+    duration_mins: 45,
+    start_time: '2026-02-17T09:30:00.000Z',
+    status: 'scheduled',
+    created_at: '2026-02-14T09:00:00.000Z',
+    job_id: JOB_HOLLOWAY,
+    kind: 'call',
+  },
+  {
+    id: 'hm1000000-0000-4000-8000-000000000002',
+    user_id: USER_ID,
+    text: 'Site meeting — Ashworth',
+    duration_mins: 45,
+    start_time: '2026-02-24T09:30:00.000Z',
+    status: 'scheduled',
+    created_at: '2026-02-20T09:00:00.000Z',
+    job_id: JOB_ASHWORTH,
+    kind: 'meeting',
+  },
+  {
+    id: 'hm1000000-0000-4000-8000-000000000003',
+    user_id: USER_ID,
+    text: 'Supplier walkthrough',
+    duration_mins: 60,
+    start_time: '2026-02-19T11:00:00.000Z',
+    status: 'completed',
+    created_at: '2026-02-15T09:00:00.000Z',
+    job_id: null,
+    kind: 'meeting',
+  },
+  {
+    id: 'hm1000000-0000-4000-8000-000000000004',
+    user_id: USER_ID,
+    text: 'Quote follow-up — Turner',
+    duration_mins: 30,
+    start_time: '2026-02-26T14:00:00.000Z',
+    status: 'completed',
+    created_at: '2026-02-22T09:00:00.000Z',
+    job_id: JOB_TURNER,
+    kind: 'call',
+  },
+];
+
 export const ANALYTICS_FIXTURES: Record<string, unknown[]> = {
   tasks: [...tasks, ...historyTasks],
   prediction_log: predictionLog,
+  meetings: analyticsMeetings,
 };
 
 /**

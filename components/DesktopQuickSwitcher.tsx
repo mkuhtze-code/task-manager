@@ -70,7 +70,7 @@ const DESTINATIONS: Destination[] = [
   { label: 'Meetings', description: 'Appointments, decisions and follow-through', path: '/meetings', group: 'Workspace', keywords: 'appointments bookings people actions', glyph: 'M' },
   { label: 'Travel', description: 'Trips, itineraries and daily movement', path: '/travel', group: 'Workspace', keywords: 'trips itinerary commute routes', glyph: 'R' },
   { label: 'Calendar', description: 'Day, week and month calendar', path: '/calendar', group: 'Workspace', keywords: 'schedule events diary', glyph: 'C' },
-  { label: 'Patterns', description: 'Review how time and work are distributed', path: '/analytics', group: 'System', keywords: 'analytics insights history', glyph: 'P' },
+  { label: 'Analytics', description: 'See how work, time and meetings add up', path: '/analytics', group: 'System', keywords: 'patterns insights history charts', glyph: 'A' },
   { label: 'Connections', description: 'Connected services and integrations', path: '/connections', group: 'System', keywords: 'integrations google calendar drive', glyph: 'C' },
   { label: 'Preferences', description: 'Configure Dokkit and workspace behaviour', path: '/preferences', group: 'System', keywords: 'settings configuration jobs drive', glyph: 'S' },
   { label: 'Account', description: 'Account and plan details', path: '/account', group: 'System', keywords: 'profile billing subscription', glyph: 'A' },
