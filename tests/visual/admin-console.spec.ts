@@ -612,7 +612,8 @@ test('user detail actions give success and error feedback and confirm deletes', 
   await page.getByRole('button', { name: 'Reactivate', exact: true }).click();
   await expect(page.locator('.adm-notice-success')).toContainText('reactivated');
 
-  // Sign-in link shown once.
+  // Sign-in link shown once after the owner types the account email.
+  page.once('dialog', (dialog) => dialog.accept('ben@dokkit.test'));
   await page.getByRole('button', { name: 'Create sign-in link' }).click();
   await expect(page.getByLabel('Sign-in link')).toHaveValue(/token=one-time/);
 
