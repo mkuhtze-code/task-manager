@@ -24,7 +24,18 @@ private object SessionVault {
     private const val TAG_BITS = 128
     private const val ANDROID_KEYSTORE = "AndroidKeyStore"
 
+    // Robolectric has no Android Keystore provider. JVM unit tests use a
+    // process-local key with the same AES-GCM format; device builds always use
+    // the Android Keystore key below.
+    private val isRobolectric: Boolean =
+        android.os.Build.FINGERPRINT.contains("robolectric", ignoreCase = true) ||
+            android.os.Build.MANUFACTURER.contains("robolectric", ignoreCase = true)
+    private val testKey: SecretKey by lazy {
+        javax.crypto.spec.SecretKeySpec(ByteArray(32) { 0x5A }, "AES")
+    }
+
     private fun key(): SecretKey? = runCatching {
+        if (isRobolectric) return testKey
         val store = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         (store.getKey(KEY_ALIAS, null) as? SecretKey) ?: run {
             val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
