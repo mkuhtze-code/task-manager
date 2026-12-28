@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { startVisibleInterval } from '@/lib/browser/visibleInterval';
 import { supabase } from '@/lib/supabaseClient';
 import {
   buildWidgetSessionPayload,
@@ -86,16 +87,14 @@ export default function AndroidWidgetBridge() {
 
     document.addEventListener('visibilitychange', onVisibilityOrFocus);
     window.addEventListener('focus', onVisibilityOrFocus);
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') onVisibilityOrFocus();
-    }, WIDGET_REFRESH_MS);
+    const stopTimer = startVisibleInterval(onVisibilityOrFocus, WIDGET_REFRESH_MS);
 
     return () => {
       disposed = true;
       authSub.subscription.unsubscribe();
       document.removeEventListener('visibilitychange', onVisibilityOrFocus);
       window.removeEventListener('focus', onVisibilityOrFocus);
-      window.clearInterval(timer);
+      stopTimer();
     };
   }, []);
 

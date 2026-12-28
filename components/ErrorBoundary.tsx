@@ -7,6 +7,7 @@ import {
 } from 'react';
 
 import { apiUrl } from '@/lib/authedFetch';
+import { recoverFromChunkLoadError } from '@/lib/resilience/loadRecovery';
 
 type Props = {
   children: ReactNode;
@@ -15,6 +16,7 @@ type Props = {
 type State = {
   hasError: boolean;
   errorId: string | null;
+  recovering: boolean;
 };
 
 function makeErrorId(): string {
@@ -34,12 +36,14 @@ export default class ErrorBoundary extends Component<
   state: State = {
     hasError: false,
     errorId: null,
+    recovering: false,
   };
 
   static getDerivedStateFromError(_error: Error): State {
     return {
       hasError: true,
       errorId: makeErrorId(),
+      recovering: false,
     };
   }
 
@@ -47,6 +51,11 @@ export default class ErrorBoundary extends Component<
     error: Error,
     info: ErrorInfo
   ) {
+    // A missing chunk after a deploy recovers on its own with one reload.
+    // The helper has a cooldown, so a real failure still reaches the card.
+    if (recoverFromChunkLoadError(error)) {
+      this.setState({ recovering: true });
+    }
     const errorId =
       this.state.errorId || makeErrorId();
 
@@ -109,6 +118,19 @@ export default class ErrorBoundary extends Component<
   render() {
     if (!this.state.hasError) {
       return this.props.children;
+    }
+
+    if (this.state.recovering) {
+      return (
+        <main className="error-boundary-shell" role="status" aria-live="polite">
+          <section className="error-boundary-card">
+            <h1 className="error-boundary-title">Reloading Dokkit</h1>
+            <p className="error-boundary-text">
+              Dokkit is loading the current version. Your saved work is still safe.
+            </p>
+          </section>
+        </main>
+      );
     }
 
     return (

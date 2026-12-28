@@ -12,6 +12,7 @@ import { TodayHeaderProvider } from '@/components/today/TodayHeaderState';
 import { TeamsNavProvider } from '@/components/teams/TeamNavProvider';
 import { MotionCursorRing } from '@/lib/ui/motion';
 import { AppConfirmHost } from '@/lib/ui/confirm';
+import { installLoadRecovery } from '@/lib/resilience/loadRecovery';
 
 /**
  * Client-side providers mounted from the root layout.
@@ -28,6 +29,8 @@ export default function AppProviders({
   // render the root tree again after hydration, which drops an attribute that
   // is not in its tree, so the stored choice is put back when the client owns
   // the document. Without this a dark page can turn light on a client refresh.
+  useEffect(() => installLoadRecovery(), []);
+
   useEffect(() => {
     try {
       const stored = window.localStorage.getItem('dokkit-theme');

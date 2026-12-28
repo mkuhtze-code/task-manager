@@ -3,6 +3,7 @@ import { getMessaging, getToken } from 'firebase/messaging';
 import { authedFetch } from '@/lib/authedFetch';
 import { getFirebaseWebConfig, getFirebaseVapidKey, FirebaseWebConfig } from '@/lib/fcm/config';
 import { getWebPushSupport, classifyGetTokenError } from '@/lib/fcm/clientSupport';
+import { startVisibleInterval } from '@/lib/browser/visibleInterval';
 
 const SERVICE_WORKER_URL = '/app/sw.js';
 const SERVICE_WORKER_SCOPE = '/app';
@@ -166,9 +167,9 @@ export function watchWebPushTokenRefresh(onNewToken: (token: string) => void): (
   };
 
   void check();
-  const timer = setInterval(check, TOKEN_REFRESH_CHECK_MS);
+  const stopTimer = startVisibleInterval(() => void check(), TOKEN_REFRESH_CHECK_MS);
   return () => {
     stopped = true;
-    clearInterval(timer);
+    stopTimer();
   };
 }

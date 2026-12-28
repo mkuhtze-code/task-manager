@@ -13,6 +13,7 @@ import { isWaitingForTrigger, isPushedTaskWaiting, type Task } from '@/lib/taskT
 import { deriveTodayCommitmentTransitions } from '@/lib/today/todayCommitmentTransitions';
 import { commitmentKindLabel } from '@/lib/commitments/project';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import { useVisibleInterval } from '@/hooks/useVisibleInterval';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 import QuickActions from '@/components/QuickActions';
 import DesktopContextMenu from '@/components/DesktopContextMenu';
@@ -281,15 +282,12 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
   // The ledger marks the period the clock is inside, so the rail shows where
   // now sits. Set after mount (not during render) to keep hydration stable.
   const [nowMinute, setNowMinute] = useState<number | null>(null);
-  useEffect(() => {
-    const readClock = () => {
-      const current = new Date();
-      setNowMinute(current.getHours() * 60 + current.getMinutes());
-    };
-    readClock();
-    const handle = window.setInterval(readClock, 60_000);
-    return () => window.clearInterval(handle);
+  const readClock = useCallback(() => {
+    const current = new Date();
+    setNowMinute(current.getHours() * 60 + current.getMinutes());
   }, []);
+  useEffect(() => { readClock(); }, [readClock]);
+  useVisibleInterval(readClock, 60_000);
   const activePeriodId = nowMinute == null
     ? null
     : PERIODS.find((period) => nowMinute >= period.range[0] && nowMinute < period.range[1])?.id ?? null;

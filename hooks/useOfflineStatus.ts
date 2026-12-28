@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useVisibleInterval } from '@/hooks/useVisibleInterval';
 import {
   getOfflineSnapshot,
   offlineStatusLabel,
@@ -14,8 +15,8 @@ export function useOfflineStatus(userId: string | null | undefined) {
     getOfflineSnapshot(userId || 'anon')
   );
 
+  const uid = userId || 'anon';
   useEffect(() => {
-    const uid = userId || 'anon';
     const refresh = () => setSnap(getOfflineSnapshot(uid));
     refresh();
     const unsub = subscribeOnline(() => {
@@ -24,13 +25,14 @@ export function useOfflineStatus(userId: string | null | undefined) {
     });
     const onFlushed = () => refresh();
     window.addEventListener('dokkit:sync-flushed', onFlushed);
-    const t = setInterval(refresh, 5000);
     return () => {
       unsub();
       window.removeEventListener('dokkit:sync-flushed', onFlushed);
-      clearInterval(t);
     };
-  }, [userId]);
+  }, [uid, userId]);
+
+  // Queued-count polling pauses while hidden and catches up on return.
+  useVisibleInterval(() => setSnap(getOfflineSnapshot(uid)), 5000);
 
   const retrySync = () => {
     const uid = userId || 'anon';

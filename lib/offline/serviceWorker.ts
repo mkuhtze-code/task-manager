@@ -16,10 +16,17 @@ export function registerOfflineShell(): Promise<ServiceWorkerRegistration | null
   registrationPromise = (async () => {
     try {
       const existing = await navigator.serviceWorker.getRegistration(SERVICE_WORKER_SCOPE);
-      if (existing) return existing;
-      return await navigator.serviceWorker.register(SERVICE_WORKER_URL, {
+      if (existing) {
+        // Check for a newer worker on each open. The old shell had no update
+        // check, so a corrected worker could sit unused for days.
+        void existing.update().catch(() => undefined);
+        return existing;
+      }
+      const registration = await navigator.serviceWorker.register(SERVICE_WORKER_URL, {
         scope: SERVICE_WORKER_SCOPE,
       });
+      void registration.update().catch(() => undefined);
+      return registration;
     } catch {
       return null;
     }

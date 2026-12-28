@@ -8,6 +8,7 @@ import GearMenu from '@/components/GearMenu';
 import DesktopProductNav from '@/components/DesktopProductNav';
 import DesktopQuickSwitcher from '@/components/DesktopQuickSwitcher';
 import { authedGet } from '@/lib/authedFetch';
+import { startVisibleInterval } from '@/lib/browser/visibleInterval';
 import {
   formatNavCount,
   readDesktopSidebarCollapsed,
@@ -291,11 +292,13 @@ export default function DesktopSidebar() {
     }
 
     void refreshCounts();
-    const timer = window.setInterval(() => void refreshCounts(), 60_000);
+    const stopTimer = startVisibleInterval(() => {
+      if (!cancelled) void refreshCounts();
+    }, 60_000);
     window.addEventListener('focus', refreshCounts);
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
+      stopTimer();
       window.removeEventListener('focus', refreshCounts);
     };
   }, [pathname]);

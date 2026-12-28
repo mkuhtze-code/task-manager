@@ -42,6 +42,7 @@ import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useProRedirect } from '@/hooks/useProRedirect';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import { useVisibleInterval } from '@/hooks/useVisibleInterval';
 import ProPlanGate from '@/components/ProPlanGate';
 import type { Job } from '@/lib/jobTypes';
 import {
@@ -726,10 +727,8 @@ export default function TripDayView() {
     return startSyncOnReconnect(session.user.id);
   }, [session?.user?.id]);
 
-  useEffect(() => {
-    const interval = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(interval);
-  }, []);
+  // One-second clock only while the trip day is visible; catch up on return.
+  useVisibleInterval(() => setNow(new Date()), 1000);
 
   useEffect(() => {
     if (session) loadTrip();
