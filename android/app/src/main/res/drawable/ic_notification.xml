@@ -4,7 +4,18 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM10.2,16.6l-4.1,-4.1 1.4,-1.4 2.7,2.7 5.9,-5.9 1.4,1.4 -7.3,7.3z" />
+    <!-- White single-colour Dokkit dock mark for the status bar. Android draws
+         the small icon as a mask, so it must be a solid white silhouette with
+         transparent cut-outs for the top notch and the slot. The 512 mark is
+         centred in a 24dp canvas with 2.4dp safe padding (19.2/512). -->
+    <group
+        android:scaleX="0.0375"
+        android:scaleY="0.0375"
+        android:translateX="2.4"
+        android:translateY="2.4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M166,126 H225 V133 Q225,142 234,142 H278 Q287,142 287,133 V126 H346 A40,40 0 0 1 386,166 V346 A40,40 0 0 1 346,386 H166 A40,40 0 0 1 126,346 V166 A40,40 0 0 1 166,126 Z M197,216 H315 A25,25 0 0 1 340,241 A25,25 0 0 1 315,266 H197 A25,25 0 0 1 172,241 A25,25 0 0 1 197,216 Z" />
+    </group>
 </vector>

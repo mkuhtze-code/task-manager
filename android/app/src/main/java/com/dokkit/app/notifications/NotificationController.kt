@@ -5,9 +5,12 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import com.dokkit.app.BuildConfig
 import com.dokkit.app.MainActivity
 import com.dokkit.app.R
@@ -31,6 +34,8 @@ object AppVisibility {
 object NotificationController {
 
     private val lock = Any()
+    @Volatile
+    private var largeIconCache: Bitmap? = null
     private const val SETTINGS_TTL_MS = 15L * 60L * 1000L
     private const val TICK_WAIT_MS = 5L * 60L * 1000L
     private const val REQUEST_TICK = 5201
@@ -283,17 +288,28 @@ object NotificationController {
 
     private fun show(context: Context, alert: PlannedAlert, settings: NotificationSettings) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.notify(alert.key, notificationId(alert.key), buildNotification(context, alert, settings))
+    }
+
+    /** Builds one reminder notification. Visible to unit tests. */
+    internal fun buildNotification(
+        context: Context,
+        alert: PlannedAlert,
+        settings: NotificationSettings,
+    ): android.app.Notification {
         val channel = NotificationChannels.channelId(alert.kind, settings.silent)
         val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
+            .setLargeIcon(largeIcon(context))
             .setContentTitle(alert.title)
             .setContentText(alert.body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(alert.body))
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             .setSilent(settings.silent)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(
-                if (settings.silent) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_DEFAULT
+                if (settings.silent) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH
             )
             .setCategory(
                 if (alert.kind == NotificationKind.MEETING) {
@@ -310,7 +326,24 @@ object NotificationController {
                 actionPendingIntent(context, alert.key, action.action, alert.kind, alert.entityId),
             )
         }
-        manager.notify(alert.key, notificationId(alert.key), builder.build())
+        return builder.build()
+    }
+
+    /** The full Dokkit logo, drawn from the brand vector as the large icon. */
+    private fun largeIcon(context: Context): Bitmap? {
+        largeIconCache?.let { return it }
+        val rendered = runCatching {
+            val drawable = ContextCompat.getDrawable(context, R.drawable.splash_logo) ?: return null
+            val density = context.resources.displayMetrics.density
+            val size = (64f * density).toInt().coerceIn(64, 256)
+            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            drawable.setBounds(0, 0, size, size)
+            drawable.draw(canvas)
+            bitmap
+        }.getOrNull()
+        largeIconCache = rendered
+        return rendered
     }
 
     private fun openPendingIntent(context: Context, destination: String, key: String): PendingIntent {

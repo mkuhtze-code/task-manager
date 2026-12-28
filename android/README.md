@@ -162,8 +162,12 @@ in `android/app/src/main/java/com/dokkit/app/notifications/`.
 - Signed out cancels active notifications and clears the ledger. Offline keeps
   the last cache and settings and queues writes, so nothing breaks.
 - Android 13+ asks for notification permission on first launch. Channels are
-  per type, with silent variants for the Silent notification style selected in
-  Preferences.
+  per type with `IMPORTANCE_HIGH`, so new reminders pop up as heads-up banners
+  and show on the lock screen when the person allows it. Silent variants use
+  `IMPORTANCE_LOW` for the Silent notification style selected in Preferences.
+- Each notification uses a white monochrome Dokkit mark (`ic_notification`) as
+  the status bar small icon and the full Dokkit logo (`splash_logo`) as the
+  large icon.
 - An `AlarmManager` wake-up runs every 5 minutes; it triggers a widget sync
   first when the Today cache is stale. Receivers re-schedule after reboot.
 
