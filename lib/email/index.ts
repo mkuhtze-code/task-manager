@@ -9,6 +9,7 @@ export {
 export {
   contactReceivedUser,
   contactNotifyTeam,
+  accountSignInLinkGenerated,
   billingPaymentFailedUser,
   billingWelcomeUser,
   teamInviteUser,

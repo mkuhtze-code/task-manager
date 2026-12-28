@@ -160,6 +160,8 @@ export async function createTeam(
  * Existing members and invites are checked before the seat count. A full team
  * can still tell an admin that a person is already invited.
  */
+const GENERIC_INVITE_SENT = { ok: true as const, value: null };
+
 export async function inviteTeamMember(
   store: TeamStore,
   input: {
@@ -169,7 +171,7 @@ export async function inviteTeamMember(
     role: unknown;
   },
   notify?: TeamInviteNotifier
-): Promise<TeamServiceResult<TeamMemberRow>> {
+): Promise<TeamServiceResult<TeamMemberRow | null>> {
   const role = input.role ?? 'member';
   if (role !== 'admin' && role !== 'member') {
     return fail(400, 'Role must be admin or member.');
@@ -187,18 +189,16 @@ export async function inviteTeamMember(
     store.getSettings(model.ownerId),
     store.findUserIdByEmail(email),
   ]);
-  if (!inviteeId) return fail(404, 'No Dokkit account uses that email.');
-  if (inviteeId === model.ownerId) {
-    return fail(409, 'The owner is already on the team.');
-  }
+  // Never reveal whether an email has an account, is the owner, is already
+  // invited or is already a member. All of those return the same neutral
+  // success result as a real invite; only the caller can see the generic
+  // response. Real team capacity/plan errors stay visible to the manager.
+  if (!inviteeId) return GENERIC_INVITE_SENT;
+  if (inviteeId === model.ownerId) return GENERIC_INVITE_SENT;
 
   const existing = await store.getMembership(input.teamId, inviteeId);
-  if (existing?.status === 'active') {
-    return fail(409, 'This person is already a member.');
-  }
-  if (existing?.status === 'invited') {
-    return fail(409, 'This person is already invited.');
-  }
+  if (existing?.status === 'active') return GENERIC_INVITE_SENT;
+  if (existing?.status === 'invited') return GENERIC_INVITE_SENT;
 
   const entitlements = resolveTeamEntitlements({
     accountTier: settings?.account_tier,
@@ -432,7 +432,7 @@ export async function getTeamDetail(
 
   const [pendingInvites, activity] = await Promise.all([
     team.canManageMembers ? readPendingInvites(store, teamId) : [],
-    readActivity(store, teamId),
+    team.canManageMembers ? readActivity(store, teamId) : [],
   ]);
 
   return {

@@ -95,15 +95,11 @@ export async function POST(request: NextRequest, context: Params) {
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }
+    // One generic response for a new invite, an unknown email, an existing
+    // invite/member or the owner: callers cannot use this route as an oracle.
     return NextResponse.json(
-      {
-        member: {
-          userId: result.value.user_id,
-          role: result.value.role,
-          status: result.value.status,
-        },
-      },
-      { status: 201 }
+      { ok: true, message: 'If that address has an account, the invite was created.' },
+      { status: 200, headers: { 'Cache-Control': 'no-store' } }
     );
   } catch (error) {
     await logError(

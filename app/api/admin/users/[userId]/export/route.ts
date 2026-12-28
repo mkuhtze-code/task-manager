@@ -13,6 +13,9 @@ type Params = { params: Promise<{ userId: string }> };
 export async function GET(req: NextRequest, ctx: Params) {
   const access = await requireAdmin(req, 'users.export');
   if (!access.ok) return access.response;
+  if (access.role !== 'owner') {
+    return NextResponse.json({ error: 'Only an owner can export user content.' }, { status: 403 });
+  }
   const { userId } = await ctx.params;
 
   const guard = await guardDestructive(access.userId, 'export');

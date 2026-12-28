@@ -70,7 +70,8 @@ const SECRET = 'cron-secret';
 function call(secret = SECRET, extra = '') {
   return GET(
     new NextRequest(
-      `https://dokkit.space/app/api/check-error-digest?secret=${secret}${extra}`
+      `https://dokkit.space/app/api/check-error-digest?x=1${extra}`,
+      { headers: secret ? { authorization: `Bearer ${secret}` } : {} }
     )
   );
 }
@@ -87,6 +88,7 @@ function vercelCronCall() {
   return GET(
     new NextRequest('https://dokkit.space/app/api/check-error-digest', {
       headers: {
+        authorization: `Bearer ${SECRET}`,
         'x-vercel-cron-schedule': '0 7 * * *',
         'user-agent': 'vercel-cron/1.0',
       },
@@ -140,7 +142,18 @@ describe('GET /api/check-error-digest', () => {
     expect((await cronCall('Bearer ')).status).toBe(401);
   });
 
-  it('sends one digest for a Vercel cron call that has no secret', async () => {
+  it('rejects a query-string secret and spoofed Vercel headers without a Bearer secret', async () => {
+    const queryOnly = await GET(new NextRequest(`https://dokkit.space/app/api/check-error-digest?secret=${SECRET}`));
+    expect(queryOnly.status).toBe(401);
+    const spoofed = await GET(
+      new NextRequest('https://dokkit.space/app/api/check-error-digest', {
+        headers: { 'x-vercel-cron-schedule': '0 7 * * *', 'user-agent': 'vercel-cron/1.0' },
+      })
+    );
+    expect(spoofed.status).toBe(401);
+  });
+
+  it('sends one digest for a Vercel cron call with the Bearer secret', async () => {
     mocks.selectRows.mockReturnValue(ONE_ERROR);
 
     const response = await vercelCronCall();

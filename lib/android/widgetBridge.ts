@@ -13,7 +13,8 @@ export const WIDGET_REFRESH_MS = 45_000;
 
 export type WidgetNativeBridge = {
   publishSession: (json: string) => void;
-  currentSession: () => string;
+  /** Removed in app 0.4.1: native no longer exposes stored tokens to pages. */
+  currentSession?: () => string;
   refresh: () => void;
   clearSession: () => void;
 };
@@ -91,7 +92,7 @@ export function shouldAdoptNativeSession(
 }
 
 export function readNativeWidgetSession(bridge: WidgetNativeBridge | null): WidgetSessionPayload | null {
-  if (!bridge) return null;
+  if (!bridge || typeof bridge.currentSession !== 'function') return null;
   try {
     return parseNativeWidgetSession(bridge.currentSession());
   } catch {

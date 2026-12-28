@@ -92,13 +92,16 @@ describe('requireAdmin boundary', () => {
     if (!res.ok) expect(res.response.status).toBe(403);
   });
 
-  it('treats a pre-migration admin row without role as a plain admin', async () => {
+  it('defaults a pre-migration admin row without role to the least-privileged support role', async () => {
     verifyUser.mockResolvedValue({ ok: true, userId: 'admin-2', email: 'admin2@example.com' });
     from.mockReturnValue(adminQuery({ user_id: 'admin-2' }));
-    const allowed = await requireAdmin(req(), 'users.write');
+    const allowed = await requireAdmin(req(), 'view');
     expect(allowed.ok).toBe(true);
-    const denied = await requireAdmin(req(), 'plans.write');
+    if (allowed.ok) expect(allowed.role).toBe('support');
+    const denied = await requireAdmin(req(), 'users.write');
     expect(denied.ok).toBe(false);
+    const deniedOwner = await requireAdmin(req(), 'plans.write');
+    expect(deniedOwner.ok).toBe(false);
   });
 });
 

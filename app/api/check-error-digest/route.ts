@@ -9,7 +9,6 @@ import {
 } from '@/lib/email';
 import {
   groupErrors,
-  isCronRequest,
   isDigestAuthorized,
   utcDayStart,
 } from '@/lib/admin/errorDigest';
@@ -82,7 +81,7 @@ async function releaseClaim(id: string) {
  */
 export async function GET(req: NextRequest) {
   const trusted = isDigestAuthorized(req);
-  if (!trusted && !isCronRequest(req)) {
+  if (!trusted) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

@@ -10,7 +10,6 @@ import AdminSidebar from '@/components/admin/AdminSidebar';
 import AdminQuickSearch from '@/components/admin/AdminTopTools';
 import AdminThemeToggle from '@/components/admin/AdminThemeToggle';
 import { adminBreadcrumbs } from '@/components/admin/nav';
-import { isOwnerAccount } from '@/lib/billing/owner';
 
 // Admin shell: persistent left navigation + top chrome around an untouched
 // main workspace. Authorization is enforced here (UI gate) and independently
@@ -36,18 +35,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, [session]);
 
   async function checkAdmin() {
-    // Owner bypass: the Dokkit owner keeps admin console access even when
-    // billing is free or the admins row is missing.
-    if (
-      isOwnerAccount({
-        userId: session.user.id,
-        email: session.user.email,
-      })
-    ) {
-      setIsAdmin(true);
-      setLoading(false);
-      return;
-    }
+    // Admin access comes only from the admins table (RLS allows reading your
+    // own row). The API routes enforce the real role check on the server.
     const { data: adminRow } = await supabase
       .from('admins')
       .select('user_id')

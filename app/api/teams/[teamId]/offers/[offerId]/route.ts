@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
+import { checkRateLimit } from '@/lib/ratelimit';
 import { logError } from '@/lib/logError';
 import { isTeamId, isUserId } from '@/lib/teams/validation';
 import {
@@ -24,6 +25,8 @@ export async function POST(request: NextRequest, context: Params) {
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
+  const rate = await checkRateLimit(`user:${auth.userId}:team-offer-answer`);
+  if (!rate.allowed) return NextResponse.json({ error: 'Too many requests, try again shortly.' }, { status: 429 });
   if (!isTeamId(params.teamId) || !isUserId(params.offerId)) {
     return NextResponse.json({ error: 'A valid offer id is required.' }, { status: 400 });
   }
@@ -96,6 +99,8 @@ export async function DELETE(request: NextRequest, context: Params) {
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
+  const rate = await checkRateLimit(`user:${auth.userId}:team-offer-cancel`);
+  if (!rate.allowed) return NextResponse.json({ error: 'Too many requests, try again shortly.' }, { status: 429 });
   if (!isTeamId(params.teamId) || !isUserId(params.offerId)) {
     return NextResponse.json({ error: 'A valid offer id is required.' }, { status: 400 });
   }

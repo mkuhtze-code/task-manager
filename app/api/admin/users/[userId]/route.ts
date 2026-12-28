@@ -53,15 +53,18 @@ export async function GET(req: NextRequest, ctx: Params) {
       captures: taskRows.filter((t) => t.created_at).length,
     };
 
-    const recentActivity = [
-      ...taskRows.slice(0, 4).map((t) => ({ type: 'task', title: String(t.text || 'Task'), timestamp: t.completed_at || t.created_at })),
-      ...jobRows.slice(0, 3).map((j) => ({ type: 'job', title: String(j.name || 'Job'), timestamp: j.created_at })),
-      ...meetingRows.slice(0, 3).map((m) => ({ type: 'meeting', title: String(m.text || 'Meeting'), timestamp: m.created_at })),
-      ...tripRows.slice(0, 2).map((tr) => ({ type: 'trip', title: String(tr.name || 'Trip'), timestamp: tr.created_at })),
-    ]
-      .filter((e) => e.timestamp)
-      .sort((a, b) => (String(a.timestamp) < String(b.timestamp) ? 1 : -1))
-      .slice(0, 8);
+    // Support sees counts and account metadata only, never content titles.
+    const recentActivity = access.role === 'support'
+      ? []
+      : [
+          ...taskRows.slice(0, 4).map((t) => ({ type: 'task', title: String(t.text || 'Task'), timestamp: t.completed_at || t.created_at })),
+          ...jobRows.slice(0, 3).map((j) => ({ type: 'job', title: String(j.name || 'Job'), timestamp: j.created_at })),
+          ...meetingRows.slice(0, 3).map((m) => ({ type: 'meeting', title: String(m.text || 'Meeting'), timestamp: m.created_at })),
+          ...tripRows.slice(0, 2).map((tr) => ({ type: 'trip', title: String(tr.name || 'Trip'), timestamp: tr.created_at })),
+        ]
+          .filter((e) => e.timestamp)
+          .sort((a, b) => (String(a.timestamp) < String(b.timestamp) ? 1 : -1))
+          .slice(0, 8);
 
     await writeAdminAudit({
       actorId: access.userId,

@@ -4,6 +4,7 @@ import java.net.URLEncoder
 import java.util.Base64
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -72,28 +73,31 @@ class AuthReturnEndToEndTest {
     }
 
     @Test
-    fun doverHandoffsUseTheSameSeedPath() {
+    fun customSchemeSessionHandoffsAreRejectedAndOnlyHttpsAppLinksSeed() {
         val token = jwt()
         val sessionUrl = "dover://session?access_token=$token&refresh_token=refresh-1" +
             "&expires_in=3600&token_type=bearer&type=magiclink"
-        val direct = policy.authReturnFor(sessionUrl)
-        assertNotNull(direct)
-        assertEquals(policy.startUrl, direct!!.fallbackUrl)
-        assertTrue(direct.hasTokens)
+        assertNull(policy.authReturnFor(sessionUrl))
+        assertEquals(ShellUrlAction.BLOCK, policy.decisionFor(sessionUrl))
 
         val nested = "dover://open?url=" + URLEncoder.encode(
             "https://www.dokkit.space/app#access_token=$token&refresh_token=refresh-1",
             "UTF-8",
         )
-        val viaOpen = policy.authReturnFor(nested)
-        assertNotNull(viaOpen)
-        assertEquals("refresh-1", viaOpen!!.refreshToken)
+        assertNull(policy.authReturnFor(nested))
+
+        val https = "https://www.dokkit.space/app#access_token=$token&refresh_token=refresh-1" +
+            "&expires_in=3600&token_type=bearer&type=magiclink"
+        val handoff = policy.authReturnFor(https)
+        assertNotNull(handoff)
+        assertEquals("refresh-1", handoff!!.refreshToken)
+        assertEquals("https://www.dokkit.space/app", handoff.fallbackUrl)
 
         val seed = SupabaseSessionSeedBuilder.build(
-            accessToken = viaOpen.accessToken.orEmpty(),
-            refreshToken = viaOpen.refreshToken,
-            expiresIn = viaOpen.expiresIn,
-            tokenType = viaOpen.tokenType,
+            accessToken = handoff.accessToken.orEmpty(),
+            refreshToken = handoff.refreshToken,
+            expiresIn = handoff.expiresIn,
+            tokenType = handoff.tokenType,
             nowSeconds = 4070908800,
         )
         assertNotNull(seed)

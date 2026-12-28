@@ -3,7 +3,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { requireAdmin } from '@/lib/admin/requireAdmin';
 import { writeAdminAudit } from '@/lib/admin/audit';
 import { guardDestructive, readJsonBody } from '@/lib/admin/guards';
-import { isSelfTarget } from '@/lib/admin/permissions';
+import { canChangeAccountStatus, isSelfTarget } from '@/lib/admin/permissions';
 import { loadAdminUsers } from '@/lib/admin/usersServer';
 import { logError } from '@/lib/logError';
 
@@ -30,6 +30,12 @@ export async function POST(req: NextRequest, ctx: Params) {
     if (error) return NextResponse.json({ error }, { status: 500 });
     const user = users.find((u) => u.id === userId);
     if (!user) return NextResponse.json({ error: 'That user was not found.' }, { status: 404 });
+    if (!canChangeAccountStatus(access.role, user.role)) {
+      return NextResponse.json(
+        { error: 'Only an owner can suspend or reactivate an admin or owner.' },
+        { status: 403 }
+      );
+    }
     if (user.status === status) {
       return NextResponse.json({ ok: true, status, unchanged: true });
     }

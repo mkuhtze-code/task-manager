@@ -1,22 +1,13 @@
 /**
- * Owner account bypass.
+ * Owner billing bypass.
  *
- * The Dokkit owner keeps full access forever, even when the billing gate is
- * on and the subscription has never been created. This is checked by user id
- * and by email so a session that only carries one of them still works.
+ * Ownership lives in public.admins.role = 'owner'. This helper is only a
+ * break-glass fallback for the server, keyed by a server-only environment
+ * variable. It never uses an email address and never ships an identity in a
+ * client bundle (DOKKIT_OWNER_USER_ID is not a NEXT_PUBLIC_ variable).
  */
-export const OWNER_USER_ID = '08939142-f781-44d6-833c-6d1a4f21774d';
-export const OWNER_EMAIL = 'mkuhtze@gmail.com';
-
-export function isOwnerAccount(input: {
-  userId?: string | null;
-  email?: string | null;
-}): boolean {
-  if (input.userId && input.userId.trim().toLowerCase() === OWNER_USER_ID) {
-    return true;
-  }
-  if (input.email && input.email.trim().toLowerCase() === OWNER_EMAIL) {
-    return true;
-  }
-  return false;
+export function isOwnerAccount(input: { userId?: string | null }): boolean {
+  const ownerId = (process.env.DOKKIT_OWNER_USER_ID || '').trim().toLowerCase();
+  if (!ownerId || !input.userId) return false;
+  return input.userId.trim().toLowerCase() === ownerId;
 }

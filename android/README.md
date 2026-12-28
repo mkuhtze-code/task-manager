@@ -19,14 +19,16 @@ features and data. Parity with the PWA is automatic on every web deploy.
 - Auth return: Google/Supabase auth pages open in a Custom Tab (or the system
   browser). Verified App Links for `www.dokkit.space` under `/app` (including
   `/app/api/auth/...`) return the callback to the app, with a `dover://` custom
-  scheme as fallback. Only the `www` host is declared, because the apex domain
-  redirects to `www` and Android rejects a redirected assetlinks.json. Native
-  code reads the Supabase tokens from the App Link hash/query (or `dover://session`)
-  and writes the `sb-<project-ref>-auth-token` localStorage entry into the
-  WebView on the Dokkit origin before the web app boots, so sign-in works even
-  when the deployed web bundle has no native bridge. The session survives app
-  restarts. While Chrome verifies a fresh install, the web app shows an
-  "Open in Dokkit" button that carries the session to the app.
+  scheme as internal-navigation fallback only. Only the `www` host is declared,
+  because the apex domain redirects to `www` and Android rejects a redirected
+  assetlinks.json. Native code reads the Supabase tokens only from a verified
+  HTTPS App Link on the Dokkit host and writes the
+  `sb-<project-ref>-auth-token` localStorage entry into the WebView on the
+  Dokkit origin before the web app boots, so sign-in works even when the
+  deployed web bundle has no native bridge. The custom `dover://` scheme never
+  carries credentials or codes. The session survives app restarts. While Chrome
+  verifies a fresh install, the web app shows an "Open in Dokkit" button that
+  carries the session to the app.
 - Launcher and splash icons use the real Dokkit mark on the dark brand
   background, with adaptive foreground/background, round and Android 13
   monochrome layers for every density.
@@ -71,15 +73,19 @@ features and data. Parity with the PWA is automatic on every web deploy.
 
 The widgets read and write live Dokkit data with the signed-in user's own
 Supabase session, kept in app-private storage (`dokkit_widgets`
-SharedPreferences). They never call the service-role key and never put
-tokens in a widget, a RemoteViews payload or a PendingIntent.
+SharedPreferences) with the session JSON encrypted by an Android Keystore
+AES-GCM key. Android backup is off, and the token is never readable by page
+JavaScript through the bridge. They never call the service-role key and never
+put tokens in a widget, a RemoteViews payload or a PendingIntent.
 
 - The web app shares the current session with the shell through the
   `window.DokkitWidgetsNative` bridge (`components/AndroidWidgetBridge.tsx`,
   `lib/android/widgetBridge.ts`) and asks the shell to refresh widget data
   when the session changes or the app becomes visible. `MainActivity` also
-  reads the Supabase entry from the WebView's localStorage after a page load,
-  so the widgets work even before the updated web bundle is deployed.
+  reads the Supabase entry from the WebView's localStorage after a trusted app
+  page load, so the widgets work even before the updated web bundle is deployed.
+  The bridge is registered only while the main frame is on the Dokkit `/app`
+  origin, and it has no method that returns the stored session.
 - Native sync (`WidgetSyncEngine`, `SupabaseWidgetClient`) refreshes the
   session when it is near expiry, flushes the capture/completion queue,
   fetches open tasks, upcoming meetings, today's calendar events and the

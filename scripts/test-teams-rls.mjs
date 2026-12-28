@@ -6,10 +6,10 @@
 //
 // The database is reset, so its name must contain "test". The script:
 //   1. builds the Supabase-shaped surface and the legacy team shape,
-//   2. applies the real team migration,
+//   2. applies the real team migration and the security hardening migration,
 //   3. runs the RLS scenario,
-//   4. applies the same migration again and runs the scenario again, which
-//      proves the migration is safe to repeat.
+//   4. applies both migrations again and runs the scenario again, which
+//      proves the migrations are safe to repeat.
 //
 // CI runs this against a Postgres service. Locally, any disposable database
 // works.
@@ -31,6 +31,9 @@ const legacy = read('supabase/tests/teams_rls_legacy.sql');
 const scenario = read('supabase/tests/teams_rls.sql');
 const migration = read(
   'supabase/migrations/20261212120000_teams_read_model.sql'
+);
+const hardening = read(
+  'supabase/migrations/20270110120000_team_members_service_role_writes.sql'
 );
 
 const client = new Client({ connectionString: databaseUrl });
@@ -59,20 +62,22 @@ try {
   await client.query(bootstrap);
   await client.query(legacy);
 
-  console.log('2. Apply the team migration');
+  console.log('2. Apply the team migration and the hardening migration');
   await client.query(migration);
+  await client.query(hardening);
 
   console.log('3. Run the RLS scenario');
   await client.query(scenario);
 
-  console.log('4. Apply the same migration again');
+  console.log('4. Apply both migrations again');
   await client.query(migration);
+  await client.query(hardening);
 
   console.log('5. Run the RLS scenario again');
   await client.query(scenario);
 
   console.log(`Team RLS passed on PostgreSQL ${version}.`);
-  console.log('Policies hold, the legacy backfill holds, and the migration reruns safely.');
+  console.log('Policies hold, the legacy backfill holds, and the migrations rerun safely.');
 } catch (error) {
   console.error('Team RLS failed.');
   console.error(error instanceof Error ? error.message : String(error));

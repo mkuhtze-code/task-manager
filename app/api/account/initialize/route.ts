@@ -59,6 +59,20 @@ export async function POST(req: NextRequest) {
   const userId = data.user.id;
   const email = data.user.email ?? null;
 
+  // A suspended or terminated account must not re-initialise itself. A new
+  // user has no status row yet and is allowed to create their active row.
+  const { data: existingStatus, error: existingStatusError } = await supabaseAdmin
+    .from('account_status')
+    .select('status')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (existingStatusError) {
+    return NextResponse.json({ error: 'Could not verify account access' }, { status: 503 });
+  }
+  if (existingStatus && existingStatus.status !== 'active') {
+    return NextResponse.json({ error: 'This account is no longer active' }, { status: 403 });
+  }
+
   // Open signup: every successfully authenticated Supabase user receives
   // an active Dokkit account on first initialization. Admins retain the
   // ability to change account status afterwards.

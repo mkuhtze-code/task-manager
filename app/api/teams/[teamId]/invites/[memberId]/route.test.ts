@@ -97,11 +97,22 @@ describe('POST/DELETE /api/teams/[teamId]/invites/[memberId]', () => {
     expect(mocks.resend).not.toHaveBeenCalled();
   });
 
-  it('does not rate limit a cancel', async () => {
+  it('rate limits a cancel', async () => {
     const response = await cancel();
 
     expect(response.status).toBe(200);
-    expect(mocks.checkRateLimit).not.toHaveBeenCalled();
+    expect(mocks.checkRateLimit).toHaveBeenCalledWith(
+      'user:admin-1:team-invite-cancel'
+    );
+  });
+
+  it('returns 429 and cancels nothing when the cancel limit is reached', async () => {
+    mocks.checkRateLimit.mockResolvedValue({ allowed: false, remaining: 0 });
+
+    const response = await cancel();
+
+    expect(response.status).toBe(429);
+    expect(mocks.cancel).not.toHaveBeenCalled();
   });
 
   it('cancels an invite and returns the remaining invites', async () => {

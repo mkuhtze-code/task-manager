@@ -5,7 +5,11 @@ const { runConfiguredDriveBackup } = vi.hoisted(() => ({ runConfiguredDriveBacku
 
 vi.mock('@/lib/logError', () => ({ logError: vi.fn() }));
 vi.mock('@/lib/admin/errorDigest', () => ({
-  isCronRequest: (req: NextRequest) => (req.headers.get('user-agent') || '').startsWith('vercel-cron/'),
+  isCronAuthorized: (req: NextRequest) => {
+    const auth = req.headers.get('authorization') || '';
+    const secrets = [process.env.CRON_SECRET, process.env.CRON_CHECK_SECRET].filter(Boolean);
+    return secrets.some((secret) => auth === `Bearer ${secret}`);
+  },
 }));
 vi.mock('@/lib/backups/driveBackupRunner', () => ({ runConfiguredDriveBackup }));
 
@@ -52,11 +56,19 @@ describe('Google Drive backup cron route', () => {
     expect(await res.json()).toEqual({ ok: false, status: 409, error: 'Google Drive needs reconnecting', needsReconnect: true });
   });
 
-  it('accepts the Vercel cron header when CRON_SECRET is not set', async () => {
+  it('fails closed when CRON_SECRET is not set, even with a spoofable Vercel header', async () => {
     delete process.env.CRON_SECRET;
     runConfiguredDriveBackup.mockResolvedValue({ ok: true, skipped: 'disabled' });
-    const res = await GET(cronRequest({ 'user-agent': 'vercel-cron/1.0' }));
+    const res = await GET(cronRequest({ 'user-agent': 'vercel-cron/1.0', 'x-vercel-cron-schedule': '* * * * *' }));
+    expect(res.status).toBe(401);
+    expect(runConfiguredDriveBackup).not.toHaveBeenCalled();
+  });
+
+  it('accepts CRON_CHECK_SECRET in the Bearer header', async () => {
+    delete process.env.CRON_SECRET;
+    process.env.CRON_CHECK_SECRET = 'check-secret';
+    runConfiguredDriveBackup.mockResolvedValue({ ok: true, skipped: 'disabled' });
+    const res = await GET(cronRequest({ authorization: 'Bearer check-secret' }));
     expect(res.status).toBe(200);
-    expect(runConfiguredDriveBackup).toHaveBeenCalled();
   });
 });

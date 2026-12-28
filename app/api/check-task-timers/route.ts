@@ -20,12 +20,13 @@ function fmtMinsServer(mins: number): string {
 }
 
 export async function GET(req: NextRequest) {
-  const expectedSecret = process.env.CRON_CHECK_SECRET;
-  const suppliedSecret = req.nextUrl.searchParams.get('secret');
+  const authHeader = req.headers.get('authorization') ?? '';
+  const expected = [process.env.CRON_CHECK_SECRET, process.env.CRON_SECRET].filter(Boolean) as string[];
 
-  // This route performs a global admin-backed sweep. It must only be invoked
-  // by the configured cron caller; a missing secret configuration fails closed.
-  if (!expectedSecret || suppliedSecret !== expectedSecret) {
+  // This route performs a global admin-backed sweep. It only accepts
+  // Authorization: Bearer <cron secret>. Query strings and spoofable headers
+  // are never trusted; a missing secret configuration fails closed.
+  if (expected.length === 0 || !expected.some((secret) => authHeader === `Bearer ${secret}`)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

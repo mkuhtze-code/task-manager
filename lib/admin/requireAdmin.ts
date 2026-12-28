@@ -3,7 +3,6 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { verifyUser } from '@/lib/verifyUser';
 import { checkRateLimit } from '@/lib/ratelimit';
 import { hasPermission, isAdminRole, type AdminPermission, type AdminRole } from '@/lib/admin/permissions';
-import { isOwnerAccount } from '@/lib/billing/owner';
 
 export type AdminAccess =
   | { ok: true; userId: string; email: string | null; role: AdminRole }
@@ -34,13 +33,6 @@ export async function requireAdmin(req: Request, permission?: AdminPermission): 
     };
   }
 
-  // Owner bypass: the Dokkit owner always keeps full admin access, even if
-  // the admins row is missing. This prevents the billing gate or a bad row
-  // from locking the owner out of the admin console.
-  if (isOwnerAccount({ userId: auth.userId, email: auth.email })) {
-    return { ok: true, userId: auth.userId, email: auth.email, role: 'owner' };
-  }
-
   const { data: adminRow, error: adminError } = await supabaseAdmin
     .from('admins')
     .select('user_id, role')
@@ -48,8 +40,9 @@ export async function requireAdmin(req: Request, permission?: AdminPermission): 
     .maybeSingle();
 
   if (adminError) {
-    // Before the role migration has run the column does not exist. Existing
-    // admins keep working as plain admins; owner-only actions stay closed.
+    // Before the role migration has run the column does not exist. Fail safe:
+    // treat legacy admin rows as the least-privileged role until the migration
+    // is applied, so a missing column never widens access.
     const { data: legacyRow } = await supabaseAdmin
       .from('admins')
       .select('user_id')
@@ -58,7 +51,7 @@ export async function requireAdmin(req: Request, permission?: AdminPermission): 
     if (!legacyRow) {
       return { ok: false, response: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) };
     }
-    const role: AdminRole = 'admin';
+    const role: AdminRole = 'support';
     if (permission && !hasPermission(role, permission)) {
       return { ok: false, response: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) };
     }
@@ -73,7 +66,7 @@ export async function requireAdmin(req: Request, permission?: AdminPermission): 
   }
 
   const rawRole = (adminRow as { role?: unknown }).role;
-  const role: AdminRole = isAdminRole(rawRole) ? rawRole : 'admin';
+  const role: AdminRole = isAdminRole(rawRole) ? rawRole : 'support';
 
   if (permission && !hasPermission(role, permission)) {
     return {

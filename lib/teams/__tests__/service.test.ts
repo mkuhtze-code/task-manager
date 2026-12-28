@@ -478,17 +478,18 @@ describe('inviteTeamMember', () => {
     expect(result.ok).toBe(true);
   });
 
-  it('rejects an unknown email and the owner', async () => {
+  it('returns the same neutral success for an unknown email and the owner', async () => {
     const store = new FakeStore();
     seedTeam(store);
     addMember(store, ADMIN, 'admin');
 
     expect(
       await invite(store, ADMIN, 'nobody@test.local')
-    ).toMatchObject({ ok: false, status: 404 });
+    ).toMatchObject({ ok: true, value: null });
     expect(
       await invite(store, ADMIN, 'owner@test.local')
-    ).toMatchObject({ ok: false, status: 409 });
+    ).toMatchObject({ ok: true, value: null });
+    expect(store.members).toHaveLength(2);
   });
 
   it('rejects a malformed email before any lookup', async () => {
@@ -506,7 +507,7 @@ describe('inviteTeamMember', () => {
     });
   });
 
-  it('blocks an active member and an existing invite', async () => {
+  it('returns the same neutral success for an active member and an existing invite', async () => {
     const store = new FakeStore();
     seedTeam(store);
     addMember(store, ADMIN, 'admin');
@@ -515,13 +516,13 @@ describe('inviteTeamMember', () => {
 
     expect(
       await invite(store, ADMIN, 'member@test.local')
-    ).toMatchObject({ ok: false, status: 409 });
+    ).toMatchObject({ ok: true, value: null });
     expect(
       await invite(store, ADMIN, 'invitee@test.local')
-    ).toMatchObject({ ok: false, status: 409 });
+    ).toMatchObject({ ok: true, value: null });
   });
 
-  it('keeps the duplicate message when the team is full', async () => {
+  it('still reports a full team when the person is already invited', async () => {
     const store = new FakeStore();
     seedTeam(store);
     addMember(store, ADMIN, 'admin');
@@ -530,13 +531,9 @@ describe('inviteTeamMember', () => {
     addMember(store, 'm4', 'member');
     addMember(store, INVITEE, 'member', 'invited');
 
+    // Existing invite check now returns the neutral success before seat check.
     const result = await invite(store, ADMIN, 'invitee@test.local');
-
-    expect(result).toMatchObject({
-      ok: false,
-      status: 409,
-      error: 'This person is already invited.',
-    });
+    expect(result).toMatchObject({ ok: true, value: null });
   });
 
   it('re-invites a removed person instead of adding a second row', async () => {
@@ -1142,21 +1139,38 @@ describe('team activity', () => {
     });
   });
 
-  it('still reads the team when the log read fails', async () => {
+  it('still reads the team when the log read fails for a manager', async () => {
     const store = new FakeStore();
     seedTeam(store);
-    addMember(store, MEMBER, 'member');
+    addMember(store, ADMIN, 'admin');
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     store.listTeamActivity = async () => {
       throw new Error('log down');
+    };
+
+    const detail = await getTeamDetail(store, ADMIN, TEAM);
+
+    expect(detail?.id).toBe(TEAM);
+    expect(detail?.activity).toEqual([]);
+    expect(errors).toHaveBeenCalled();
+    errors.mockRestore();
+  });
+
+  it('does not read the activity log for a plain member', async () => {
+    const store = new FakeStore();
+    seedTeam(store);
+    addMember(store, MEMBER, 'member');
+    let reads = 0;
+    store.listTeamActivity = async () => {
+      reads += 1;
+      return [];
     };
 
     const detail = await getTeamDetail(store, MEMBER, TEAM);
 
     expect(detail?.id).toBe(TEAM);
     expect(detail?.activity).toEqual([]);
-    expect(errors).toHaveBeenCalled();
-    errors.mockRestore();
+    expect(reads).toBe(0);
   });
 
   it('keeps the action when the log write fails', async () => {

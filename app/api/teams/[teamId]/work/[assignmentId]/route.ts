@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
+import { checkRateLimit } from '@/lib/ratelimit';
 import { logError } from '@/lib/logError';
 import { isTeamId } from '@/lib/teams/validation';
 import { cancelWorkAssignment } from '@/lib/teams/workAssignments';
@@ -17,6 +18,8 @@ export async function DELETE(request: NextRequest, context: Params) {
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
+  const rate = await checkRateLimit(`user:${auth.userId}:team-work-cancel`);
+  if (!rate.allowed) return NextResponse.json({ error: 'Too many requests, try again shortly.' }, { status: 429 });
   if (!isTeamId(params.teamId) || !isTeamId(params.assignmentId)) {
     return NextResponse.json(
       { error: 'A valid assignment id is required.' },

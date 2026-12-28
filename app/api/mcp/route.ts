@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { getTaskReadiness, taskReadinessFields, taskReadinessMap } from '@/lib/taskReadiness';
 import { authenticateClaudeRequest } from '@/lib/claudeAuth';
+import { checkRateLimit } from '@/lib/ratelimit';
 import { GET as readDay } from '@/app/api/claude/v1/day/route';
 import { POST as stageProposals } from '@/app/api/claude/v1/proposals/route';
 import { POST as commitProposals } from '@/app/api/claude/v1/proposals/[proposalId]/commit/route';
@@ -215,6 +216,18 @@ function toolResult(id: unknown, data: unknown) {
 export async function POST(request: NextRequest) {
   const auth = await authenticateAnyScope(request);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status, headers: challenge() });
+
+  const userRate = await checkRateLimit(`mcp:${auth.userId}`);
+  if (!userRate.allowed) {
+    return NextResponse.json({ error: 'Too many requests. Try again shortly.' }, { status: 429, headers: challenge() });
+  }
+  if (auth.tokenId) {
+    const tokenRate = await checkRateLimit(`mcp-token:${auth.tokenId}`);
+    if (!tokenRate.allowed) {
+      return NextResponse.json({ error: 'Too many requests. Try again shortly.' }, { status: 429, headers: challenge() });
+    }
+  }
+
   let rpc: any;
   try { rpc = await request.json(); } catch { return errorRpc(null, -32700, 'Parse error'); }
   if (rpc?.jsonrpc !== '2.0' || typeof rpc.method !== 'string') return errorRpc(rpc?.id ?? null, -32600, 'Invalid request');
@@ -230,6 +243,10 @@ export async function POST(request: NextRequest) {
   const tool = tools.find((candidate) => candidate.name === name);
   if (!tool) return errorRpc(rpc.id, -32602, 'Unknown tool');
   if (!auth.scopes.includes(tool.requiredScope)) return toolError(rpc.id, 'This connection is not authorised for ' + tool.requiredScope + '.');
+  if (tool.requiredScope.endsWith(':manage') || tool.requiredScope === 'tasks:delete') {
+    const writeRate = await checkRateLimit(`mcp-write:${auth.userId}`, 'strict');
+    if (!writeRate.allowed) return errorRpc(rpc.id, -32000, 'Too many write requests. Try again shortly.');
+  }
   const args = rpc.params?.arguments ?? {};
   if (containsForbidden(args)) return toolError(rpc.id, 'Arguments must not include credentials, SQL, or user identifiers.');
 

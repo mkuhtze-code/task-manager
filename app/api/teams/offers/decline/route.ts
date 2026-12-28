@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/verifyUser';
+import { checkRateLimit } from '@/lib/ratelimit';
 import { logError } from '@/lib/logError';
 import { isUserId } from '@/lib/teams/validation';
 import { declinePushedTask } from '@/lib/teams/taskOffers';
@@ -18,6 +19,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
+  const rate = await checkRateLimit(`user:${auth.userId}:team-offer-decline`);
+  if (!rate.allowed) return NextResponse.json({ error: 'Too many requests, try again shortly.' }, { status: 429 });
   let body: { taskId?: unknown } | null = null;
   try {
     body = await request.json();

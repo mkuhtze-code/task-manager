@@ -12,8 +12,9 @@ import {
   loadEntitlementsForUser,
 } from '../serverEntitlements';
 import { PLAN_GATES_OPEN_FLAG } from '../planGates';
-import { OWNER_USER_ID } from '../owner';
 import type { ProFeature } from '../types';
+
+const OWNER_USER_ID = 'owner-user-id';
 
 const FEATURES: ProFeature[] = ['jobs', 'meetings', 'travel', 'calendar'];
 
@@ -38,6 +39,7 @@ function freeUserSettings() {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv(PLAN_GATES_OPEN_FLAG, '');
+  vi.stubEnv('DOKKIT_OWNER_USER_ID', OWNER_USER_ID);
   from.mockReturnValue(freeUserSettings());
 });
 

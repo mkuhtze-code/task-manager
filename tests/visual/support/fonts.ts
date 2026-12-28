@@ -16,9 +16,13 @@ import type { Page } from '@playwright/test';
  * To refresh: re-fetch that href and the files it references.
  */
 const FONT_DIR = path.join(__dirname, '..', 'fixtures', 'fonts');
-const FONT_CSS = fs.readFileSync(path.join(FONT_DIR, 'fonts.css'), 'utf8');
-
-export const FONT_ASSET_HOST = 'https://dokkit-visual-fonts.test';
+// Serve the pinned files from fonts.gstatic.com, which the production CSP
+// allows in font-src. The vendored CSS still points at the fake host, so
+// rewrite it at load time instead of loosening the app's CSP for tests.
+export const FONT_ASSET_HOST = 'https://fonts.gstatic.com';
+const FONT_CSS = fs
+  .readFileSync(path.join(FONT_DIR, 'fonts.css'), 'utf8')
+  .replaceAll('https://dokkit-visual-fonts.test', FONT_ASSET_HOST);
 
 /** Serves the app's fonts from disk and refuses any real font CDN request. */
 export async function pinFonts(page: Page) {
@@ -41,7 +45,7 @@ export async function pinFonts(page: Page) {
 
   // Belt and braces: if the href ever changes shape, fail loudly with a font 404
   // rather than silently rendering CI baselines in a fallback typeface.
-  await page.route('https://fonts.gstatic.com/**', (route) => route.abort());
+  await page.route('https://dokkit-visual-fonts.test/**', (route) => route.abort());
 }
 
 /** True when every vendored font file referenced by the stylesheet exists on disk. */

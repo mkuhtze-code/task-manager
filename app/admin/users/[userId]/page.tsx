@@ -132,11 +132,15 @@ export default function AdminUserDetailPage() {
 
   async function createSignInLink() {
     setSignInLink('');
+    const typed = window.prompt(
+      'Owner only. Type the account email to confirm creating a sign-in link. The user will be notified.'
+    );
+    if (!typed || !typed.trim()) return;
     const payload = await call<{ link: string }>(
       'link',
       `/api/admin/users/${userId}/sign-in-link`,
-      { method: 'POST', body: JSON.stringify({}) },
-      'Sign-in link created. It is shown once and never stored.'
+      { method: 'POST', body: JSON.stringify({ confirmEmail: typed }) },
+      'Sign-in link created. The user was notified. It is shown once and never stored.'
     );
     if (payload?.link) setSignInLink(payload.link);
   }

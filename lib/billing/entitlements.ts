@@ -22,17 +22,18 @@ const LAPSED_BILLING: BillingStatus[] = [
  * Single source of truth for Free vs Dokkit (Pro) surfaces.
  *
  * Owner bypass: the owner account always gets full Pro access, even when the
- * billing gate is on and the account row says free.
+ * billing gate is on and the account row says free. Ownership is granted by
+ * public.admins.role (passed as isOwner) or the server-only env fallback.
  */
 export function resolveEntitlements(input: {
   accountTier?: string | null;
   billingStatus?: string | null;
   userId?: string | null;
-  email?: string | null;
+  isOwner?: boolean;
 }): Entitlements {
   const tier = normalizeTier(input.accountTier);
   const billingStatus = normalizeBillingStatus(input.billingStatus);
-  const isOwner = isOwnerAccount({ userId: input.userId, email: input.email });
+  const isOwner = input.isOwner === true || isOwnerAccount({ userId: input.userId });
 
   if (isOwner) {
     return {

@@ -1,6 +1,10 @@
 
 /** Plain, calm transactional templates — no marketing noise. */
 
+function subjectText(value: string): string {
+  return value.replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 function escapeHtml(s: string): string {
   return s
     .replace(/&/g, '&amp;')
@@ -51,7 +55,7 @@ export function contactNotifyTeam(params: {
   const who = params.anonymous
     ? 'Anonymous'
     : params.fromEmail || 'Unknown';
-  const subject = `[Dokkit contact] ${params.subjectLine.slice(0, 80)}`;
+  const subject = subjectText(`[Dokkit contact] ${params.subjectLine.slice(0, 80)}`);
   const text = `New contact message
 
 From: ${who}${params.fromName ? ` (${params.fromName})` : ''}
@@ -78,7 +82,7 @@ export function teamInviteUser(params: {
   accountUrl: string;
 }): { subject: string; html: string; text: string } {
   const roleText = params.role === 'admin' ? 'an admin' : 'a member';
-  const subject = `You are invited to ${params.teamName} on Dokkit`;
+  const subject = subjectText(`You are invited to ${params.teamName} on Dokkit`);
   const text = `You have been invited to join ${params.teamName} as ${roleText}.
 
 Open Account, then Teams, to accept:
@@ -100,7 +104,7 @@ export function teamTaskOffer(params: {
   fromName: string;
   todayUrl: string;
 }): { subject: string; html: string; text: string } {
-  const subject = `${params.fromName} gave you a task in ${params.teamName}`;
+  const subject = subjectText(`${params.fromName} gave you a task in ${params.teamName}`);
   const text = `${params.fromName} offered you a task in ${params.teamName}:
 
 ${params.title}
@@ -128,7 +132,7 @@ export function teamWorkAssigned(params: {
 }): { subject: string; html: string; text: string } {
   const noun = params.kind === 'job' ? 'job' : 'meeting';
   const place = params.kind === 'job' ? 'Jobs' : 'Meetings';
-  const subject = `${params.fromName} gave you a ${noun} in ${params.teamName}`;
+  const subject = subjectText(`${params.fromName} gave you a ${noun} in ${params.teamName}`);
   const text = `${params.fromName} gave you a ${noun} in ${params.teamName}:
 
 ${params.title}
@@ -159,7 +163,7 @@ export function serverErrorDigestAdmin(params: {
   errorsUrl: string;
 }): { subject: string; html: string; text: string } {
   const noun = params.total === 1 ? 'error' : 'errors';
-  const subject = `[Dokkit] ${params.total} new server ${noun} in the last ${params.windowHours}h`;
+  const subject = subjectText(`[Dokkit] ${params.total} new server ${noun} in the last ${params.windowHours}h`);
   const lines = params.groups.map(
     (group) =>
       `${group.count}x ${group.route || 'unknown route'}: ${group.message}`
@@ -204,7 +208,7 @@ export function serverErrorAlertAdmin(params: {
   const noun = params.count === 1 ? 'failure' : 'failures';
   const windowText =
     params.windowMinutes === 60 ? '1 hour' : `${params.windowMinutes} minutes`;
-  const subject = `[Dokkit] ${params.count} ${noun} on ${params.route} in the last ${windowText}`;
+  const subject = subjectText(`[Dokkit] ${params.count} ${noun} on ${params.route} in the last ${windowText}`);
   const text = `The route ${params.route} failed ${params.count} times in the last ${windowText}. These rows are still unresolved.
 
 Open the admin Errors page:
@@ -214,6 +218,21 @@ ${params.errorsUrl}
 <h2 style="font-size:16px;font-weight:600;">${params.count} ${escapeHtml(noun)} on ${escapeHtml(params.route)}</h2>
 <p>This route failed ${params.count} times in the last ${escapeHtml(windowText)}. These rows are still unresolved.</p>
 <p><a href="${escapeHtml(params.errorsUrl)}" style="display:inline-block;padding:10px 16px;border-radius:6px;background:#1f5f8b;color:#fff;text-decoration:none;">Open the admin Errors page</a></p>
+`);
+  return { subject, html, text };
+}
+
+export function accountSignInLinkGenerated(params: {
+  at: string;
+}): { subject: string; html: string; text: string } {
+  const subject = 'A Dokkit sign-in link was created for your account';
+  const when = subjectText(params.at);
+  const text = `A Dokkit owner created a one-time sign-in link for your account at ${when}.
+
+If this was not expected, change your password and contact support@dokkit.space immediately.`;
+  const html = wrap(`
+<p>A Dokkit owner created a one-time sign-in link for your account at ${escapeHtml(when)}.</p>
+<p>If this was not expected, change your password and contact support@dokkit.space immediately.</p>
 `);
   return { subject, html, text };
 }

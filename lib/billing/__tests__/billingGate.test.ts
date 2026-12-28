@@ -5,7 +5,7 @@ import {
   tierFromStripeStatus,
 } from '../entitlements';
 import { arePlanGatesOpen, PLAN_GATES_OPEN_FLAG } from '../planGates';
-import { OWNER_EMAIL, OWNER_USER_ID, isOwnerAccount } from '../owner';
+import { isOwnerAccount } from '../owner';
 import {
   BILLING_CURRENCY,
   MONTHLY_TRIAL_DAYS,
@@ -58,32 +58,42 @@ describe('billing gate scenarios', () => {
 
   it('owner bypass: full access forever even when settings say free', () => {
     vi.stubEnv(PLAN_GATES_OPEN_FLAG, '');
-    const byId = resolveEntitlements({
+    const byFlag = resolveEntitlements({
       accountTier: 'free',
       billingStatus: 'none',
-      userId: OWNER_USER_ID,
+      isOwner: true,
     });
-    expect(byId.isOwner).toBe(true);
-    expect(byId.isPro).toBe(true);
-    expect(byId.tier).toBe('premium');
-    expect(byId.readOnly).toBe(false);
+    expect(byFlag.isOwner).toBe(true);
+    expect(byFlag.isPro).toBe(true);
+    expect(byFlag.tier).toBe('premium');
+    expect(byFlag.readOnly).toBe(false);
     for (const feature of FEATURES) {
-      expect(canUseFeature(byId, feature), feature).toBe(true);
+      expect(canUseFeature(byFlag, feature), feature).toBe(true);
     }
-    expect(byId.canCreateTeam).toBe(true);
+    expect(byFlag.canCreateTeam).toBe(true);
+
+    // Server-only env fallback by user id; no email-based bypass exists.
+    vi.stubEnv('DOKKIT_OWNER_USER_ID', 'owner-user-id');
+    const byEnv = resolveEntitlements({
+      accountTier: 'free',
+      billingStatus: 'canceled',
+      userId: 'owner-user-id',
+    });
+    expect(byEnv.isOwner).toBe(true);
+    expect(byEnv.isPro).toBe(true);
+    expect(byEnv.isLapsed).toBe(false);
+    expect(byEnv.canUseJobs).toBe(true);
 
     const byEmail = resolveEntitlements({
       accountTier: 'free',
       billingStatus: 'canceled',
-      email: OWNER_EMAIL,
+      // @ts-expect-error email is no longer an accepted input
+      email: 'owner@example.com',
     });
-    expect(byEmail.isOwner).toBe(true);
-    expect(byEmail.isPro).toBe(true);
-    expect(byEmail.isLapsed).toBe(false);
-    expect(byEmail.canUseJobs).toBe(true);
+    expect(byEmail.isOwner).toBe(false);
 
     expect(isOwnerAccount({ userId: 'someone-else' })).toBe(false);
-    expect(isOwnerAccount({ email: 'other@example.com' })).toBe(false);
+    expect(isOwnerAccount({ userId: 'owner-user-id' })).toBe(true);
   });
 
   it('lapsed read-only: data stays readable but Pro writes are locked', () => {

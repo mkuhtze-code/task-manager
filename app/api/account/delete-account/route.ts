@@ -5,7 +5,8 @@ import { checkRateLimit } from '@/lib/ratelimit';
 import { getStripe, isStripeConfigured } from '@/lib/billing';
 import { logError } from '@/lib/logError';
 
-const MEDIA_BUCKET = 'dokkit-media';
+// Every private bucket that stores objects under a `<userId>/` prefix.
+const USER_STORAGE_BUCKETS = ['dokkit-media', 'inbound-email-attachments', 'travel-docs'] as const;
 
 /**
  * Cancel all non-terminal Stripe subscriptions for a customer immediately.
@@ -77,34 +78,48 @@ async function cancelStripeSubscriptionsForUser(userId: string): Promise<{
   return { canceled, errors };
 }
 
-/** Best-effort remove of user media prefix (private bucket). */
-async function removeUserMedia(userId: string): Promise<void> {
-  try {
-    const { data: top } = await supabaseAdmin.storage
-      .from(MEDIA_BUCKET)
-      .list(userId, { limit: 100 });
+/** Recursively remove every object under one user's prefix in a private bucket. */
+async function removeBucketPrefix(bucket: string, userId: string): Promise<number> {
+  let removed = 0;
 
-    if (!top?.length) return;
+  async function walk(prefix: string, depth: number): Promise<void> {
+    if (depth > 6) return;
+    const { data: entries, error } = await supabaseAdmin.storage
+      .from(bucket)
+      .list(prefix, { limit: 1000 });
+    if (error) throw error;
+    if (!entries?.length) return;
 
-    for (const entry of top) {
-      const prefix = `${userId}/${entry.name}`;
-      const { data: mid } = await supabaseAdmin.storage
-        .from(MEDIA_BUCKET)
-        .list(prefix, { limit: 100 });
-      if (!mid?.length) continue;
-      for (const m of mid) {
-        const midPath = `${prefix}/${m.name}`;
-        const { data: files } = await supabaseAdmin.storage
-          .from(MEDIA_BUCKET)
-          .list(midPath, { limit: 200 });
-        if (files?.length) {
-          const paths = files.map((f) => `${midPath}/${f.name}`);
-          await supabaseAdmin.storage.from(MEDIA_BUCKET).remove(paths);
-        }
+    const files: string[] = [];
+    for (const entry of entries) {
+      const path = `${prefix}/${entry.name}`;
+      // Folder placeholders have no id; files have an id.
+      if (!entry.id) {
+        await walk(path, depth + 1);
+      } else {
+        files.push(path);
       }
     }
+    for (let i = 0; i < files.length; i += 100) {
+      const batch = files.slice(i, i + 100);
+      const { error: removeError } = await supabaseAdmin.storage.from(bucket).remove(batch);
+      if (removeError) throw removeError;
+      removed += batch.length;
+    }
+  }
+
+  try {
+    await walk(userId, 0);
   } catch (e) {
-    await logError('server', 'account-delete-storage', e, { userId });
+    await logError('server', 'account-delete-storage', e, { userId, bucket });
+  }
+  return removed;
+}
+
+/** Best-effort remove of every user-owned storage prefix before auth delete. */
+async function removeUserStorage(userId: string): Promise<void> {
+  for (const bucket of USER_STORAGE_BUCKETS) {
+    await removeBucketPrefix(bucket, userId);
   }
 }
 
@@ -142,8 +157,8 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // 2) Best-effort media cleanup (cascade does not remove Storage objects).
-  await removeUserMedia(auth.userId);
+  // 2) Best-effort storage cleanup for every user bucket (cascade does not remove Storage objects).
+  await removeUserStorage(auth.userId);
 
   // 3) Delete auth user — ON DELETE CASCADE clears owned rows.
   const { error } = await supabaseAdmin.auth.admin.deleteUser(auth.userId);

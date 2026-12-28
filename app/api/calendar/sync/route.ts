@@ -3,16 +3,12 @@ import { syncAllConnections } from '@/lib/calendar/sync';
 import { logError } from '@/lib/logError';
 
 // Cron-synced calendar endpoint. Same pattern as check-task-timers: a GET
-// guarded by the shared cron secret. Deployed as a Vercel Cron:
-//
-//   crons:
-//     - schedule: "0 */4 * * *"
-//       path: /app/api/calendar/sync?secret=...CRON_CHECK_SECRET...
-//
-// (do not commit vercel.json; share apply locally).
+// guarded by Authorization: Bearer <CRON_CHECK_SECRET or CRON_SECRET>.
+// Query-string secrets are not accepted.
 export async function GET(req: NextRequest) {
-  const secret = req.nextUrl.searchParams.get('secret');
-  if (secret !== process.env.CRON_CHECK_SECRET) {
+  const authHeader = req.headers.get('authorization') ?? '';
+  const expected = [process.env.CRON_CHECK_SECRET, process.env.CRON_SECRET].filter(Boolean) as string[];
+  if (expected.length === 0 || !expected.some((secret) => authHeader === `Bearer ${secret}`)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
