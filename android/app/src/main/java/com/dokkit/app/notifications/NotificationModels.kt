@@ -64,10 +64,12 @@ data class NotificationMeeting(
 )
 
 enum class NotificationKind(val wire: String, val channelId: String) {
-    TASK("task", "dokkit_tasks"),
-    MEETING("meeting", "dokkit_meetings"),
-    INCOMING("incoming", "dokkit_incoming"),
-    DAILY_PLAN("daily_plan", "dokkit_daily");
+    // _v2: HIGH-importance channels (heads-up). Android cannot raise the
+    // importance of an existing channel, so the IDs changed in 0.4.2.
+    TASK("task", "dokkit_tasks_v2"),
+    MEETING("meeting", "dokkit_meetings_v2"),
+    INCOMING("incoming", "dokkit_incoming_v2"),
+    DAILY_PLAN("daily_plan", "dokkit_daily_v2");
 
     companion object {
         fun fromWire(value: String?): NotificationKind? =
