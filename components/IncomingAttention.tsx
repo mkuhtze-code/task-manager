@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { authedGet } from '@/lib/authedFetch';
+import { useVisibleInterval } from '@/hooks/useVisibleInterval';
 
 type QueueResponse = { count?: number; error?: string };
 
@@ -21,10 +22,12 @@ export default function IncomingAttention() {
   useEffect(() => {
     if (pathname.startsWith('/incoming')) return;
     void refresh();
-    const timer = window.setInterval(() => void refresh(), 30000);
     window.addEventListener('focus', refresh);
-    return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); };
+    return () => { window.removeEventListener('focus', refresh); };
   }, [refresh, pathname]);
+
+  // Stop polling on the Incoming screen and while the page is hidden.
+  useVisibleInterval(refresh, 30000, !pathname.startsWith('/incoming'));
 
   if (count <= 0 || pathname.startsWith('/incoming')) return null;
 

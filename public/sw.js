@@ -1,4 +1,4 @@
-// Dokkit PWA Service Worker v12.
+// Dokkit PWA Service Worker v13.
 // Shell caching + web-push + FCM + ongoing active-task timer notification
 // + task, meeting, incoming and morning-plan alerts with actions.
 
@@ -191,7 +191,7 @@ function ensureFcm() {
   }
 }
 
-const CACHE_VERSION = 'dokkit-v12';
+const CACHE_VERSION = 'dokkit-v13';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 

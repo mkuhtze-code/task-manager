@@ -6,6 +6,7 @@ import { prefetchNavRoutes } from '@/lib/navigation/prefetchRoutes';
 import { authedGet } from '@/lib/authedFetch';
 import { SectionGlyph, useSurfaceNavController, type NavSurface } from '@/components/SurfaceNav';
 import { useTravellingIndicator } from '@/hooks/useTravellingIndicator';
+import { useVisibleInterval } from '@/hooks/useVisibleInterval';
 import { useSelectionHop } from '@/lib/ui/motion';
 import { lensForPath } from '@/lib/navigation/spine';
 import type { InstrumentLens } from '@/components/instrument/AppShell';
@@ -72,10 +73,12 @@ export default function SystemDock({ lens, onAdd, addLabel, settings }: { lens: 
   }, []);
   useEffect(() => {
     void refreshIncoming();
-    const timer = window.setInterval(() => void refreshIncoming(), 30000);
     window.addEventListener('focus', refreshIncoming);
-    return () => { window.clearInterval(timer); window.removeEventListener('focus', refreshIncoming); };
+    return () => { window.removeEventListener('focus', refreshIncoming); };
   }, [refreshIncoming]);
+
+  // Hidden pages do not poll. Returning to the page refreshes at once.
+  useVisibleInterval(refreshIncoming, 30000);
   const onIncoming = onIncomingRoute;
   const showIncoming = incomingCount > 0 || onIncoming;
   return (

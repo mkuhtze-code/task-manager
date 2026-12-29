@@ -12,6 +12,13 @@ import {
 import { supabase } from '@/lib/supabaseClient';
 import { HAS_SIGNED_IN_KEY } from '@/lib/taskTypes';
 
+/**
+ * Auth must never hold the whole app on a blank screen. If the session read
+ * hangs, settle as signed out after this short wait. The auth listener still
+ * delivers a real session if it resolves later.
+ */
+export const AUTH_READY_TIMEOUT_MS = 5000;
+
 export type AuthContextValue = {
   /** Supabase session, or null when signed out. */
   session: any;
@@ -40,20 +47,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
 
-    supabase.auth.getSession().then(({ data }) => {
+    const clearTimer = () => {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
+
+    const settle = (nextSession: any) => {
       if (cancelled) return;
-      setSessionState(data.session);
+      clearTimer();
+      setSessionState(nextSession);
       setAuthReady(true);
-    });
+    };
+
+    // A failed or stalled read must not leave the splash or an empty app
+    // forever. Marking the boundary ready lets the sign-in screen or shell
+    // render; a late session still arrives through the listener below.
+    timer = setTimeout(() => {
+      if (cancelled) return;
+      timer = null;
+      setAuthReady(true);
+    }, AUTH_READY_TIMEOUT_MS);
+
+    supabase.auth
+      .getSession()
+      .then(({ data }) => settle(data?.session ?? null))
+      .catch(() => {
+        if (!cancelled) {
+          clearTimer();
+          setAuthReady(true);
+        }
+      });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, s) => {
-      setSessionState(s);
-      setAuthReady(true);
+      settle(s);
     });
 
     return () => {
       cancelled = true;
+      clearTimer();
       listener.subscription.unsubscribe();
     };
   }, []);

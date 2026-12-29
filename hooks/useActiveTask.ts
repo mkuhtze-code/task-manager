@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { createSingleFlight } from '@/lib/async/singleFlight';
+import { useVisibleInterval } from '@/hooks/useVisibleInterval';
 import {
   clearActiveTimerNotification,
   showActiveTimerNotification,
@@ -119,17 +120,19 @@ export function useActiveTask() {
     };
     window.addEventListener('dokkit:task-activity', onLocal);
 
-    const poll = window.setInterval(() => {
-      void refresh();
-    }, 12_000);
-
     return () => {
       sub.subscription.unsubscribe();
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('dokkit:task-activity', onLocal);
-      window.clearInterval(poll);
     };
   }, [refresh]);
+
+  // Polling and the one-second clock stop while the page is hidden. On return
+  // they run at once, so the active timer and other-device changes catch up.
+  useVisibleInterval(() => { void refresh(); }, 12_000);
+  useVisibleInterval(() => setNowMs(Date.now()), 1000, Boolean(task));
+  // Quiet shade updates — debounce in showActiveTimerNotification also helps.
+  useVisibleInterval(() => { if (task) pushNotification(task); }, 30_000, Boolean(task));
 
   useEffect(() => {
     if (!task) {
@@ -139,11 +142,8 @@ export function useActiveTask() {
     setNowMs(Date.now());
     pushNotification(task);
 
-    const tick = window.setInterval(() => setNowMs(Date.now()), 1000);
-    // Quiet shade updates — debounce in showActiveTimerNotification also helps.
-    const notif = window.setInterval(() => pushNotification(task), 30_000);
-
     const onHide = () => {
+      if (document.visibilityState === 'visible') return;
       pushNotification(task);
     };
     const onPageHide = () => {
@@ -153,8 +153,6 @@ export function useActiveTask() {
     window.addEventListener('pagehide', onPageHide);
 
     return () => {
-      window.clearInterval(tick);
-      window.clearInterval(notif);
       document.removeEventListener('visibilitychange', onHide);
       window.removeEventListener('pagehide', onPageHide);
     };

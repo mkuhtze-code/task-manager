@@ -1,0 +1,102 @@
+# Dokkit speed study and Phase A log
+
+Study and delivery record, December 2026. Plan only in the first turn; Phase A changes are recorded below as they land.
+
+## Goal
+
+Cut the owner's daily use cost on the installed Android APK, the installed PWA, and desktop web. Targets: **2 seconds cold and 0.4 seconds warm on his phone**, and anything faster is better.
+
+## Live numbers — real run, 28 December 2026
+
+Public `https://www.dokkit.space/app` in a fresh cloud browser. Signed out, desktop size, no network or CPU slowdown. This is the sign-in screen, not Today with owner data.
+
+| Measure | Result |
+|---|---:|
+| Server first byte | 133 ms |
+| Load event | 418 ms |
+| First contentful paint | 816 ms |
+| First request for `/app` | 62 ms, Vercel cache HIT |
+| HTML document | 26,456 bytes |
+| Requests | 41 |
+| JavaScript | 25 files: 463 KB compressed, 1.48 MB unpacked |
+| CSS | 10 files: 129 KB compressed, 690 KB unpacked |
+| Total transfer | About 595 KB compressed, 2.17 MB unpacked |
+| Font faces | 25, loaded from Google Fonts |
+
+The live `/admin` address returns 404. `/app/admin` is the working address.
+
+## Old numbers — real run, 15 December 2026
+
+`docs/PEAK_SPEED.md`: production build, fixture data, 390 x 844 phone profile, 4G profile (1.6 Mbps down, 150 ms round-trip delay), stubbed Supabase REST/auth.
+
+| Measure | Result |
+|---|---:|
+| Today cold open to task content | 3,487 ms |
+| Today warm open | 421 ms |
+| Today first-load JavaScript | 311 KB compressed |
+| Jobs tap to content | 297 ms |
+| Mark done, row updates | 25 ms |
+| Big day, 37 open tasks: scroll p95 frame | 17 ms |
+
+These are old fixture numbers, not today's live app with the owner's data.
+
+## Not measured yet
+
+- Cold and warm open on the real Android APK and PWA.
+- First usable Today with the owner's account.
+- Time to render Jobs, Meetings, Travel, Calendar, and Teams with real data.
+- Real task capture save time.
+- Real Supabase query times and query plans.
+- The owner's failed-day symptom and error reference.
+
+Owner answers: the phone uses the installed Android APK and the `dokkit.space` PWA. The working admin address is `/app/admin`. The failed-day symptom and real phone run are still open and do not block Phase A.
+
+## Code reading before Phase A
+
+| Path | Cost found |
+|---|---|
+| App startup | Root layout loads many providers, splash, banners, navigation, command layer, walkthrough, and calendar sync on every page. Fonts come from Google: three families and 25 faces. |
+| Today | `loadEverything` makes up to 15 Supabase reads: 12 together, then subtasks, then future travel activities. Separate calls load waits, day transitions, surface events, entitlements, and pattern actions. |
+| Today idle work | The whole page rerendered every 5 seconds. Other timers ran every 5, 12, 30, and 60 seconds, including while hidden. |
+| Jobs | Seven parallel queries wait for the whole set. `select('*')` reads all jobs and all linked tasks. |
+| Meetings | Four sequential waves: meetings, jobs, calendar events, then open actions. Loads all meeting history and a year of calendar events. |
+| Travel | Four sequential waves: trips, trip days, activities, then linked meetings and events. |
+| Calendar | Six parallel reads, then a separate participants read. |
+| Teams | Server loads teams, then each team one by one. Member names use one auth lookup per person. |
+| Waits API | Base workspace in two waves, then evidence reads in sequence, one auth lookup per person, and possible closure writes. |
+| Capture | After review, save waits for the Supabase insert and returned row before the task appears. Multiple items save one by one. |
+| Load recovery | Service worker caches scripts, styles, and fonts first. No recovery for a missing old script. Auth had no timeout, so a stalled read could hold the splash. |
+
+Core indexes appear present for tasks, meetings, calendar events, and subtasks. No index migration is proposed without real query plans and `pg_stat_statements`.
+
+## Plan and why, in owner order
+
+1. **Recovery and idle work.** Recover once from a missing code file; time out a stalled auth read; stop clock and polling timers while hidden; stop the 5-second full Today rerender. Freshness comes from a catch-up tick on visible/focus and the existing action and sync events.
+2. **Startup bytes.** Cut the 41 startup requests, 25 scripts, 10 stylesheets, and 25 font faces. Use fewer families and faces, local or system fonts, and defer what the first screen does not need. Add a compressed JavaScript and CSS budget for the app route and fail the build over it.
+3. **Data fan-out.** Cut Today's 15 reads and the four sequential waves in Meetings and Travel. Batch Teams and Waits server calls. Add request-count checks to CI.
+4. **Capture local first.** Save and show the task at once, then sync behind it. Keep the review, stable task IDs, and duplicate protection.
+5. **Indexes only after proof.** Use real query plans first. If one index is needed, return the migration SQL for the owner to run.
+
+Rules: no behavior change, no weaker auth, permission, or row-level security check, no billing change, no deploy. Each phase is its own PR, merged on green. The owner deploys the app by hand.
+
+## Phase A log
+
+### Phase A1 — Recovery and idle work
+
+Status: implemented, tests and typecheck pass; PR open.
+
+Changes:
+
+| Area | Before | After |
+|---|---|---|
+| Today full-page clock rerender | Every 5 seconds | Every 60 seconds while visible, plus catch-up on visible/focus |
+| Hidden-page timers | Active-task, offline status, Incoming (two places), sidebar, widget bridge, FCM, trip clock, period clock, Today header clock kept their intervals while hidden | All use one visibility-aware interval. They stop while hidden and refresh once on return. |
+| Stalled session read | Splash could wait forever | Auth boundary settles after 5 seconds; a late session still arrives through the listener |
+| Stale code chunk | Error card; manual reload | One automatic reload with a 30-second cooldown; error card if it fails again |
+| Service-worker update | Registered only when no worker existed; no update check | Existing worker runs an update check after load; cache version moves v12 to v13 |
+
+Freshness without the 5-second timer: the Today clock updates every minute while visible, and at once when the page becomes visible or the window gains focus. Task actions still update local state at once; sync, calendar, and queue events still reload data as before. Active-task, Incoming, sidebar, and offline status each refresh once on visible/focus, then resume their original interval.
+
+Proof: 5 focused test files, 14 tests passed; `npm run typecheck` passed. Tests cover hidden/visible interval start, stop, and catch-up; auth timeout and late session; one-shot chunk reload and cooldown; and the error boundary reload state and fallback.
+
+Not measured: real phone before/after. The phone run is still open, so this phase records code-level counts and test proof, not a claimed millisecond gain.

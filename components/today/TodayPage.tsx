@@ -259,7 +259,9 @@ export function TodayPage() {
   const router = useRouter();
   const transitionReview = useTransitionImpactReview();
   const { session, setSignInError } = useTodayAuth();
-  const now = useNow(5000);
+  // Minute-level clock only. The old 5-second tick rerendered the whole day.
+  // useNow refreshes on focus and on becoming visible, so the clock catches up.
+  const now = useNow(60_000);
 
   // Keep Today in sync when the global player stops a task.
   // If real minutes were banked, offer one-tap Done (frictionless learning).
