@@ -163,7 +163,7 @@ Not measured: real phone capture save time. Code path no longer awaits network, 
 
 ### Phase A5 — Indexes only after query plans prove a read is slow
 
-Status: implemented on `freebuff/speed-a5-query-plan-indexes`; PR open. No index migration added. No production query plans are available in this workspace: there is no database connection, no local Postgres, and no `pg_stat_statements` output. Adding an index without that proof would break the phase rule.
+Status: merged in PR #915 on green checks (quality, Team RLS, Apply migrations, visual). No index migration added. No production query plans are available in this workspace: there is no database connection, no local Postgres, and no `pg_stat_statements` output. Adding an index without that proof would break the phase rule.
 
 What was checked:
 
