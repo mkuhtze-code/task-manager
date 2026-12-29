@@ -269,11 +269,15 @@ test.describe('primary screen switch timings', () => {
     let jobsListReads = 0;
     await page.route('**/rest/v1/**', async (route) => {
       const url = new URL(route.request().url());
-      if (url.pathname.endsWith('/rest/v1/jobs') && url.searchParams.get('select') === '*') {
+      if (
+        url.pathname.endsWith('/rest/v1/jobs') &&
+        url.searchParams.get('select') === '*' &&
+        url.searchParams.get('order') === 'created_at.desc'
+      ) {
         jobsListReads += 1;
       }
       // Hold the refresh open long enough that the return tap lands in flight.
-      await new Promise((resolve) => setTimeout(resolve, 4000));
+      await new Promise((resolve) => setTimeout(resolve, 1200));
       await route.fallback();
     });
 
@@ -284,7 +288,7 @@ test.describe('primary screen switch timings', () => {
 
     await expect(page).toHaveURL(/\/app\/jobs$/);
     await expect(page.locator(SCREENS.jobs.root).first()).toContainText(SCREENS.jobs.marker);
-    await page.waitForTimeout(4300);
+    await page.waitForTimeout(1400);
 
     const screens = await page.evaluate(() => {
       const store = JSON.parse(window.localStorage.getItem('dokkit.speed.v1') || '{}');

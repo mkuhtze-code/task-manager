@@ -256,6 +256,7 @@ test.describe('refined calendar on a phone', () => {
       'https://meet.google.com/abc-defg-hij',
     );
     await expect(detail.getByRole('button', { name: 'Edit meeting' })).toHaveCount(0);
+    await detail.evaluate((node) => Promise.all(node.getAnimations({ subtree: true }).map((animation) => animation.finished)));
     await expectTapTargets(page, '.calendar-detail button, .calendar-detail a');
     await page.screenshot({ path: `${SHOTS}/detail-google.png` });
     await detail.getByRole('button', { name: 'Close details' }).click();
