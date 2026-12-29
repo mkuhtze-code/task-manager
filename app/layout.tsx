@@ -68,17 +68,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                     document.documentElement.setAttribute('data-theme', 'dark');
                   }
                 } catch (e) {}
+                try {
+                  if (localStorage.getItem('dokkit.desktop-sidebar.collapsed.v1') === '1') {
+                    document.documentElement.setAttribute('data-dokkit-sidebar-collapsed', '1');
+                  }
+                } catch (e) {}
               })();
               ${ANDROID_NATIVE_AUTH_SCRIPT}
               ${ANDROID_AUTH_RETURN_SCRIPT}
             `,
           }}
-        />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&family=JetBrains+Mono:wght@500;600&family=Space+Mono:wght@400;700&display=swap"
-          rel="stylesheet"
         />
       </head>
       <body>

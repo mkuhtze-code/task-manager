@@ -1,18 +1,22 @@
 'use client';
 
 import { useEffect, type ReactNode } from 'react';
+import dynamic from 'next/dynamic';
 
 import ErrorBoundary from '@/components/ErrorBoundary';
 import DokkitSplash from '@/components/DokkitSplash';
-import OpenInDokkitBanner from '@/components/OpenInDokkitBanner';
 import NativeSessionBridge from '@/components/NativeSessionBridge';
 import AndroidWidgetBridge from '@/components/AndroidWidgetBridge';
+import { DeferredMount } from '@/components/DeferredMount';
 import { AuthProvider } from '@/lib/auth/AuthContext';
 import { TodayHeaderProvider } from '@/components/today/TodayHeaderState';
 import { TeamsNavProvider } from '@/components/teams/TeamNavProvider';
-import { MotionCursorRing } from '@/lib/ui/motion';
-import { AppConfirmHost } from '@/lib/ui/confirm';
 import { installLoadRecovery } from '@/lib/resilience/loadRecovery';
+
+// Noncritical root overlays are split out and mounted after the first screen.
+const OpenInDokkitBanner = dynamic(() => import('@/components/OpenInDokkitBanner'));
+const MotionCursorRing = dynamic(() => import('@/lib/ui/motion').then((m) => m.MotionCursorRing));
+const AppConfirmHost = dynamic(() => import('@/lib/ui/confirm').then((m) => m.AppConfirmHost));
 
 /**
  * Client-side providers mounted from the root layout.
@@ -51,12 +55,14 @@ export default function AppProviders({
         <NativeSessionBridge />
         <AndroidWidgetBridge />
         <DokkitSplash />
-        <OpenInDokkitBanner />
         <TodayHeaderProvider>
           <TeamsNavProvider>{children}</TeamsNavProvider>
         </TodayHeaderProvider>
-        <MotionCursorRing />
-        <AppConfirmHost />
+        <DeferredMount>
+          <OpenInDokkitBanner />
+          <MotionCursorRing />
+          <AppConfirmHost />
+        </DeferredMount>
       </AuthProvider>
     </ErrorBoundary>
   );

@@ -387,6 +387,19 @@ const ROUTES: Array<{ name: string; path: string; rest?: Record<string, unknown[
 ];
 
 async function auditFit(page: Page, label: string) {
+  // Let finite selection animations finish before measuring boxes. A mid-hop
+  // frame scales a 44px tab down to about 42px and fails the target check.
+  await page.evaluate(async () => {
+    const running = document.getAnimations().filter((animation) => {
+      if (animation.playState !== 'running' || !animation.effect) return false;
+      const timing = animation.effect.getComputedTiming();
+      return typeof timing.endTime === 'number' && Number.isFinite(timing.endTime);
+    });
+    await Promise.race([
+      Promise.all(running.map((animation) => animation.finished.catch(() => undefined))),
+      new Promise((resolve) => setTimeout(resolve, 1500)),
+    ]);
+  });
   const report = await page.evaluate(() => {
     const vw = window.innerWidth;
     const vh = window.innerHeight;

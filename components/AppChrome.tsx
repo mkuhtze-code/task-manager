@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import ActiveTimerBar from '@/components/ActiveTimerBar';
 import IncomingAttention from '@/components/IncomingAttention';
@@ -10,10 +11,8 @@ import { TodayHeader } from '@/components/TodayHeader';
 import GearMenu from '@/components/GearMenu';
 import { useTodayAuth } from '@/hooks/useTodayAuth';
 import { useTodayHeaderState } from '@/components/today/TodayHeaderState';
-import DesktopContextStrip from '@/components/DesktopContextStrip';
-import DesktopSidebar from '@/components/DesktopSidebar';
-import DesktopCommandLayer from '@/components/DesktopCommandLayer';
-import DesktopWorkspace, { type DesktopWorkspaceSurface } from '@/components/DesktopWorkspace';
+import type { DesktopWorkspaceSurface } from '@/components/DesktopWorkspace';
+import { DeferredMount } from '@/components/DeferredMount';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { useKeyboardViewport, usePhoneLandscape } from '@/hooks/usePhoneLandscape';
 import AppShell, { type InstrumentLens } from '@/components/instrument/AppShell';
@@ -23,9 +22,15 @@ import { getDesktopPrimaryAction, requestCaptureOpen, subscribeDesktopPrimaryAct
 import { lensForPath } from '@/lib/navigation/spine';
 import { OfflineSyncBootstrap } from '@/components/OfflineSyncBootstrap';
 import AdminAnnouncementBanner from '@/components/AdminAnnouncementBanner';
-import TaskMoveUndoToast from '@/components/TaskMoveUndoToast';
-import TutorialCue from '@/components/help/TutorialCue';
-import WalkthroughHost from '@/components/help/WalkthroughHost';
+
+// Overlays that the first screen does not need load in their own chunks after idle.
+const DesktopContextStrip = dynamic(() => import('@/components/DesktopContextStrip'), { ssr: false });
+const DesktopSidebar = dynamic(() => import('@/components/DesktopSidebar'), { ssr: false });
+const DesktopWorkspace = dynamic(() => import('@/components/DesktopWorkspace'), { ssr: false });
+const DesktopCommandLayer = dynamic(() => import('@/components/DesktopCommandLayer'));
+const TaskMoveUndoToast = dynamic(() => import('@/components/TaskMoveUndoToast'));
+const TutorialCue = dynamic(() => import('@/components/help/TutorialCue'));
+const WalkthroughHost = dynamic(() => import('@/components/help/WalkthroughHost'));
 
 /**
  * Dokkit application chrome.
@@ -131,7 +136,9 @@ export default function AppChrome({
           <SurfaceCapture label={captureLabel} onOpen={requestCaptureOpen} />
         ) : null}
         <DesktopSidebar />
-        {signedIn ? <DesktopCommandLayer /> : null}
+        <DeferredMount>
+          {signedIn ? <DesktopCommandLayer /> : null}
+        </DeferredMount>
 
         <div className="desk-main">
           {/* Fixed desktop slots keep the page body from moving when the
@@ -172,7 +179,7 @@ export default function AppChrome({
               id="main-content"
               role="main"
             >
-              <TutorialCue />
+              <DeferredMount><TutorialCue /></DeferredMount>
               {pathname !== '/' && (pathname.startsWith('/jobs') || pathname.startsWith('/meetings') || pathname.startsWith('/travel')) ? (
                 <DesktopWorkspace
                   surface={(pathname.startsWith('/jobs') ? 'jobs' : pathname.startsWith('/meetings') ? 'meetings' : 'travel') as DesktopWorkspaceSurface}
@@ -182,8 +189,10 @@ export default function AppChrome({
             </div>
           </AppShell>
         </div>
-        <TaskMoveUndoToast />
-        <WalkthroughHost />
+        <DeferredMount>
+          <TaskMoveUndoToast />
+          <WalkthroughHost />
+        </DeferredMount>
       </div>
     );
   }
@@ -218,7 +227,7 @@ export default function AppChrome({
           data-surface-capture={showSurfaceCapture ? 'true' : undefined}
           className="experience-mobile-frame__workspace"
         >
-          <TutorialCue />
+          <DeferredMount><TutorialCue /></DeferredMount>
           {pathname === '/' && session?.user?.id && headerProps ? (
             <div className="instrument-shell__header-stack today-unified-scroll__header">
               <TodayHeader {...headerProps} />
@@ -235,8 +244,10 @@ export default function AppChrome({
           {mobileGear}
         </div>
       ) : null}
-      <TaskMoveUndoToast />
-      <WalkthroughHost />
+      <DeferredMount>
+        <TaskMoveUndoToast />
+        <WalkthroughHost />
+      </DeferredMount>
     </div>
   );
 }

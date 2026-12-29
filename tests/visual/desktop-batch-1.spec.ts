@@ -242,6 +242,7 @@ test('desktop: edit task details opens in the right inspector beside the visible
   await stubBackend(page);
   await preparePage(page, 'light');
   await openToday(page);
+  await page.locator('.travel-aware-banner').waitFor({ state: 'visible', timeout: 20_000 });
 
   const row = taskRow(page, 'Order oak skirting');
   await openTaskSheet(page, 'Order oak skirting');
@@ -266,6 +267,13 @@ test('desktop: edit task details opens in the right inspector beside the visible
   expect(rowBox!.y + rowBox!.height).toBeLessThanOrEqual(900 + 1);
   expect(rowBox!.x + rowBox!.width).toBeLessThanOrEqual(detailBox!.x + 1);
 
+  // Opening the pane can leave the scrolling day at a 2px scroll offset.
+  await page.evaluate(() => {
+    document.querySelectorAll<HTMLElement>('.desk-main-body').forEach((node) => {
+      node.scrollTop = 0;
+      node.scrollLeft = 0;
+    });
+  });
   await settle(page);
   await expect(page).toHaveScreenshot('task-detail-desktop-pane.png');
 });

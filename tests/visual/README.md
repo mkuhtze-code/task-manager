@@ -89,17 +89,16 @@ between runs.
 
 ## Fonts are pinned, including the platform fallbacks
 
-`fixtures/fonts/` holds the exact woff2 files the app requests from Google Fonts,
-and `support/fonts.ts` serves them locally for the `<link>` in `app/layout.tsx`, so
-type metrics never depend on a CDN. Two things need more than that:
+The app now self-hosts one Inter Latin file from `public/fonts/`, so production text
+metrics never depend on a CDN. `fixtures/fonts/` still holds the vendored woff2 files,
+and `support/fonts.ts` pins the platform mono role for CI:
 
 - **The mono role.** `--font-mono` in `app/tokens.css` is `ui-monospace`, which is
   the operating system's monospace font — deliberately, so Dokkit reads natively on
   each platform. The trade-off is that it is a *different font on every machine*, and a
   mono label re-wraps by a character or two between a Mac, a runner and this
-  container. The stylesheet appends a suite-only `:root:root` override that pins the
-  mono role to the JetBrains Mono bytes already vendored here, so baselines are
-  comparable. Production is untouched.
+  container. The suite injects a test-only stylesheet that pins the mono role to the
+  JetBrains Mono bytes vendored here, so baselines are comparable. Production is untouched.
 - **Pictographs.** Arrows (`→`, `←`) sit outside every vendored subset, so they
   still come from the platform font. It is a single glyph, well inside the 1% diff
   allowance, and none of the vendored files carry it — so it stays unpinned rather

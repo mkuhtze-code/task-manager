@@ -83,7 +83,7 @@ Rules: no behavior change, no weaker auth, permission, or row-level security che
 
 ### Phase A1 — Recovery and idle work
 
-Status: implemented, tests and typecheck pass; PR open.
+Status: merged in PR #911 on green checks (quality, Team RLS, Apply migrations, visual).
 
 Changes:
 
@@ -100,3 +100,29 @@ Freshness without the 5-second timer: the Today clock updates every minute while
 Proof: 5 focused test files, 14 tests passed; `npm run typecheck` passed. Tests cover hidden/visible interval start, stop, and catch-up; auth timeout and late session; one-shot chunk reload and cooldown; and the error boundary reload state and fallback.
 
 Not measured: real phone before/after. The phone run is still open, so this phase records code-level counts and test proof, not a claimed millisecond gain.
+
+### Phase A2 — Startup bytes
+
+Status: implemented, tests, typecheck, build, and budget gate pass; PR open.
+
+Build-level startup assets are measured from the built `/app` HTML, so both sides use the same method. Before is the Phase A1 build; after is this phase. Dynamic chunks that load after auth (sign-in card, desktop chrome, overlays) are counted separately and do not enter this budget.
+
+| Measure | Before | After | Change |
+|---|---:|---:|---:|
+| Critical startup scripts | 27 files, 472 KB gzip | 15 files, 298.5 KB gzip | -12 files, -173.5 KB (-36.8%) |
+| Critical startup stylesheets | 10 files, 94 KB gzip | 5 files, 87.3 KB gzip | -5 files, -6.7 KB (-7.1%) |
+| Critical startup total | 566 KB gzip | 385.8 KB gzip | -180.2 KB (-31.8%) |
+| Remote font faces in startup CSS | 25 faces across 3 families from Google Fonts | 0 remote faces | Google stylesheet, 2 preconnects, and all remote faces removed |
+| Local fonts | None | 1 Inter Latin variable file, 72.9 KB, with OFL licence | One family; mono stays the platform font |
+
+What moved out of startup:
+
+- The sign-in card, desktop sidebar/context strip/workspace/command layer, walkthrough, tutorial cue, task-move toast, open-in-Dokkit banner, motion ring, and confirm host load in their own chunks. Overlays wait for idle or the first pointer/key input.
+- The desktop rail's exact width is reserved in CSS until its chunk arrives (including the collapsed state), so the main column does not jump sideways on first paint.
+- Calendar auto-sync waits for idle instead of competing with first paint.
+- Service worker cache version moves v13 to v14 so the old shell is replaced.
+- CSP no longer allows Google font hosts; fonts are self-only plus data.
+
+Budget gate: `scripts/check-app-bundle-budget.mjs` reads `.next/server/app/index.html`, sums gzip level 9 bytes for every script and stylesheet in the first response, and runs after `next build` in `npm run build`. Limit: **JavaScript 320 KB, CSS 92 KB**. Current: JS 298.5 KB, CSS 87.3 KB. A negative check with the old 472 KB JS / 94 KB CSS values returns both over-limit failures. The old route would fail the gate.
+
+Behavior proof: 6 focused test files, 16 tests passed; `npm run typecheck` passed; production build passed; budget gate passed. The Inter file is byte-identical to the file the previous Google CSS served for Latin, so text metrics match. The visual suite's 1280 shell layout-shift check passes; the stale task-detail baseline was refreshed to match the Analytics sidebar label already on main, and the help and gear checks now name or wait for the control they test. Auth, permission, row-level security, billing, and data model code were not changed. Real phone numbers remain open.
