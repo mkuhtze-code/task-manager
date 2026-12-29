@@ -13851,14 +13851,15 @@ domain shells too. */
 }
 
 .page-header__command-context {
+  flex: 0 0 auto;
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
   color: var(--today-hero-muted);
   font-size: 9px;
   font-weight: 760;
   letter-spacing: 0.1em;
   line-height: 1.3;
-  text-overflow: ellipsis;
+  text-overflow: clip;
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -14717,4 +14718,62 @@ domain shells too. */
     padding: 14px 14px 12px;
     border-radius: 20px;
   }
+}
+
+
+/* ── Desktop Today inside the shared frame ─────────────────────────── */
+
+@media (min-width: 1280px) {
+  /* The persistent Today shell must grow with the taller shared card so the
+     tools row below it is never covered by the sticky right-hand pane. */
+  .desk-main .persistent-today-header-shell {
+    flex: 0 0 auto;
+    min-height: 0;
+  }
+}
+
+.today-day-object-header .page-header__eyebrow,
+.today-day-object-header__eyebrow {
+  color: var(--today-hero-muted);
+}
+
+.today-day-object-header .page-header__title,
+.today-day-object-header__date h1 {
+  color: var(--today-hero-ink);
+  font-size: clamp(1.45rem, 6vw, 2.8rem);
+}
+
+.today-day-object-header .page-header__supporting,
+.today-day-object-header .page-header__supporting p,
+.today-day-object-header__date-line p {
+  color: var(--today-hero-muted);
+}
+
+.today-day-object-header__read {
+  color: var(--today-hero-muted);
+}
+
+.today-day-object-header .ins-today-instrument__date-control button,
+.today-day-object-header .ins-today-instrument__date-control [role='button'] {
+  min-height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--today-hero-ink);
+  font-weight: 600;
+}
+
+.today-day-object-header .page-header__stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  color: var(--today-hero-muted);
+}
+
+.today-day-object-header .page-header__stat span {
+  color: var(--today-hero-muted);
+}
+
+.today-day-object-header .page-header__stat strong {
+  color: var(--today-hero-ink);
 }
