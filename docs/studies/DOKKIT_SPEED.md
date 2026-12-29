@@ -147,7 +147,7 @@ Not changed: no schema, RLS, permission, billing, or write path change. Real Sup
 
 ### Phase A4 — Capture local first
 
-Status: implemented on `freebuff/speed-a4-capture-local-first`; focused tests, typecheck, request-count gate, build, and budget gate pass; PR open.
+Status: merged in PR #914 on green checks (quality, Team RLS, Apply migrations, visual).
 
 | Area | Before | After |
 |---|---|---|
@@ -160,3 +160,36 @@ Status: implemented on `freebuff/speed-a4-capture-local-first`; focused tests, t
 Behavior proof: local task rows persist with the same stable task id and row payload; offline tests confirm the cache keeps unsynced local rows across a refresh until sync. Existing Capture Dock tests still confirm review, selection, meeting/list paths, and duplicate protection. The Gate 2 page slice now checks the new path: a failed server insert still shows the saved task at once, shows the queued retry, recovers with Retry sync, and leaves exactly one row after reload. The onboarding Capture check now names the Capture dialog, and the Jobs dark 360 baselines were refreshed to the current deterministic rendering. No auth, permission, row-level security, billing, schema, or deploy change.
 
 Not measured: real phone capture save time. Code path no longer awaits network, but the phone run is still open.
+
+### Phase A5 — Indexes only after query plans prove a read is slow
+
+Status: implemented on `freebuff/speed-a5-query-plan-indexes`; PR open. No index migration added. No production query plans are available in this workspace: there is no database connection, no local Postgres, and no `pg_stat_statements` output. Adding an index without that proof would break the phase rule.
+
+What was checked:
+
+- Existing migrations already index capture idempotency, meeting planned dates, meeting trips, calendar trips, task dependencies, team offers, work reports, and Waiting open/closed rows.
+- Today and Waits now make fewer calls after Phase A3, so index work should wait for plans from the smaller query set.
+- `docs/studies/SPEED_QUERY_PLANS.sql` is a read-only owner-run SQL pack. It lists existing indexes on speed-critical tables and captures `EXPLAIN (ANALYZE, BUFFERS)` plans for Today, Meetings, Travel, and Waits reads, plus a `pg_stat_statements` summary when available.
+
+Decision rule for the owner run: if a plan shows a sequential scan or large filtered row count with real time above a few milliseconds, return one focused `CREATE INDEX CONCURRENTLY IF NOT EXISTS` migration for that table and predicate. If plans show index scans or small times, no migration. No index SQL is proposed before that evidence.
+
+No app code, schema, RLS, permission, billing, or deploy change in this phase. `docs/studies/SPEED_QUERY_PLANS.sql` contains only read-only catalog, `SELECT`, and `EXPLAIN` statements. `npm run typecheck`, `npm run check:requests`, production build, and budget gate pass.
+
+## Final Phase A numbers (code and build proof)
+
+| Phase | Measure | Before | After |
+|---|---|---:|---:|
+| A1 | Today full-page clock | 5 s | 60 s while visible, plus visible/focus catch-up |
+| A1 | Hidden timers | Ran while hidden | Stop while hidden, one catch-up on return |
+| A2 | Startup JS | 27 files, 472 KB gzip | 15 files, 298.5 KB gzip |
+| A2 | Startup CSS | 10 files, 94 KB gzip | 5 files, 87.3 KB gzip |
+| A2 | Startup total | 566 KB gzip | 385.8 KB gzip |
+| A2 | Remote font faces | 25 from Google Fonts | 0 remote, 1 local Inter file |
+| A3 | Today select reads | 15 | 13 |
+| A3 | Meetings load | 4 calls in 4 waves | 4 calls in 1 wave |
+| A3 | Travel load | 3 calls in 3 waves | 3 calls in 1 wave |
+| A3 | Teams/Waits names | One auth lookup per person | One batched lookup, fallback per missing id |
+| A4 | Capture save | Awaited network before showing task | Local write and show first, sync behind |
+| A5 | Index migration | None proven needed | None added; owner plan SQL provided |
+
+Checks run across the phases: focused unit tests, `npm run typecheck`, production `next build`, bundle budget gate, request-count gate, and CI checks. Real phone cold/warm timings and the failed-day symptom remain open and were not waited on.
