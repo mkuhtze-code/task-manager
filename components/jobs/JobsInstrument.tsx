@@ -1,5 +1,7 @@
 'use client';
 
+import PageHeader from '@/components/PageHeader';
+
 export type JobsInstrumentProps = {
   activeTodayCount: number;
   openCount: number;
@@ -32,39 +34,52 @@ export function JobsInstrument(p: JobsInstrumentProps) {
           ? p.doneCount + ' jobs completed'
           : 'Your work register is clear';
 
+  const measures = p.loading
+    ? '—'
+    : {
+        open: p.openCount,
+        active: p.activeTodayCount,
+        done: p.doneCount,
+        total,
+      };
+
   return (
-    <section
+    <PageHeader
+      surface="jobs"
       className="jobs-instrument"
-      aria-label="Jobs instrument"
-      data-testid="jobs-instrument"
+      ariaLabel="Jobs instrument"
+      testId="jobs-instrument"
       data-surface-instrument="jobs"
-      data-loading={p.loading ? 'true' : 'false'}
-    >
-      <div className="jobs-instrument__hero">
-        <div className="jobs-instrument__identity">
-          <p>WORK / FIELD</p>
-          <h1>Jobs</h1>
-          <span>Every job. Its work, place and progress.</span>
-        </div>
-        <div className="jobs-instrument__readout" aria-live="polite" data-testid="jobs-pulse">
-          <span>{signalLabel}</span>
-          <strong data-testid="jobs-pulse-value">{signal}</strong>
-          <small>{meta}</small>
-        </div>
-      </div>
-      <div className="jobs-instrument__lower">
-        <div className="jobs-instrument__measures" aria-label="Job register summary">
-          <div><strong>{p.loading ? '—' : p.openCount}</strong><span>OPEN</span></div>
-          <div><strong>{p.loading ? '—' : p.activeTodayCount}</strong><span>ACTIVE TODAY</span></div>
-          <div><strong>{p.loading ? '—' : p.doneCount}</strong><span>COMPLETE</span></div>
-          <div><strong>{p.loading ? '—' : total}</strong><span>IN REGISTER</span></div>
-        </div>
-        {p.canCreate ? (
+      eyebrow="WORK / FIELD"
+      title="Jobs"
+      supporting={<span>Every job. Its work, place and progress.</span>}
+      heroClassName="jobs-instrument__hero"
+      identityClassName="jobs-instrument__identity"
+      readoutClassName="jobs-instrument__readout"
+      readout={{
+        readoutTestId: 'jobs-pulse',
+        label: signalLabel,
+        value: signal,
+        valueTestId: 'jobs-pulse-value',
+        meta,
+      }}
+      statsClassName="jobs-instrument__measures"
+      stats={[
+        { label: 'OPEN', value: typeof measures === 'string' ? measures : measures.open },
+        { label: 'ACTIVE TODAY', value: typeof measures === 'string' ? measures : measures.active },
+        { label: 'COMPLETE', value: typeof measures === 'string' ? measures : measures.done },
+        { label: 'IN REGISTER', value: typeof measures === 'string' ? measures : measures.total },
+      ]}
+      context="WORK REGISTER"
+      commandClassName="jobs-instrument__lower"
+      actions={
+        p.canCreate ? (
           <button type="button" className="btn-steel jobs-instrument__action gooey-add" onClick={p.onCreate} data-testid="jobs-create-primary">
             <span aria-hidden="true" className="gooey-plus">+</span> New job
           </button>
-        ) : null}
-      </div>
-    </section>
+        ) : null
+      }
+      data-loading={p.loading ? 'true' : 'false'}
+    />
   );
 }

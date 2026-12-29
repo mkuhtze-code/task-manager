@@ -5,9 +5,24 @@ import GearMenu from './GearMenu';
 import UtilityDone from '@/components/instrument/nav/UtilityDone';
 import UpLink from '@/components/instrument/nav/UpLink';
 import { BackIcon } from './icons';
+import PageHeader, { type HeaderSurface } from '@/components/PageHeader';
+
+const SURFACE_BY_TITLE: Record<string, HeaderSurface> = {
+  Preferences: 'settings',
+  Help: 'help',
+  Account: 'account',
+  Teams: 'teams',
+  Team: 'teams',
+  Billing: 'billing',
+  'Contact us': 'contact',
+};
 
 export default function AppHeader({
   title,
+  eyebrow,
+  supporting,
+  eyebrowClassName,
+  surface,
   dateLabel,
   backHref,
   utilityDoneHref,
@@ -16,6 +31,10 @@ export default function AppHeader({
   upLabel,
 }: {
   title?: string;
+  eyebrow?: string;
+  supporting?: React.ReactNode;
+  eyebrowClassName?: string;
+  surface?: HeaderSurface;
   dateLabel?: string;
   backHref?: string;
   utilityDoneHref?: string;
@@ -23,24 +42,30 @@ export default function AppHeader({
   upHref?: string;
   upLabel?: string;
 }) {
+  const resolvedSurface = surface ?? (title ? SURFACE_BY_TITLE[title] ?? 'detail' : 'other');
   return (
-    <div className="app-header">
-      <div className="app-header-left">
-        {utilityDoneHref ? (
-          <UtilityDone href={utilityDoneHref} label={utilityDoneLabel ?? 'Done'} />
-        ) : upHref && upLabel ? (
-          <UpLink href={upHref} label={upLabel} />
-        ) : backHref ? (
-          <Link href={backHref} className="back-link" aria-label="Back to Today">
-            <BackIcon />
-          </Link>
-        ) : null}
-        {title && <h1 className="app-title">{title}</h1>}
-      </div>
-      <div className="app-header-right">
-        {dateLabel && <div className="app-date">{dateLabel}</div>}
-        <GearMenu />
-      </div>
-    </div>
+    <PageHeader
+      surface={resolvedSurface}
+      className="app-header"
+      eyebrow={eyebrow ?? 'Dokkit'}
+      eyebrowClassName={eyebrowClassName}
+      title={title ?? 'Dokkit'}
+      supporting={supporting ?? dateLabel}
+      ariaLabel={title ?? 'Dokkit'}
+      actions={
+        <>
+          {utilityDoneHref ? (
+            <UtilityDone href={utilityDoneHref} label={utilityDoneLabel ?? 'Done'} />
+          ) : upHref && upLabel ? (
+            <UpLink href={upHref} label={upLabel} />
+          ) : backHref ? (
+            <Link href={backHref} className="back-link" aria-label="Back to Today">
+              <BackIcon />
+            </Link>
+          ) : null}
+          <GearMenu />
+        </>
+      }
+    />
   );
 }

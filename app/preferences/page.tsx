@@ -694,7 +694,25 @@ export default function Preferences() {
   if (!session) {
     return (
       <div className="app-shell">
-        <AppHeader title="Preferences" utilityDoneHref="/" utilityDoneLabel="Close" />
+        <AppHeader
+          title="Make the day fit you."
+          eyebrow="Dokkit · Settings"
+          eyebrowClassName="prefs-hero__eyebrow"
+          supporting={
+            <>
+              <p className="prefs-intro">
+                How Dokkit behaves for you — hours, places, order, and alerts. Plan, security, and data live in{' '}
+                <Link href="/account" className="prefs-account-link">Account</Link>.
+              </p>
+              <p className="settings-help">
+                Close returns to Today. Work hours and Home &amp; work save only when you choose Save.
+                Other settings save when you change them. If a save fails, the setting returns to its last saved value.
+              </p>
+            </>
+          }
+          utilityDoneHref="/"
+          utilityDoneLabel="Close"
+        />
         <p className="settings-help prefs-signin">Sign in on the main page first.</p>
       </div>
     );
@@ -702,25 +720,27 @@ export default function Preferences() {
 
   return (
     <div className="app-shell prefs-page">
-      <AppHeader title="Preferences" utilityDoneHref="/" utilityDoneLabel="Close" />
+      <AppHeader
+        title="Make the day fit you."
+        eyebrow="Dokkit · Settings"
+        eyebrowClassName="prefs-hero__eyebrow"
+        supporting={
+          <>
+            <p className="prefs-intro">
+              How Dokkit behaves for you — hours, places, order, and alerts. Plan, security, and data live in{' '}
+              <Link href="/account" className="prefs-account-link">Account</Link>.
+            </p>
+            <p className="settings-help">
+              Close returns to Today. Work hours and Home &amp; work save only when you choose Save.
+              Other settings save when you change them. If a save fails, the setting returns to its last saved value.
+            </p>
+          </>
+        }
+        utilityDoneHref="/"
+        utilityDoneLabel="Close"
+      />
 
       <div className="prefs-body">
-        <header className="prefs-hero">
-          <p className="prefs-hero__eyebrow">Dokkit · Settings</p>
-          <h1>Make the day fit you.</h1>
-          <p className="prefs-intro">
-            How Dokkit behaves for you — hours, places, order, and alerts.
-            Plan, security, and data live in{' '}
-            <Link href="/account" className="prefs-account-link">
-              Account
-            </Link>
-            .
-          </p>
-          <p className="settings-help">
-            Close returns to Today. Work hours and Home &amp; work save only when you choose Save.
-            Other settings save when you change them. If a save fails, the setting returns to its last saved value.
-          </p>
-        </header>
 
         <div className="prefs-layout">
           <nav className="prefs-nav" aria-label="Preferences sections">

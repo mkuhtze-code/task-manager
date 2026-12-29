@@ -89,6 +89,7 @@ export default function DesktopTravelHeader({
     <header className="surface-header desk-surface-workspace-header travel-maybach-header">
       <div className="surface-header-bar">
         <SurfaceHeaderIdentity
+        surface="travel"
         kicker="Place / Motion"
         title="Travel"
         signal={pulseTitle}
