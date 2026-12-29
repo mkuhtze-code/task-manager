@@ -325,6 +325,16 @@ export async function settle(page: Page) {
   await page.waitForLoadState('load');
   await page
     .evaluate(async () => {
+      const faces = [
+        '400 16px Inter',
+        '500 16px Inter',
+        '600 16px Inter',
+        '700 16px Inter',
+        '800 16px Inter',
+        '500 16px "JetBrains Mono"',
+        '600 16px "JetBrains Mono"',
+      ];
+      await Promise.all(faces.map((face) => document.fonts.load(face).catch(() => [])));
       if (document.fonts?.ready) await document.fonts.ready;
     })
     .catch(() => undefined);

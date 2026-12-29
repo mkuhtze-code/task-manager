@@ -242,6 +242,7 @@ test('desktop: edit task details opens in the right inspector beside the visible
   await stubBackend(page);
   await preparePage(page, 'light');
   await openToday(page);
+  await page.locator('.travel-aware-banner').waitFor({ state: 'visible', timeout: 20_000 });
 
   const row = taskRow(page, 'Order oak skirting');
   await openTaskSheet(page, 'Order oak skirting');
