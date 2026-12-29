@@ -268,7 +268,7 @@ test.describe('primary screen switch timings', () => {
         jobsListReads += 1;
       }
       // Hold the refresh open long enough that the return tap lands in flight.
-      await new Promise((resolve) => setTimeout(resolve, 250));
+      await new Promise((resolve) => setTimeout(resolve, 1200));
       await route.fallback();
     });
 
@@ -279,7 +279,7 @@ test.describe('primary screen switch timings', () => {
 
     await expect(page).toHaveURL(/\/app\/jobs$/);
     await expect(page.locator(SCREENS.jobs.root).first()).toContainText(SCREENS.jobs.marker);
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(1400);
 
     const screens = await page.evaluate(() => {
       const store = JSON.parse(window.localStorage.getItem('dokkit.speed.v1') || '{}');

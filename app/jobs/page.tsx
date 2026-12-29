@@ -511,7 +511,7 @@ export default function JobsHome() {
           </DesktopWorkspaceSlot>
         </>
       ) : null}
-      <JobsInstrument activeTodayCount={activeTodayCount} openCount={openCount} unstartedCount={unstartedCount} doneCount={doneCount} spotlightJobName={spotlightJobName} canCreate={canJobs} loading={loading} onCreate={() => setNewJobOpen(true)} />
+      <JobsInstrument activeTodayCount={activeTodayCount} openCount={openCount} unstartedCount={unstartedCount} doneCount={doneCount} spotlightJobName={spotlightJobName} canCreate={canJobs} loading={loading || entLoading} onCreate={() => setNewJobOpen(true)} />
 
       {noticePresence.show && shownNotice ? (
         <p className={`ins-mutation-notice motion-toast${noticePresence.closing ? ' is-closing' : ''}`} role="status" aria-live="polite" data-persistence-notice="jobs">
@@ -555,7 +555,7 @@ export default function JobsHome() {
         </section>
       ) : null}
 
-      {!isDesktop && !loading && (
+      {!isDesktop && !loading && !entLoading && (
         <div className="surface-controls surface-controls--instrument jobs-controls" data-surface-controls="jobs">
           <ExperienceFilterBar
             ariaLabel="Job filters"
@@ -575,7 +575,7 @@ export default function JobsHome() {
         </div>
       )}
 
-      <SkeletonSwap loading={loading} label="Loading jobs" skeleton={<InstrumentLoadingState label="Loading jobs" rows={6} />}>
+      <SkeletonSwap loading={loading || entLoading} label="Loading jobs" skeleton={<InstrumentLoadingState label="Loading jobs" rows={6} />}>
       {error && sorted.length === 0 ? null : sorted.length === 0 ? (
         <SharedEmptyState
           title="No jobs yet."
@@ -604,9 +604,9 @@ export default function JobsHome() {
       )}
       </SkeletonSwap>
 
-      {!isDesktop && !loading ? <JobsDriveRegister /> : null}
+      {!isDesktop && !loading && !entLoading ? <JobsDriveRegister /> : null}
 
-      {!isDesktop && !loading ? <SurfaceTransitionPanel assessment={transitionContext.assessment} loading={transitionContext.loading} error={transitionContext.error} day={transitionDay} surface="jobs" /> : null}
+      {!isDesktop && !loading && !entLoading ? <SurfaceTransitionPanel assessment={transitionContext.assessment} loading={transitionContext.loading} error={transitionContext.error} day={transitionDay} surface="jobs" /> : null}
 
       {newJobOpen && (
         <NewJobSheet

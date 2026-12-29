@@ -420,7 +420,7 @@ export default function TravelHome() {
     );
   }
 
-  if (session && !entLoading && !canTravel) {
+  if (session && (entLoading || !canTravel)) {
     return (
       <div className="app-shell">
         <InstrumentLoadingState label="Loading travel" />

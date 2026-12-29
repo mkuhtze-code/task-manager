@@ -521,7 +521,7 @@ export default function MeetingsHome() {
     );
   }
 
-  if (session && !entLoading && !canMeetings) {
+  if (session && (entLoading || !canMeetings)) {
     return (
       <div className="app-shell">
         <InstrumentLoadingState label="Loading meetings" />
