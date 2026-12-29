@@ -239,6 +239,11 @@ test.describe('settings gear phone', () => {
     expect(menuBox!.y, 'menu top').toBeGreaterThanOrEqual(8);
     expect(menuBox!.y + menuBox!.height, 'menu bottom').toBeLessThanOrEqual(632);
 
+    // Wait for the menu's open transform to settle before measuring targets.
+    await expect.poll(async () => menu.locator('.gear-dropdown-item').evaluateAll((items) =>
+      Math.min(...items.map((el) => el.getBoundingClientRect().height))
+    )).toBeGreaterThanOrEqual(44);
+
     const shortItems = await menu.locator('.gear-dropdown-item').evaluateAll((items) =>
       items.map((el) => {
         const rect = el.getBoundingClientRect();

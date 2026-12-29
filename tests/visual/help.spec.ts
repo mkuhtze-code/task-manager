@@ -127,7 +127,7 @@ test('Try it launches the guided walkthrough on the real capture screen', async 
   const typeStep = page.locator('#step-type');
   await typeStep.getByRole('button', { name: 'Try it' }).click();
   await page.waitForURL(/\/app\/?\?.*capture=1/);
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Capture the day' })).toBeVisible();
   await expect(page.locator('[data-walkthrough-overlay]')).toBeVisible();
   await expect(page.locator('[data-walkthrough-popover]')).toContainText('2 of 4');
   await expect(page.locator('[data-walkthrough-popover]')).toContainText("Type 'call Julian'");
