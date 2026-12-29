@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { apiUrl } from '@/lib/authedFetch';
+import { runWhenIdle } from '@/lib/browser/idle';
 
 /**
  * When the app opens, ask the server to sync calendars. The server rate-limits
@@ -29,8 +30,9 @@ export default function CalendarAutoSync() {
         // Background refresh is best effort. Connections shows any sync error.
       }
     };
-    void run();
-    return () => { cancelled = true; };
+    // Background sync waits for idle so it does not compete with first paint.
+    const cancelIdle = runWhenIdle(() => { void run(); }, 1500);
+    return () => { cancelled = true; cancelIdle(); };
   }, []);
   return null;
 }

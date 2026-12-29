@@ -7,10 +7,25 @@
  */
 
 import { useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { AuthScreen } from '@/components/AuthScreen';
-import { TodayPage } from '@/components/today/TodayPage';
 import './today.css';
+
+const loadingShell = () => (
+  <div className="auth-shell" aria-busy="true" aria-label="Loading" style={{ minHeight: '100dvh' }} />
+);
+
+// Signed-in opens need the day, signed-out opens need the sign-in card. Split
+// them so a signed-in phone does not download the sign-in screen or desktop
+// chrome before Today can appear.
+const TodayPage = dynamic(
+  () => import('@/components/today/TodayPage').then((m) => m.TodayPage),
+  { ssr: false, loading: loadingShell },
+);
+const AuthScreen = dynamic(
+  () => import('@/components/AuthScreen').then((m) => m.AuthScreen),
+  { ssr: false, loading: loadingShell },
+);
 import { useTodayAuth } from '@/hooks/useTodayAuth';
 
 export default function Home() {
