@@ -14774,7 +14774,7 @@ domain shells too. */
      tools row below it is never covered by the sticky right-hand pane. */
   .desk-main .persistent-today-header-shell {
     flex: 0 0 auto;
-    min-height: 0;
+    min-height: 318px;
   }
 }
 
