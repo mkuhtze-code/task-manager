@@ -13,6 +13,7 @@ import LocationAutocomplete from '@/components/LocationAutocomplete';
 import SavedPlacesPanel from '@/components/SavedPlacesPanel';
 import LearnedCapturePanel from '@/components/LearnedCapturePanel';
 import NextTaskRulesPanel from '@/components/NextTaskRulesPanel';
+import SpeedPanel from '@/components/SpeedPanel';
 import type { MeetingExportPreferences } from '@/lib/meetingExport';
 import { DEFAULT_MEETING_EXPORT_PREFS, normalizeMeetingExportPrefs } from '@/lib/meetingExport';
 import type { SequentialFitEodPolicy } from '@/lib/today/sequentialFit';
@@ -731,6 +732,7 @@ export default function Preferences() {
             <a href="#prefs-meetings">Meetings &amp; calendar</a>
             <a href="#prefs-places">Saved places</a>
             <a href="#prefs-alerts">Notifications</a>
+            {entitlements.isOwner ? <a href="#prefs-speed">Speed</a> : null}
           </nav>
           <div className="prefs-content">
         {setupLines.length ? (
@@ -1040,6 +1042,13 @@ export default function Preferences() {
           <div className="prefs-section-label">Next work order</div>
           <NextTaskRulesPanel userId={session?.user?.id ?? null} />
         </div>
+
+        {entitlements.isOwner ? (
+          <div className="prefs-section" id="prefs-speed">
+            <div className="prefs-section-label">Speed</div>
+            <SpeedPanel />
+          </div>
+        ) : null}
 
         <div className="prefs-section" id="prefs-alerts">
           <div className="prefs-section-label">Alerts</div>

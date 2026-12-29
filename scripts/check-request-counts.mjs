@@ -44,8 +44,9 @@ else {
 }
 
 // Meetings: the four list reads must stay in one wave.
-const meetings = read('app/meetings/page.tsx');
-const meetingsLoad = sliceBetween(meetings, 'const meetingsPromise', 'const [meetingResult');
+// Phase B moved the shared page/prefetch loader into lib/speed/screenData.ts.
+const screenData = read('lib/speed/screenData.ts');
+const meetingsLoad = sliceBetween(screenData, 'async function readMeetingsScreen', 'export function loadMeetingsScreen');
 if (!meetingsLoad) failures.push('Meetings: load wave was not found');
 else check('Meetings load reads', fromCount(meetingsLoad), 4, '(old: 4 sequential waves)');
 

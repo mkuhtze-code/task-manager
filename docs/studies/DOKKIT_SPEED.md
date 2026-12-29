@@ -193,3 +193,72 @@ No app code, schema, RLS, permission, billing, or deploy change in this phase. `
 | A5 | Index migration | None proven needed | None added; owner plan SQL provided |
 
 Checks run across the phases: focused unit tests, `npm run typecheck`, production `next build`, bundle budget gate, request-count gate, and CI checks. Real phone cold/warm timings and the failed-day symptom remain open and were not waited on.
+
+## Phase B — Instant primary screens
+
+Goal: a tap on Today, Jobs, Meetings or Travel paints the screen with its last good data at once, then fresh data lands behind it without a jump. No capture gate, schema, auth, RLS, billing, permission or visual redesign change.
+
+What changed:
+
+- **Paint first.** Jobs, Meetings and Travel hydrate from a typed local snapshot (`lib/speed/screenCache.ts`, key `dokkit.screen-cache.v1:<userId>:<screen>`) in `useLayoutEffect` before paint. Today hydrates from the existing offline task cache. If there is no cache, the route loading shell (`PrimaryLoadingShell`) paints in the same frame.
+- **Refresh behind.** Pages start the shared loader (`lib/speed/screenData.ts`) after the cached paint. A silent swap keeps the last good list on failure and shows the existing quiet retry button. Travel keeps its trips above the retry. No spinner replaces cached content.
+- **Idle prefetch.** `PrimaryScreenPrefetcher` (mounted in `AppChrome`) listens for `dokkit:screen-settled`, waits for idle, then warms the other primary screens one at a time and warms their route chunks. It skips offline, save-data, `slow-2g` and `2g` connections, skips fresh caches (30 s), and skips pro screens for a free account. Today's onboarding data is prefetched through the existing task bridge.
+- **Blocking removed.** Primary pages take auth from `useAuth()` instead of each page's own `getSession()` effect before paint. Where a page used a spinner gate before its first view, the cached list or shell now paints first.
+- **No lost taps or duplicate reads.** `loadJobsScreen`, `loadMeetingsScreen` and `loadTravelScreen` share an in-flight promise per user and screen. Route taps call `beginScreenSwitch` before navigation, so a tap during a refresh still changes the screen.
+- **Speed panel.** Settings → Speed (owner only) has a read-only “Screen speed” row. It shows the last launch cold start and the last 20 switches: screen, from screen, tap to first paint, tap to fresh data, cache use, and failed refresh. Records stay in `dokkit.speed.v1` on the device. There is no user id, task text, email, analytics upload or new network call. The owner can open Settings → Speed → Show on the phone; the phone's own numbers appear after switches.
+
+### Phase B measured numbers
+
+Method: Playwright browser with the visual fixture backend, measured from the speed record (tap to first paint, tap to fresh data) plus an independent rAF content check. The preview browser reaches the local Next server through a proxy, so cold route reads are slower here than on a local loopback CI run. Local Playwright Chromium cannot start in this workspace (missing system libraries), so the committed `tests/visual/speed-switch.spec.ts` project runs these same checks in CI and logs each line with `[speed]`.
+
+Warm, 360x800 (first paint ms / fresh ms):
+
+| Switch | Before | After |
+|---|---:|---:|
+| Today → Jobs | 21 / 104 | 24 / 190 |
+| Jobs → Meetings | 32 / 105 | 25 / 94 |
+| Meetings → Travel | 14 / 176 | 18 / 183 |
+| Travel → Today | 326 / 389 | 29 / 250 |
+
+Warm, 1440x900 (first paint ms / fresh ms):
+
+| Switch | Before | After |
+|---|---:|---:|
+| Today → Jobs | 317 / 386 | 41 / 88 |
+| Jobs → Meetings | 21 / 91 | 39 / 71 |
+| Meetings → Travel | 17 / 186 | 27 / 170 |
+| Travel → Today | 322 / 398 | 35 / 206 |
+
+Cold, 360x800 (panel first paint ms / fresh ms; shell visible earlier):
+
+| Switch | Before | After | Shell visible |
+|---|---:|---:|---:|
+| Today → Jobs | 224 / 304 | 220 / 263 | — |
+| Jobs → Meetings | 199 / 259 | 481 / 521 | 180 |
+| Meetings → Travel | 247 / 410 | 496 / 622 | 191 |
+| Travel → Today | 339 / 398 | 474 / 629 | 173 |
+
+Cold, 1440x900 (panel first paint ms / fresh ms; shell visible earlier):
+
+| Switch | Before | After | Shell visible |
+|---|---:|---:|---:|
+| Today → Jobs | 324 / 375 | 353 / 411 | — |
+| Jobs → Meetings | 187 / 248 | 555 / 594 | 242 |
+| Meetings → Travel | 193 / 364 | 523 / 850 | 217 |
+| Travel → Today | 342 / 412 | 538 / 756 | 234 |
+
+Cold is slower in this preview because idle prefetch is disabled for the cold proof and the route chunks are fetched over the preview proxy. Warm first paint and fresh data meet the targets (under 100 ms / under 400 ms) in both sizes.
+
+Other checks:
+
+- Network blocked after warm-up: Jobs painted from cache in 25 ms, kept its job rows, showed the quiet retry state, and recorded the refresh as failed. The browser rejected the aborted Supabase reads after about 7 s here; the screen stays usable during that wait.
+- Rapid Jobs → Meetings → Jobs taps during a held refresh ended on Jobs and made one full Jobs list read; the in-flight promise was shared.
+- Unit tests (7) cover cache scope, malformed storage, the 20-record cap, no personal data in timings, prefetch skip rules and the read-only panel with no `fetch` call.
+- Route entry chunks for all four screens are warmed on idle, and `DesktopWorkspace` (about 5 KB) now loads with the desktop app shell so the first Jobs/Meetings/Travel tap on desktop does not wait for its chunk. Startup budget passes at JS 304.7 KB (limit 320 KB), CSS 87.3 KB (limit 92 KB).
+
+Still slow or open:
+
+- Cold first paint still waits on the route chunk when the preview proxy is slow; the shell is visible at about 170–240 ms there, but the panel records the component's own first paint later. Local CI loopback and real phones should be measured from the panel.
+- Real Android APK and dokkit.space PWA numbers are not captured in this workspace. The owner should switch screens, then open Settings → Speed → Show and report the last rows and cold start.
+- A direct launch on Travel or another secondary screen, with Today never loaded this launch, still compiles/starts the Today module on the first return. In the normal flow that starts on Today, returning to Today was 29–35 ms.
+- Real failed-day data and production Supabase query plans from Phase A remain open; no index migration was added.

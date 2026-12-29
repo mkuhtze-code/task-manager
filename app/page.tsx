@@ -9,6 +9,7 @@
 import { useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
+import PrimaryLoadingShell from '@/components/instrument/PrimaryLoadingShell';
 import './today.css';
 
 const loadingShell = () => (
@@ -20,7 +21,7 @@ const loadingShell = () => (
 // chrome before Today can appear.
 const TodayPage = dynamic(
   () => import('@/components/today/TodayPage').then((m) => m.TodayPage),
-  { ssr: false, loading: loadingShell },
+  { ssr: false, loading: () => <PrimaryLoadingShell surface="today" /> },
 );
 const AuthScreen = dynamic(
   () => import('@/components/AuthScreen').then((m) => m.AuthScreen),

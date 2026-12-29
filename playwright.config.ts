@@ -194,6 +194,14 @@ export default defineConfig({
       metadata: { theme: 'light', viewport: 'responsive' },
       use: { viewport: { width: 1440, height: 900 } },
     },
+    // Phase B speed proof: warm/cold primary switches, cache-only paint and
+    // failed-refresh retention on phone and desktop widths.
+    {
+      name: 'speed-switch',
+      testMatch: /speed-switch\.spec\.ts/,
+      metadata: { theme: 'light', viewport: 'responsive' },
+      use: { viewport: { width: 360, height: 800 } },
+    },
     // Free-plan gate contract: screens open, tab routes direct, billing stays.
     {
       name: 'free-plan-gates',
