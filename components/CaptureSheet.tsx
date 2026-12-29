@@ -452,7 +452,7 @@ const CaptureTextInput = memo(function CaptureTextInput(props: {
             onSubmit();
           }
         }}
-        placeholder="Dump the whole day — calls, jobs, places, timings, loose ends…"
+        placeholder="Calls, jobs, places, timings, loose ends…"
         autoComplete="off"
         autoFocus
         aria-label="Capture your thoughts"
@@ -1831,7 +1831,7 @@ aria-labelledby="capture-sheet-title"
 aria-describedby={error ? 'capture-error' : undefined}
 ref={dialogRef}
 onClick={(e) => e.stopPropagation()}
-> <header className="capture-sheet-header day-act-header ins-day-act-header"><div className="capture-sheet-heading day-act-heading"><span className="capture-sheet-kicker">DUMP · THE WHOLE DAY</span><h2 id="capture-sheet-title" className="capture-sheet-title">Capture the day</h2><p>Nothing is saved until you add the selected proposals.</p></div>
+> <header className="capture-sheet-header day-act-header ins-day-act-header"><div className="capture-sheet-heading day-act-heading"><h2 id="capture-sheet-title" className="capture-sheet-title">Capture the day</h2><p>Nothing is saved until you add the selected proposals.</p></div>
 
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <SheetDismiss onDismiss={requestClose} label="Close" />
@@ -1840,8 +1840,8 @@ onClick={(e) => e.stopPropagation()}
 
     <div className="capture-act-body" data-testid="capture-review-scroll-region">
     {commitConfirmation ? <div className="capture-commit-confirmation" role="status" aria-live="polite"><strong>{commitConfirmation}</strong><p>Today has been refreshed with the accepted work.</p></div> : null}
-    <section className="capture-dump-workspace" aria-label="Day dump" aria-busy={dockBusy} data-review-open={pendingCaptureBatch ? "true" : "false"}>
-      <div className="capture-dump-workspace__heading"><span className="day-act-kicker">{pendingCaptureBatch ? "SOURCE" : "DUMP"}</span><strong>{pendingCaptureBatch ? "Original day dump" : "Your day, unfiltered"}</strong></div>
+    <section className="capture-dump-workspace" aria-label="Capture" aria-busy={dockBusy} data-review-open={pendingCaptureBatch ? "true" : "false"}>
+      <div className="capture-dump-workspace__heading">{pendingCaptureBatch ? <span className="day-act-kicker">SOURCE</span> : null}<strong>{pendingCaptureBatch ? "Original capture" : "Your day, unfiltered"}</strong></div>
     <div className="capture-text-row">
       <CaptureTextInput
         value={taskText}
@@ -1891,15 +1891,15 @@ onClick={(e) => e.stopPropagation()}
 
       <MicButton onResult={onSpeechResult} onStart={onSpeechStart} onTranscript={onSpeechTranscript} onStateChange={onSpeechStateChange} onModeChange={setSpeechMode} />
     </div>
-    <div className={`capture-speech-live capture-speech-live--${speechUiState}`} role="status" aria-live="polite" data-testid="capture-speech-state"><span aria-hidden="true">{speechUiState === 'listening' ? '●' : speechUiState === 'processing' ? '···' : speechUiState === 'idle' ? '○' : '!'}</span><span>{speechUiState === 'idle' ? 'Ready — speak naturally or type your day dump. Nothing is added until review.' : speechUiState === 'listening' ? speechMode === 'after-stop' ? 'Recording — full text appears when you stop' : 'Listening — your words appear here as you speak' : speechUiState === 'processing' ? speechMode === 'after-stop' ? 'Transcribing recording — full text will appear here when ready' : 'Settling transcript…' : speechUiState === 'denied' ? 'Microphone access was denied. You can still type your day dump.' : speechUiState === 'unsupported' ? 'Live dictation is unavailable in this browser. You can still type your day dump.' : 'Dictation stopped unexpectedly. Your text is still editable; try again or keep typing.'}</span></div>
+    <div className={`capture-speech-live capture-speech-live--${speechUiState}`} role="status" aria-live="polite" data-testid="capture-speech-state"><span aria-hidden="true">{speechUiState === 'listening' ? '●' : speechUiState === 'processing' ? '···' : speechUiState === 'idle' ? '○' : '!'}</span><span>{speechUiState === 'idle' ? 'Ready — speak naturally or type. Nothing is added until review.' : speechUiState === 'listening' ? speechMode === 'after-stop' ? 'Recording — full text appears when you stop' : 'Listening — your words appear here as you speak' : speechUiState === 'processing' ? speechMode === 'after-stop' ? 'Transcribing recording — full text will appear here when ready' : 'Settling transcript…' : speechUiState === 'denied' ? 'Microphone access was denied. You can still type.' : speechUiState === 'unsupported' ? 'Live dictation is unavailable in this browser. You can still type.' : 'Dictation stopped unexpectedly. Your text is still editable; try again or keep typing.'}</span></div>
     {!taskText.trim() && !pendingCaptureBatch ? <p className="capture-dump-empty">Review before anything reaches Today.</p> : null}
     </section>
 
-    {dockBusy ? <div className="capture-interpreting-state" role="status" aria-live="polite"><span className="capture-interpreting-state__mark" aria-hidden="true">···</span><div><strong>Reading the day dump</strong><p>Separating actions and checking their dates. Nothing is committed yet.</p></div></div> : null}
+    {dockBusy ? <div className="capture-interpreting-state" role="status" aria-live="polite"><span className="capture-interpreting-state__mark" aria-hidden="true">···</span><div><strong>Reading your capture</strong><p>Separating actions and checking their dates. Nothing is committed yet.</p></div></div> : null}
 
     {pendingCaptureBatch ? (
       <section className="capture-batch-review capture-review-workspace" data-walkthrough="capture-review" role="group" aria-label="Review actions to create or update" aria-busy={dockBusy} data-stale={transcriptNeedsInterpretation ? 'true' : undefined}>
-        {transcriptNeedsInterpretation ? <p className="settings-help" role="status">The day dump changed. Re-interpret to replace these cards before adding anything.</p> : null}
+        {transcriptNeedsInterpretation ? <p className="settings-help" role="status">Your capture changed. Re-interpret to replace these cards before adding anything.</p> : null}
         <header className="capture-review-workspace__header"><div><span className="day-act-kicker">REVIEW / EDIT BEFORE ADDING</span><h3><StateSwap swapKey={pendingCaptureBatch.proposals.length}>{pendingCaptureBatch.proposals.length === 1 ? '1 proposed action' : `${pendingCaptureBatch.proposals.length} proposed actions`}</StateSwap></h3></div><span className="capture-review-workspace__count">{pendingCaptureBatch.proposals.filter((item) => item.selected !== false && item.status !== "created" && item.status !== "excluded").length} selected</span></header>
                         <ul className="capture-batch-review-list">
           {pendingCaptureBatch.proposals.map((proposal) => {
@@ -2607,7 +2607,7 @@ onClick={(e) => e.stopPropagation()}
       }
       onClick={() => commitConfirmation ? onClose() : tryDock()}
     >
-      {commitConfirmation ? 'Back to Today' : dockBusy ? (pendingCaptureBatch ? <ShimmerText>Saving…</ShimmerText> : <ShimmerText>Interpreting…</ShimmerText>) : transcriptNeedsInterpretation ? 'Re-interpret day' : pendingCaptureBatch?.completed ? <SentState label="Sent" /> : pendingCaptureBatch ? <RollingLabel label={`Add selected to Today (${pendingCaptureBatch.proposals.filter((item) => item.selected !== false && (item.status === 'pending' || item.status === 'failed')).length})`} /> : 'Review day dump'}
+      {commitConfirmation ? 'Back to Today' : dockBusy ? (pendingCaptureBatch ? <ShimmerText>Saving…</ShimmerText> : <ShimmerText>Interpreting…</ShimmerText>) : transcriptNeedsInterpretation ? 'Re-interpret' : pendingCaptureBatch?.completed ? <SentState label="Sent" /> : pendingCaptureBatch ? <RollingLabel label={`Add selected to Today (${pendingCaptureBatch.proposals.filter((item) => item.selected !== false && (item.status === 'pending' || item.status === 'failed')).length})`} /> : 'Review'}
     </button>
     </footer>
   </div>
