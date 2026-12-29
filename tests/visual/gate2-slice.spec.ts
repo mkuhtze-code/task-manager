@@ -115,18 +115,24 @@ test('Gate 2 seven-step slice', async ({ page }) => {
 
     backend.failNextInsert('tasks');
     await page.getByRole('button', { name: /(?:Add selected to Today|Apply selected) \(\d+\)/ }).click();
-    await expect(page.getByText(/need retry\. The original capture is preserved\./)).toBeVisible({
-      timeout: 20_000,
-    });
-    await expect(page.getByRole('textbox', { name: new RegExp(`^Edit action: ${RETRY_TITLE}`) })).toBeVisible();
-  });
-
-  await test.step('7. recover with no loss and no duplicate', async () => {
-    await page.getByRole('button', { name: /(?:Add selected to Today|Apply selected) \(\d+\)/ }).click();
+    // Local-first: the capture is saved and shown at once; the failed server
+    // write stays in the queue with a retry control and no lost capture.
     await expect(page.locator('.capture-commit-confirmation')).toContainText('1 item added.', {
       timeout: 20_000,
     });
     await page.getByRole('button', { name: 'Back to Today' }).click();
+    await expect(
+      page.getByRole('button', { name: new RegExp(`Open task actions: ${RETRY_TITLE}\\.`) }),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('.offline-status-bar')).toContainText(/Couldn.t sync 1 change/, {
+      timeout: 20_000,
+    });
+    await expect(page.getByRole('button', { name: 'Retry sync' })).toBeVisible();
+  });
+
+  await test.step('7. recover with no loss and no duplicate', async () => {
+    await page.getByRole('button', { name: 'Retry sync' }).click();
+    await expect(page.locator('.offline-status-bar')).toBeHidden({ timeout: 20_000 });
 
     await page.reload();
     // The task title can also appear in the previous task's "Next: …" line,

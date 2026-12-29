@@ -190,7 +190,6 @@ import {
   registerTaskSyncHandler,
   startSyncOnReconnect,
   flushSyncQueue,
-  isOnline,
 } from '@/lib/offline';
 import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 import { clearCaptureDraft, loadCaptureDraft, saveCaptureDraft } from '@/lib/offline/captureDraft';
@@ -2031,29 +2030,23 @@ export function TodayPage() {
         patch.text = engineOverrides.text;
       }
       if (mins > 0) patch.estimate_mins = mins;
-      // PostgREST .single() throws "Cannot coerce the result into a single
-      // JSON object" when the update returns zero visible rows (for example,
-      // a stale task binding or an RLS-filtered row). Use maybeSingle so this
-      // path can distinguish a database error from a missing update target.
-      const { data: updated, error: updErr } = await supabase
-        .from('tasks')
-        .update(patch)
-        .eq('id', engineOverrides.updateTaskId)
-        .eq('user_id', userId)
-        .select()
-        .maybeSingle();
-      if (updErr) {
-        console.error('[capture] task update failed', {
-          taskId: engineOverrides.updateTaskId,
-          userId,
-          code: updErr.code,
-          message: updErr.message,
-        });
-        alert(updErr.message);
+      // Local first: update the cached row and queue the server patch, then
+      // show it at once. The sync worker replays the same patch behind it.
+      const existingUpdateTask = tasks.find((task) => task.id === engineOverrides.updateTaskId);
+      let updated: Task | null = null;
+      try {
+        const patched = localPatchTask(userId, engineOverrides.updateTaskId, patch as Partial<Task>);
+        updated = patched ?? (existingUpdateTask
+          ? localUpsertTask(userId, { ...existingUpdateTask, ...patch } as Task)
+          : null);
+        if (updated) void flushSyncQueue(userId);
+      } catch (storageError) {
+        console.error('Could not save the task update locally:', storageError);
+        alert('Could not save this change on this device. Check device storage and try again.');
         return null;
       }
       if (!updated) {
-        console.error('[capture] task update matched no visible row', {
+        console.error('[capture] task update matched no local task', {
           taskId: engineOverrides.updateTaskId,
           userId,
         });
@@ -2151,85 +2144,17 @@ export function TodayPage() {
       depends_on_task_id: dependencyCondition.depends_on_task_id ?? null,
     };
 
-    if (!isOnline()) {
-      data = newTask;
-      try {
-        localUpsertTask(userId, data);
-      } catch (storageError) {
-        console.error('Could not save captured task locally:', storageError);
-        setError('Could not save this task on this device. Check device storage and try again.');
-        return null;
-      }
-    } else {
-      const { data: created, error } = await supabase
-        .from('tasks')
-        .insert({
-          id: newTaskId,
-          user_id: userId,
-          text,
-          estimate_mins: mins,
-          source: 'came_up',
-          order_index: maxOrder + 1,
-          surface_date: surfaceDate,
-          due_date: dueDate,
-          intended_time: intendedTime,
-          location_text: locationText,
-          requires_visit: engineOverrides?.requiresVisit ?? null,
-          lat,
-          lng,
-          job_id: jobId,
-          original_input: originalInput,
-          info: engineOverrides?.info ?? '',
-          time_role: dependencyCondition.time_role ?? null,
-          trigger_condition: dependencyCondition.trigger_condition ?? null,
-          depends_on_task_id: dependencyCondition.depends_on_task_id ?? null,
-        })
-        .select()
-        .single();
-
-      if (error) {
-        // A retry may reach an existing row if the original insert succeeded
-        // but its response was lost. Confirm the stable ID belongs to this user.
-        if (engineOverrides?.idempotencyTaskId && error.code === '23505') {
-          const { data: existing, error: lookupError } = await supabase
-            .from('tasks')
-            .select()
-            .eq('id', newTaskId)
-            .eq('user_id', userId)
-            .maybeSingle();
-          if (!lookupError && existing) {
-            data = existing as Task;
-          } else {
-            console.error('[capture] duplicate task ID could not be confirmed for this user', lookupError);
-            return null;
-          }
-        } else {
-        const transient = /network|fetch|timeout|connection|offline|load failed/i.test(
-          String(error.message || error)
-        );
-        if (transient) {
-          // The request may have reached the server even if its response was
-          // lost. Reuse the same UUID so a later upsert is idempotent.
-          data = newTask;
-          try {
-            localUpsertTask(userId, data);
-          } catch (storageError) {
-            console.error('Could not save captured task locally:', storageError);
-            setError('Could not save this task on this device. Check device storage and try again.');
-            return null;
-          }
-        } else {
-          console.error(error);
-          alert('Could not save this task. Check your connection and try again.');
-          return null;
-        }
-        }
-      } else {
-        data = created as Task;
-        const cached = loadCachedOpenTasks(userId).tasks.filter((task) => task.id !== data.id);
-        cacheOpenTasks(userId, [...cached, data]);
-      }
+    // Local first: persist the row and its sync operation on this device, then
+    // show it at once. The stable id makes the background upsert idempotent.
+    data = newTask;
+    try {
+      localUpsertTask(userId, data, engineOverrides?.idempotencyTaskId);
+    } catch (storageError) {
+      console.error('Could not save captured task locally:', storageError);
+      setError('Could not save this task on this device. Check device storage and try again.');
+      return null;
     }
+    void flushSyncQueue(userId);
 
     // Bind engine request → task id so the next utterance can refine this row.
     if (engineOverrides?.engineRequest && data?.id) {

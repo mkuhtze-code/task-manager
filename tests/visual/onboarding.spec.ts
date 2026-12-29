@@ -334,7 +334,7 @@ test('capture one real thing opens Capture after setup', async ({ page }) => {
 
   await completeSetup(page);
   await page.getByRole('button', { name: 'Capture one real thing' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('dialog', { name: 'Capture the day' })).toBeVisible({ timeout: 20_000 });
   expect(state.settings.onboarded).toBe(true);
 });
 

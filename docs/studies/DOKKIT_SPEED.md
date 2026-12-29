@@ -129,7 +129,7 @@ Behavior proof: 6 focused test files, 16 tests passed; `npm run typecheck` passe
 
 ### Phase A3 — Data fan-out
 
-Status: implemented on `freebuff/speed-a3-data-fanout`; focused tests, typecheck, request-count gate, build, and budget gate pass; PR open.
+Status: merged in PR #913 on green checks (quality, Team RLS, Apply migrations, visual).
 
 | Area | Before | After | Same result proof |
 |---|---:|---:|---|
@@ -144,3 +144,19 @@ Status: implemented on `freebuff/speed-a3-data-fanout`; focused tests, typecheck
 Proof: `npm run check:requests` passed with Today 13 (limit 13), Meetings 4 calls in one wave, Travel 3 calls in one wave. `npx vitest run lib/server/__tests__/batchUserIdentities.test.ts lib/intelligence/__tests__/waitingOnServerPrivacy.test.ts lib/teams/__tests__` passed 13 files / 178 tests. `npm run typecheck` passed.
 
 Not changed: no schema, RLS, permission, billing, or write path change. Real Supabase request timings and phone latency are still unmeasured.
+
+### Phase A4 — Capture local first
+
+Status: implemented on `freebuff/speed-a4-capture-local-first`; focused tests, typecheck, request-count gate, build, and budget gate pass; PR open.
+
+| Area | Before | After |
+|---|---|---|
+| Task capture save | Waited for the Supabase insert and returned row before the task reached the screen | Writes the task and sync operation to device storage, shows the row, and starts one background flush. The screen does not wait for the network. |
+| Capture edit | Waited for the Supabase update and returned row | Writes the cached task and queued patch locally, shows it, and flushes behind it. |
+| Capture surfaces | Today, Calendar, and Job capture each waited on their own insert | All three use the same local-first task bridge and stable task id. |
+| Retry and duplicate protection | Reused a stable id and checked duplicate inserts | The queued operation carries the same stable id and client operation id; replay is an idempotent upsert through the existing sync worker. |
+| Missing or failed device save | Error was shown only after a failed network write | Device storage failure is reported at once and nothing is shown as saved. Server sync failures stay in the existing queue and offline status. |
+
+Behavior proof: local task rows persist with the same stable task id and row payload; offline tests confirm the cache keeps unsynced local rows across a refresh until sync. Existing Capture Dock tests still confirm review, selection, meeting/list paths, and duplicate protection. The Gate 2 page slice now checks the new path: a failed server insert still shows the saved task at once, shows the queued retry, recovers with Retry sync, and leaves exactly one row after reload. The onboarding Capture check now names the Capture dialog, and the Jobs dark 360 baselines were refreshed to the current deterministic rendering. No auth, permission, row-level security, billing, schema, or deploy change.
+
+Not measured: real phone capture save time. Code path no longer awaits network, but the phone run is still open.

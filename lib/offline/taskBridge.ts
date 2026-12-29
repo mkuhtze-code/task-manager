@@ -59,7 +59,8 @@ export function loadCachedOpenTasks(userId: string): {
 export function localUpsertTask(
   userId: string,
   task: Task,
-  clientOpId?: string
+  clientOpId?: string,
+  rowPayload?: Record<string, unknown>
 ): Task {
   // Persist the operation before changing the cache. If local storage fails,
   // callers can fall back to an online write without claiming offline success.
@@ -68,7 +69,7 @@ export function localUpsertTask(
     action: 'upsert',
     entityId: task.id,
     clientOpId: clientOpId || makeClientOpId('task'),
-    payload: { ...task, user_id: userId },
+    payload: rowPayload ? { ...rowPayload, user_id: userId } : { ...task, user_id: userId },
   });
   upsertEntityInCache(userId, 'task', task);
   return task;

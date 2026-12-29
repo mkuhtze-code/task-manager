@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Task } from '@/lib/taskTypes';
 import { loadCachedOpenTasks, cacheOpenTasks, localPatchTask, localRemoveTask, localUpsertTask } from '../taskBridge';
+import { loadQueue } from '../queue';
 
 function installStorage() {
   const store = new Map<string, string>();
@@ -68,5 +69,25 @@ describe('offline task bridge reconciliation', () => {
     cacheOpenTasks('user-1', []);
 
     expect(loadCachedOpenTasks('user-1').tasks).toEqual([created]);
+  });
+
+  it('queues the local-first row with its stable operation id and row payload', () => {
+    const created = baseTask('task-4', 'Captured on this phone');
+    localUpsertTask('user-1', created, 'stable-op', {
+      id: 'task-4',
+      source: 'planned',
+      order_index: 7,
+    });
+
+    const [op] = loadQueue('user-1');
+    expect(op.clientOpId).toBe('stable-op');
+    expect(op.status).toBe('pending');
+    expect(op.payload).toMatchObject({
+      user_id: 'user-1',
+      id: 'task-4',
+      source: 'planned',
+      order_index: 7,
+    });
+    expect(loadCachedOpenTasks('user-1').tasks[0]?.text).toBe('Captured on this phone');
   });
 });
