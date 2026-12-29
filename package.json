@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "audit:css-cascade": "node scripts/audit-css-cascade.mjs",
+    "check:requests": "node scripts/check-request-counts.mjs",
     "build": "node scripts/run-build-validation.mjs && next build && node scripts/check-app-bundle-budget.mjs",
     "start": "next start",
     "test": "vitest run",

@@ -162,21 +162,16 @@ export default function MeetingsHome() {
 
     const userId = session.user.id;
 
-    const { data: meetingRows, error: meetingErr } = await supabase
+    // These four reads do not depend on each other. Start them together so
+    // Meetings waits for one round trip, not four.
+    const meetingsPromise = supabase
       .from('meetings')
       .select('*')
       .eq('user_id', userId)
       .neq('source', 'outlook')
       .order('created_at', { ascending: false });
 
-    if (meetingErr) {
-      console.error(meetingErr);
-      setError("Meetings couldn't load — tap to retry");
-      setLoading(false);
-      return;
-    }
-
-    const { data: jobRows } = await supabase
+    const jobsPromise = supabase
       .from('jobs')
       .select('*')
       .eq('user_id', userId);
@@ -186,7 +181,7 @@ export default function MeetingsHome() {
     // showing the same commitment twice.
     const calendarStart = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
     const calendarEnd = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
-    const { data: eventRows, error: eventError } = await supabase
+    const eventsPromise = supabase
       .from('calendar_events')
       .select('id,title,start_at,end_at,all_day,location,status')
       .eq('user_id', userId)
@@ -194,6 +189,36 @@ export default function MeetingsHome() {
       .lt('start_at', calendarEnd)
       .gt('end_at', calendarStart)
       .order('start_at', { ascending: true });
+
+    const actionsPromise = Promise.resolve(
+      supabase
+        .from('meeting_actions')
+        .select('meeting_id, task_id')
+        .eq('user_id', userId)
+        .is('task_id', null)
+    )
+      .then(({ data }) => data)
+      .catch((e: unknown) => {
+        console.warn('[Meetings] open actions unavailable', e);
+        return null;
+      });
+
+    const [meetingResult, jobResult, eventResult, actionRows] = await Promise.all([
+      meetingsPromise,
+      jobsPromise,
+      eventsPromise,
+      actionsPromise,
+    ]);
+    const { data: meetingRows, error: meetingErr } = meetingResult;
+    if (meetingErr) {
+      console.error(meetingErr);
+      setError("Meetings couldn't load — tap to retry");
+      setLoading(false);
+      return;
+    }
+
+    const { data: jobRows } = jobResult;
+    const { data: eventRows, error: eventError } = eventResult;
     if (eventError) {
       console.warn('[Meetings] external calendar events unavailable', eventError);
       setCalendarEvents([]);
@@ -202,24 +227,14 @@ export default function MeetingsHome() {
     }
 
     const openMap: Record<string, number> = {};
-    try {
-      const { data: actionRows } = await supabase
-        .from('meeting_actions')
-        .select('meeting_id, task_id')
-        .eq('user_id', userId)
-        .is('task_id', null);
-
-      if (actionRows) {
-        for (const row of actionRows as {
-          meeting_id: string;
-          task_id: string | null;
-        }[]) {
-          if (!row.meeting_id) continue;
-          openMap[row.meeting_id] = (openMap[row.meeting_id] ?? 0) + 1;
-        }
+    if (actionRows) {
+      for (const row of actionRows as {
+        meeting_id: string;
+        task_id: string | null;
+      }[]) {
+        if (!row.meeting_id) continue;
+        openMap[row.meeting_id] = (openMap[row.meeting_id] ?? 0) + 1;
       }
-    } catch (e) {
-      console.warn('[Meetings] open actions unavailable', e);
     }
 
     setMeetings((meetingRows as Meeting[]) || []);

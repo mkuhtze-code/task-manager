@@ -7,6 +7,7 @@
  */
 
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { batchUserIdentities } from '@/lib/server/batchUserIdentities';
 import { isDoneTaskStatus } from '@/lib/surfaces/agreement';
 import { assertCompleteWorkspaceContext, loadWorkspaceContext, type WorkspaceContext } from '@/lib/context/workspaceContext';
 import { buildWaitingOn, calendarDaysBetween, WAIT_KINDS, WAIT_ROUTES, WAIT_WINDOW_SLOTS } from '@/lib/intelligence/waitingOn';
@@ -107,34 +108,22 @@ type ReadIdentity = { name: string; email: string | null };
 async function readIdentities(userIds: string[]): Promise<Map<string, ReadIdentity>> {
   const identities = new Map<string, ReadIdentity>();
   if (userIds.length === 0) return identities;
-  await Promise.all([...new Set(userIds)].map(async (userId) => {
-    try {
-      const adminAuth = (supabaseAdmin as any).auth?.admin;
-      if (!adminAuth?.getUserById) {
-        identities.set(userId, { name: 'Team member', email: null });
-        return;
-      }
-      const { data, error } = await adminAuth.getUserById(userId);
-      if (error || !data.user) {
-        identities.set(userId, { name: 'Team member', email: null });
-        return;
-      }
-      const metadata = data.user.user_metadata as Record<string, unknown> | null;
-      const rawName =
-        typeof metadata?.full_name === 'string'
-          ? metadata.full_name
-          : typeof metadata?.name === 'string'
-            ? metadata.name
-            : null;
-      const email = typeof data.user.email === 'string' ? data.user.email : null;
-      identities.set(userId, {
-        name: rawName?.trim() || email || 'Team member',
-        email,
+  try {
+    const rows = await batchUserIdentities(supabaseAdmin, userIds);
+    for (const row of rows) {
+      identities.set(row.userId, {
+        name: row.displayName || row.email || 'Team member',
+        email: row.email,
       });
-    } catch {
-      identities.set(userId, { name: 'Team member', email: null });
     }
-  }));
+  } catch {
+    for (const userId of userIds) {
+      if (!identities.has(userId)) identities.set(userId, { name: 'Team member', email: null });
+    }
+  }
+  for (const userId of userIds) {
+    if (!identities.has(userId)) identities.set(userId, { name: 'Team member', email: null });
+  }
   return identities;
 }
 
@@ -256,15 +245,48 @@ export async function loadWaitingOn(
     .filter((record) => record.sourceType === 'task' && record.sourceId)
     .map((record) => record.sourceId as string);
   const evidenceTaskIds = [...new Set([...acceptedTaskIds, ...recordTaskIds])];
+  const assignmentIds = assignmentRows.map((row) => String(row.id));
+  const meetingIds = [
+    ...allRecords
+      .filter((record) => record.sourceType === 'meeting' && record.sourceId)
+      .map((record) => record.sourceId as string),
+    ...assignmentRows
+      .filter((row) => row.kind === 'meeting' && typeof row.source_id === 'string')
+      .map((row) => String(row.source_id)),
+  ];
+  const uniqueMeetingIds = [...new Set(meetingIds)];
+  const targetIds = [
+    ...offerRows.map((row) => String(row.target_user_id)),
+    ...assignmentRows.map((row) => String(row.target_user_id)),
+  ].filter(Boolean);
+
+  // Every evidence table below is independent once the base workspace is in.
+  // Read them together, including the batched identity lookup.
+  const [
+    evidenceTasksResult,
+    reportsResult,
+    meetingsResult,
+    attendeesResult,
+    identities,
+  ] = await Promise.all([
+    evidenceTaskIds.length > 0
+      ? supabaseAdmin.from('tasks').select('id,status,completed_at,job_id').in('id', evidenceTaskIds)
+      : Promise.resolve({ data: [], error: null }),
+    assignmentIds.length > 0
+      ? supabaseAdmin.from('team_work_reports').select('assignment_id,created_at,status').in('assignment_id', assignmentIds).eq('status', 'done')
+      : Promise.resolve({ data: [], error: null }),
+    uniqueMeetingIds.length > 0
+      ? supabaseAdmin.from('meetings').select('id,text,status,job_id,start_time,updated_at').eq('user_id', userId).in('id', uniqueMeetingIds)
+      : Promise.resolve({ data: [], error: null }),
+    uniqueMeetingIds.length > 0
+      ? supabaseAdmin.from('meeting_participants').select('meeting_id,name').eq('user_id', userId).in('meeting_id', uniqueMeetingIds)
+      : Promise.resolve({ data: [], error: null }),
+    readIdentities([...targetIds, userId]),
+  ]);
+
   const taskRows = new Map<string, { id: string; status: string; completed_at: string | null; job_id: string | null }>();
-  if (evidenceTaskIds.length > 0) {
-    const { data } = await supabaseAdmin
-      .from('tasks')
-      .select('id,status,completed_at,job_id')
-      .in('id', evidenceTaskIds);
-    for (const row of (data ?? []) as Array<{ id: string; status: string; completed_at: string | null; job_id: string | null }>) {
-      taskRows.set(row.id, row);
-    }
+  for (const row of (evidenceTasksResult.data ?? []) as Array<{ id: string; status: string; completed_at: string | null; job_id: string | null }>) {
+    taskRows.set(row.id, row);
   }
   // A wait linked to a done task is not open. A done record never shows
   // waiting on Today or in the day read.
@@ -276,58 +298,29 @@ export async function loadWaitingOn(
     .filter((record) => !record.closedAt && !record.resolvedAt && record.sourceType === 'task' && !!record.sourceId)
     .map((record) => record.sourceId as string))];
 
-  const assignmentIds = assignmentRows.map((row) => String(row.id));
   const doneByAssignment = new Map<string, string>();
-  if (assignmentIds.length > 0) {
-    const { data } = await supabaseAdmin
-      .from('team_work_reports')
-      .select('assignment_id,created_at,status')
-      .in('assignment_id', assignmentIds)
-      .eq('status', 'done');
-    for (const row of (data ?? []) as Array<{ assignment_id: string; created_at: string }>) {
-      const current = doneByAssignment.get(row.assignment_id);
-      if (!current || String(row.created_at) < current) doneByAssignment.set(String(row.assignment_id), String(row.created_at));
-    }
+  for (const row of (reportsResult.data ?? []) as Array<{ assignment_id: string; created_at: string }>) {
+    const current = doneByAssignment.get(row.assignment_id);
+    if (!current || String(row.created_at) < current) doneByAssignment.set(String(row.assignment_id), String(row.created_at));
   }
 
-  const meetingIds = [
-    ...openRecords
-      .filter((record) => record.sourceType === 'meeting' && record.sourceId)
-      .map((record) => record.sourceId as string),
-    ...assignmentRows
-      .filter((row) => row.kind === 'meeting' && typeof row.source_id === 'string')
-      .map((row) => String(row.source_id)),
-  ];
   const meetingById = new Map<string, MeetingEvidence>();
-  const uniqueMeetingIds = [...new Set(meetingIds)];
-  if (uniqueMeetingIds.length > 0) {
-    const { data } = await supabaseAdmin
-      .from('meetings')
-      .select('id,text,status,job_id,start_time,updated_at')
-      .eq('user_id', userId)
-      .in('id', uniqueMeetingIds);
-    for (const row of (data ?? []) as Array<Record<string, any>>) {
-      meetingById.set(String(row.id), {
-        id: String(row.id),
-        text: String(row.text ?? ''),
-        status: row.status ?? null,
-        jobId: typeof row.job_id === 'string' ? row.job_id : null,
-        completedAt: row.status === 'completed' && typeof row.updated_at === 'string'
-          ? row.updated_at
-          : null,
-        participants: [],
-      });
-    }
-    const { data: attendeeRows } = await supabaseAdmin
-      .from('meeting_participants')
-      .select('meeting_id,name')
-      .eq('user_id', userId)
-      .in('meeting_id', uniqueMeetingIds);
-    for (const row of (attendeeRows ?? []) as Array<{ meeting_id: string; name: string | null }>) {
-      const meeting = meetingById.get(String(row.meeting_id));
-      const name = typeof row.name === 'string' ? row.name.trim() : '';
-      if (meeting && name) meeting.participants = [...(meeting.participants ?? []), name];
-    }
+  for (const row of (meetingsResult.data ?? []) as Array<Record<string, any>>) {
+    meetingById.set(String(row.id), {
+      id: String(row.id),
+      text: String(row.text ?? ''),
+      status: row.status ?? null,
+      jobId: typeof row.job_id === 'string' ? row.job_id : null,
+      completedAt: row.status === 'completed' && typeof row.updated_at === 'string'
+        ? row.updated_at
+        : null,
+      participants: [],
+    });
+  }
+  for (const row of (attendeesResult.data ?? []) as Array<{ meeting_id: string; name: string | null }>) {
+    const meeting = meetingById.get(String(row.meeting_id));
+    const name = typeof row.name === 'string' ? row.name.trim() : '';
+    if (meeting && name) meeting.participants = [...(meeting.participants ?? []), name];
   }
 
   // Job clients come from the stored Job row. No extra owner input is asked.
@@ -350,12 +343,6 @@ export async function loadWaitingOn(
       }
     }
   }
-
-  const targetIds = [
-    ...offerRows.map((row) => String(row.target_user_id)),
-    ...assignmentRows.map((row) => String(row.target_user_id)),
-  ].filter(Boolean);
-  const identities = await readIdentities([...targetIds, userId]);
   const nameOf = (id: string) => identities.get(id)?.name ?? 'Team member';
   const ownerIdentity = identities.get(userId);
   const normalizePersonKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
