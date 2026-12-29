@@ -1222,27 +1222,16 @@ export function TodayPage() {
     const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const nextDay = new Date(dayStart);
     nextDay.setDate(nextDay.getDate() + 1);
+    const horizonEnd = new Date(nextDay);
+    horizonEnd.setDate(horizonEnd.getDate() + 14);
+    // One meetings read covers untimed rows, today, and the 14-day horizon.
+    // The rows are split below exactly as the two old reads did.
     const meetingsPromise = supabase
       .from('meetings')
       .select('id, text, kind, status, duration_mins, start_time, planned_date, source, job_id, location_text, lat, lng, notes, details, updated_at')
       .or(
-        `start_time.is.null,and(start_time.gte.${dayStart.toISOString()},start_time.lt.${nextDay.toISOString()})`
+        `start_time.is.null,and(start_time.gte.${dayStart.toISOString()},start_time.lt.${horizonEnd.toISOString()})`
       );
-
-    const horizonEnd = new Date(nextDay);
-    horizonEnd.setDate(horizonEnd.getDate() + 14);
-    const futureMeetingsPromise = supabase
-      .from('meetings')
-      .select('id, text, kind, status, duration_mins, start_time, planned_date, source, job_id, location_text')
-      .gte('start_time', nextDay.toISOString())
-      .lt('start_time', horizonEnd.toISOString())
-      .neq('source', 'outlook');
-    const futureEventsPromise = supabase
-      .from('calendar_events')
-      .select('id, title, start_at, end_at, all_day, location, status')
-      .neq('status', 'cancelled')
-      .lt('start_at', horizonEnd.toISOString())
-      .gt('end_at', nextDay.toISOString());
     const tomorrowDate = localDateStr(nextDay);
     const horizonEndDate = localDateStr(horizonEnd);
     const futureTripDaysPromise = supabase
@@ -1256,15 +1245,14 @@ export function TodayPage() {
       .lte('start_date', horizonEndDate)
       .gte('end_date', tomorrowDate);
 
-    // External commitments (synced calendar events) overlapping today feed
-    // the same capacity math as meetings. Events are read-only external
-    // blocks of time; cancelled ones are excluded so they stop consuming
-    // capacity. RLS limits this to the user's own events.
+    // External commitments (synced calendar events) feed today's capacity and
+    // the 14-day horizon. One read replaces the two overlapping reads; rows
+    // are split below with the same filters. Cancelled events stay excluded.
     const eventsPromise = supabase
       .from('calendar_events')
       .select('id, title, start_at, end_at, all_day, location, status')
       .neq('status', 'cancelled')
-      .or(`start_at.lt.${nextDay.toISOString()},and(end_at.gt.${dayStart.toISOString()})`);
+      .or(`start_at.lt.${horizonEnd.toISOString()},and(end_at.gt.${dayStart.toISOString()})`);
 
     // Jobs for the capture sheet's "Add to a job" disclosure and the unified
     // thought resolver (which matches against name AND location and, when a
@@ -1359,10 +1347,8 @@ export function TodayPage() {
      */
     const [
       { data: settings },
-      { data: meetingRows },
-      { data: eventRows },
-      { data: futureMeetingRows, error: futureMeetingsError },
-      { data: futureEventRows, error: futureEventsError },
+      { data: allMeetingRows, error: meetingsError },
+      { data: allEventRows, error: eventsError },
       { data: futureTripDayRows, error: futureTripDaysError },
       { data: futureTripRows, error: futureTripsError },
       { data: jobRows },
@@ -1374,8 +1360,6 @@ export function TodayPage() {
       settingsPromise,
       meetingsPromise,
       eventsPromise,
-      futureMeetingsPromise,
-      futureEventsPromise,
       futureTripDaysPromise,
       futureTripsPromise,
       jobsPromise,
@@ -1384,6 +1368,26 @@ export function TodayPage() {
       doneJobsPromise,
       nextRulesPromise,
     ]);
+    const meetingRows = ((allMeetingRows ?? []) as any[]).filter((row) => {
+      if (row.start_time == null) return true;
+      const start = new Date(row.start_time).getTime();
+      return start >= dayStart.getTime() && start < nextDay.getTime();
+    });
+    const futureMeetingRows = ((allMeetingRows ?? []) as any[]).filter((row) => {
+      if (row.start_time == null || row.source === 'outlook') return false;
+      const start = new Date(row.start_time).getTime();
+      return start >= nextDay.getTime() && start < horizonEnd.getTime();
+    });
+    const eventRows = ((allEventRows ?? []) as any[]).filter((row) => {
+      const start = row.start_at == null ? null : new Date(row.start_at).getTime();
+      const end = row.end_at == null ? null : new Date(row.end_at).getTime();
+      return (start != null && start < nextDay.getTime()) || (end != null && end > dayStart.getTime());
+    });
+    const futureEventRows = ((allEventRows ?? []) as any[]).filter((row) => {
+      const start = row.start_at == null ? null : new Date(row.start_at).getTime();
+      const end = row.end_at == null ? null : new Date(row.end_at).getTime();
+      return start != null && start < horizonEnd.getTime() && end != null && end > nextDay.getTime();
+    });
     setNextTaskRules(nextRules ?? []);
 
     const detectedTimezone =
@@ -1582,7 +1586,7 @@ export function TodayPage() {
       console.warn('Could not load future Travel commitments for allocation:', futureActivitiesResult.error.message);
     }
     const futureActivities = (futureActivitiesResult.data || []) as Array<TravelPresenceStop & { trip_day_id: string }>;
-    const futurePlanningUnavailable = Boolean(futureMeetingsError || futureEventsError || futureTripDaysError || futureTripsError || futureActivitiesResult.error);
+    const futurePlanningUnavailable = Boolean(meetingsError || eventsError || futureTripDaysError || futureTripsError || futureActivitiesResult.error);
     const planningTaskRows = (taskError ? loadCachedOpenTasks(userId).tasks : (taskRows || [])) as Task[];
     const planningWorkStart = settings?.work_start || '08:00';
     const planningWorkEnd = settings?.work_end || '16:00';

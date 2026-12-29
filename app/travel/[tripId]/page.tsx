@@ -759,9 +759,16 @@ export default function TripDayView() {
     const userId = session?.user?.id;
     if (!userId) return;
     setError('');
-    const { data: tripRow, error: tripError } = await supabase.from('trips').select('*').eq('id', tripId).maybeSingle();
-    const { data: dayRows, error: daysError } = await supabase
-      .from('trip_days').select('*').eq('trip_id', tripId).order('date', { ascending: true });
+    // Trip, its days, and the user's sort/timezone are independent reads.
+    const [tripResult, daysResult, settingsResult] = await Promise.all([
+      supabase.from('trips').select('*').eq('id', tripId).maybeSingle(),
+      supabase
+        .from('trip_days').select('*').eq('trip_id', tripId).order('date', { ascending: true }),
+      supabase
+        .from('user_settings').select('travel_sort_mode, timezone').eq('user_id', userId).maybeSingle(),
+    ]);
+    const { data: tripRow, error: tripError } = tripResult;
+    const { data: dayRows, error: daysError } = daysResult;
 
     if (!tripError && !daysError && !tripRow) {
       setTrip(null);
@@ -794,8 +801,7 @@ export default function TripDayView() {
       return;
     }
 
-    const { data: settings } = await supabase
-      .from('user_settings').select('travel_sort_mode, timezone').eq('user_id', userId).maybeSingle();
+    const settings = settingsResult.data;
     const workspaceTimeZone = settings?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     const tripTimeZone = tripRow.time_zone || workspaceTimeZone;
     setTravelTimeZone(tripTimeZone);

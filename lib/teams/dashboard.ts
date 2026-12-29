@@ -94,28 +94,39 @@ export async function buildTeamHome(
 
   const managed = teams.filter(byManagerRole);
   if (managed.length > 0) {
+    // Teams are independent. Read every managed board together instead of
+    // waiting for one team before starting the next.
+    const results = await Promise.all(
+      managed.map(async (team): Promise<TeamServiceResult<TeamBoard | null>> => {
+        const [detail, work, offers, reports] = await Promise.all([
+          getTeamDetail(deps.teamStore, userId, team.teamId),
+          listTeamWorkBoard(deps.workStore, { userId, teamId: team.teamId }),
+          listTeamOffersBoard(deps.offerStore, { userId, teamId: team.teamId }),
+          listWorkReports(deps.reportStore, { userId, teamId: team.teamId }),
+        ]);
+        if (!work.ok) return work;
+        if (!offers.ok) return offers;
+        if (!reports.ok) return reports;
+        if (!detail) return { ok: true, value: null };
+        return {
+          ok: true,
+          value: {
+            teamId: team.teamId,
+            teamName: team.teamName,
+            viewerRole: detail.viewerRole,
+            canManage: detail.viewerRole === 'owner' || detail.viewerRole === 'admin',
+            members: detail.members,
+            work: work.value.all,
+            offers: offers.value.all,
+            reports: reports.value.reports,
+          },
+        };
+      })
+    );
     const boards: TeamBoard[] = [];
-    for (const team of managed) {
-      const [detail, work, offers, reports] = await Promise.all([
-        getTeamDetail(deps.teamStore, userId, team.teamId),
-        listTeamWorkBoard(deps.workStore, { userId, teamId: team.teamId }),
-        listTeamOffersBoard(deps.offerStore, { userId, teamId: team.teamId }),
-        listWorkReports(deps.reportStore, { userId, teamId: team.teamId }),
-      ]);
-      if (!work.ok) return work;
-      if (!offers.ok) return offers;
-      if (!reports.ok) return reports;
-      if (!detail) continue;
-      boards.push({
-        teamId: team.teamId,
-        teamName: team.teamName,
-        viewerRole: detail.viewerRole,
-        canManage: detail.viewerRole === 'owner' || detail.viewerRole === 'admin',
-        members: detail.members,
-        work: work.value.all,
-        offers: offers.value.all,
-        reports: reports.value.reports,
-      });
+    for (const result of results) {
+      if (!result.ok) return result;
+      if (result.value) boards.push(result.value);
     }
     return {
       ok: true,
@@ -124,12 +135,24 @@ export async function buildTeamHome(
   }
 
   const myWork: MemberTeamWork = { assignments: [], offers: [], reports: [] };
-  for (const team of teams) {
-    const [work, offers, reports] = await Promise.all([
-      listTeamWorkBoard(deps.workStore, { userId, teamId: team.teamId }),
-      listTeamOffersBoard(deps.offerStore, { userId, teamId: team.teamId }),
-      listWorkReports(deps.reportStore, { userId, teamId: team.teamId }),
-    ]);
+  const memberResults = await Promise.all(
+    teams.map(async (team): Promise<TeamServiceResult<{
+      team: ActiveTeam;
+      work: TeamServiceResult<{ incoming: TeamBoard['work']; all: TeamBoard['work']; sent: TeamBoard['work']; assignable: unknown }>;
+      offers: TeamServiceResult<{ incoming: TeamBoard['offers']; all: TeamBoard['offers'] }>;
+      reports: TeamServiceResult<{ reports: TeamBoard['reports'] }>;
+    }> | null> => {
+      const [work, offers, reports] = await Promise.all([
+        listTeamWorkBoard(deps.workStore, { userId, teamId: team.teamId }),
+        listTeamOffersBoard(deps.offerStore, { userId, teamId: team.teamId }),
+        listWorkReports(deps.reportStore, { userId, teamId: team.teamId }),
+      ]);
+      return { ok: true, value: { team, work, offers, reports } };
+    })
+  );
+  for (const result of memberResults) {
+    if (!result || !result.ok || !result.value) continue;
+    const { team, work, offers, reports } = result.value;
     if (!work.ok) return work;
     if (!offers.ok) return offers;
     if (!reports.ok) return reports;

@@ -18,8 +18,10 @@ describe('Multi-day allocation integration contract', () => {
   });
 
   it('loads future calendar, meeting and Travel commitments before allocation', () => {
-    expect(today).toContain('futureMeetingsPromise');
-    expect(today).toContain('futureEventsPromise');
+    expect(today).toContain('const meetingsPromise');
+    expect(today).toContain('const eventsPromise');
+    expect(today).toContain('const futureMeetingRows');
+    expect(today).toContain('const futureEventRows');
     expect(today).toContain('futureTripDaysPromise');
     expect(today).toContain('futureActivitiesResult');
     expect(today).toContain('deriveTravelDayCommitments(');

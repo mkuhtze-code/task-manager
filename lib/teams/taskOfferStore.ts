@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { batchUserIdentities } from '@/lib/server/batchUserIdentities';
 import type { TeamMemberRow, TeamRow } from './readModel';
 import type { TaskOfferRow, TaskOfferStore, TaskOwnershipRow } from './taskOffers';
 
@@ -200,27 +201,7 @@ export function createSupabaseTaskOfferStore(
     },
 
     async getUserIdentities(userIds) {
-      if (userIds.length === 0) return [];
-      return Promise.all(
-        [...new Set(userIds)].map(async (userId) => {
-          const { data, error } = await admin.auth.admin.getUserById(userId);
-          if (error || !data.user) {
-            return { userId, email: null, displayName: null };
-          }
-          const metadata = data.user.user_metadata as Record<string, unknown> | null;
-          const rawName =
-            typeof metadata?.full_name === 'string'
-              ? metadata.full_name
-              : typeof metadata?.name === 'string'
-                ? metadata.name
-                : null;
-          return {
-            userId,
-            email: data.user.email ?? null,
-            displayName: rawName?.trim() || null,
-          };
-        })
-      );
+      return batchUserIdentities(admin, userIds);
     },
 
     async recordActivity(input) {

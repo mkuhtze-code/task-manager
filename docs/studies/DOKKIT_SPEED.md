@@ -103,7 +103,7 @@ Not measured: real phone before/after. The phone run is still open, so this phas
 
 ### Phase A2 — Startup bytes
 
-Status: implemented, tests, typecheck, build, and budget gate pass; PR open.
+Status: merged in PR #912 on green checks (quality, Team RLS, Apply migrations, visual).
 
 Build-level startup assets are measured from the built `/app` HTML, so both sides use the same method. Before is the Phase A1 build; after is this phase. Dynamic chunks that load after auth (sign-in card, desktop chrome, overlays) are counted separately and do not enter this budget.
 
@@ -125,4 +125,22 @@ What moved out of startup:
 
 Budget gate: `scripts/check-app-bundle-budget.mjs` reads `.next/server/app/index.html`, sums gzip level 9 bytes for every script and stylesheet in the first response, and runs after `next build` in `npm run build`. Limit: **JavaScript 320 KB, CSS 92 KB**. Current: JS 298.5 KB, CSS 87.3 KB. A negative check with the old 472 KB JS / 94 KB CSS values returns both over-limit failures. The old route would fail the gate.
 
-Behavior proof: 6 focused test files, 16 tests passed; `npm run typecheck` passed; production build passed; budget gate passed. The Inter file is byte-identical to the file the previous Google CSS served for Latin, so text metrics match. The visual suite's 1280 shell layout-shift check passes; the stale task-detail baseline was refreshed to match the Analytics sidebar label already on main, and the help and gear checks now name or wait for the control they test. Auth, permission, row-level security, billing, and data model code were not changed. Real phone numbers remain open.
+Behavior proof: 6 focused test files, 16 tests passed; `npm run typecheck` passed; production build passed; budget gate passed. The Inter file is byte-identical to the file the previous Google CSS served for Latin, so text metrics match. The visual suite's 1280 shell layout-shift check passes; the stale task-detail baseline was refreshed to match the Analytics sidebar label already on main, and the help and gear checks now name or wait for the control they test. The capture helpers now load the pinned Inter and JetBrains faces, wait for finite selection motion, and wait for the trip banner before a screenshot; the full visual suite passed on the merged commit. Auth, permission, row-level security, billing, and data model code were not changed. Real phone numbers remain open.
+
+### Phase A3 — Data fan-out
+
+Status: implemented on `freebuff/speed-a3-data-fanout`; focused tests, typecheck, request-count gate, build, and budget gate pass; PR open.
+
+| Area | Before | After | Same result proof |
+|---|---:|---:|---|
+| Today `loadEverything` select reads | 15 | 13 | Meetings and calendar events each use one read for today plus the 14-day horizon, then split rows in memory with the same filters: untimed meetings and today stay in the day list; future meetings exclude `outlook`; future events keep `end_at > nextDay` and `start_at < horizonEnd`; cancelled events stay excluded. Linked tasks, subtasks, and future activities still wait for their IDs. |
+| Meetings `load` | 4 calls in 4 sequential waves: meetings, jobs, calendar events, open actions | 4 calls in 1 wave | Same four queries, columns, filters, and error handling. Actions still fall back to an empty map on failure. |
+| Travel `loadTrip` initial reads | 3 calls in 3 sequential waves: trip, trip days, then user settings | 3 calls in 1 wave | Same three queries and order-independent state updates. Activities and flight documents still load in their dependent order. |
+| Teams team boards | One team at a time; each team waits for detail, work, offers, reports before the next starts | Every managed or member team starts together; each team's four stores start together | Same per-team data, same error-first result, and same ordering of boards, assignments, offers, and reports. |
+| Team and Waits names | One `auth.admin.getUserById` call per person | One paged `listUsers` call, then parallel `getUserById` only for ids the list did not carry (or when listUsers is absent) | Same name from `full_name` then `name`, same email, same `Team member` fallback. No auth, permission, or RLS rule changed. |
+| Waits evidence | Task rows, reports, meetings, participants, then identities in sequence | Tasks, reports, meetings, participants, and identities in one wave after the base workspace | Same evidence maps, same task-done filtering, same opening/closing rules, same privacy fields. |
+| CI guard | None | `npm run check:requests` runs before typecheck in Web CI | Fails if Today select reads exceed 13, if split future meeting/event reads return, if the main Today wave loses a read, if Meetings or Travel initial reads leave one wave, if Teams loops teams sequentially, or if Waits loses its batched identity helper. |
+
+Proof: `npm run check:requests` passed with Today 13 (limit 13), Meetings 4 calls in one wave, Travel 3 calls in one wave. `npx vitest run lib/server/__tests__/batchUserIdentities.test.ts lib/intelligence/__tests__/waitingOnServerPrivacy.test.ts lib/teams/__tests__` passed 13 files / 178 tests. `npm run typecheck` passed.
+
+Not changed: no schema, RLS, permission, billing, or write path change. Real Supabase request timings and phone latency are still unmeasured.
