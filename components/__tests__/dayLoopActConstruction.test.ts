@@ -16,14 +16,14 @@ describe('Constructed day-loop acts', () => {
     expect(capture).toContain('capture-dump-workspace');
     expect(capture).toContain('capture-review-workspace');
     expect(capture).toContain('<article className="capture-review-item"');
-    expect(capture).toContain('pendingCaptureBatch ? "SOURCE" : "DUMP"');
+    expect(capture).toContain('<span className="day-act-kicker">SOURCE</span>');
     expect(capture).not.toContain('capture-review-source');
     expect(capture).toContain('capture-dump-empty');
     expect(capture).toContain('capture-interpreting-state');
     expect(capture).toContain('data-status={proposal.status}');
     expect(capture).toContain('capture-proposal-facets');
     expect(capture).toContain('capture-proposal-actions');
-    expect(capture).toContain('Review day dump');
+    expect(capture).toContain(": 'Review'}");
     expect(capture).toContain('REVIEW / EDIT BEFORE ADDING');
     expect(capture).toContain('Nothing is saved until you add the selected proposals.');
     expect(capture).toContain('Add selected to Today');
@@ -35,6 +35,22 @@ describe('Constructed day-loop acts', () => {
     expect(capture).toContain('isListIntent && collectionIntent && !hasIndependentTaskProposal');
     expect(capture).toContain('Back to Today');
     expect(capture).toContain('MicButton onResult={onSpeechResult}');
+  });
+
+  it('uses Capture and Review wording with no day dump labels on the sheet', () => {
+    expect(capture).not.toContain('Review day dump');
+    expect(capture).not.toContain('DUMP · THE WHOLE DAY');
+    expect(capture).not.toContain('>DUMP<');
+    expect(capture).not.toContain('Original day dump');
+    expect(capture).not.toContain('Reading the day dump');
+    expect(capture).not.toContain('type your day dump');
+    expect(capture).not.toContain('The day dump changed');
+    expect(capture).not.toContain('Re-interpret day');
+    expect(capture).toContain('Nothing is saved until you add the selected proposals.');
+    expect(capture).toContain('Ready — speak naturally or type. Nothing is added until review.');
+    expect(capture).toContain('capture-plan');
+    expect(capture).toContain('capture-more');
+    expect(capture).toContain('capture-speech-live');
   });
 
   it('keeps the canonical interpretation, resolve, enrich, review and commit sequence', () => {

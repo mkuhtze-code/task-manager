@@ -121,7 +121,7 @@ async function capture(page: Page, text: string) {
   const composer = page.getByLabel('Capture your thoughts');
   await expect(composer).toBeVisible({ timeout: 10_000 });
   await composer.fill(text);
-  const review = page.getByRole('button', { name: 'Review day dump' });
+  const review = page.getByRole('button', { name: 'Review' });
   await expect(review).toBeEnabled({ timeout: 20_000 });
   await review.click();
   await expect(page.getByRole('heading', { name: /proposed actions?/i })).toBeVisible({ timeout: 20_000 });

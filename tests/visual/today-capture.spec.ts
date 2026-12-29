@@ -1188,12 +1188,12 @@ test('phone 390: a shopping list reviews as an editable list card and lands on T
   await page.locator('[data-testid="surface-capture-primary"]').first().click();
   await page.locator('.capture-sheet').waitFor();
   // Empty draft: Review is disabled, not a live button that does nothing.
-  await expect(page.getByRole('button', { name: 'Review day dump' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Review' })).toBeDisabled();
 
   const dump = 'Shopping list: Wet, forget, Wood stain, phone, pans, togs, sandals, sheets';
   const items = ['Wet', 'forget', 'Wood stain', 'phone', 'pans', 'togs', 'sandals', 'sheets'];
   await page.getByLabel('Capture your thoughts').fill(dump);
-  const review = page.getByRole('button', { name: 'Review day dump' });
+  const review = page.getByRole('button', { name: 'Review' });
   await expect(review).toBeEnabled({ timeout: 20000 });
   await review.click();
   await page.locator('.capture-review-item').first().waitFor({ timeout: 15000 });

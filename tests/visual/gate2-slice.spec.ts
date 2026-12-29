@@ -49,10 +49,10 @@ test('Gate 2 seven-step slice', async ({ page }) => {
 
   await test.step('2. capture a multi-item dump', async () => {
     await page.getByRole('button', { name: 'Capture', exact: true }).click();
-    const dump = page.getByPlaceholder('Dump the whole day — calls, jobs, places, timings, loose ends…');
+    const dump = page.getByPlaceholder('Calls, jobs, places, timings, loose ends…');
     await expect(dump).toBeVisible();
     await dump.fill(DUMP);
-    const review = page.getByRole('button', { name: 'Review day dump' });
+    const review = page.getByRole('button', { name: 'Review' });
     await expect(review).toBeEnabled({ timeout: 20_000 });
     await review.click();
     await expect(page.getByRole('heading', { name: /proposed actions?/i })).toBeVisible({
@@ -106,9 +106,9 @@ test('Gate 2 seven-step slice', async ({ page }) => {
 
   await test.step('6. force a controlled save failure', async () => {
     await page.getByRole('button', { name: 'Capture', exact: true }).click();
-    const dump = page.getByPlaceholder('Dump the whole day — calls, jobs, places, timings, loose ends…');
+    const dump = page.getByPlaceholder('Calls, jobs, places, timings, loose ends…');
     await dump.fill(RETRY_TITLE);
-    const review = page.getByRole('button', { name: 'Review day dump' });
+    const review = page.getByRole('button', { name: 'Review' });
     await expect(review).toBeEnabled({ timeout: 20_000 });
     await review.click();
     await expect(page.getByRole('textbox', { name: new RegExp(`^Edit action: ${RETRY_TITLE}`) })).toBeVisible();
