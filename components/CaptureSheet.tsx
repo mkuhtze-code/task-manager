@@ -19,7 +19,7 @@ JobSuggestion,
 LocationMemorySuggestion,
 } from '@/lib/taskIntelligence';
 import type { CaptureContextDecision } from '@/lib/thinking/types';
-import { fmtMins, minsToInput, fmtClock, parseMins, localDateStr } from '@/lib/timeFormat';
+import { minsToInput, parseMins, localDateStr } from '@/lib/timeFormat';
 import type { Job } from '@/lib/jobTypes';
 import { parseThought, type ThoughtParts } from '@/lib/unifiedInput/parse';
 import {
@@ -137,14 +137,87 @@ function captureTimeRoleLabel(role: string | null | undefined): string {
   return role ? (labels[role] || 'Timing set') : 'No fixed time';
 }
 
-function formatCaptureDay(value: string | null | undefined): string | null {
-  if (!value) return null;
-  const dayMatch = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  const date = dayMatch
-    ? new Date(Number(dayMatch[1]), Number(dayMatch[2]) - 1, Number(dayMatch[3]))
-    : new Date(value);
+const NZ_TIME_ZONE = 'Pacific/Auckland';
+const CAPTURE_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const CAPTURE_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** Today's calendar date in New Zealand, as YYYY-MM-DD. */
+function nzTodayIso(now: Date = new Date()): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: NZ_TIME_ZONE,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(now);
+    const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+    const iso = `${get('year')}-${get('month')}-${get('day')}`;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  } catch {
+    // Fall through to the device's local date.
+  }
+  return localDateStr(now);
+}
+
+function isoDateParts(value: string): { y: number; m: number; d: number } | null {
+  const match = value.slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return null;
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  const date = new Date(Date.UTC(y, m - 1, d));
   if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  return { y, m, d };
+}
+
+/** Human day text: "Today", "Tomorrow", or "Thu 31 Dec". */
+function formatCaptureDay(
+  value: string | null | undefined,
+  options: { relative?: boolean } = { relative: true },
+): string | null {
+  if (!value) return null;
+  const parts = isoDateParts(value);
+  if (!parts) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return null;
+    return formatCaptureDay(localDateStr(date), options);
+  }
+  if (options.relative !== false) {
+    const today = isoDateParts(nzTodayIso());
+    const diff = today
+      ? Math.round((Date.UTC(parts.y, parts.m - 1, parts.d) - Date.UTC(today.y, today.m - 1, today.d)) / 86400000)
+      : null;
+    if (diff === 0) return 'Today';
+    if (diff === 1) return 'Tomorrow';
+  }
+  const date = new Date(Date.UTC(parts.y, parts.m - 1, parts.d));
+  return `${CAPTURE_WEEKDAYS[date.getUTCDay()]} ${parts.d} ${CAPTURE_MONTHS[parts.m - 1]}`;
+}
+
+/** A clock time a person reads at a glance: "10:00 am", "2:30 pm". */
+function fmtClockWords(raw: string): string {
+  const value = String(raw).trim().toLowerCase();
+  if (!value) return '';
+  const match = value.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/);
+  if (!match) return String(raw).trim();
+  let hour = Number(match[1]);
+  const minute = Number(match[2] ?? '0');
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return String(raw).trim();
+  const meridiem = match[3];
+  if (meridiem === 'pm' && hour < 12) hour += 12;
+  if (meridiem === 'am' && hour === 12) hour = 0;
+  const suffix = hour >= 12 ? 'pm' : 'am';
+  const hour12 = hour % 12 === 0 ? 12 : hour % 12;
+  return `${hour12}:${String(minute).padStart(2, '0')} ${suffix}`;
+}
+
+/** A duration in words, never an opaque shorthand: "8 min", "1 hr 30 min". */
+function fmtMinsWords(mins: number): string {
+  const rounded = Math.max(0, Math.round(mins));
+  if (rounded < 60) return `${rounded} min`;
+  const hours = Math.floor(rounded / 60);
+  const rest = rounded % 60;
+  return rest === 0 ? `${hours} hr` : `${hours} hr ${rest} min`;
 }
 
 function proposalPlaceCandidate(proposal: Pick<CaptureProposal, 'summary' | 'entityLinks'>): string | null {
@@ -379,7 +452,7 @@ const CaptureTextInput = memo(function CaptureTextInput(props: {
             onSubmit();
           }
         }}
-        placeholder="Dump the whole day — calls, jobs, places, timings, loose ends…"
+        placeholder="Calls, jobs, places, timings, loose ends…"
         autoComplete="off"
         autoFocus
         aria-label="Capture your thoughts"
@@ -1096,6 +1169,13 @@ const showEstimateChip =
 !!captureSuggestion &&
 (captureSuggestion.confidence !== 'low' || captureSuggestion.source === 'measured');
 
+const planDayIso = (captureSurfaceDate || thought?.date || nzTodayIso()).slice(0, 10);
+const planDayRelative = formatCaptureDay(planDayIso, { relative: true }) ?? planDayIso;
+const planDayAbsolute = formatCaptureDay(planDayIso, { relative: false });
+const planDaySecondary = planDayAbsolute && planDayAbsolute !== planDayRelative ? planDayAbsolute : 'Tap to change day';
+const planRawTime = String(thought?.time?.label ?? intendedTime ?? '').trim();
+const planTimeLabel = planRawTime ? fmtClockWords(planRawTime) : 'No fixed time';
+
 const hasOptionalActive =
 !!taskTime.trim() ||
 !!captureLocation.trim() ||
@@ -1751,7 +1831,7 @@ aria-labelledby="capture-sheet-title"
 aria-describedby={error ? 'capture-error' : undefined}
 ref={dialogRef}
 onClick={(e) => e.stopPropagation()}
-> <header className="capture-sheet-header day-act-header ins-day-act-header"><div className="capture-sheet-heading day-act-heading"><span className="capture-sheet-kicker">DUMP · THE WHOLE DAY</span><h2 id="capture-sheet-title" className="capture-sheet-title">Capture the day</h2><p>Nothing is saved until you add the selected proposals.</p></div>
+> <header className="capture-sheet-header day-act-header ins-day-act-header"><div className="capture-sheet-heading day-act-heading"><h2 id="capture-sheet-title" className="capture-sheet-title">Capture the day</h2><p>Nothing is saved until you add the selected proposals.</p></div>
 
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <SheetDismiss onDismiss={requestClose} label="Close" />
@@ -1760,8 +1840,8 @@ onClick={(e) => e.stopPropagation()}
 
     <div className="capture-act-body" data-testid="capture-review-scroll-region">
     {commitConfirmation ? <div className="capture-commit-confirmation" role="status" aria-live="polite"><strong>{commitConfirmation}</strong><p>Today has been refreshed with the accepted work.</p></div> : null}
-    <section className="capture-dump-workspace" aria-label="Day dump" aria-busy={dockBusy} data-review-open={pendingCaptureBatch ? "true" : "false"}>
-      <div className="capture-dump-workspace__heading"><span className="day-act-kicker">{pendingCaptureBatch ? "SOURCE" : "DUMP"}</span><strong>{pendingCaptureBatch ? "Original day dump" : "Your day, unfiltered"}</strong></div>
+    <section className="capture-dump-workspace" aria-label="Capture" aria-busy={dockBusy} data-review-open={pendingCaptureBatch ? "true" : "false"}>
+      <div className="capture-dump-workspace__heading">{pendingCaptureBatch ? <span className="day-act-kicker">SOURCE</span> : null}<strong>{pendingCaptureBatch ? "Original capture" : "Your day, unfiltered"}</strong></div>
     <div className="capture-text-row">
       <CaptureTextInput
         value={taskText}
@@ -1811,15 +1891,15 @@ onClick={(e) => e.stopPropagation()}
 
       <MicButton onResult={onSpeechResult} onStart={onSpeechStart} onTranscript={onSpeechTranscript} onStateChange={onSpeechStateChange} onModeChange={setSpeechMode} />
     </div>
-    <div className={`capture-speech-live capture-speech-live--${speechUiState}`} role="status" aria-live="polite" data-testid="capture-speech-state"><span aria-hidden="true">{speechUiState === 'listening' ? '●' : speechUiState === 'processing' ? '···' : speechUiState === 'idle' ? '○' : '!'}</span><span>{speechUiState === 'idle' ? 'Ready — speak naturally or type your day dump. Nothing is added until review.' : speechUiState === 'listening' ? speechMode === 'after-stop' ? 'Recording — full text appears when you stop' : 'Listening — your words appear here as you speak' : speechUiState === 'processing' ? speechMode === 'after-stop' ? 'Transcribing recording — full text will appear here when ready' : 'Settling transcript…' : speechUiState === 'denied' ? 'Microphone access was denied. You can still type your day dump.' : speechUiState === 'unsupported' ? 'Live dictation is unavailable in this browser. You can still type your day dump.' : 'Dictation stopped unexpectedly. Your text is still editable; try again or keep typing.'}</span></div>
-    {!taskText.trim() && !pendingCaptureBatch ? <p className="capture-dump-empty">Nothing is added while you write. Review the whole dump before any change reaches Today.</p> : null}
+    <div className={`capture-speech-live capture-speech-live--${speechUiState}`} role="status" aria-live="polite" data-testid="capture-speech-state"><span aria-hidden="true">{speechUiState === 'listening' ? '●' : speechUiState === 'processing' ? '···' : speechUiState === 'idle' ? '○' : '!'}</span><span>{speechUiState === 'idle' ? 'Ready — speak naturally or type. Nothing is added until review.' : speechUiState === 'listening' ? speechMode === 'after-stop' ? 'Recording — full text appears when you stop' : 'Listening — your words appear here as you speak' : speechUiState === 'processing' ? speechMode === 'after-stop' ? 'Transcribing recording — full text will appear here when ready' : 'Settling transcript…' : speechUiState === 'denied' ? 'Microphone access was denied. You can still type.' : speechUiState === 'unsupported' ? 'Live dictation is unavailable in this browser. You can still type.' : 'Dictation stopped unexpectedly. Your text is still editable; try again or keep typing.'}</span></div>
+    {!taskText.trim() && !pendingCaptureBatch ? <p className="capture-dump-empty">Review before anything reaches Today.</p> : null}
     </section>
 
-    {dockBusy ? <div className="capture-interpreting-state" role="status" aria-live="polite"><span className="capture-interpreting-state__mark" aria-hidden="true">···</span><div><strong>Reading the day dump</strong><p>Separating actions and checking their dates. Nothing is committed yet.</p></div></div> : null}
+    {dockBusy ? <div className="capture-interpreting-state" role="status" aria-live="polite"><span className="capture-interpreting-state__mark" aria-hidden="true">···</span><div><strong>Reading your capture</strong><p>Separating actions and checking their dates. Nothing is committed yet.</p></div></div> : null}
 
     {pendingCaptureBatch ? (
       <section className="capture-batch-review capture-review-workspace" data-walkthrough="capture-review" role="group" aria-label="Review actions to create or update" aria-busy={dockBusy} data-stale={transcriptNeedsInterpretation ? 'true' : undefined}>
-        {transcriptNeedsInterpretation ? <p className="settings-help" role="status">The day dump changed. Re-interpret to replace these cards before adding anything.</p> : null}
+        {transcriptNeedsInterpretation ? <p className="settings-help" role="status">Your capture changed. Re-interpret to replace these cards before adding anything.</p> : null}
         <header className="capture-review-workspace__header"><div><span className="day-act-kicker">REVIEW / EDIT BEFORE ADDING</span><h3><StateSwap swapKey={pendingCaptureBatch.proposals.length}>{pendingCaptureBatch.proposals.length === 1 ? '1 proposed action' : `${pendingCaptureBatch.proposals.length} proposed actions`}</StateSwap></h3></div><span className="capture-review-workspace__count">{pendingCaptureBatch.proposals.filter((item) => item.selected !== false && item.status !== "created" && item.status !== "excluded").length} selected</span></header>
                         <ul className="capture-batch-review-list">
           {pendingCaptureBatch.proposals.map((proposal) => {
@@ -2090,29 +2170,59 @@ onClick={(e) => e.stopPropagation()}
       </div>
     ) : null}
 
-    {thought && thought.hadFacets && (
-      <div className="capture-facet-strip" aria-live="polite">
-        {thought.date && (
-          <span className="capture-facet-chip">
-            {thought.date === new Date().toISOString().slice(0, 10)
-              ? 'Today'
-              : thought.date}
-          </span>
-        )}
-
-        {thought.time && (
-          <span className="capture-facet-chip">
-            {fmtClock(thought.time.label)}
-          </span>
-        )}
-
-        {thought.locationHint && (
-          <span className="capture-facet-chip">
-            {thought.locationHint}
-          </span>
-        )}
-      </div>
-    )}
+    {!pendingCaptureBatch ? (
+      <section className="capture-plan" aria-label="Day and time">
+        <div className="capture-plan__head">
+          <span className="day-act-kicker">WHEN</span>
+          {thought?.locationHint ? (
+            <span className="capture-plan__place">
+              <MapPinIcon size={12} />
+              <span>{thought.locationHint}</span>
+            </span>
+          ) : null}
+        </div>
+        <div className="capture-plan__grid">
+          <button
+            type="button"
+            className="capture-plan__cell"
+            aria-label={`Day: ${planDayRelative}. Tap to change`}
+            onClick={() => { setMoreOpen(true); setShowReminderField(true); }}
+          >
+            <span className="capture-plan__label">Day</span>
+            <strong className="capture-plan__value">{planDayRelative}</strong>
+            <small className="capture-plan__hint">{planDaySecondary}</small>
+          </button>
+          <button
+            type="button"
+            className="capture-plan__cell"
+            aria-label={`Time: ${planTimeLabel}. Tap to edit your dump`}
+            onClick={() => {
+              const input = document.getElementById('capture-task-text') as HTMLTextAreaElement | null;
+              input?.focus();
+              input?.scrollIntoView({ block: 'nearest' });
+            }}
+          >
+            <span className="capture-plan__label">Time</span>
+            <strong className="capture-plan__value">{planTimeLabel}</strong>
+            <small className="capture-plan__hint">{planRawTime ? 'From your dump' : 'Add a time in your dump'}</small>
+          </button>
+        </div>
+        {showEstimateChip && captureSuggestion ? (
+          <button
+            type="button"
+            className="capture-plan__estimate"
+            aria-label={`Use usual duration of ${fmtMinsWords(captureSuggestion.suggestedMins)}`}
+            onClick={applySuggestedMins}
+          >
+            <span className="capture-plan__estimate-copy">
+              <strong>Usually {fmtMinsWords(captureSuggestion.suggestedMins)}</strong>
+              <small>Sets the time estimate</small>
+            </span>
+            <span className="capture-plan__estimate-use" aria-hidden="true">Use</span>
+          </button>
+        ) : null}
+      </section>
+    ) : null}
 
     {resolutionNeedsAttention &&
       !pendingCaptureBatch &&
@@ -2190,17 +2300,6 @@ onClick={(e) => e.stopPropagation()}
         </div>
       )}
 
-    {showEstimateChip && captureSuggestion && (
-      <button
-        type="button"
-        className="estimate-suggestion-chip"
-        onClick={applySuggestedMins}
-      >
-        Usually {fmtMins(captureSuggestion.suggestedMins)}
-        {estimateHintVisible ? ' · tap to use' : ''}
-      </button>
-    )}
-
     {durationExplain && showTimeField && (
       <p className="settings-help capture-duration-explain">
         {durationExplain}
@@ -2220,13 +2319,16 @@ onClick={(e) => e.stopPropagation()}
         type="button"
         className={moreOpen ? 'capture-more-toggle open' : 'capture-more-toggle'}
         aria-expanded={moreOpen}
+        aria-label={moreOpen ? 'Less' : hasOptionalActive ? 'Details' : 'Time, place, job…'}
         onClick={() => setMoreOpen((v) => !v)}
       >
-        {moreOpen
-          ? 'Less'
-          : hasOptionalActive
-            ? 'Details'
-            : 'Time, place, job…'}
+        <span className="capture-more-toggle__copy">
+          <strong>{moreOpen ? 'Hide details' : hasOptionalActive ? 'Edit time, place, job…' : 'Add time, place, job…'}</strong>
+          <small>{moreOpen ? 'Optional details' : hasOptionalActive ? 'Tap to edit or clear' : 'Time, place, job — optional'}</small>
+        </span>
+        <span className="capture-more-toggle__icon" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </span>
       </button>
 
       {moreOpen && (
@@ -2505,7 +2607,7 @@ onClick={(e) => e.stopPropagation()}
       }
       onClick={() => commitConfirmation ? onClose() : tryDock()}
     >
-      {commitConfirmation ? 'Back to Today' : dockBusy ? (pendingCaptureBatch ? <ShimmerText>Saving…</ShimmerText> : <ShimmerText>Interpreting…</ShimmerText>) : transcriptNeedsInterpretation ? 'Re-interpret day' : pendingCaptureBatch?.completed ? <SentState label="Sent" /> : pendingCaptureBatch ? <RollingLabel label={`Add selected to Today (${pendingCaptureBatch.proposals.filter((item) => item.selected !== false && (item.status === 'pending' || item.status === 'failed')).length})`} /> : 'Review day dump'}
+      {commitConfirmation ? 'Back to Today' : dockBusy ? (pendingCaptureBatch ? <ShimmerText>Saving…</ShimmerText> : <ShimmerText>Interpreting…</ShimmerText>) : transcriptNeedsInterpretation ? 'Re-interpret' : pendingCaptureBatch?.completed ? <SentState label="Sent" /> : pendingCaptureBatch ? <RollingLabel label={`Add selected to Today (${pendingCaptureBatch.proposals.filter((item) => item.selected !== false && (item.status === 'pending' || item.status === 'failed')).length})`} /> : 'Review'}
     </button>
     </footer>
   </div>

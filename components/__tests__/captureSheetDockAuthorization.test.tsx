@@ -265,11 +265,11 @@ describe('Capture Dock UI authorization boundary', () => {
     // Wait for speech's automatic review to settle before editing. Otherwise
     // the test races the post-stop compiler and can observe a transient batch.
     expect(await screen.findByRole('group', { name: 'Review actions to create or update' })).toBeTruthy();
-    const input = screen.getByPlaceholderText('Dump the whole day — calls, jobs, places, timings, loose ends…');
+    const input = screen.getByPlaceholderText('Calls, jobs, places, timings, loose ends…');
     fireEvent.change(input, { target: { value: 'Email Sarah Friday' } });
     expect(screen.getByRole('group', { name: 'Review actions to create or update' }).getAttribute('data-stale')).toBe('true');
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Re-interpret day' }) as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(screen.getByRole('button', { name: 'Re-interpret day' }));
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Re-interpret' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Re-interpret' }));
     await waitFor(() => {
       expect(mocks.processCaptureSpeech).toHaveBeenCalledWith(expect.objectContaining({
         text: 'Email Sarah Friday',
@@ -329,9 +329,9 @@ describe('Capture Dock UI authorization boundary', () => {
     // The final transcript is cleaned before review; wait for that review
     // before simulating the user's manual spelling correction.
     expect(await screen.findByRole('group', { name: 'Review actions to create or update' })).toBeTruthy();
-    const input = screen.getByPlaceholderText('Dump the whole day — calls, jobs, places, timings, loose ends…');
+    const input = screen.getByPlaceholderText('Calls, jobs, places, timings, loose ends…');
     fireEvent.change(input, { target: { value: 'Meet Hobson Street' } });
-    fireEvent.click(await screen.findByRole('button', { name: 'Re-interpret day' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Re-interpret' }));
     expect(mocks.supabaseQuery.upsert).not.toHaveBeenCalled();
     // Re-interpretation is asynchronous. Wait for the edited proposal batch,
     // not the stale review button from the preceding speech transcript.
@@ -353,7 +353,7 @@ describe('Capture Dock UI authorization boundary', () => {
     // real mic control; a denied device never disables the textarea.
     fireEvent.click(screen.getByRole('button', { name: 'Deny test mic' }));
     expect(screen.getByTestId('capture-speech-state').textContent).toContain('denied');
-    expect(screen.getByPlaceholderText('Dump the whole day — calls, jobs, places, timings, loose ends…')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Calls, jobs, places, timings, loose ends…')).toBeTruthy();
   });
 
   it('does not execute or persist anything just because the capture sheet rendered', () => {
@@ -369,7 +369,7 @@ describe('Capture Dock UI authorization boundary', () => {
     vi.useFakeTimers();
     try {
       renderCaptureSheet();
-      const input = screen.getByPlaceholderText('Dump the whole day — calls, jobs, places, timings, loose ends…') as HTMLInputElement;
+      const input = screen.getByPlaceholderText('Calls, jobs, places, timings, loose ends…') as HTMLInputElement;
 
       fireEvent.change(input, { target: { value: 'Call the client at 2pm' } });
 
@@ -391,19 +391,19 @@ describe('Capture Dock UI authorization boundary', () => {
     // successful creates now close the sheet and clear the parent draft.
     mocks.executeCpuDecision.mockImplementationOnce(() => new Promise(() => {}));
     renderCaptureSheet();
-    const input = screen.getByPlaceholderText('Dump the whole day — calls, jobs, places, timings, loose ends…');
+    const input = screen.getByPlaceholderText('Calls, jobs, places, timings, loose ends…');
 
     await waitFor(() => {
-      expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false);
+      expect((screen.getByRole('button', { name: 'Review' }) as HTMLButtonElement).disabled).toBe(false);
     });
 
     fireEvent.change(input, { target: { value: 'Invoice the client for the extra materials' } });
     expect(mocks.setTaskText).not.toHaveBeenCalled();
 
     await waitFor(() => {
-      expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false);
+      expect((screen.getByRole('button', { name: 'Review' }) as HTMLButtonElement).disabled).toBe(false);
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (1)' }));
 
     await waitFor(() => {
@@ -418,7 +418,7 @@ describe('Capture Dock UI authorization boundary', () => {
   it('does not rerun live list classification for unrelated sheet state changes', async () => {
     const view = renderCaptureSheet();
     await waitFor(() => {
-      expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false);
+      expect((screen.getByRole('button', { name: 'Review' }) as HTMLButtonElement).disabled).toBe(false);
     });
     const primaryCalls = mocks.detectCaptureCollection.mock.calls.length;
     const fallbackCalls = mocks.detectListIntent.mock.calls.length;
@@ -431,16 +431,16 @@ describe('Capture Dock UI authorization boundary', () => {
 
   it('skips fallback list detection when the primary classifier already found an intent', async () => {
     renderCaptureSheet();
-    const input = screen.getByPlaceholderText('Dump the whole day — calls, jobs, places, timings, loose ends…');
+    const input = screen.getByPlaceholderText('Calls, jobs, places, timings, loose ends…');
     await waitFor(() => {
-      expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false);
+      expect((screen.getByRole('button', { name: 'Review' }) as HTMLButtonElement).disabled).toBe(false);
     });
     fireEvent.change(input, { target: { value: 'Create a grocery list' } });
     mocks.detectCaptureCollection.mockReturnValue({
       intent: { type: 'create_collection', title: 'Groceries' },
     } as never);
     const fallbackCallsBeforeDock = mocks.detectListIntent.mock.calls.length;
-    fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
 
     await waitFor(() => expect(screen.getByText('Sign in to use lists.')).toBeTruthy());
     expect(mocks.detectCaptureCollection.mock.calls.some(([value]) => value === 'Create a grocery list')).toBe(true);
@@ -469,9 +469,9 @@ describe('Capture Dock UI authorization boundary', () => {
 
     renderCaptureSheet();
     await waitFor(() => {
-      expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false);
+      expect((screen.getByRole('button', { name: 'Review' }) as HTMLButtonElement).disabled).toBe(false);
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (1)' }));
     await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
   });
@@ -483,12 +483,12 @@ describe('Capture Dock UI authorization boundary', () => {
     mocks.addTaskWithOverrides.mockImplementationOnce(() => new Promise(() => {}));
 
     renderCaptureSheet();
-    const input = screen.getByPlaceholderText('Dump the whole day — calls, jobs, places, timings, loose ends…');
+    const input = screen.getByPlaceholderText('Calls, jobs, places, timings, loose ends…');
     await waitFor(() => {
-      expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false);
+      expect((screen.getByRole('button', { name: 'Review' }) as HTMLButtonElement).disabled).toBe(false);
     });
     fireEvent.change(input, { target: { value: 'Schedule the client for tomorrow' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (1)' }));
 
     await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
@@ -505,9 +505,9 @@ describe('Capture Dock UI authorization boundary', () => {
     renderCaptureSheet();
 
     await waitFor(() => {
-      expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false);
+      expect((screen.getByRole('button', { name: 'Review' }) as HTMLButtonElement).disabled).toBe(false);
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
     expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (1)' }));
 
@@ -551,8 +551,8 @@ describe('Capture Dock UI authorization boundary', () => {
     } as never);
 
     renderCaptureSheet();
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Review' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
     const time = await screen.findByLabelText(/^Time for /) as HTMLInputElement;
     expect(time.value).toBe('');
   });
@@ -564,8 +564,8 @@ describe('Capture Dock UI authorization boundary', () => {
     }));
 
     renderCaptureSheet();
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Review' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
     const add = await screen.findByRole('button', { name: 'Add selected to Today (1)' });
     fireEvent.click(add);
     fireEvent.click(add);
@@ -581,8 +581,8 @@ describe('Capture Dock UI authorization boundary', () => {
 
   it('confirms successful batch creation before returning to Today', async () => {
     renderCaptureSheet();
-    const input = screen.getByPlaceholderText('Dump the whole day — calls, jobs, places, timings, loose ends…');
-    const review = () => screen.getByRole('button', { name: 'Review day dump' });
+    const input = screen.getByPlaceholderText('Calls, jobs, places, timings, loose ends…');
+    const review = () => screen.getByRole('button', { name: 'Review' });
 
     await waitFor(() => expect((review() as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(review());
@@ -601,8 +601,8 @@ describe('Capture Dock UI authorization boundary', () => {
       .mockResolvedValueOnce('task-2');
 
     renderCaptureSheet();
-    const input = screen.getByPlaceholderText('Dump the whole day — calls, jobs, places, timings, loose ends…') as HTMLInputElement;
-    const dock = () => screen.getByRole('button', { name: 'Review day dump' });
+    const input = screen.getByPlaceholderText('Calls, jobs, places, timings, loose ends…') as HTMLInputElement;
+    const dock = () => screen.getByRole('button', { name: 'Review' });
     const retry = () => screen.getByRole('button', { name: 'Add selected to Today (1)' });
 
     await waitFor(() => expect((dock() as HTMLButtonElement).disabled).toBe(false));
@@ -629,9 +629,9 @@ describe('Capture Dock UI authorization boundary', () => {
 
     renderCaptureSheet();
     await waitFor(() => {
-      expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false);
+      expect((screen.getByRole('button', { name: 'Review' }) as HTMLButtonElement).disabled).toBe(false);
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
     await waitFor(() => expect((screen.getByRole('button', { name: 'Add selected to Today (1)' }) as HTMLButtonElement).disabled).toBe(false));
 
     fireEvent.click(screen.getByRole('button', { name: 'Add selected to Today (1)' }));
@@ -684,8 +684,8 @@ describe('Capture Dock UI authorization boundary', () => {
 
     const view = renderCaptureSheet();
     view.rerenderWithProps({ captureSurfaceDate: '2026-10-27' });
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Review' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
 
     expect(await screen.findByRole('group', { name: 'Review actions to create or update' })).toBeTruthy();
     expect(screen.getAllByText(/Role: Action/).length).toBeGreaterThan(0);
@@ -752,8 +752,8 @@ describe('Capture Dock UI authorization boundary', () => {
     } as never);
 
     renderCaptureSheet();
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Review' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
 
     const editAction = await screen.findByRole('textbox', { name: 'Edit action: Call John' });
     fireEvent.change(editAction, { target: { value: 'Call John about the revised quote' } });
@@ -809,8 +809,8 @@ describe('Capture Dock UI authorization boundary', () => {
     mocks.createMeeting.mockResolvedValueOnce(null);
 
     renderCaptureSheet();
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Review' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (2)' }));
 
     await waitFor(() => expect(mocks.addTaskWithOverrides).toHaveBeenCalledTimes(1));
@@ -841,11 +841,11 @@ describe('Capture Dock UI authorization boundary', () => {
       ].join('-');
 
       renderCaptureSheet();
-      const input = screen.getByPlaceholderText('Dump the whole day — calls, jobs, places, timings, loose ends…') as HTMLInputElement;
+      const input = screen.getByPlaceholderText('Calls, jobs, places, timings, loose ends…') as HTMLInputElement;
       fireEvent.change(input, { target: { value: 'Remind me to call Ben on Friday' } });
 
-      await waitFor(() => expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false));
-      fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+      await waitFor(() => expect((screen.getByRole('button', { name: 'Review' }) as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(screen.getByRole('button', { name: 'Review' }));
       fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (1)' }));
       await waitFor(() => expect(mocks.createMeeting).toHaveBeenCalledTimes(1));
       expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
@@ -866,7 +866,7 @@ describe('Capture Dock UI authorization boundary', () => {
 
   it('keeps an explicitly selected capture day on the saved task', async () => {
     const view = renderCaptureSheet();
-    const input = screen.getByPlaceholderText('Dump the whole day — calls, jobs, places, timings, loose ends…') as HTMLInputElement;
+    const input = screen.getByPlaceholderText('Calls, jobs, places, timings, loose ends…') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'Call Ben' } });
     // Use Capture's existing Details → Day control; the removed mobile-only
     // Schedule day field duplicated this scheduling path.
@@ -878,8 +878,8 @@ describe('Capture Dock UI authorization boundary', () => {
     fireEvent.change(screen.getByLabelText('Surface date'), { target: { value: '2026-10-30' } });
     view.rerenderWithProps({ captureSurfaceDate: '2026-10-30', showReminderField: true });
 
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Review day dump' }) as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(screen.getByRole('button', { name: 'Review day dump' }));
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Review' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Add selected to Today (1)' }));
     await waitFor(() => expect(mocks.createMeeting).toHaveBeenCalledTimes(1));
     expect(mocks.addTaskWithOverrides).not.toHaveBeenCalled();
