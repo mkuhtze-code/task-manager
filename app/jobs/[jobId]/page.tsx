@@ -11,6 +11,7 @@ import { handleRovingListKeys } from '@/lib/desktop/listKeyboard';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
+import { flushSyncQueue, localUpsertTask } from '@/lib/offline';
 import { normalizeDependencyCondition } from '@/lib/taskReadiness';
 import { loadJobWorkspace } from '@/lib/jobs/loadJobWorkspace';
 import type { Meeting } from '@/lib/meetingTypes';
@@ -747,54 +748,54 @@ export default function JobDetailPage() {
       trigger_condition: overrides?.triggerCondition ?? null,
     });
 
-    const { data: created, error: err } = await supabase
-      .from('tasks')
-      .insert({
-        ...(id ? { id } : {}),
-        user_id: session.user.id,
-        text,
-        estimate_mins: mins,
-        source: 'planned',
-        order_index: maxOrder + 1,
-        job_id: dockJobId,
-        surface_date: dependencyFields.time_role === 'conditional' ? null : surfaceDate,
-        due_date: dependencyFields.time_role === 'conditional' ? null : (overrides?.dueDate ?? null),
-        intended_time: dependencyFields.time_role === 'conditional' ? null : intended,
-        location_text: locationText,
-        lat,
-        lng,
-        original_input: originalInput,
-        time_role: dependencyFields.time_role ?? null,
-        trigger_condition: dependencyFields.trigger_condition ?? null,
-        depends_on_task_id: dependencyFields.depends_on_task_id ?? null,
-      })
-      .select()
-      .single();
-
-    let data = created as Task | null;
-    if (err) {
-      if (id && err.code === '23505') {
-        const { data: existing, error: lookupError } = await supabase
-          .from('tasks')
-          .select()
-          .eq('id', id)
-          .eq('user_id', session.user.id)
-          .maybeSingle();
-        if (lookupError || !existing) {
-          console.error('Could not confirm the idempotent capture task:', lookupError || err);
-          setCaptureError('Could not confirm the save. Your capture is still here; retry when ready.');
-          return null;
-        }
-        data = existing as Task;
-      } else {
-        console.error(err);
-        setCaptureError("Couldn't add the task");
-        return null;
-      }
+    // Local first: save the row and its sync operation on this device, show it
+    // at once, then replay the same stable-id upsert behind the screen.
+    const taskId = id ?? (
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `capture-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    );
+    const row = {
+      id: taskId,
+      text,
+      estimate_mins: mins,
+      source: 'planned',
+      order_index: maxOrder + 1,
+      job_id: dockJobId,
+      surface_date: dependencyFields.time_role === 'conditional' ? null : surfaceDate,
+      due_date: dependencyFields.time_role === 'conditional' ? null : (overrides?.dueDate ?? null),
+      intended_time: dependencyFields.time_role === 'conditional' ? null : intended,
+      location_text: locationText,
+      lat,
+      lng,
+      original_input: originalInput,
+      time_role: dependencyFields.time_role ?? null,
+      trigger_condition: dependencyFields.trigger_condition ?? null,
+      depends_on_task_id: dependencyFields.depends_on_task_id ?? null,
+    };
+    const data: Task = {
+      ...(row as unknown as Task),
+      id: taskId,
+      status: 'pending',
+      logged_mins: 0,
+      started_at: null,
+      due_today: false,
+      created_at: new Date().toISOString(),
+      requires_visit: null,
+      drive_mins_to_next: 0,
+      route_polyline: null,
+      info: '',
+    };
+    try {
+      localUpsertTask(session.user.id, data, id, row);
+      void flushSyncQueue(session.user.id);
+    } catch (storageError) {
+      console.error('[Job] could not save captured task locally', storageError);
+      setCaptureError('Could not save this task on this device. Check device storage and try again.');
+      return null;
     }
-    if (!data) return null;
     if (data.job_id === jobId) {
-      setTasks((prev) => prev.some((task) => task.id === data!.id) ? prev : [...prev, data as Task]);
+      setTasks((prev) => prev.some((task) => task.id === data.id) ? prev : [...prev, data]);
     }
 
     // Capture C3 keeps the sheet/draft mounted while the shared executor runs.

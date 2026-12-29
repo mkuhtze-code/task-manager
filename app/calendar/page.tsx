@@ -19,6 +19,7 @@ import './calendar.css';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
+import { flushSyncQueue, localUpsertTask } from '@/lib/offline';
 import { normalizeDependencyCondition } from '@/lib/taskReadiness';
 import { authedPatch, authedSend } from '@/lib/authedFetch';
 import { fmtMins, parseMins, timeStringToMinutes } from '@/lib/timeFormat';
@@ -770,69 +771,67 @@ export default function CalendarPage() {
       time_role: overrides?.timeRole ?? null,
       trigger_condition: overrides?.triggerCondition ?? null,
     });
-    const { data: created, error: insertError } = await supabase
-      .from('tasks')
-      .insert({
-        id,
-        user_id: userId,
-        text,
-        estimate_mins: Math.max(0, mins),
-        source: 'came_up',
-        order_index: 0,
-        surface_date: surfaceDate,
-        due_date: dueDate,
-        intended_time: intended,
-        location_text: locationText,
-        lat: captureLocationCoords?.lat ?? null,
-        lng: captureLocationCoords?.lng ?? null,
-        original_input: originalInput,
-        time_role: dependencyFields.time_role ?? null,
-        trigger_condition: dependencyFields.trigger_condition ?? null,
-        depends_on_task_id: dependencyFields.depends_on_task_id ?? null,
-      })
-      .select()
-      .single();
-
-    let data = created as Record<string, unknown> | null;
-    if (insertError) {
-      if (overrides?.idempotencyTaskId && insertError.code === '23505') {
-        const { data: existing, error: lookupError } = await supabase
-          .from('tasks')
-          .select()
-          .eq('id', id)
-          .eq('user_id', userId)
-          .maybeSingle();
-        if (lookupError || !existing) {
-          console.error('[Calendar] could not confirm captured task', lookupError ?? insertError);
-          setCaptureError('Could not confirm the save. Your capture is still here; retry when ready.');
-          return null;
-        }
-        data = existing as Record<string, unknown>;
-      } else {
-        console.error('[Calendar] capture insert failed', insertError);
-        setCaptureError("Couldn't add the task");
-        return null;
-      }
-    }
-    if (!data) return null;
-
+    // Local first: save the row and its sync operation on this device, show it
+    // at once, then replay the same stable-id upsert behind the screen.
+    const nowIso = new Date().toISOString();
     const lensTask: CalendarLensTask = {
-      id: String(data.id ?? id),
-      text: String(data.text ?? text),
-      surface_date: (data.surface_date as string | null) ?? null,
-      due_date: (data.due_date as string | null) ?? null,
-      intended_time: (data.intended_time as string | null) ?? null,
-      estimate_mins: (data.estimate_mins as number | null) ?? null,
-      status: (data.status as string | null) ?? 'pending',
-      time_role: (data.time_role as string | null) ?? null,
-      job_id: (data.job_id as string | null) ?? null,
-      location_text: (data.location_text as string | null) ?? null,
+      id,
+      text,
+      surface_date: surfaceDate,
+      due_date: dueDate,
+      intended_time: intended,
+      estimate_mins: Math.max(0, mins),
+      status: 'pending',
+      time_role: dependencyFields.time_role ?? null,
+      job_id: jobId,
+      location_text: locationText,
       order_index: 0,
       logged_mins: 0,
       due_today: false,
       requires_visit: null,
       drive_mins_to_next: 0,
     };
+    try {
+      localUpsertTask(
+        userId,
+        {
+          ...lensTask,
+          source: 'came_up',
+          created_at: nowIso,
+          started_at: null,
+          lat: captureLocationCoords?.lat ?? null,
+          lng: captureLocationCoords?.lng ?? null,
+          route_polyline: null,
+          info: '',
+          original_input: originalInput,
+          trigger_condition: dependencyFields.trigger_condition ?? null,
+          depends_on_task_id: dependencyFields.depends_on_task_id ?? null,
+        } as unknown as Task,
+        overrides?.idempotencyTaskId,
+        {
+          id,
+          text,
+          estimate_mins: Math.max(0, mins),
+          source: 'came_up',
+          order_index: 0,
+          surface_date: surfaceDate,
+          due_date: dueDate,
+          intended_time: intended,
+          location_text: locationText,
+          lat: captureLocationCoords?.lat ?? null,
+          lng: captureLocationCoords?.lng ?? null,
+          original_input: originalInput,
+          time_role: dependencyFields.time_role ?? null,
+          trigger_condition: dependencyFields.trigger_condition ?? null,
+          depends_on_task_id: dependencyFields.depends_on_task_id ?? null,
+        }
+      );
+      void flushSyncQueue(userId);
+    } catch (storageError) {
+      console.error('[Calendar] could not save captured task locally', storageError);
+      setCaptureError('Could not save this task on this device. Check device storage and try again.');
+      return null;
+    }
     localTasksRef.current = [
       ...localTasksRef.current.filter((task) => task.id !== lensTask.id),
       lensTask,
