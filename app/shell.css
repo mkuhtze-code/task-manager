@@ -217,6 +217,22 @@
   background: var(--paper);
 }
 
+/* The desktop rail loads in its own chunk from a phone-first startup bundle.
+   Reserve its exact width before it arrives so desk-main never jumps sideways. */
+.desk-shell:not(:has(.desk-sidebar))::before {
+  content: '';
+  flex: 0 0 248px;
+  width: 248px;
+  min-height: 100dvh;
+  border-right: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 52%, var(--paper));
+}
+
+html[data-dokkit-sidebar-collapsed='1'] .desk-shell:not(:has(.desk-sidebar))::before {
+  flex-basis: 68px;
+  width: 68px;
+}
+
 /* Signed-out pages stand alone on the paper canvas. */
 .auth-standalone {
   min-width: 0;
@@ -659,6 +675,16 @@
 }
 
 @media (max-width: 1099px) {
+  .desk-shell:not(:has(.desk-sidebar))::before {
+    flex-basis: 220px;
+    width: 220px;
+  }
+
+  html[data-dokkit-sidebar-collapsed='1'] .desk-shell:not(:has(.desk-sidebar))::before {
+    flex-basis: 68px;
+    width: 68px;
+  }
+
   .desk-sidebar {
     flex-basis: 220px;
     width: 220px;
@@ -673,6 +699,10 @@
 @media (max-width: 767px) {
   .desk-shell {
     display: block;
+  }
+
+  .desk-shell:not(:has(.desk-sidebar))::before {
+    display: none;
   }
 
   .desk-sidebar {

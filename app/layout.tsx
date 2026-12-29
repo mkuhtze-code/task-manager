@@ -68,6 +68,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                     document.documentElement.setAttribute('data-theme', 'dark');
                   }
                 } catch (e) {}
+                try {
+                  if (localStorage.getItem('dokkit.desktop-sidebar.collapsed.v1') === '1') {
+                    document.documentElement.setAttribute('data-dokkit-sidebar-collapsed', '1');
+                  }
+                } catch (e) {}
               })();
               ${ANDROID_NATIVE_AUTH_SCRIPT}
               ${ANDROID_AUTH_RETURN_SCRIPT}
