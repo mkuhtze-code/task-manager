@@ -476,7 +476,7 @@
 .prefs-content .speed-panel__table th,
 .prefs-content .speed-panel__table td {
   padding: 7px 8px;
-  border-bottom: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: top;
   white-space: nowrap;
