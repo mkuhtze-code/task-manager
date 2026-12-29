@@ -22,11 +22,12 @@ import { getDesktopPrimaryAction, requestCaptureOpen, subscribeDesktopPrimaryAct
 import { lensForPath } from '@/lib/navigation/spine';
 import { OfflineSyncBootstrap } from '@/components/OfflineSyncBootstrap';
 import AdminAnnouncementBanner from '@/components/AdminAnnouncementBanner';
+import PrimaryScreenPrefetcher from '@/components/PrimaryScreenPrefetcher';
+import DesktopWorkspace from '@/components/DesktopWorkspace';
 
 // Overlays that the first screen does not need load in their own chunks after idle.
 const DesktopContextStrip = dynamic(() => import('@/components/DesktopContextStrip'), { ssr: false });
 const DesktopSidebar = dynamic(() => import('@/components/DesktopSidebar'), { ssr: false });
-const DesktopWorkspace = dynamic(() => import('@/components/DesktopWorkspace'), { ssr: false });
 const DesktopCommandLayer = dynamic(() => import('@/components/DesktopCommandLayer'));
 const TaskMoveUndoToast = dynamic(() => import('@/components/TaskMoveUndoToast'));
 const TutorialCue = dynamic(() => import('@/components/help/TutorialCue'));
@@ -129,6 +130,7 @@ export default function AppChrome({
     return (
       <div className="desk-shell">
         <OfflineSyncBootstrap userId={session?.user?.id ?? null} />
+        <PrimaryScreenPrefetcher />
         {/* Today has no create button in its body, so the shared capture control
             is its one way in. Jobs, Meetings and Travel keep the create action
             their instrument already carries. */}
@@ -200,6 +202,7 @@ export default function AppChrome({
   return (
     <div className={`experience-mobile-frame${showSurfaceCapture ? ' has-surface-capture' : ''}${isPhoneLandscape ? ' is-phone-landscape' : ''}`}>
       <OfflineSyncBootstrap userId={session?.user?.id ?? null} />
+      <PrimaryScreenPrefetcher />
       <div className="experience-mobile-frame__signals" aria-label="Current status">
         <ActiveTimerBar />
         {session?.user?.id && <IncomingAttention />}

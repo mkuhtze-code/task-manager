@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
@@ -180,6 +180,7 @@ import {
 } from '@/lib/today/taskRemaining';
 import { useNow } from '@/hooks/useNow';
 import { useTodayAuth } from '@/hooks/useTodayAuth';
+import { useScreenTiming, type ScreenRefreshState } from '@/lib/speed/useScreenTiming';
 import { loadWorkingMemoryLocal, saveActiveRequestLocal, saveWorkingMemoryLocal, pushEngineStateRemote } from '@/lib/engine/persist';
 import {
   cacheOpenTasks,
@@ -311,6 +312,8 @@ export function TodayPage() {
 
 
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [cacheState, setCacheState] = useState<'pending' | 'cached' | 'empty'>('pending');
+  const [refresh, setRefresh] = useState<ScreenRefreshState>({ settled: false, ok: false, version: 0 });
   // Explicit invalidation for the shared Stage 2 day-model projection. Task state
   // remains authoritative; this closes memoized projections after accepted actions.
   const [dayModelRevision, setDayModelRevision] = useState(0);
@@ -319,6 +322,24 @@ export function TodayPage() {
   }
   const tasksRef = useRef(tasks);
   tasksRef.current = tasks;
+
+  const todayUserId = session?.user?.id ?? null;
+
+  // Paint the task rows already saved on this device before the fresh read
+  // lands. This uses the existing offline task cache, so Today returns at once.
+  useLayoutEffect(() => {
+    if (cacheState !== 'pending' || !todayUserId) return;
+    const cached = loadCachedOpenTasks(todayUserId);
+    if (cached.updatedAt) {
+      tasksRef.current = cached.tasks;
+      setTasks(cached.tasks);
+      setCacheState('cached');
+    } else {
+      setCacheState('empty');
+    }
+  }, [cacheState, todayUserId]);
+
+  useScreenTiming({ screen: 'today', userId: todayUserId, cacheState, refresh });
 
   // Undo can run from any screen while AppChrome keeps the toast alive. When
   // Today is still mounted, apply the restored patches immediately.
@@ -1667,6 +1688,7 @@ export function TodayPage() {
     // UI is rendered from here on, so background work (the geo_aware
     // route calculation) may now start.
     setTodayDataReady(true);
+    setRefresh((current) => ({ settled: true, ok: !taskError, version: current.version + 1 }));
   }
 
   function toggleWorkDay(day: number) {
@@ -3904,6 +3926,8 @@ export function TodayPage() {
   return (
     <div
       className={`app-shell today-desk-page${!isDesktop ? " today-redesign-page" : ""}${isDesktop && openTask ? " has-desk-detail" : ""}${isPhoneLandscape ? " is-phone-landscape" : ""}`}
+      data-surface-root="today"
+      data-screen-cache={cacheState}
     >
       <TodayHeaderBridge
         overloaded={overloaded}

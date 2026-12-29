@@ -11,8 +11,12 @@ import { handleRovingListKeys } from '@/lib/desktop/listKeyboard';
 import './overview.css';
 import '../surface-hero.css';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/lib/auth/AuthContext';
+import { loadTravelScreen, type TravelScreenData } from '@/lib/speed/screenData';
+import { readScreenCache } from '@/lib/speed/screenCache';
+import { useScreenTiming, type ScreenRefreshState } from '@/lib/speed/useScreenTiming';
 import { HoldToConfirm, PopNumber, SearchExpand, SkeletonSwap, VelocityTilt } from '@/lib/ui/motion';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
@@ -63,13 +67,33 @@ function daysBetween(start: string, end: string): string[] {
 export default function TravelHome() {
   const router = useRouter();
   const { isDesktop } = useSurfaceMode();
-  const [session, setSession] = useState<any>(null);
+  const { session, authReady } = useAuth();
+  const userId = session?.user?.id ?? null;
   const [trips, setTrips] = useState<Trip[]>([]);
   const [stopCountByTrip, setStopCountByTrip] = useState<
     Record<string, number>
   >({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [cacheState, setCacheState] = useState<'pending' | 'cached' | 'empty'>('pending');
+  const [refresh, setRefresh] = useState<ScreenRefreshState>({ settled: false, ok: false, version: 0 });
+  const hasDataRef = useRef(false);
+
+  useLayoutEffect(() => {
+    if (cacheState !== 'pending' || !userId) return;
+    const cached = readScreenCache<TravelScreenData>(userId, 'travel');
+    if (cached) {
+      setTrips(cached.data.trips as unknown as Trip[]);
+      setStopCountByTrip(cached.data.stopCountByTrip);
+      hasDataRef.current = true;
+      setLoading(false);
+      setCacheState('cached');
+    } else {
+      setCacheState('empty');
+    }
+  }, [cacheState, userId]);
+
+  useScreenTiming({ screen: 'travel', userId, cacheState, refresh });
 
   const { entitlements, loading: entLoading } = useEntitlements(
     session?.user?.id
@@ -135,82 +159,37 @@ export default function TravelHome() {
 
   const todayStr = localDateStr(new Date());
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data: listener } = supabase.auth.onAuthStateChange((_e, s) => {
-      setSession(s);
-      if (!s) setLoading(false);
-    });
-    return () => listener.subscription.unsubscribe();
-  }, []);
-
   const loadTrips = useCallback(async () => {
-    setLoading(true);
+    if (!userId) return;
+    if (!hasDataRef.current) setLoading(true);
     setLoadError(null);
-    const { data, error: tripsError } = await supabase
-      .from('trips')
-      .select('*')
-      .order('start_date', { ascending: true });
 
-    if (tripsError) {
-      console.error(tripsError);
+    try {
+      const result = await loadTravelScreen(userId);
+      if (!result.data) {
+        // Keep the last good trips and show the quiet retry state.
+        setLoadError(result.error);
+        setLoading(false);
+        setRefresh((current) => ({ settled: true, ok: false, version: current.version + 1 }));
+        return;
+      }
+      hasDataRef.current = true;
+      setTrips(result.data.trips as unknown as Trip[]);
+      setStopCountByTrip(result.data.stopCountByTrip);
+      setLoading(false);
+      setRefresh((current) => ({ settled: true, ok: true, version: current.version + 1 }));
+    } catch (e) {
+      console.error(e);
       setLoadError("Trips couldn't load — tap to retry");
       setLoading(false);
-      return;
+      setRefresh((current) => ({ settled: true, ok: false, version: current.version + 1 }));
     }
-
-    const list = (data as Trip[]) || [];
-    setTrips(list);
-
-    const counts: Record<string, number> = {};
-    if (list.length > 0) {
-      try {
-        const ids = list.map((t) => t.id);
-        const { data: dayRows } = await supabase
-          .from('trip_days')
-          .select('id, trip_id')
-          .in('trip_id', ids);
-        if (dayRows && dayRows.length > 0) {
-          const dayIds = dayRows.map((d: { id: string }) => d.id);
-          const tripByDay = new Map(
-            dayRows.map((d: { id: string; trip_id: string }) => [
-              d.id,
-              d.trip_id,
-            ])
-          );
-          const { data: acts } = await supabase
-            .from('activities')
-            .select('trip_day_id')
-            .in('trip_day_id', dayIds);
-          if (acts) {
-            for (const a of acts as { trip_day_id: string }[]) {
-              const tid = tripByDay.get(a.trip_day_id);
-              if (tid) counts[tid] = (counts[tid] ?? 0) + 1;
-            }
-          }
-        }
-        // Linked events show as stops in the trip and count on Travel.
-        const [{ data: linkedMeetings }, { data: linkedEvents }] = await Promise.all([
-          supabase.from('meetings').select('trip_id').not('trip_id', 'is', null).in('status', ['scheduled', 'tentative']),
-          supabase.from('calendar_events').select('trip_id').not('trip_id', 'is', null).in('status', ['confirmed', 'tentative']),
-        ]);
-        const tripIds = new Set(list.map((trip) => trip.id));
-        for (const row of [...(linkedMeetings ?? []), ...(linkedEvents ?? [])] as Array<{ trip_id?: string | null }>) {
-          if (row.trip_id && tripIds.has(row.trip_id)) {
-            counts[row.trip_id] = (counts[row.trip_id] ?? 0) + 1;
-          }
-        }
-      } catch (e) {
-        console.warn('[Travel] stop counts unavailable', e);
-      }
-    }
-    setStopCountByTrip(counts);
-    setLoading(false);
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
-    if (session) loadTrips();
-  }, [session?.user?.id, loadTrips]);
+    if (userId) void loadTrips();
+    else if (authReady) setLoading(false);
+  }, [authReady, userId, loadTrips]);
 
   function openCreate() {
     const today = localDateStr(new Date());
@@ -449,7 +428,7 @@ export default function TravelHome() {
     );
   }
 
-  if (!session) {
+  if (!session && authReady) {
     return (
       <div className="app-shell" style={{ paddingTop: 40 }}>
         Sign in to see your trips.
@@ -458,7 +437,7 @@ export default function TravelHome() {
   }
 
   return (
-    <div className="app-shell travel-shell" data-surface-root="travel">
+    <div className="app-shell travel-shell" data-surface-root="travel" data-screen-cache={cacheState}>
       <TravelInstrument
         activeCount={surface.active.length}
         upcomingCount={surface.upcoming.length}
@@ -559,18 +538,21 @@ export default function TravelHome() {
       </div> : null}
 
 
-      <SkeletonSwap loading={loading && !loadError} label="Loading trips" skeleton={<InstrumentLoadingState label="Loading trips" rows={6} />}>
       {loadError ? (
         <button type="button" className="ins-surface-state ins-surface-state--error ins-surface-state--retry" onClick={() => void loadTrips()} aria-live="assertive" data-state-action="retry">
           {loadError}
         </button>
-      ) : trips.length === 0 ? (
+      ) : null}
+
+      <SkeletonSwap loading={loading && !loadError} label="Loading trips" skeleton={<InstrumentLoadingState label="Loading trips" rows={6} />}>
+      {trips.length === 0 ? (
+        loadError ? null : (
         <SharedEmptyState
           className="travel-empty"
           title="No trips yet"
           description="Your trips and their movement context will appear here."
           action={<button type="button" className="btn btn-steel" onClick={openCreate}>Plan trip</button>}
-        />
+        />)
       ) : totalVisible === 0 ? (
         <SharedEmptyState
           filtered

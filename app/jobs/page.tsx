@@ -2,13 +2,15 @@
 
 import SharedEmptyState from '@/components/SharedEmptyState';
 import { handleRovingListKeys } from '@/lib/desktop/listKeyboard';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PopNumber } from '@/lib/ui/motion';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
-import { supabase } from '@/lib/supabaseClient';
-import { buildJobPortfolioReadModel } from '@/lib/jobs/portfolioReadModel';
+import { useAuth } from '@/lib/auth/AuthContext';
+import { loadJobsScreen, type EvidenceCounts, type JobsScreenData } from '@/lib/speed/screenData';
+import { readScreenCache } from '@/lib/speed/screenCache';
+import { useScreenTiming, type ScreenRefreshState } from '@/lib/speed/useScreenTiming';
 
 import type { Job } from '@/lib/jobTypes';
 import type { Task } from '@/lib/taskTypes';
@@ -46,8 +48,6 @@ import './jobs.css';
 
 type JobsListFilter = 'open' | 'done' | 'all';
 
-type EvidenceCounts = Record<string, JobEvidenceSummary>;
-
 const EMPTY_EVIDENCE: JobEvidenceSummary = {
   files: 0,
   photos: 0,
@@ -59,15 +59,41 @@ const EMPTY_EVIDENCE: JobEvidenceSummary = {
 export default function JobsHome() {
   const router = useRouter();
   const { isDesktop } = useSurfaceMode();
+  const { session } = useAuth();
+  const userId = session?.user?.id ?? null;
 
-  const [session, setSession] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [cacheState, setCacheState] = useState<'pending' | 'cached' | 'empty'>('pending');
+  const [refresh, setRefresh] = useState<ScreenRefreshState>({ settled: false, ok: false, version: 0 });
+  const hasDataRef = useRef(false);
 
   const [jobs, setJobs] = useState<Job[]>([]);
   const [tasksByJob, setTasksByJob] = useState<Record<string, Task[]>>({});
   const [evidenceByJob, setEvidenceByJob] = useState<EvidenceCounts>({});
   const [driveByJob, setDriveByJob] = useState<Record<string, string>>({});
+
+  // Paint the last good snapshot before the browser paints, so a warm switch
+  // shows Jobs at once while the fresh read runs behind it.
+  useLayoutEffect(() => {
+    if (cacheState !== 'pending' || !userId) return;
+    const cached = readScreenCache<JobsScreenData>(userId, 'jobs');
+    if (cached) {
+      const data = cached.data;
+      setJobs(data.jobs);
+      setTasksByJob(data.tasksByJob);
+      setEvidenceByJob(data.evidenceByJob);
+      setDriveByJob(data.driveByJob);
+      setWaitingJobs(queuedJobs(userId));
+      hasDataRef.current = true;
+      setLoading(false);
+      setCacheState('cached');
+    } else {
+      setCacheState('empty');
+    }
+  }, [cacheState, userId]);
+
+  useScreenTiming({ screen: 'jobs', userId, cacheState, refresh });
 
   const [newJobOpen, setNewJobOpen] = useState(false);
   const [newJobDraft, setNewJobDraft] = useState<{ name: string; client: string; location: string }>({
@@ -152,165 +178,45 @@ export default function JobsHome() {
 
 
   useEffect(() => {
-    const {
-      data: listener,
-    } = supabase.auth.onAuthStateChange(
-      (_event, nextSession) => {
-        setSession(nextSession);
-
-        if (!nextSession) {
-          setLoading(false);
-        }
-      }
-    );
-
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        setSession(data.session);
-      });
-
-    return () => {
-      listener.subscription.unsubscribe();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (session) {
-      void load();
+    if (!userId) {
+      setLoading(false);
+      return;
     }
-  }, [session]);
+    void load();
+    // load is stable for this user; the userId guard guards the active route.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
 
   async function load() {
-    setLoading(true);
+    if (!userId) return;
+    if (!hasDataRef.current) setLoading(true);
     setError(null);
 
-    const userId = session.user.id;
-
-    const [
-      jobsResult,
-      tasksResult,
-      jobMediaResult,
-      meetingsResult,
-      observationsResult,
-      activitiesResult,
-      jobDriveLinksResult,
-    ] = await Promise.all([
-      supabase
-        .from('jobs')
-        .select('*')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false }),
-
-      supabase
-        .from('tasks')
-        .select('*')
-        .eq('user_id', userId)
-        .not('job_id', 'is', null)
-        .order('order_index', { ascending: true }),
-
-      supabase
-        .from('job_media')
-        .select('id, job_id, media_type')
-        .eq('user_id', userId),
-
-      supabase
-        .from('meetings')
-        .select('id, job_id')
-        .eq('user_id', userId)
-        .not('job_id', 'is', null),
-
-      /*
-       * Observations are joined to Jobs through meetings.
-       * We fetch the meeting relationship first, then count observations
-       * after the meeting list is known.
-       */
-      supabase
-        .from('meeting_observations')
-        .select('id, meeting_id')
-        .eq('user_id', userId),
-
-      supabase
-        .from('activities')
-        .select('id, job_id, trip_day_id')
-        .eq('user_id', userId)
-        .not('job_id', 'is', null),
-
-      supabase
-        .from('job_drive_links')
-        .select('job_id, folder_name')
-        .eq('user_id', userId),
-    ]);
-
-    if (jobsResult.error) {
-      console.error(jobsResult.error);
+    try {
+      const result = await loadJobsScreen(userId);
+      if (!result.data) {
+        // Keep the last good list on a failed background refresh. The quiet
+        // retry state carries the error.
+        setError(result.error);
+        setLoading(false);
+        setRefresh((current) => ({ settled: true, ok: false, version: current.version + 1 }));
+        return;
+      }
+      const data = result.data;
+      hasDataRef.current = true;
+      setDriveByJob(data.driveByJob);
+      setJobs(data.jobs);
+      setWaitingJobs(queuedJobs(userId));
+      setTasksByJob(data.tasksByJob);
+      setEvidenceByJob(data.evidenceByJob);
+      setLoading(false);
+      setRefresh((current) => ({ settled: true, ok: true, version: current.version + 1 }));
+    } catch (e) {
+      console.error(e);
       setError("Jobs couldn't load — tap to retry");
       setLoading(false);
-      return;
+      setRefresh((current) => ({ settled: true, ok: false, version: current.version + 1 }));
     }
-
-    if (tasksResult.error) {
-      console.error(tasksResult.error);
-      setError("Jobs couldn't load — tap to retry");
-      setLoading(false);
-      return;
-    }
-
-    if (jobMediaResult.error) {
-      console.error(jobMediaResult.error);
-      setError("Job evidence couldn't load — tap to retry");
-      setLoading(false);
-      return;
-    }
-
-    if (meetingsResult.error) {
-      console.error(meetingsResult.error);
-      setError("Job activity couldn't load — tap to retry");
-      setLoading(false);
-      return;
-    }
-
-    if (observationsResult.error) {
-      console.error(observationsResult.error);
-      setError("Job observations couldn't load — tap to retry");
-      setLoading(false);
-      return;
-    }
-
-    if (activitiesResult.error) {
-      console.error(activitiesResult.error);
-      setError("Job site days couldn't load — tap to retry");
-      setLoading(false);
-      return;
-    }
-
-    // Drive links are supplementary: a Drive read must not block the register.
-    if (jobDriveLinksResult.error) {
-      console.error(jobDriveLinksResult.error);
-    }
-
-    const jobsList = (jobsResult.data || []) as Job[];
-    const tasks = (tasksResult.data || []) as Task[];
-
-    const { tasksByJob: byJob, evidenceByJob: counts } = buildJobPortfolioReadModel({
-      tasks,
-      jobMedia: jobMediaResult.data || [],
-      meetings: meetingsResult.data || [],
-      observations: observationsResult.data || [],
-      activities: activitiesResult.data || [],
-    });
-
-    // First link wins: a Job linked through two accounts keeps a stable chip.
-    const driveFolders: Record<string, string> = {};
-    for (const link of (jobDriveLinksResult.data || []) as { job_id: string; folder_name: string }[]) {
-      if (!driveFolders[link.job_id]) driveFolders[link.job_id] = link.folder_name;
-    }
-    setDriveByJob(driveFolders);
-    setJobs(jobsList);
-    setWaitingJobs(queuedJobs(userId));
-    setTasksByJob(byJob);
-    setEvidenceByJob(counts);
-    setLoading(false);
   }
 
   async function createJob(
@@ -514,7 +420,7 @@ export default function JobsHome() {
   }
 
   return (
-    <div className="app-shell jobs-shell" data-surface-root="jobs">
+    <div className="app-shell jobs-shell" data-surface-root="jobs" data-screen-cache={cacheState}>
       {isDesktop ? (
         <>
           <DesktopWorkspaceSlot region="navigator">

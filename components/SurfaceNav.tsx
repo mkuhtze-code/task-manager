@@ -14,6 +14,8 @@ import { useEntitlements } from '@/hooks/useEntitlements';
 import { hasProAccess } from '@/lib/billing/planGates';
 import type { Surface } from '@/lib/thinking/types';
 import { confirmLeaveWithSave, hasUnsavedChanges } from '@/lib/ui/leaveGuard';
+import { beginScreenSwitch } from '@/lib/speed/screenTiming';
+import type { PrimaryScreen } from '@/lib/speed/screenCache';
 /** Quiet local visit count — optional; never blocks nav. */
 function recordSurfaceVisitQuiet(surface: string) {
   if (typeof window === 'undefined') return;
@@ -157,6 +159,13 @@ export function useSurfaceNavController(
     router.push(path);
   }
 
+  function goPrimary(key: NavSurface, path: string) {
+    if (key === 'today' || key === 'jobs' || key === 'meetings' || key === 'travel') {
+      beginScreenSwitch(key as PrimaryScreen);
+    }
+    router.push(path);
+  }
+
   function navigate(key: NavSurface, path: string, pro?: boolean) {
     if (key === 'teams') {
       go(path);
@@ -170,6 +179,10 @@ export function useSurfaceNavController(
       return;
     }
 
+    if (key === 'today' || key === 'jobs' || key === 'meetings' || key === 'travel') {
+      goPrimary(key, path);
+      return;
+    }
     go(path, key === 'meetings' ? undefined : (key as Surface));
   }
 

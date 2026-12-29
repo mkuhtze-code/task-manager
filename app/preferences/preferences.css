@@ -412,3 +412,83 @@
 .prefs-content .prefs-lead-segmented .segmented-btn {
   min-width: 44px;
 }
+
+/* Owner-only read-only screen speed panel. */
+.prefs-content .speed-panel {
+  display: grid;
+  gap: 10px;
+}
+
+.prefs-content .speed-panel__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.prefs-content .speed-panel__toggle-copy {
+  display: grid;
+  gap: 4px;
+}
+
+.prefs-content .speed-panel__toggle-copy .settings-panel-title,
+.prefs-content .speed-panel__toggle-copy .settings-hint {
+  margin: 0;
+}
+
+.prefs-content .speed-panel__toggle-action {
+  flex: 0 0 auto;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.prefs-content .speed-panel__body {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.prefs-content .speed-panel__cold {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.prefs-content .speed-panel__table-wrap {
+  overflow-x: auto;
+  min-width: 0;
+}
+
+.prefs-content .speed-panel__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+}
+
+.prefs-content .speed-panel__table th,
+.prefs-content .speed-panel__table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.prefs-content .speed-panel__table thead th {
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.prefs-content .speed-panel__from {
+  display: block;
+  color: var(--ink-muted);
+  font-weight: 400;
+}

@@ -8,6 +8,7 @@ describe('Product parity — Today is the floor', () => {
   const jobs = read('app/jobs/page.tsx');
   const meetings = read('app/meetings/page.tsx');
   const travel = read('app/travel/page.tsx');
+  const screenData = read('lib/speed/screenData.ts');
   const jobDetail = read('app/jobs/[jobId]/page.tsx');
   const jobWorkPlan = read('components/jobs/JobWorkPlan.tsx');
   const meetingDetail = read('app/meetings/[meetingId]/page.tsx');
@@ -64,9 +65,10 @@ describe('Product parity — Today is the floor', () => {
   });
 
   it('Travel list exposes recoverable trip-load failures instead of rendering an empty list', () => {
-    expect(travel).toContain('error: tripsError');
-    expect(travel).toContain('setLoadError("Trips couldn\'t load — tap to retry")');
+    expect(travel).toContain('const result = await loadTravelScreen(userId)');
+    expect(travel).toContain('setLoadError(result.error)');
     expect(travel).toContain('onClick={() => void loadTrips()}');
+    expect(screenData).toContain('error: "Trips couldn\'t load — tap to retry"');
   });
 
   it('Job identity and task body use the shared detail section grammar', () => {

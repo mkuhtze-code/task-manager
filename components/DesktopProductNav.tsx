@@ -28,6 +28,7 @@ import { useTeamsNav } from '@/components/teams/TeamNavProvider';
 import { SectionGlyph } from '@/components/SurfaceNav';
 import { useSelectionHop } from '@/lib/ui/motion';
 import { formatNavCount } from '@/lib/desktopSidebar';
+import { beginScreenSwitch } from '@/lib/speed/screenTiming';
 
 // The four lenses come from the shared spine. Incoming is a queue, not a
 // fifth lens, so it keeps its own product entry beside Today.
@@ -405,6 +406,11 @@ export default function DesktopProductNav({
                 <Link
                   key={item.key}
                   href={item.path}
+                  onClick={() => {
+                    if (!active && (item.key === 'today' || item.key === 'jobs' || item.key === 'meetings' || item.key === 'travel')) {
+                      beginScreenSwitch(item.key);
+                    }
+                  }}
                   aria-current={active ? 'page' : undefined}
                   title={collapsed ? labelAndCount : undefined}
                   className={[
@@ -510,6 +516,11 @@ export default function DesktopProductNav({
               <Link
                 key={item.key}
                 href={item.path}
+                onClick={() => {
+                  if (!active && (item.key === 'today' || item.key === 'jobs' || item.key === 'meetings' || item.key === 'travel')) {
+                    beginScreenSwitch(item.key);
+                  }
+                }}
                 aria-current={
                   active
                     ? 'page'

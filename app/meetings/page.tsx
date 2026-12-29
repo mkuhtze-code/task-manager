@@ -11,9 +11,12 @@ import { handleRovingListKeys } from '@/lib/desktop/listKeyboard';
 import './meetings.css';
 import '../surface-hero.css';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { supabase } from '@/lib/supabaseClient';
+import { useAuth } from '@/lib/auth/AuthContext';
+import { loadMeetingsScreen, type MeetingsScreenData } from '@/lib/speed/screenData';
+import { readScreenCache } from '@/lib/speed/screenCache';
+import { useScreenTiming, type ScreenRefreshState } from '@/lib/speed/useScreenTiming';
 import type { Meeting } from '@/lib/meetingTypes';
 import type { Job } from '@/lib/jobTypes';
 import { fmtMeetingWindow } from '@/lib/meetingUtils';
@@ -75,12 +78,16 @@ function fmtDur(mins: number): string {
 export default function MeetingsHome() {
   const { isDesktop } = useSurfaceMode();
   const { isPhoneLandscape } = usePhoneLandscape();
+  const { session } = useAuth();
+  const userId = session?.user?.id ?? null;
   const [selectedMeetingId, setSelectedMeetingId] = useState<string | null>(null);
   // 15s — live “ends in” stays honest without thrashing the tree
   const now = useNow(15_000);
-  const [session, setSession] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [cacheState, setCacheState] = useState<'pending' | 'cached' | 'empty'>('pending');
+  const [refresh, setRefresh] = useState<ScreenRefreshState>({ settled: false, ok: false, version: 0 });
+  const hasDataRef = useRef(false);
   const [notice, setNotice] = useState<string | null>(null);
   const noticePresence = useToastPresence(Boolean(notice));
   const lastNoticeRef = useRef<string | null>(null);
@@ -92,6 +99,25 @@ export default function MeetingsHome() {
   const [openActionsByMeeting, setOpenActionsByMeeting] = useState<
     Record<string, number>
   >({});
+
+  useLayoutEffect(() => {
+    if (cacheState !== 'pending' || !userId) return;
+    const cached = readScreenCache<MeetingsScreenData>(userId, 'meetings');
+    if (cached) {
+      const data = cached.data;
+      setMeetings(data.meetings);
+      setCalendarEvents(data.calendarEvents);
+      setJobs(data.jobs);
+      setOpenActionsByMeeting(data.openActionsByMeeting);
+      hasDataRef.current = true;
+      setLoading(false);
+      setCacheState('cached');
+    } else {
+      setCacheState('empty');
+    }
+  }, [cacheState, userId]);
+
+  useScreenTiming({ screen: 'meetings', userId, cacheState, refresh });
   const [newMeetingOpen, setNewMeetingOpen] = useState(false);
   const [detailedMeetingOpen, setDetailedMeetingOpen] = useState(false);
   const [detailedMeetingDraft, setDetailedMeetingDraft] = useState('');
@@ -139,113 +165,40 @@ export default function MeetingsHome() {
     'meetings'
   );
 
-  useEffect(() => {
-    const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, s) => {
-        setSession(s);
-        if (!s) setLoading(false);
-      }
-    );
-
-    supabase.auth
-      .getSession()
-      .then(({ data }) => setSession(data.session));
-
-    return () => listener.subscription.unsubscribe();
-  }, []);
-
   const load = useCallback(async () => {
-    if (!session) return;
-
-    setLoading(true);
+    if (!userId) return;
+    if (!hasDataRef.current) setLoading(true);
     setError(null);
 
-    const userId = session.user.id;
-
-    // These four reads do not depend on each other. Start them together so
-    // Meetings waits for one round trip, not four.
-    const meetingsPromise = supabase
-      .from('meetings')
-      .select('*')
-      .eq('user_id', userId)
-      .neq('source', 'outlook')
-      .order('created_at', { ascending: false });
-
-    const jobsPromise = supabase
-      .from('jobs')
-      .select('*')
-      .eq('user_id', userId);
-
-    // Provider-owned calendar events stay read-only and retain their provider
-    // identity. Legacy Outlook meeting mirrors are excluded above to prevent
-    // showing the same commitment twice.
-    const calendarStart = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-    const calendarEnd = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
-    const eventsPromise = supabase
-      .from('calendar_events')
-      .select('id,title,start_at,end_at,all_day,location,status')
-      .eq('user_id', userId)
-      .neq('status', 'cancelled')
-      .lt('start_at', calendarEnd)
-      .gt('end_at', calendarStart)
-      .order('start_at', { ascending: true });
-
-    const actionsPromise = Promise.resolve(
-      supabase
-        .from('meeting_actions')
-        .select('meeting_id, task_id')
-        .eq('user_id', userId)
-        .is('task_id', null)
-    )
-      .then(({ data }) => data)
-      .catch((e: unknown) => {
-        console.warn('[Meetings] open actions unavailable', e);
-        return null;
-      });
-
-    const [meetingResult, jobResult, eventResult, actionRows] = await Promise.all([
-      meetingsPromise,
-      jobsPromise,
-      eventsPromise,
-      actionsPromise,
-    ]);
-    const { data: meetingRows, error: meetingErr } = meetingResult;
-    if (meetingErr) {
-      console.error(meetingErr);
+    try {
+      const result = await loadMeetingsScreen(userId);
+      if (!result.data) {
+        // Keep the last good list and show the quiet retry state.
+        setError(result.error);
+        setLoading(false);
+        setRefresh((current) => ({ settled: true, ok: false, version: current.version + 1 }));
+        return;
+      }
+      const data = result.data;
+      hasDataRef.current = true;
+      setMeetings(data.meetings);
+      setJobs(data.jobs);
+      setCalendarEvents(data.calendarEvents);
+      setOpenActionsByMeeting(data.openActionsByMeeting);
+      setLoading(false);
+      setRefresh((current) => ({ settled: true, ok: true, version: current.version + 1 }));
+    } catch (e) {
+      console.error(e);
       setError("Meetings couldn't load — tap to retry");
       setLoading(false);
-      return;
+      setRefresh((current) => ({ settled: true, ok: false, version: current.version + 1 }));
     }
-
-    const { data: jobRows } = jobResult;
-    const { data: eventRows, error: eventError } = eventResult;
-    if (eventError) {
-      console.warn('[Meetings] external calendar events unavailable', eventError);
-      setCalendarEvents([]);
-    } else {
-      setCalendarEvents((eventRows ?? []) as typeof calendarEvents);
-    }
-
-    const openMap: Record<string, number> = {};
-    if (actionRows) {
-      for (const row of actionRows as {
-        meeting_id: string;
-        task_id: string | null;
-      }[]) {
-        if (!row.meeting_id) continue;
-        openMap[row.meeting_id] = (openMap[row.meeting_id] ?? 0) + 1;
-      }
-    }
-
-    setMeetings((meetingRows as Meeting[]) || []);
-    setJobs((jobRows as Job[]) || []);
-    setOpenActionsByMeeting(openMap);
-    setLoading(false);
-  }, [session]);
+  }, [userId]);
 
   useEffect(() => {
-    if (session) load();
-  }, [session?.user?.id, load]);
+    if (userId) void load();
+    else setLoading(false);
+  }, [userId, load]);
 
   // A Help tutorial step opens the full meeting sheet with an example title.
   useEffect(() => {
@@ -577,7 +530,7 @@ export default function MeetingsHome() {
   }
 
   return (
-    <div className={`app-shell meetings-shell${isPhoneLandscape ? ' is-phone-landscape' : ''}`} data-surface-root="meetings">
+    <div className={`app-shell meetings-shell${isPhoneLandscape ? ' is-phone-landscape' : ''}`} data-surface-root="meetings" data-screen-cache={cacheState}>
       {isDesktop ? (
         <>
           <DesktopWorkspaceSlot region="navigator">
