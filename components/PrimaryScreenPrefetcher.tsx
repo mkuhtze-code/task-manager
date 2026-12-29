@@ -27,7 +27,7 @@ type SettledDetail = {
 /**
  * Warms the other primary screens after the visible screen has settled.
  * Mounted once by AppChrome so both the phone dock and desktop rail get the
- * same warm data and route chunks.
+ * same warm data and route payloads.
  */
 export default function PrimaryScreenPrefetcher() {
   const pathname = usePathname() || '/';
@@ -46,25 +46,13 @@ export default function PrimaryScreenPrefetcher() {
     const run = () => {
       if (cancelled || shouldSkipPrefetch()) return;
       const otherRoutes = NAVIGATION_SPINE.filter((item) => item.key !== active);
+      document.documentElement.dataset.screenPrefetch = 'running';
       prefetchNavRoutes(router, otherRoutes, active ?? 'today', isPro);
-      // Route prefetch fetches the screen payload. Import the route entry too
-      // so its client code is compiled before the tap, not during it.
-      if (active !== 'today') {
-        void import('@/app/page').catch(() => undefined);
-      }
-      if (isPro) {
-        if (active !== 'jobs') void import('@/app/jobs/page').catch(() => undefined);
-        if (active !== 'meetings') void import('@/app/meetings/page').catch(() => undefined);
-        if (active !== 'travel') void import('@/app/travel/page').catch(() => undefined);
-      }
-      // Today's body is loaded separately after auth. Warm it too so returning
-      // to Today does not wait for its code.
-      if (active && active !== 'today') {
-        void import('@/components/today/TodayPage').catch(() => undefined);
-      }
       void prefetchOtherPrimaryScreens(userId, active, {
         isPro,
         shouldContinue: () => !cancelled && !shouldSkipPrefetch(),
+      }).finally(() => {
+        if (!cancelled) document.documentElement.dataset.screenPrefetch = 'done';
       });
     };
 
@@ -80,6 +68,9 @@ export default function PrimaryScreenPrefetcher() {
     return () => {
       cancelled = true;
       cancelIdle();
+      if (document.documentElement.dataset.screenPrefetch === 'running') {
+        delete document.documentElement.dataset.screenPrefetch;
+      }
       window.removeEventListener(SCREEN_SETTLED_EVENT, onSettled);
     };
   }, [active, isPro, router, userId]);

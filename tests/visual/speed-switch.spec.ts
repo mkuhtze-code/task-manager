@@ -65,7 +65,12 @@ async function waitForWarmCaches(page: Page) {
     null,
     { timeout: 12_000 }
   );
-  // Give the idle route and workspace chunk warm-up time to finish.
+  // Wait for the idle prefetch pass (data and route payloads) to finish.
+  await page.waitForFunction(
+    () => document.documentElement.dataset.screenPrefetch === 'done',
+    null,
+    { timeout: 12_000 }
+  );
   await page.waitForTimeout(900);
 }
 
@@ -268,7 +273,7 @@ test.describe('primary screen switch timings', () => {
         jobsListReads += 1;
       }
       // Hold the refresh open long enough that the return tap lands in flight.
-      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await new Promise((resolve) => setTimeout(resolve, 4000));
       await route.fallback();
     });
 
@@ -279,7 +284,7 @@ test.describe('primary screen switch timings', () => {
 
     await expect(page).toHaveURL(/\/app\/jobs$/);
     await expect(page.locator(SCREENS.jobs.root).first()).toContainText(SCREENS.jobs.marker);
-    await page.waitForTimeout(1400);
+    await page.waitForTimeout(4300);
 
     const screens = await page.evaluate(() => {
       const store = JSON.parse(window.localStorage.getItem('dokkit.speed.v1') || '{}');
