@@ -232,10 +232,12 @@ export function buildMultiChannelModel(params: {
   updatedAt?: string;
   /** Zone that defines a calendar day for same-day and carry evidence. */
   timeZone?: string | null;
+  /** Cluster models already built from the same samples by the caller. */
+  precomputedClusters?: ClusterModel[];
 }): MultiChannelModel {
   const updatedAt = params.updatedAt ?? new Date().toISOString();
   const history = toHistorySamples(params.samples);
-  const clusterModels = buildClusterModels(history);
+  const clusterModels = params.precomputedClusters ?? buildClusterModels(history);
 
   // Group samples in one pass. The previous code walked every sample once per
   // cluster and ran matchCluster again inside each walk (O(C x N x C)).

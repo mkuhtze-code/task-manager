@@ -181,6 +181,7 @@ import {
 import { useNow } from '@/hooks/useNow';
 import { useTodayAuth } from '@/hooks/useTodayAuth';
 import { useScreenTiming, type ScreenRefreshState } from '@/lib/speed/useScreenTiming';
+import { readTodayDayCache, writeTodayDayCache } from '@/lib/speed/todayDayCache';
 import { loadWorkingMemoryLocal, saveActiveRequestLocal, saveWorkingMemoryLocal, pushEngineStateRemote } from '@/lib/engine/persist';
 import {
   cacheOpenTasks,
@@ -243,6 +244,20 @@ function localMeetingStartIso(date: string | null, time: string | null): string 
     Number(timeMatch[1]), Number(timeMatch[2]), 0, 0,
   );
   return Number.isFinite(value.getTime()) ? value.toISOString() : null;
+}
+
+function scheduleAfterPaint(task: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const idleWindow = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    cancelIdleCallback?: (id: number) => void;
+  };
+  if (typeof idleWindow.requestIdleCallback === 'function') {
+    const id = idleWindow.requestIdleCallback(() => task(), { timeout: 1500 });
+    return () => idleWindow.cancelIdleCallback?.(id);
+  }
+  const id = window.setTimeout(task, 350);
+  return () => window.clearTimeout(id);
 }
 
 function makeLocalTaskId(): string {
@@ -313,6 +328,7 @@ export function TodayPage() {
 
   const [tasks, setTasks] = useState<Task[]>([]);
   const [cacheState, setCacheState] = useState<'pending' | 'cached' | 'empty'>('pending');
+  const [todayDataReady, setTodayDataReady] = useState(false);
   const [refresh, setRefresh] = useState<ScreenRefreshState>({ settled: false, ok: false, version: 0 });
   // Explicit invalidation for the shared Stage 2 day-model projection. Task state
   // remains authoritative; this closes memoized projections after accepted actions.
@@ -324,20 +340,6 @@ export function TodayPage() {
   tasksRef.current = tasks;
 
   const todayUserId = session?.user?.id ?? null;
-
-  // Paint the task rows already saved on this device before the fresh read
-  // lands. This uses the existing offline task cache, so Today returns at once.
-  useLayoutEffect(() => {
-    if (cacheState !== 'pending' || !todayUserId) return;
-    const cached = loadCachedOpenTasks(todayUserId);
-    if (cached.updatedAt) {
-      tasksRef.current = cached.tasks;
-      setTasks(cached.tasks);
-      setCacheState('cached');
-    } else {
-      setCacheState('empty');
-    }
-  }, [cacheState, todayUserId]);
 
   useScreenTiming({ screen: 'today', userId: todayUserId, cacheState, refresh });
 
@@ -477,7 +479,9 @@ export function TodayPage() {
   );
   const { data: eventTravelData } = useEventTravel({
     date: todayEventTravelDate,
-    enabled: Boolean(session?.user?.id),
+    // Travel blocks are extra context; wait for the visible day first so the
+    // first read is not duplicated or competing with the critical reads.
+    enabled: Boolean(session?.user?.id) && todayDataReady,
     refreshKey: eventTravelRefreshKey,
   });
   const eventTravelByKey = useMemo(() => {
@@ -532,6 +536,49 @@ export function TodayPage() {
   const [sortMode, setSortMode] = useState<SortMode>('capacity_first');
   const [nextTaskRules, setNextTaskRules] = useState<NextTaskRule[]>([]);
   const [todayFitEodPolicy, setTodayFitEodPolicy] = useState<SequentialFitEodPolicy>('allow_start_carry');
+
+  // Paint the task rows and the rest of today's day context already saved on
+  // this device before the fresh reads land. This uses the existing offline
+  // task cache and a small device-only day snapshot, so Today returns at once.
+  useLayoutEffect(() => {
+    if (cacheState !== 'pending' || !todayUserId) return;
+    const cached = loadCachedOpenTasks(todayUserId);
+    const dayCache = readTodayDayCache(todayUserId);
+    if (dayCache) {
+      if (dayCache.meetings.length > 0) setMeetings(dayCache.meetings);
+      if (dayCache.calendarEvents.length > 0) setCalendarEvents(dayCache.calendarEvents);
+      if (dayCache.jobs.length > 0) setJobs(dayCache.jobs);
+      if (Object.keys(dayCache.subtasksByTask).length > 0) {
+        setSubtasksByTask(dayCache.subtasksByTask);
+      }
+      const saved = dayCache.settings;
+      if (saved) {
+        setWorkStart(saved.workStart || '08:00');
+        setWorkEnd(saved.workEnd || '16:00');
+        setWorkEndConfigured(Boolean(saved.workEndConfigured));
+        if (Array.isArray(saved.workDays) && saved.workDays.length > 0) {
+          setWorkDays(saved.workDays);
+        }
+        if (saved.sortMode) setSortMode(saved.sortMode as SortMode);
+        setTodayFitEodPolicy(
+          saved.todayFitEodPolicy === 'strict_finish' ? 'strict_finish' : 'allow_start_carry'
+        );
+        setHomeLocation(saved.homeLocation || '');
+        setHomeCoords(saved.homeCoords ?? null);
+        setWorkLocation(saved.workLocation || '');
+        setWorkCoords(saved.workCoords ?? null);
+      }
+    }
+    if (cached.updatedAt) {
+      tasksRef.current = cached.tasks;
+      setTasks(cached.tasks);
+      setCacheState('cached');
+    } else if (dayCache) {
+      setCacheState('cached');
+    } else {
+      setCacheState('empty');
+    }
+  }, [cacheState, todayUserId]);
 
   useEffect(() => {
     const onFitPolicyChanged = (event: Event) => {
@@ -899,11 +946,11 @@ export function TodayPage() {
   // the same session, and background TOKEN_REFRESHED events deliver fresh
   // session objects for the same user — none of that should reload data.
   const loadedUserIdRef = useRef<string | null>(null);
-  // Flips true once loadEverything has put the useful UI data (tasks,
-  // settings, meetings) in place. The geo_aware auto-route deliberately
+  const todayLoadSeqRef = useRef(0);
+  // todayDataReady flips true once loadEverything has put the useful UI data
+  // (tasks, settings, meetings) in place. The geo_aware auto-route deliberately
   // waits for this: GPS acquisition plus a Directions round-trip must not
   // compete with startup reads or delay first paint of the task list.
-  const [todayDataReady, setTodayDataReady] = useState(false);
 
   useSurfaceReturnState(
     session?.user?.id ? `dokkit.surface-return.${session.user.id}.today.v1` : null,
@@ -965,11 +1012,14 @@ export function TodayPage() {
     const uid = session?.user?.id;
     if (!uid) return;
     let cancelled = false;
-    loadPatternActions(supabase, uid).then((rows) => {
-      if (!cancelled) setDurationRules(durationRulesFromActions(rows));
+    const cancelIdle = scheduleAfterPaint(() => {
+      loadPatternActions(supabase, uid).then((rows) => {
+        if (!cancelled) setDurationRules(durationRulesFromActions(rows));
+      });
     });
     return () => {
       cancelled = true;
+      cancelIdle();
     };
   }, [session?.user?.id]);
   // Bumped once the closed prediction ledger has loaded, so calibration can
@@ -1031,7 +1081,10 @@ export function TodayPage() {
     }
   }, [session?.user?.id]);
   useEffect(() => {
-    void refreshWaitingOn();
+    const cancelIdle = scheduleAfterPaint(() => {
+      void refreshWaitingOn();
+    });
+    return cancelIdle;
   }, [refreshWaitingOn]);
 
 
@@ -1043,34 +1096,36 @@ export function TodayPage() {
   useEffect(() => {
     if (!session) return;
     const userId = session.user.id;
+    const cancelIdle = scheduleAfterPaint(() => {
+      // Gravity's decision window is LOOKBACK_DAYS and its smallest
+      // threshold is 8 events across 3 distinct days — a bounded recent
+      // slice covers that without dragging the full event history down on
+      // every Today mount.
+      const cutoff = new Date();
+      cutoff.setDate(cutoff.getDate() - LOOKBACK_DAYS);
 
-    // Gravity's decision window is LOOKBACK_DAYS and its smallest
-    // threshold is 8 events across 3 distinct days — a bounded recent
-    // slice covers that without dragging the full event history down on
-    // every Today mount.
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() - LOOKBACK_DAYS);
+      supabase
+        .from('surface_events')
+        .select('id, user_id, surface, active, created_at')
+        .eq('user_id', userId)
+        .gte('created_at', cutoff.toISOString())
+        .order('created_at', { ascending: false })
+        .limit(50)
+        .then(({ data }) => {
+          if (data) setSurfaceEvents(data as SurfaceEvent[]);
+        });
 
-    supabase
-      .from('surface_events')
-      .select('id, user_id, surface, active, created_at')
-      .eq('user_id', userId)
-      .gte('created_at', cutoff.toISOString())
-      .order('created_at', { ascending: false })
-      .limit(50)
-      .then(({ data }) => {
-        if (data) setSurfaceEvents(data as SurfaceEvent[]);
-      });
-
-    // Record passive landing on Today (default surface) once per browser
-    // session — flag is set synchronously so concurrent mounts can't
-    // double-write.
-    let shouldRecord = true;
-    try {
-      shouldRecord = sessionStorage.getItem(PASSIVE_TODAY_KEY) !== '1';
-      if (shouldRecord) sessionStorage.setItem(PASSIVE_TODAY_KEY, '1');
-    } catch {}
-    if (shouldRecord) recordEvent('today', false);
+      // Record passive landing on Today (default surface) once per browser
+      // session — flag is set synchronously so concurrent mounts can't
+      // double-write.
+      let shouldRecord = true;
+      try {
+        shouldRecord = sessionStorage.getItem(PASSIVE_TODAY_KEY) !== '1';
+        if (shouldRecord) sessionStorage.setItem(PASSIVE_TODAY_KEY, '1');
+      } catch {}
+      if (shouldRecord) recordEvent('today', false);
+    });
+    return cancelIdle;
   }, [session]);
 
   // Retry a setup saved on this phone when the connection comes back.
@@ -1142,13 +1197,16 @@ export function TodayPage() {
     if (hydratedUserIdRef.current === userId) return;
     hydratedUserIdRef.current = userId;
     let cancelled = false;
-    void hydratePredictionBuffer({ userId })
-      .then((count) => {
-        if (!cancelled && count > 0) setPredictionEpoch((n) => n + 1);
-      })
-      .catch(() => {});
+    const cancelIdle = scheduleAfterPaint(() => {
+      void hydratePredictionBuffer({ userId })
+        .then((count) => {
+          if (!cancelled && count > 0) setPredictionEpoch((n) => n + 1);
+        })
+        .catch(() => {});
+    });
     return () => {
       cancelled = true;
+      cancelIdle();
     };
   }, [session]);
 
@@ -1166,6 +1224,7 @@ export function TodayPage() {
 
   async function loadEverything() {
     const userId = session.user.id;
+    const loadSeq = ++todayLoadSeqRef.current;
     setTaskDataReady(false);
 
     /*
@@ -1208,32 +1267,26 @@ export function TodayPage() {
     }
 
     /*
-     * Start all independent reads together.
-     *
-     * Previously these ran sequentially:
-     *
-     * settings → tasks → meetings → jobs → history
-     *
-     * That meant every network round-trip added to Today startup time.
-     * These requests do not depend on one another, so they can safely
-     * run concurrently.
+     * Critical reads for the first screen start together: tasks, settings,
+     * meetings, calendar events and jobs. Everything else waits until the day
+     * is on screen so it cannot hold up Today or compete for a slow phone link.
      */
-
-    const nextRulesPromise = fetchNextTaskRules(supabase, userId);
-
-    const settingsPromise = supabase
+    // Wrap each builder in Promise.resolve so its request starts now. Supabase
+    // builders are lazy and only send a request when awaited or chained;
+    // awaiting tasks first must not hold the other critical reads back.
+    const settingsPromise = Promise.resolve(supabase
       .from('user_settings')
       .select(
         'work_start, work_end, work_days, timezone, sort_mode, today_fit_eod_policy, onboarded, home_location_text, home_lat, home_lng, work_location_text, work_lat, work_lng, role, work_type, carry_style, day_shape, onboarding_answers, soft_cost_scale, same_day_protection, jobs_emphasis, travel_emphasis, meetings_emphasis'
       )
       .eq('user_id', userId)
-      .maybeSingle();
+      .maybeSingle());
 
-    const taskPromise = supabase
+    const taskPromise = Promise.resolve(supabase
       .from('tasks')
       .select(TASK_COLUMNS)
       .neq('status', 'done')
-      .order('order_index', { ascending: true });
+      .order('order_index', { ascending: true }));
 
     // Only today's meetings feed capacity math (plus untimed ones, which
     // Today always counts) — no reason to pull the table's full history.
@@ -1246,77 +1299,37 @@ export function TodayPage() {
     horizonEnd.setDate(horizonEnd.getDate() + 14);
     // One meetings read covers untimed rows, today, and the 14-day horizon.
     // The rows are split below exactly as the two old reads did.
-    const meetingsPromise = supabase
+    const meetingsPromise = Promise.resolve(supabase
       .from('meetings')
       .select('id, text, kind, status, duration_mins, start_time, planned_date, source, job_id, location_text, lat, lng, notes, details, updated_at')
       .or(
         `start_time.is.null,and(start_time.gte.${dayStart.toISOString()},start_time.lt.${horizonEnd.toISOString()})`
-      );
-    const tomorrowDate = localDateStr(nextDay);
-    const horizonEndDate = localDateStr(horizonEnd);
-    const futureTripDaysPromise = supabase
-      .from('trip_days')
-      .select('id, trip_id, date')
-      .gte('date', tomorrowDate)
-      .lt('date', horizonEndDate);
-    const futureTripsPromise = supabase
-      .from('trips')
-      .select('id, name, start_date, end_date, intent')
-      .lte('start_date', horizonEndDate)
-      .gte('end_date', tomorrowDate);
+      ));
 
     // External commitments (synced calendar events) feed today's capacity and
     // the 14-day horizon. One read replaces the two overlapping reads; rows
     // are split below with the same filters. Cancelled events stay excluded.
-    const eventsPromise = supabase
+    const eventsPromise = Promise.resolve(supabase
       .from('calendar_events')
       .select('id, title, start_at, end_at, all_day, location, status')
       .neq('status', 'cancelled')
-      .or(`start_at.lt.${horizonEnd.toISOString()},and(end_at.gt.${dayStart.toISOString()})`);
+      .or(`start_at.lt.${horizonEnd.toISOString()},and(end_at.gt.${dayStart.toISOString()})`));
 
-    // Jobs for the capture sheet's "Add to a job" disclosure and the unified
-    // thought resolver (which matches against name AND location and, when a
-    // resolution is confirmed or auto-applied, pins the task's location to the
-    // job's own address/coords).
-    const jobsPromise = supabase
+    // Jobs for task rows, the capture sheet's "Add to a job" disclosure and
+    // the unified thought resolver.
+    const jobsPromise = Promise.resolve(supabase
       .from('jobs')
       .select('id, name, client, location_text, lat, lng, created_at')
-      .order('created_at', { ascending: false });
-
-    // V1.2: the user's confirmed entity relationships (alias → entity) and
-    // the set of jobs the existing lifecycle already considers finished (a job
-    // is "done" when it has at least one task and ALL of its tasks are done).
-    // The resolver needs both: learned relationships to auto-apply, and the
-    // finished set so a relationship to a completed job expires instead of
-    // blindly forcing it.
-    const aliasesPromise = supabase
-      .from('entity_aliases')
-      .select('id, user_id, alias, entity_type, entity_id, source, active, created_at, updated_at');
-
-    const doneJobsPromise = supabase
-      .from('tasks')
-      .select('job_id')
-      .eq('status', 'done')
-      .not('job_id', 'is', null);
-
-    // Completed-task history for the learning layer.
-    // Start this at the same time as the other reads.
-    const historyPromise = supabase
-      .from('tasks')
-      .select('text, actual_mins, actual_source, location_text, lat, lng, job_id, created_at, completed_at, estimate_mins, logged_mins, due_today, surface_date, source, intended_time')
-      .eq('status', 'done')
-      .neq('source', 'starter')
-      .not('actual_mins', 'is', null)
-      .order('completed_at', { ascending: false })
-      .limit(250);
+      .order('created_at', { ascending: false }));
 
     /*
      * Tasks are the critical data for Today.
      *
-     * As soon as the task request resolves, put the tasks into state.
-     * The other requests have already been running in parallel.
+     * As soon as the task request resolves, put the tasks into state and
+     * start their subtasks read. The other critical reads are already running.
      */
     const { data: taskRows, error: taskError } = await taskPromise;
+    if (loadSeq !== todayLoadSeqRef.current) return;
     if (taskError) {
       console.error('Could not load tasks:', taskError.message);
       const cached = loadCachedOpenTasks(userId);
@@ -1335,6 +1348,17 @@ export function TodayPage() {
       setTaskLoadError('');
     }
     setTaskDataReady(true);
+
+    // Subtasks depend on the task list, so this follow-up starts at once
+    // instead of waiting for the rest of the day reads.
+    const hasRemoteTasks = Boolean(taskRows && taskRows.length > 0);
+    const subtasksPromise = hasRemoteTasks
+      ? supabase
+          .from('subtasks')
+          .select('*')
+          .in('task_id', (taskRows || []).map((t: Task) => t.id))
+          .order('order_index', { ascending: true })
+      : Promise.resolve({ data: [] as Subtask[], error: null });
 
     // Linked tasks: a conditional act shows Ready when the task it waits on
     // is already done. Read-only lookup; readiness is derived, never stored.
@@ -1362,32 +1386,19 @@ export function TodayPage() {
         });
     }
 
-    /*
-     * Resolve the other independent requests.
-     */
     const [
       { data: settings },
       { data: allMeetingRows, error: meetingsError },
       { data: allEventRows, error: eventsError },
-      { data: futureTripDayRows, error: futureTripDaysError },
-      { data: futureTripRows, error: futureTripsError },
       { data: jobRows },
-      { data: historyRows },
-      { data: aliasRows },
-      { data: doneJobRows },
-      nextRules,
     ] = await Promise.all([
       settingsPromise,
       meetingsPromise,
       eventsPromise,
-      futureTripDaysPromise,
-      futureTripsPromise,
       jobsPromise,
-      historyPromise,
-      aliasesPromise,
-      doneJobsPromise,
-      nextRulesPromise,
     ]);
+    if (loadSeq !== todayLoadSeqRef.current) return;
+
     const meetingRows = ((allMeetingRows ?? []) as any[]).filter((row) => {
       if (row.start_time == null) return true;
       const start = new Date(row.start_time).getTime();
@@ -1408,12 +1419,25 @@ export function TodayPage() {
       const end = row.end_at == null ? null : new Date(row.end_at).getTime();
       return start != null && start < horizonEnd.getTime() && end != null && end > nextDay.getTime();
     });
-    setNextTaskRules(nextRules ?? []);
 
     const detectedTimezone =
       typeof Intl !== 'undefined'
         ? Intl.DateTimeFormat().resolvedOptions().timeZone
         : null;
+
+    let pendingOnboardingForSnapshot = false;
+    let snapshotSettings: {
+      workStart: string;
+      workEnd: string;
+      workEndConfigured: boolean;
+      workDays: number[];
+      sortMode: string;
+      todayFitEodPolicy: 'allow_start_carry' | 'strict_finish';
+      homeLocation: string;
+      homeCoords: { lat: number; lng: number } | null;
+      workLocation: string;
+      workCoords: { lat: number; lng: number } | null;
+    } | null = null;
 
     if (settings) {
       setWorkStart(settings.work_start || '08:00');
@@ -1460,6 +1484,7 @@ export function TodayPage() {
       // A setup completed on a weak connection is kept on this phone until the
       // server confirms it. Retry now and never strand the person in setup.
       const pending = readPendingOnboarding(userId);
+      pendingOnboardingForSnapshot = Boolean(pending);
       if (settings.onboarded === true) {
         clearPendingOnboarding(userId);
         setOnboardingSyncPending(false);
@@ -1506,189 +1531,279 @@ export function TodayPage() {
       // undone by a stale in-memory flag, and a failed write cannot leave
       // the UI stuck on Today while the DB still says not onboarded.
       setShowOnboarding(showSetup);
+
+      if (!pending) {
+        snapshotSettings = {
+          workStart: settings.work_start || '08:00',
+          workEnd: settings.work_end || '16:00',
+          workEndConfigured: typeof settings.work_end === 'string' && settings.work_end.trim().length > 0,
+          workDays: settings.work_days && settings.work_days.length > 0 ? settings.work_days : DEFAULT_WORK_DAYS,
+          sortMode: (settings.sort_mode as SortMode) || 'capacity_first',
+          todayFitEodPolicy: settings.today_fit_eod_policy === 'strict_finish' ? 'strict_finish' : 'allow_start_carry',
+          homeLocation: settings.home_location_text || '',
+          homeCoords: settings.home_lat != null && settings.home_lng != null
+            ? { lat: settings.home_lat, lng: settings.home_lng }
+            : null,
+          workLocation: settings.work_location_text || '',
+          workCoords: settings.work_lat != null && settings.work_lng != null
+            ? { lat: settings.work_lat, lng: settings.work_lng }
+            : null,
+        };
+      }
     }
+    if (loadSeq !== todayLoadSeqRef.current) return;
+
+    const mappedCalendarEvents = (eventRows || []).map((r: any) => ({
+      id: r.id,
+      title: r.title,
+      start_at: r.start_at,
+      end_at: r.end_at,
+      all_day: r.all_day,
+      location: r.location,
+    }));
+    const jobsList = (jobRows as Job[]) || [];
 
     setMeetings(meetingRows || []);
-    setCalendarEvents(
-      (eventRows || []).map((r: any) => ({
-        id: r.id,
-        title: r.title,
-        start_at: r.start_at,
-        end_at: r.end_at,
-        all_day: r.all_day,
-        location: r.location,
-      }))
-    );
-    setJobs((jobRows as Job[]) || []);
-
-    // V1.2: fold the confirmed relationships into resolver memory. Loaded
-    // rows stay visible — only `active` ones are consulted by the resolver.
-    const aliases = (aliasRows || []).map((r: any) => ({
-      alias: r.alias,
-      entityType: r.entity_type,
-      entityId: r.entity_id,
-      active: r.active !== false,
-    }));
-    setEntityAliases(
-      aliases.filter((a) => a.entityType === 'job') as EntityAliasMemory[]
-    );
-    // Remember the raw DB rows (including inactive ones) so the State
-    // Reflector can distinguish "new relationship" from "re-confirmation".
-    loadedEntityAliasRows.current = {};
-    (aliasRows || []).forEach((r: any) => {
-      loadedEntityAliasRows.current[`${r.entity_type}:${r.entity_id}:${r.alias}`] = {
-        type: r.entity_type,
-        entityId: r.entity_id,
-      };
-    });
-    // Jobs that have at least one task and every task done. A job here is
-    // finished; its confirmed relationships must not force it anymore.
-    setDoneJobIds(new Set((doneJobRows || []).map((r: any) => r.job_id)));
+    setCalendarEvents(mappedCalendarEvents);
+    setJobs(jobsList);
 
     /*
      * Subtasks depend on the current task IDs, so this is the one
      * additional request that must wait for the task list.
      */
-    if (taskRows && taskRows.length > 0) {
-      const ids = taskRows.map((t: Task) => t.id);
-
-      const { data: subRows } = await supabase
-        .from('subtasks')
-        .select('*')
-        .in('task_id', ids)
-        .order('order_index', { ascending: true });
-
+    let groupedSubtasks: Record<string, Subtask[]> | null = null;
+    if (hasRemoteTasks) {
+      const { data: subRows } = await subtasksPromise;
       const grouped: Record<string, Subtask[]> = {};
-
       (subRows || []).forEach((s: Subtask) => {
         if (!grouped[s.task_id]) grouped[s.task_id] = [];
         grouped[s.task_id].push(s);
       });
-
+      groupedSubtasks = grouped;
       setSubtasksByTask(grouped);
     }
 
-    /*
-     * History was loaded concurrently with the rest of the initial data.
-     * Keep the existing 500-record cap and learning data structure intact.
-     */
-    setHistory(
-      (historyRows || []).map((r: any) => ({
-        text: r.text,
-        // Inferred minutes stay on the task, never in the learner.
-        actual_mins: trainableActualMins(r.actual_mins, r.actual_source) ?? 0,
-        actual_source: durationSourceFrom(r.actual_source),
-        location_text: r.location_text,
-        requires_visit: r.requires_visit ?? null,
-        lat: r.lat,
-        lng: r.lng,
-        job_id: r.job_id,
-        created_at: r.created_at,
-        completed_at: r.completed_at,
-        estimate_mins: r.estimate_mins,
-        logged_mins: r.logged_mins,
-        due_today: r.due_today,
-        surface_date: r.surface_date,
-        source: r.source,
-        intended_time: r.intended_time,
-      }))
-    );
-
-    const futureTripDays = (futureTripDayRows || []) as Array<{ id: string; trip_id: string; date: string }>;
-    const futureTrips = (futureTripRows || []) as Array<{ id: string; name: string | null; intent: string | null; start_date: string; end_date: string }>;
-    const futureActivitiesResult = futureTripDays.length
-      ? await supabase.from('activities')
-          .select('id,text,activity_type,fixed_time,time_type,location_text,trip_day_id,status,stop_kind,presence,estimate_mins,job_id')
-          .eq('user_id', userId)
-          .in('trip_day_id', futureTripDays.map((day) => day.id))
-      : { data: [], error: null };
-    if (futureActivitiesResult.error) {
-      console.warn('Could not load future Travel commitments for allocation:', futureActivitiesResult.error.message);
-    }
-    const futureActivities = (futureActivitiesResult.data || []) as Array<TravelPresenceStop & { trip_day_id: string }>;
-    const futurePlanningUnavailable = Boolean(meetingsError || eventsError || futureTripDaysError || futureTripsError || futureActivitiesResult.error);
-    const planningTaskRows = (taskError ? loadCachedOpenTasks(userId).tasks : (taskRows || [])) as Task[];
-    const planningWorkStart = settings?.work_start || '08:00';
-    const planningWorkEnd = settings?.work_end || '16:00';
-    const planningWorkDays = settings?.work_days?.length ? settings.work_days as number[] : DEFAULT_WORK_DAYS;
-    const planningStartMins = timeStringToMinutes(planningWorkStart);
-    const planningEndMins = timeStringToMinutes(planningWorkEnd);
-    const planningTodayDate = localDateStr(new Date());
-    const futureDays: MultiDayAllocationDayInput[] = [];
-
-    for (let offset = 1; offset < 14; offset++) {
-      const horizonDayStart = new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate() + offset);
-      const dayDate = localDateStr(horizonDayStart);
-      const dayEnd = new Date(horizonDayStart);
-      dayEnd.setDate(dayEnd.getDate() + 1);
-      const dayMeetings = (futureMeetingRows || []).filter((meeting: any) =>
-        meeting.start_time && localDateStr(new Date(meeting.start_time)) === dayDate
-      );
-      const dayEvents = (futureEventRows || []).filter((event: any) =>
-        new Date(event.end_at).getTime() > horizonDayStart.getTime() &&
-        new Date(event.start_at).getTime() < dayEnd.getTime()
-      );
-      const baseCommitments = buildDayCommitments({ calendarEvents: dayEvents, meetings: dayMeetings });
-      const isWorkDay = planningWorkDays.includes(horizonDayStart.getDay()) && planningEndMins > planningStartMins;
-      const planStart = new Date(horizonDayStart.getFullYear(), horizonDayStart.getMonth(), horizonDayStart.getDate(), Math.floor(planningStartMins / 60), planningStartMins % 60);
-      const fixedTaskCommitments = planningTaskRows
-        .filter((task) => {
-          if (!task.intended_time || !/^\d{1,2}:\d{2}$/.test(task.intended_time) || task.estimate_mins <= 0) return false;
-          const surfaceDate = task.surface_date?.slice(0, 10);
-          const dueDate = task.due_date?.slice(0, 10);
-          const fixedDate = surfaceDate
-            ? surfaceDate >= planningTodayDate ? surfaceDate : planningTodayDate
-            : dueDate && dueDate >= planningTodayDate ? dueDate : planningTodayDate;
-          return fixedDate === dayDate;
-        })
-        .map((task) => {
-          const [hour, minute] = task.intended_time!.split(':').map(Number);
-          const start = new Date(horizonDayStart.getFullYear(), horizonDayStart.getMonth(), horizonDayStart.getDate(), hour, minute);
-          return { start, end: new Date(start.getTime() + Math.max(0, task.estimate_mins - task.logged_mins) * 60000) };
-        });
-      const availability = computeAvailability({
-        now: planStart,
-        workStartMins: planningStartMins,
-        workEndMins: planningEndMins,
-        isWorkDay,
-        commitments: [...baseCommitments, ...fixedTaskCommitments],
-      });
-      const dayTripDays = futureTripDays.filter((tripDay) => tripDay.date === dayDate);
-      const dayActivities = futureActivities.filter((activity) =>
-        dayTripDays.some((tripDay) => tripDay.id === activity.trip_day_id)
-      );
-      const travelPlanning: Array<{ start: Date; end: Date }> = [];
-      for (const tripDay of dayTripDays) {
-        const trip = futureTrips.find((item) => item.id === tripDay.trip_id);
-        if (!trip) continue;
-        const projection = deriveTravelDayCommitments(
-          dayActivities.filter((activity) => activity.trip_day_id === tripDay.id),
-          dayDate,
-          trip.id
-        );
-        travelPlanning.push(...projection.planning);
-      }
-      const travelProjection = deriveDayTravelProjection({
-        stops: dayActivities,
-        minutesLeftInWorkWindow: isWorkDay ? Math.max(0, planningEndMins - planningStartMins) : 0,
-        fullWorkWindowMins: Math.max(0, planningEndMins - planningStartMins),
-        availableTaskMins: availability.availableMinutes,
-      });
-      const reservedMins = Math.max(0, availability.availableMinutes - travelProjection.taskCapacity);
-      futureDays.push({
-        date: dayDate,
-        commitments: [...baseCommitments, ...travelPlanning],
-        reservedMins,
-        ...(futurePlanningUnavailable ? { unavailableReason: 'Future calendar and Travel commitments could not be verified.' } : {}),
+    // Save the day context for the next warm open. Only fully onboarded
+    // accounts with loaded settings are cached, so setup is never skipped.
+    if (settings && settings.onboarded !== false && !pendingOnboardingForSnapshot && snapshotSettings) {
+      writeTodayDayCache(userId, {
+        meetings: meetingRows || [],
+        calendarEvents: mappedCalendarEvents,
+        jobs: jobsList,
+        subtasksByTask: groupedSubtasks ?? {},
+        settings: snapshotSettings,
       });
     }
-    setFuturePlanningDays(futureDays);
 
-    // The task list, settings and meetings are all in place — the useful
-    // UI is rendered from here on, so background work (the geo_aware
-    // route calculation) may now start.
+    // The day is on screen and usable. Subsequent reads and learning work
+    // run behind it and never gate the first screen.
     setTodayDataReady(true);
     setRefresh((current) => ({ settled: true, ok: !taskError, version: current.version + 1 }));
+
+    void (async () => {
+      // Secondary reads start after the visible day, so they do not compete
+      // with its small critical wave on a phone connection.
+      const aliasesPromise = supabase
+        .from('entity_aliases')
+        .select('id, user_id, alias, entity_type, entity_id, source, active, created_at, updated_at');
+
+      const doneJobsPromise = supabase
+        .from('tasks')
+        .select('job_id')
+        .eq('status', 'done')
+        .not('job_id', 'is', null);
+
+      // Completed-task history for the learning layer.
+      const historyPromise = supabase
+        .from('tasks')
+        .select('text, actual_mins, actual_source, location_text, lat, lng, job_id, created_at, completed_at, estimate_mins, logged_mins, due_today, surface_date, source, intended_time')
+        .eq('status', 'done')
+        .neq('source', 'starter')
+        .not('actual_mins', 'is', null)
+        .order('completed_at', { ascending: false })
+        .limit(250);
+
+      const nextRulesPromise = fetchNextTaskRules(supabase, userId);
+
+      const tomorrowDate = localDateStr(nextDay);
+      const horizonEndDate = localDateStr(horizonEnd);
+      const futureTripDaysPromise = supabase
+        .from('trip_days')
+        .select('id, trip_id, date')
+        .gte('date', tomorrowDate)
+        .lt('date', horizonEndDate);
+      const futureTripsPromise = supabase
+        .from('trips')
+        .select('id, name, start_date, end_date, intent')
+        .lte('start_date', horizonEndDate)
+        .gte('end_date', tomorrowDate);
+
+      void aliasesPromise.then(({ data: aliasRows }) => {
+        if (loadSeq !== todayLoadSeqRef.current) return;
+        // V1.2: fold the confirmed relationships into resolver memory. Loaded
+        // rows stay visible — only `active` ones are consulted by the resolver.
+        const aliases = (aliasRows || []).map((r: any) => ({
+          alias: r.alias,
+          entityType: r.entity_type,
+          entityId: r.entity_id,
+          active: r.active !== false,
+        }));
+        setEntityAliases(
+          aliases.filter((a) => a.entityType === 'job') as EntityAliasMemory[]
+        );
+        // Remember the raw DB rows (including inactive ones) so the State
+        // Reflector can distinguish "new relationship" from "re-confirmation".
+        loadedEntityAliasRows.current = {};
+        (aliasRows || []).forEach((r: any) => {
+          loadedEntityAliasRows.current[`${r.entity_type}:${r.entity_id}:${r.alias}`] = {
+            type: r.entity_type,
+            entityId: r.entity_id,
+          };
+        });
+      });
+
+      void doneJobsPromise.then(({ data: doneJobRows }) => {
+        if (loadSeq !== todayLoadSeqRef.current) return;
+        // Jobs that have at least one task and every task done. A job here is
+        // finished; its confirmed relationships must not force it anymore.
+        setDoneJobIds(new Set((doneJobRows || []).map((r: any) => r.job_id)));
+      });
+
+      void nextRulesPromise.then((nextRules) => {
+        if (loadSeq !== todayLoadSeqRef.current) return;
+        setNextTaskRules(nextRules ?? []);
+      });
+
+      void historyPromise.then(({ data: historyRows }) => {
+        if (loadSeq !== todayLoadSeqRef.current) return;
+        /*
+         * History loads behind the day. Keep the existing 500-record cap and
+         * learning data structure intact.
+         */
+        setHistory(
+          (historyRows || []).map((r: any) => ({
+            text: r.text,
+            // Inferred minutes stay on the task, never in the learner.
+            actual_mins: trainableActualMins(r.actual_mins, r.actual_source) ?? 0,
+            actual_source: durationSourceFrom(r.actual_source),
+            location_text: r.location_text,
+            requires_visit: r.requires_visit ?? null,
+            lat: r.lat,
+            lng: r.lng,
+            job_id: r.job_id,
+            created_at: r.created_at,
+            completed_at: r.completed_at,
+            estimate_mins: r.estimate_mins,
+            logged_mins: r.logged_mins,
+            due_today: r.due_today,
+            surface_date: r.surface_date,
+            source: r.source,
+            intended_time: r.intended_time,
+          }))
+        );
+      });
+
+      const [futureTripDaysResult, futureTripsResult] = await Promise.all([
+        futureTripDaysPromise,
+        futureTripsPromise,
+      ]);
+      if (loadSeq !== todayLoadSeqRef.current) return;
+      const futureTripDayRows = futureTripDaysResult.data;
+      const futureTripRows = futureTripsResult.data;
+      const futureTripDaysError = futureTripDaysResult.error;
+      const futureTripsError = futureTripsResult.error;
+
+      const futureTripDays = (futureTripDayRows || []) as Array<{ id: string; trip_id: string; date: string }>;
+      const futureTrips = (futureTripRows || []) as Array<{ id: string; name: string | null; intent: string | null; start_date: string; end_date: string }>;
+      const futureActivitiesResult = futureTripDays.length
+        ? await supabase.from('activities')
+            .select('id,text,activity_type,fixed_time,time_type,location_text,trip_day_id,status,stop_kind,presence,estimate_mins,job_id')
+            .eq('user_id', userId)
+            .in('trip_day_id', futureTripDays.map((day) => day.id))
+        : { data: [], error: null };
+      if (loadSeq !== todayLoadSeqRef.current) return;
+      if (futureActivitiesResult.error) {
+        console.warn('Could not load future Travel commitments for allocation:', futureActivitiesResult.error.message);
+      }
+      const futureActivities = (futureActivitiesResult.data || []) as Array<TravelPresenceStop & { trip_day_id: string }>;
+      const futurePlanningUnavailable = Boolean(meetingsError || eventsError || futureTripDaysError || futureTripsError || futureActivitiesResult.error);
+      const planningTaskRows = (taskError ? loadCachedOpenTasks(userId).tasks : (taskRows || [])) as Task[];
+      const planningWorkStart = settings?.work_start || '08:00';
+      const planningWorkEnd = settings?.work_end || '16:00';
+      const planningWorkDays = settings?.work_days?.length ? settings.work_days as number[] : DEFAULT_WORK_DAYS;
+      const planningStartMins = timeStringToMinutes(planningWorkStart);
+      const planningEndMins = timeStringToMinutes(planningWorkEnd);
+      const planningTodayDate = localDateStr(new Date());
+      const futureDays: MultiDayAllocationDayInput[] = [];
+
+      for (let offset = 1; offset < 14; offset++) {
+        const horizonDayStart = new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate() + offset);
+        const dayDate = localDateStr(horizonDayStart);
+        const dayEnd = new Date(horizonDayStart);
+        dayEnd.setDate(dayEnd.getDate() + 1);
+        const dayMeetings = (futureMeetingRows || []).filter((meeting: any) =>
+          meeting.start_time && localDateStr(new Date(meeting.start_time)) === dayDate
+        );
+        const dayEvents = (futureEventRows || []).filter((event: any) =>
+          new Date(event.end_at).getTime() > horizonDayStart.getTime() &&
+          new Date(event.start_at).getTime() < dayEnd.getTime()
+        );
+        const baseCommitments = buildDayCommitments({ calendarEvents: dayEvents, meetings: dayMeetings });
+        const isWorkDay = planningWorkDays.includes(horizonDayStart.getDay()) && planningEndMins > planningStartMins;
+        const planStart = new Date(horizonDayStart.getFullYear(), horizonDayStart.getMonth(), horizonDayStart.getDate(), Math.floor(planningStartMins / 60), planningStartMins % 60);
+        const fixedTaskCommitments = planningTaskRows
+          .filter((task) => {
+            if (!task.intended_time || !/^\d{1,2}:\d{2}$/.test(task.intended_time) || task.estimate_mins <= 0) return false;
+            const surfaceDate = task.surface_date?.slice(0, 10);
+            const dueDate = task.due_date?.slice(0, 10);
+            const fixedDate = surfaceDate
+              ? surfaceDate >= planningTodayDate ? surfaceDate : planningTodayDate
+              : dueDate && dueDate >= planningTodayDate ? dueDate : planningTodayDate;
+            return fixedDate === dayDate;
+          })
+          .map((task) => {
+            const [hour, minute] = task.intended_time!.split(':').map(Number);
+            const start = new Date(horizonDayStart.getFullYear(), horizonDayStart.getMonth(), horizonDayStart.getDate(), hour, minute);
+            return { start, end: new Date(start.getTime() + Math.max(0, task.estimate_mins - task.logged_mins) * 60000) };
+          });
+        const availability = computeAvailability({
+          now: planStart,
+          workStartMins: planningStartMins,
+          workEndMins: planningEndMins,
+          isWorkDay,
+          commitments: [...baseCommitments, ...fixedTaskCommitments],
+        });
+        const dayTripDays = futureTripDays.filter((tripDay) => tripDay.date === dayDate);
+        const dayActivities = futureActivities.filter((activity) =>
+          dayTripDays.some((tripDay) => tripDay.id === activity.trip_day_id)
+        );
+        const travelPlanning: Array<{ start: Date; end: Date }> = [];
+        for (const tripDay of dayTripDays) {
+          const trip = futureTrips.find((item) => item.id === tripDay.trip_id);
+          if (!trip) continue;
+          const projection = deriveTravelDayCommitments(
+            dayActivities.filter((activity) => activity.trip_day_id === tripDay.id),
+            dayDate,
+            trip.id
+          );
+          travelPlanning.push(...projection.planning);
+        }
+        const travelProjection = deriveDayTravelProjection({
+          stops: dayActivities,
+          minutesLeftInWorkWindow: isWorkDay ? Math.max(0, planningEndMins - planningStartMins) : 0,
+          fullWorkWindowMins: Math.max(0, planningEndMins - planningStartMins),
+          availableTaskMins: availability.availableMinutes,
+        });
+        const reservedMins = Math.max(0, availability.availableMinutes - travelProjection.taskCapacity);
+        futureDays.push({
+          date: dayDate,
+          commitments: [...baseCommitments, ...travelPlanning],
+          reservedMins,
+          ...(futurePlanningUnavailable ? { unavailableReason: 'Future calendar and Travel commitments could not be verified.' } : {}),
+        });
+      }
+      setFuturePlanningDays(futureDays);
+    })();
   }
 
   function toggleWorkDay(day: number) {

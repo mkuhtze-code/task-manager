@@ -13,6 +13,10 @@ import { sameLocalCalendarDay, completionAgeDays } from './temporal';
 import {
   buildClusterModels,
   matchCluster,
+  CLUSTER_MATCH_THRESHOLD,
+  discriminativeTokens,
+  tokenize,
+  weightedJaccardTokens,
   type HistorySample,
   type ClusterModel,
 } from './clusters';
@@ -109,11 +113,13 @@ export function buildUserBehaviourModel(params: {
   updatedAt: string;
   timezone?: string;
   matchThreshold?: number;
+  /** Cluster models already built from the same samples by the caller. */
+  precomputedClusters?: ClusterModel[];
 }): UserBehaviourModel {
   const timezone = params.timezone ?? 'UTC';
   const reasons: string[] = [];
   const historySamples = toHistorySamples(params.samples);
-  const clusters = buildClusterModels(historySamples, {
+  const clusters = params.precomputedClusters ?? buildClusterModels(historySamples, {
     matchThreshold: params.matchThreshold,
     timezone,
   });
@@ -158,8 +164,15 @@ export function buildUserBehaviourModel(params: {
       ? ages.reduce((a, b) => a + b, 0) / ages.length
       : null;
 
+  // Tokenize every sample once and reuse it for every cluster. Before this,
+  // each cluster re-tokenized the whole history in its own match loop.
+  const preparedSamples = params.samples.map((sample) => {
+    const disc = discriminativeTokens(sample.text);
+    const tokens = disc.length > 0 ? disc : tokenize(sample.text);
+    return { sample, probeSet: new Set(tokens) };
+  });
   const clusterSlices: ClusterBehaviourSlice[] = clusters.map((c) =>
-    behaviourForCluster(c, params.samples, timezone)
+    behaviourForCluster(c, preparedSamples, timezone)
   );
 
   const carryHeavyLabels = clusterSlices
@@ -221,16 +234,18 @@ export function buildUserBehaviourModel(params: {
 
 function behaviourForCluster(
   c: ClusterModel,
-  samples: BehaviourSample[],
+  preparedSamples: Array<{ sample: BehaviourSample; probeSet: Set<string> }>,
   timezone: string
 ): ClusterBehaviourSlice {
   let sameDayHits = 0;
   let sameDayTotal = 0;
   const logBiases: number[] = [];
+  const clusterTokens = new Set(c.tokens);
+  const hasTokens = preparedSamples.some(({ probeSet }) => probeSet.size > 0) && clusterTokens.size > 0;
 
-  for (const s of samples) {
-    const m = matchCluster(s.text, [c]);
-    if (!m) continue;
+  for (const { sample: s, probeSet } of preparedSamples) {
+    if (!hasTokens) continue;
+    if (weightedJaccardTokens(probeSet, clusterTokens) < CLUSTER_MATCH_THRESHOLD) continue;
     if (s.createdAt && s.completedAt) {
       sameDayTotal++;
       if (sameLocalCalendarDay(s.createdAt, s.completedAt, timezone)) {

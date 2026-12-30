@@ -262,3 +262,42 @@ Still slow or open:
 - Real Android APK and dokkit.space PWA numbers are not captured in this workspace. The owner should switch screens, then open Settings → Speed → Show and report the last rows and cold start.
 - A direct launch on Travel or another secondary screen, with Today never loaded this launch, still compiles/starts the Today module on the first return. In the normal flow that starts on Today, returning to Today was 29–35 ms.
 - Real failed-day data and production Supabase query plans from Phase A remain open; no index migration was added.
+
+## Phase C — Today warm load (December 2026)
+
+Owner report: Today still took more than 2 seconds on a warm load on the Android phone/PWA. Scope kept to Today; no visual redesign, no auth/RLS/billing/data-rule change.
+
+What changed:
+
+- **Parallel critical reads.** Today's first-screen reads (tasks, settings, today + 14-day meetings/events in single reads, jobs) start together. Supabase builders are wrapped in `Promise.resolve` so the task-first await does not serialise the other reads. Subtasks start as soon as tasks resolve.
+- **Day on screen first, learning behind.** `setTodayDataReady` and the settled speed record now fire after the critical day wave and subtasks. History (250 rows), aliases, done-job ids, next-task rules, future trip days/trips and future activities load after that and update behind the visible day.
+- **Day snapshot cache.** `lib/speed/todayDayCache.ts` stores today's meetings, calendar events, jobs, subtasks, work hours, sort mode and locations in device storage (`dokkit.today-day.v1:<userId>`), written after a fully onboarded fresh load. The existing layout effect hydrates it with the offline task cache before paint, so warm Today shows the complete day, then refreshes behind it.
+- **Non-critical reads deferred.** Surface events/gravity, pattern actions, prediction buffer hydration and waiting-on run after paint via an idle callback (350 ms fallback); event travel waits for the day to be ready.
+- **Hot-path work cut.** Cached `Intl.DateTimeFormat` instances (`lib/thinking/v3/temporal.ts`, `lib/travel/travelTime.ts`) and local date formatting; bounded token/discriminative-token/meaningful-token caches and shared cluster models in `lib/thinking/v3/*`, `lib/thinking/runtimeObservations.ts`, `lib/dayFit.ts`, `lib/taskIntelligence.ts`; memoised same-day rate and fallback estimates. A desktop benchmark of runtime observations over 250 history rows dropped from about 951 ms to about 288–439 ms.
+- **Gates.** Today select reads stay at 13 (limit 13); the request-count gate now asserts the critical wave and post-paint background work. Bundle budget unchanged and passing: JS 305.3 KB (limit 320 KB), CSS 88.0 KB (limit 92 KB).
+
+### Measured before and after
+
+Method: local production build (`next build` + `next start`, stubbed Supabase/API fixtures), 360 x 800, mobile/touch, 4x CPU throttle, 150 ms RTT, 200 KB/s down / 100 KB/s up, gzip transfer sizes, warm static assets cached. Supabase/API fixture responses carry 150 ms RTT plus gzip transfer time. Fixture dates are shifted to the measurement day. Each run is a fresh browser context; warm runs warm the snapshot and reload. Time is from navigation start until the first open task is visible inside Today (at least 3 runs each).
+
+Large fixture: 150 open tasks, 250 completed history rows, 30 jobs, 30 meetings, 120 calendar events.
+
+| Run | Before (3 runs, ms) | After (3 runs, ms) | Median change |
+|---|---:|---:|---:|
+| Cold | 2789 / 2534 / 2535 | 2541 / 2541 / 2512 | 2535 → 2541 ms (flat) |
+| Warm | 1697 / 1580 / 1681 | 1162 / 1151 / 1171 | 1681 → 1162 ms (−31%) |
+
+Small fixture: 9 tasks, 4 jobs, 3 meetings, 23 history rows.
+
+| Run | Before (3 runs, ms) | After (3 runs, ms) | Median change |
+|---|---:|---:|---:|
+| Cold | 2447 / 2503 / 2451 | 2433 / 2436 / 2414 | 2451 → 2433 ms (flat) |
+| Warm | 1032 / 1031 / 1024 | 1015 / 1010 / 1073 | 1031 → 1015 ms (flat) |
+
+Reading the numbers honestly:
+
+- Warm Today with the large fixture moved from about 1.7 s to about 1.2 s on this throttled profile, mainly by showing the cached day and not waiting for history/learning.
+- Small-fixture warm Today did not move: its task cache already painted the screen quickly and it has little history to compute.
+- Cold Today did not move: on this profile cold time is dominated by downloading the unchanged shell assets and the first task read. Trimming Today's client JavaScript and splitting the shell further is the next cold lever; this pass kept the 305.3 KB budget unchanged.
+- Live signed-in Today with the owner's Supabase data could not be measured here (no owner session). The live unsigned `/app` screen was measured separately earlier (FCP 584–3452 ms across 3 runs on the same throttle), which is the sign-in page, not Today.
+- The owner must redeploy in Vercel so the live site picks up the merged build; then check Settings → Speed on the phone for real cold/warm numbers.

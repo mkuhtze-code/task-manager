@@ -375,15 +375,26 @@ const DUPLICATE_STOPWORDS = new Set([
   'you', 'he', 'she', 'they', 'then', 'there', 'here', 'again', 'just', 'also',
 ]);
 
+const meaningfulTokenCache = new Map<string, Set<string>>();
+const MEANINGFUL_TOKEN_CACHE_LIMIT = 2000;
+
 function meaningfulTokens(value: string | null | undefined): Set<string> {
   if (!value) return new Set<string>();
-  return new Set(
+  const cached = meaningfulTokenCache.get(value);
+  if (cached) return cached;
+  const result = new Set(
     value
       .toLowerCase()
       .replace(/[^a-z0-9\s]/g, ' ')
       .split(/\s+/)
       .filter((token) => token.length > 1 && !DUPLICATE_STOPWORDS.has(token))
   );
+  if (meaningfulTokenCache.size >= MEANINGFUL_TOKEN_CACHE_LIMIT) {
+    const oldest = meaningfulTokenCache.keys().next().value;
+    if (oldest !== undefined) meaningfulTokenCache.delete(oldest);
+  }
+  meaningfulTokenCache.set(value, result);
+  return result;
 }
 
 function tokenOverlap(a: Set<string>, b: Set<string>): number {

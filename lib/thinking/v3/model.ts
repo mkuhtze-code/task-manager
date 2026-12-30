@@ -233,6 +233,8 @@ export function buildPersonalModel(params: {
   closedOutcomes?: ClosedOutcomeSample[];
   updatedAt: string;
   matchThreshold?: number;
+  /** Cluster models already built from the same samples by the caller. */
+  precomputedClusters?: ClusterModel[];
 }): PersonalModel {
   const priors: PersonalModelPriors = {
     softFloorMins: params.priors?.softFloorMins ?? SYSTEM_DEFAULT_MINS,
@@ -243,7 +245,7 @@ export function buildPersonalModel(params: {
   };
 
   const matchThreshold = params.matchThreshold ?? CLUSTER_MATCH_THRESHOLD;
-  const clusters = buildClusterModels(params.samples, { matchThreshold });
+  const clusters = params.precomputedClusters ?? buildClusterModels(params.samples, { matchThreshold });
   const userDuration = userDurationFromClusters(clusters);
   const personalMed = personalMedianMins(clusters);
   const closed = params.closedOutcomes ?? [];
