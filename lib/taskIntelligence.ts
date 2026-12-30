@@ -142,9 +142,20 @@ function normalize(text: string): string {
     .replace(/\s+/g, ' ');
 }
 
+const TOKENIZE_CACHE_LIMIT = 4000;
+const tokenizeCache = new Map<string, Set<string>>();
+
 function tokenize(text: string): Set<string> {
+  const cached = tokenizeCache.get(text);
+  if (cached) return cached;
   const words = normalize(text).split(' ').filter((w) => w.length > 0 && !STOPWORDS.has(w));
-  return new Set(words);
+  const result = new Set(words);
+  if (tokenizeCache.size >= TOKENIZE_CACHE_LIMIT) {
+    const oldest = tokenizeCache.keys().next().value;
+    if (oldest !== undefined) tokenizeCache.delete(oldest);
+  }
+  tokenizeCache.set(text, result);
+  return result;
 }
 
 function jaccardSimilarity(a: Set<string>, b: Set<string>): number {

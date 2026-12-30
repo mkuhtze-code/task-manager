@@ -46,6 +46,7 @@ import {
   type WorkLeaf,
 } from '@/lib/thinking/v3/workIdentity';
 import { durationFromSamples } from '@/lib/thinking/v3/stats';
+import { buildClusterModels } from '@/lib/thinking/v3/clusters';
 import {
   detectRegimeShift,
   regimeAwareExpectedMins,
@@ -269,11 +270,13 @@ function computeRuntimeObservations(
   const clusters = buildClusters(capped, { timeZone });
   const behaviourByLabel: Record<string, ClusterBehaviour> = {};
 
+  const cappedTokenSets = capped.map((h) => new Set(tokenize(h.text)));
   for (const cluster of clusters) {
     let matched = 0;
     let sameDay = 0;
-    for (const h of capped) {
-      const score = jaccard(cluster.tokens, tokenize(h.text));
+    for (let index = 0; index < capped.length; index += 1) {
+      const h = capped[index];
+      const score = jaccard(cluster.tokens, cappedTokenSets[index]);
       if (score < MATCH_THRESHOLD) continue;
       if (!(h.created_at && h.completed_at)) continue;
       matched++;
@@ -289,6 +292,23 @@ function computeRuntimeObservations(
 
   const updatedAt = options?.updatedAt ?? '1970-01-01T00:00:00.000Z';
   const userId = options?.userId ?? 'runtime';
+
+  // Behaviour, personal and multi-channel models all cluster the same history.
+  // Build the cluster models once and share them instead of rebuilding three
+  // times on the first Today render.
+  const personalSamples = capped.length >= 1
+    ? capped.map((h) =>
+        historySampleFromRow({
+          text: h.text,
+          actual_mins: h.actual_mins,
+          created_at: h.created_at,
+          completed_at: h.completed_at,
+          job_id: h.job_id,
+          location_text: h.location_text,
+        })
+      )
+    : [];
+  const sharedClusters = personalSamples.length > 0 ? buildClusterModels(personalSamples) : [];
 
   let behaviour: UserBehaviourModel | null = null;
   if (capped.length >= 2) {
@@ -307,24 +327,15 @@ function computeRuntimeObservations(
       samples,
       updatedAt,
       timezone: timeZone ?? undefined,
+      precomputedClusters: sharedClusters,
     });
   }
 
   let personalModel: PersonalModel | null = null;
   if (capped.length >= 1) {
-    const samples = capped.map((h) =>
-      historySampleFromRow({
-        text: h.text,
-        actual_mins: h.actual_mins,
-        created_at: h.created_at,
-        completed_at: h.completed_at,
-        job_id: h.job_id,
-        location_text: h.location_text,
-      })
-    );
     personalModel = buildPersonalModel({
       userId,
-      samples,
+      samples: personalSamples,
       priors: {
         softFloorMins: options?.softFloorMins ?? 30,
         anchorSameDayRate: options?.anchorSameDayRate ?? 0.55,
@@ -332,6 +343,7 @@ function computeRuntimeObservations(
         blendScale: options?.blendScale ?? 1,
       },
       updatedAt,
+      precomputedClusters: sharedClusters,
     });
   }
 
@@ -352,6 +364,7 @@ function computeRuntimeObservations(
         }))
       ),
       updatedAt,
+      precomputedClusters: sharedClusters,
     });
   }
 

@@ -73,15 +73,29 @@ export type ProfileCalendarOpts = {
   workEndMins?: number;
 };
 
+const DAY_FIT_TOKEN_CACHE_LIMIT = 4000;
+const dayFitTokenCache = new Map<string, Set<string>>();
+
 function tokenize(text: string): Set<string> {
-  return new Set(
+  const cached = dayFitTokenCache.get(text);
+  if (cached) return cached;
+  const result = new Set(
     text
       .toLowerCase()
       .replace(/[^\w\s]/g, ' ')
       .split(/\s+/)
       .filter((w) => w.length > 1)
   );
+  if (dayFitTokenCache.size >= DAY_FIT_TOKEN_CACHE_LIMIT) {
+    const oldest = dayFitTokenCache.keys().next().value;
+    if (oldest !== undefined) dayFitTokenCache.delete(oldest);
+  }
+  dayFitTokenCache.set(text, result);
+  return result;
 }
+
+const sameDayRateCache = new WeakMap<HistoricalTask[], Map<string, { rate: number; samples: number } | null>>();
+const suggestionFallbackCache = new WeakMap<RuntimeObservations, Map<string, ReturnType<typeof suggestEstimate>>>();
 
 function jaccard(a: Set<string>, b: Set<string>): number {
   if (a.size === 0 || b.size === 0) return 0;
@@ -108,22 +122,39 @@ export function similarSameDayRate(
   threshold = 0.4,
   timeZone?: string | null,
 ): { rate: number; samples: number } | null {
-  const input = tokenize(text);
-  if (input.size === 0) return null;
-
-  let matched = 0;
-  let sameDay = 0;
-
-  for (const h of history) {
-    const score = jaccard(input, tokenize(h.text));
-    if (score < threshold) continue;
-    if (!(h.created_at && h.completed_at)) continue;
-    matched++;
-    if (sameCalendarDay(h.created_at, h.completed_at, timeZone)) sameDay++;
+  const cacheKey = `${text}\u0000${threshold}\u0000${timeZone ?? ''}`;
+  let byKey = sameDayRateCache.get(history);
+  if (byKey?.has(cacheKey)) return byKey.get(cacheKey) ?? null;
+  if (!byKey) {
+    byKey = new Map();
+    sameDayRateCache.set(history, byKey);
   }
 
-  if (matched < MIN_BEHAVIOUR_SAMPLES) return null;
-  return { rate: sameDay / matched, samples: matched };
+  const compute = (): { rate: number; samples: number } | null => {
+    const input = tokenize(text);
+    if (input.size === 0) return null;
+
+    let matched = 0;
+    let sameDay = 0;
+
+    for (const h of history) {
+      const score = jaccard(input, tokenize(h.text));
+      if (score < threshold) continue;
+      if (!(h.created_at && h.completed_at)) continue;
+      matched++;
+      if (sameCalendarDay(h.created_at, h.completed_at, timeZone)) sameDay++;
+    }
+
+    if (matched < MIN_BEHAVIOUR_SAMPLES) return null;
+    return { rate: sameDay / matched, samples: matched };
+  };
+  const result = compute();
+  if (byKey.size >= 2000) {
+    const oldest = byKey.keys().next().value;
+    if (oldest !== undefined) byKey.delete(oldest);
+  }
+  byKey.set(cacheKey, result);
+  return result;
 }
 
 export function capacityMinsForTask(
@@ -148,9 +179,31 @@ export function capacityMinsForTask(
   }
 
   const signals = runtime ? lookupTaskSignals(task.text, runtime) : null;
-  const suggestion =
-    signals?.estimate ??
-    suggestEstimate(task.text, history, clusters ?? runtime?.clusters);
+  let suggestion = signals?.estimate ?? null;
+  if (!suggestion) {
+    // The fallback suggestion is pure for one history + cluster set. Today
+    // profiles the same task on each planning day, so cache it per runtime.
+    const cacheable = runtime != null && (clusters == null || clusters === runtime.clusters);
+    if (cacheable) {
+      let byText = suggestionFallbackCache.get(runtime!);
+      if (!byText) {
+        byText = new Map();
+        suggestionFallbackCache.set(runtime!, byText);
+      }
+      if (byText.has(task.text)) {
+        suggestion = byText.get(task.text) ?? null;
+      } else {
+        suggestion = suggestEstimate(task.text, history, clusters ?? runtime?.clusters);
+        if (byText.size >= 1000) {
+          const oldest = byText.keys().next().value;
+          if (oldest !== undefined) byText.delete(oldest);
+        }
+        byText.set(task.text, suggestion);
+      }
+    } else {
+      suggestion = suggestEstimate(task.text, history, clusters ?? runtime?.clusters);
+    }
+  }
   const median = runtime?.personalMedian ?? personalMedianActual(history);
   const softFloor = runtime?.softFloorMins ?? SOFT_DEFAULT_MINS;
   const biasScale = signals?.capacityBiasScale ?? 1;

@@ -62,12 +62,31 @@ export type ClusterModel = {
   coherence: number | null;
 };
 
+const TOKEN_CACHE_LIMIT = 4000;
+const tokenizeCache = new Map<string, string[]>();
+const discriminativeCache = new Map<string, string[]>();
+
+function cacheSet<T>(cache: Map<string, T>, key: string, value: T): T {
+  if (cache.size >= TOKEN_CACHE_LIMIT) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, value);
+  return value;
+}
+
 export function tokenize(text: string): string[] {
-  return text
-    .toLowerCase()
-    .replace(/[^\w\s]/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length > 1);
+  const cached = tokenizeCache.get(text);
+  if (cached) return cached;
+  return cacheSet(
+    tokenizeCache,
+    text,
+    text
+      .toLowerCase()
+      .replace(/[^\w\s]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length > 1)
+  );
 }
 
 export function tokenSet(text: string): Set<string> {
@@ -81,23 +100,46 @@ export function tokenWeight(token: string): number {
 }
 
 export function discriminativeTokens(text: string): string[] {
-  return tokenize(text).filter((t) => !GENERIC_TOKENS.has(t));
+  const cached = discriminativeCache.get(text);
+  if (cached) return cached;
+  return cacheSet(
+    discriminativeCache,
+    text,
+    tokenize(text).filter((t) => !GENERIC_TOKENS.has(t))
+  );
 }
 
-export function weightedJaccard(a: Iterable<string>, b: Iterable<string>): number {
-  const sa = new Set([...a].map((t) => t.toLowerCase()));
-  const sb = new Set([...b].map((t) => t.toLowerCase()));
+/**
+ * Same weighted Jaccard as `weightedJaccard`, for tokens that are already
+ * lowercase sets or lowercase token arrays. Internal callers reuse token
+ * arrays across clusters/history models, so this avoids re-tokenizing and
+ * rebuilding sets in inner loops.
+ */
+export function weightedJaccardTokens(a: Iterable<string>, b: Iterable<string>): number {
+  const sa = a instanceof Set ? (a as Set<string>) : new Set(a);
+  const sb = b instanceof Set ? (b as Set<string>) : new Set(b);
   if (sa.size === 0 || sb.size === 0) return 0;
   let interW = 0;
   let unionW = 0;
-  const all = new Set([...sa, ...sb]);
-  for (const t of all) {
+  for (const t of sa) {
     const w = tokenWeight(t);
     unionW += w;
-    if (sa.has(t) && sb.has(t)) interW += w;
+    if (sb.has(t)) interW += w;
+  }
+  for (const t of sb) {
+    if (!sa.has(t)) unionW += tokenWeight(t);
   }
   if (unionW === 0) return 0;
   return interW / unionW;
+}
+
+export function weightedJaccard(a: Iterable<string>, b: Iterable<string>): number {
+  if (a instanceof Set && b instanceof Set) {
+    return weightedJaccardTokens(a, b);
+  }
+  const sa = new Set([...a].map((t) => t.toLowerCase()));
+  const sb = new Set([...b].map((t) => t.toLowerCase()));
+  return weightedJaccardTokens(sa, sb);
 }
 
 export function jaccard(a: Set<string>, b: Set<string>): number {
@@ -170,6 +212,7 @@ export function buildClusterModels(
   type Acc = {
     weights: Record<string, number>;
     prototype: string[];
+    prototypeSet: Set<string>;
     texts: string[];
     durationSamples: number[];
     sameDayHits: number;
@@ -182,14 +225,12 @@ export function buildClusterModels(
     const tokens = tokenize(sample.text);
     if (tokens.length === 0) continue;
     const disc = discriminativeTokens(sample.text);
+    const probeSet = new Set(disc.length > 0 ? disc : tokens);
 
     let bestIdx = -1;
     let bestScore = 0;
     for (let i = 0; i < groups.length; i++) {
-      const score = weightedJaccard(
-        disc.length > 0 ? disc : tokens,
-        groups[i].prototype
-      );
+      const score = weightedJaccardTokens(probeSet, groups[i].prototypeSet);
       if (score > bestScore) {
         bestScore = score;
         bestIdx = i;
@@ -201,7 +242,7 @@ export function buildClusterModels(
       bestScore >= threshold &&
       (disc.length === 0 ||
         groups[bestIdx].prototype.some((t) => !GENERIC_TOKENS.has(t)) === false ||
-        weightedJaccard(
+        weightedJaccardTokens(
           disc,
           groups[bestIdx].prototype.filter((t) => !GENERIC_TOKENS.has(t))
         ) >= COHERENCE_FLOOR ||
@@ -211,6 +252,7 @@ export function buildClusterModels(
       const g = groups[bestIdx];
       addTokenWeights(g.weights, tokens);
       g.prototype = prototypeFromWeights(g.weights);
+      g.prototypeSet = new Set(g.prototype);
       g.texts.push(sample.text);
       g.memberScores.push(bestScore);
       if (
@@ -243,9 +285,11 @@ export function buildClusterModels(
           sameDayHits = 1;
         }
       }
+      const prototype = prototypeFromWeights(weights);
       groups.push({
         weights,
-        prototype: prototypeFromWeights(weights),
+        prototype,
+        prototypeSet: new Set(prototype),
         texts: [sample.text],
         durationSamples,
         sameDayHits,
@@ -291,10 +335,11 @@ export function matchCluster(
   const disc = discriminativeTokens(text);
   const tokens = disc.length > 0 ? disc : tokenize(text);
   if (tokens.length === 0 || clusters.length === 0) return null;
+  const probeSet = tokens instanceof Set ? tokens : new Set(tokens);
   let best: ClusterModel | null = null;
   let bestScore = 0;
   for (const c of clusters) {
-    const score = weightedJaccard(tokens, c.tokens);
+    const score = weightedJaccardTokens(probeSet, c.tokens);
     if (score > bestScore) {
       bestScore = score;
       best = c;

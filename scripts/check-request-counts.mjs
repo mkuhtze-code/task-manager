@@ -27,19 +27,30 @@ function check(name, actual, limit, detail) {
   if (actual > limit) failures.push(`${name}: ${actual} exceeds ${limit}`);
 }
 
-// Today: loadEverything must keep the main fan-out at ten reads plus at most
-// three conditional follow-ups (linked tasks, subtasks, future activities).
+// Today: loadEverything must keep the critical first-screen wave small, then
+// load history, aliases, rules and future planning behind the visible day.
 const today = read('components/today/TodayPage.tsx');
-const loadEverything = sliceBetween(today, 'async function loadEverything()', '\n  async function ');
+const loadEverything = sliceBetween(today, 'async function loadEverything()', '\n  function toggleWorkDay');
 if (!loadEverything) failures.push('Today: loadEverything was not found');
 else {
   check('Today loadEverything select reads', selectCount(loadEverything), 13, '(old: 15)');
   if (loadEverything.includes('futureMeetingsPromise') || loadEverything.includes('futureEventsPromise')) {
     failures.push('Today: split future meetings/events reads came back');
   }
-  const mainWave = sliceBetween(loadEverything, '] = await Promise.all([', ']);');
-  for (const key of ['meetingsPromise', 'eventsPromise', 'futureTripDaysPromise', 'futureTripsPromise']) {
-    if (!mainWave || !mainWave.includes(key)) failures.push(`Today: ${key} is missing from the main wave`);
+  const criticalWave = sliceBetween(loadEverything, '] = await Promise.all([', ']);');
+  for (const key of ['settingsPromise', 'meetingsPromise', 'eventsPromise', 'jobsPromise']) {
+    if (!criticalWave || !criticalWave.includes(key)) failures.push(`Today: ${key} is missing from the critical wave`);
+  }
+  const visibleDayAt = loadEverything.indexOf('setTodayDataReady(true)');
+  const backgroundAt = loadEverything.indexOf('void (async () => {');
+  if (visibleDayAt < 0 || backgroundAt < 0) {
+    failures.push('Today: critical day and background work are not separated');
+  } else {
+    const background = loadEverything.slice(backgroundAt);
+    for (const key of ['historyPromise', 'aliasesPromise', 'doneJobsPromise', 'futureTripDaysPromise', 'futureTripsPromise']) {
+      if (!background.includes(key)) failures.push(`Today: ${key} is missing from the post-paint background work`);
+    }
+    if (background.indexOf('historyPromise') < 0) failures.push('Today: history read left the background work');
   }
 }
 
