@@ -59,7 +59,7 @@
   width: 100%;
   min-width: 0;
   flex: 1 1 auto;
-  padding: 0 var(--space-4) calc(92px + env(safe-area-inset-bottom, 0px));
+  padding: 0 var(--space-4) calc(72px + env(safe-area-inset-bottom, 0px));
   overflow-x: clip;
 }
 
@@ -74,8 +74,8 @@
    way to the bottom of the screen, and keeps enough bottom padding to scroll
    the last card clear of both. */
 .experience-mobile-frame__workspace[data-surface-capture="true"] {
-  padding-bottom: calc(184px + env(safe-area-inset-bottom, 0px));
-  scroll-padding-bottom: calc(184px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(154px + env(safe-area-inset-bottom, 0px));
+  scroll-padding-bottom: calc(154px + env(safe-area-inset-bottom, 0px));
 }
 
 .persistent-today-header-shell {
@@ -92,9 +92,9 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-1);
-  min-height: 76px;
-  padding: var(--space-2) max(8px, env(safe-area-inset-right, 0px))
-    calc(var(--space-2) + env(safe-area-inset-bottom, 0px))
+  min-height: 0;
+  padding: 5px max(8px, env(safe-area-inset-right, 0px))
+    max(4px, env(safe-area-inset-bottom, 0px))
     max(8px, env(safe-area-inset-left, 0px));
   border-top: 1px solid var(--line);
   background: var(--paper);
@@ -670,7 +670,7 @@ html[data-dokkit-sidebar-collapsed='1'] .desk-shell:not(:has(.desk-sidebar))::be
   }
 
   .experience-mobile-frame__workspace {
-    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -725,7 +725,7 @@ html[data-dokkit-sidebar-collapsed='1'] .desk-shell:not(:has(.desk-sidebar))::be
 .ins-system-dock[data-has-incoming="true"]{grid-template-columns:minmax(0,1fr) auto}
 /* The mobile gear has one fixed home: the bottom-right corner. Pages with the
    dock put it in the last action slot; other pages use the same fixed slot. */
-.mobile-gear-slot{position:fixed;z-index:var(--z-nav);right:0;bottom:0;left:0;display:flex;min-height:80px;align-items:center;justify-content:flex-end;padding:var(--space-2) max(8px,env(safe-area-inset-right,0px)) calc(var(--space-2) + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));border-top:1px solid transparent;pointer-events:none}
+.mobile-gear-slot{position:fixed;z-index:var(--z-nav);right:0;bottom:0;left:0;display:flex;min-height:0;align-items:center;justify-content:flex-end;padding:5px max(8px,env(safe-area-inset-right,0px)) max(4px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));border-top:1px solid transparent;pointer-events:none}
 .mobile-gear-slot .gear-menu-wrap{pointer-events:auto}
 
 /* One capture control, one fixed point above the dock, on every surface. */
@@ -733,7 +733,7 @@ html[data-dokkit-sidebar-collapsed='1'] .desk-shell:not(:has(.desk-sidebar))::be
   position: fixed;
   z-index: calc(var(--z-nav) + 1);
   right: max(16px, env(safe-area-inset-right, 0px));
-  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(71px + env(safe-area-inset-bottom, 0px));
   display: inline-flex;
   min-height: 52px;
   max-width: calc(100vw - 32px);
@@ -812,7 +812,7 @@ body[data-gear-open="true"] .surface-capture-fab {
   position: fixed;
   z-index: calc(var(--z-nav) + 5);
   right: max(12px, env(safe-area-inset-right, 0px));
-  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px));
   left: max(12px, env(safe-area-inset-left, 0px));
   display: flex;
   align-items: center;
@@ -830,7 +830,7 @@ body[data-gear-open="true"] .surface-capture-fab {
 }
 
 .experience-mobile-frame:has(.surface-capture-fab) .task-move-undo {
-  bottom: calc(160px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(136px + env(safe-area-inset-bottom, 0px));
 }
 
 .task-move-undo__copy {

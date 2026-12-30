@@ -291,7 +291,7 @@ export function buildTravelSurfaceModel(params: {
     pulseMeta = 'Earlier travel on file';
   } else {
     pulseTitle = 'No trips yet';
-    pulseMeta = 'Plan movement when the work needs it';
+    pulseMeta = 'Plan a trip';
   }
 
   let depthRead: string;

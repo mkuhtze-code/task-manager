@@ -66,7 +66,7 @@ describe('R2 Today composition contract', () => {
     expect(chrome).toContain('<TravelAwarenessBanner userId={session.user.id} />');
     expect(shellCss).toContain('min-height: 100dvh;');
     expect(shellCss).toContain('overflow-y: auto;');
-    expect(shellCss).toContain('calc(92px + env(safe-area-inset-bottom, 0px))');
+    expect(shellCss).toContain('calc(72px + env(safe-area-inset-bottom, 0px))');
     expect(menu).toContain('maxHeight: menuPos.maxHeight');
     expect(menu).toContain("overflowY: 'auto'");
   });
