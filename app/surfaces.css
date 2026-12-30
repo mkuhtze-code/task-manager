@@ -14129,6 +14129,9 @@ domain shells too. */
   overflow: hidden;
   border: 0;
   border-radius: 24px;
+  background:
+    radial-gradient(145% 125% at 100% -12%, color-mix(in srgb, var(--today-hero-glow) 46%, transparent) 0%, transparent 58%),
+    linear-gradient(158deg, var(--today-hero-bg) 0%, var(--today-hero-bg-2) 62%, var(--today-hero-bg) 100%);
   color: var(--today-hero-ink);
   box-shadow: 0 24px 46px -30px rgba(8, 16, 24, 0.75);
 }
