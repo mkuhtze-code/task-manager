@@ -15,8 +15,11 @@ describe('R4.2 Travel Instrument visual contract', () => {
   it('renders supplied overview pulse values and one entitled Plan trip primary', () => {
     const onPlanTrip = vi.fn();
     render(<TravelInstrument activeCount={2} upcomingCount={3} pulseMeta="One trip needs attention" attention canCreate onPlanTrip={onPlanTrip} />);
-    expect(screen.getByTestId('travel-instrument').getAttribute('data-active-count')).toBe('2');
-    expect(screen.getByText('2 active')).toBeTruthy();
+    const instrument = screen.getByTestId('travel-instrument');
+    expect(instrument.getAttribute('data-active-count')).toBe('2');
+    expect(instrument.querySelector('.page-header__signal')?.textContent).toBe('2');
+    expect(instrument.querySelector('.page-header__readout-label')?.textContent).toBe('IN MOTION');
+    expect(instrument.querySelector('.page-header__stats')?.textContent).toContain('ALL TRIPS');
     expect(screen.getByText('One trip needs attention')).toBeTruthy();
     fireEvent.click(screen.getByTestId('travel-plan-primary'));
     expect(onPlanTrip).toHaveBeenCalledTimes(1);

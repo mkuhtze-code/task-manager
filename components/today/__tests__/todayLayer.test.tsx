@@ -43,8 +43,10 @@ describe('Today layer contract', () => {
     expect(text).toMatch(/Monday, 2 Mar/);
     // The day read and both numbers, not the gauge alone.
     expect(text).toMatch(/About 4h clear/);
-    expect(text).toMatch(/3h\s*committed/);
-    expect(text).toMatch(/4h\s*workday left/);
+    expect(text).toMatch(/COMMITTED/);
+    expect(text).toMatch(/3h/);
+    expect(text).toMatch(/WORKDAY LEFT/);
+    expect(text).toMatch(/4h/);
     // Capture stays a frame action; the header must not add a second entry.
     expect(container.querySelector('[data-testid="surface-capture-primary"]')).toBeNull();
     expect(container.textContent).not.toMatch(/Capture/);
@@ -55,8 +57,8 @@ describe('Today layer contract', () => {
 
     expect(container.querySelector('[data-testid="today-instrument"]')).toBeTruthy();
     expect(container.textContent).toMatch(/About 4h clear/);
-    expect(container.textContent).toMatch(/Committed/);
-    expect(container.textContent).toMatch(/Workday left/);
+    expect(container.textContent).toMatch(/COMMITTED/);
+    expect(container.textContent).toMatch(/WORKDAY LEFT/);
   });
 
   it('hides today capacity figures on a selected past or future day', () => {

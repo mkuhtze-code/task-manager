@@ -255,11 +255,15 @@ test('phone 430: next work is the one clear focus and nothing overflows', async 
       border: row ? Number.parseFloat(getComputedStyle(row).borderTopWidth) : 0,
       otherOpacity: other ? Number.parseFloat(getComputedStyle(other).opacity) : 1,
       heroShadow: hero ? getComputedStyle(hero).boxShadow : 'none',
+      sharedHeader: Boolean(document.querySelector('.page-header--unified[data-header-surface="today"]')),
     };
   });
   expect(state.overflow).toBe(false);
   expect(state.titleSize).toBeGreaterThanOrEqual(16);
   expect(state.border).toBeGreaterThanOrEqual(2);
   expect(state.otherOpacity).toBeLessThanOrEqual(0.8);
-  expect(state.heroShadow).toBe('none');
+  // The old standalone Today hero is gone; its shadow now belongs to the one
+  // shared header card across Today, Jobs, Meetings and Travel.
+  expect(state.sharedHeader).toBe(true);
+  expect(state.heroShadow).not.toBe('none');
 });

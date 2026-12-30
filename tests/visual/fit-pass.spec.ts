@@ -152,51 +152,41 @@ async function openLandscapeAt(page: Page, path: string, theme: 'light' | 'dark'
   await page.waitForTimeout(200);
 }
 
-test.describe('fit pass: day ring label', () => {
+test.describe('fit pass: Today readout label', () => {
   const states: Array<[string, string]> = [
-    ['clear', 'Day clear'],
-    ['available', '2h 15m left'],
-    ['full', 'Day full'],
-    ['over', '40m short'],
-    ['outside', 'Outside'],
-    ['ended', 'Ended'],
+    ['clear', 'Clear'],
+    ['available', '7h left'],
+    ['over', '1h short'],
+    ['outside', 'Day off'],
   ];
 
   for (const theme of THEMES) {
-    test(`day ring keeps every state label inside the ring (${theme})`, async ({ page }) => {
+    test(`Today readout keeps every state value inside the shared box (${theme})`, async ({ page }) => {
       await openTodayState(page, 360, theme);
       for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: width >= 1000 ? 900 : width >= 700 ? 900 : 800 });
         await page.waitForTimeout(60);
         for (const [state, label] of states) {
           const result = await page.evaluate(({ state, label }) => {
-            const gauge = document.querySelector<HTMLElement>('.today-capacity-gauge:not([hidden])');
-            if (!gauge) return { ok: false, reason: 'no gauge' };
-            gauge.setAttribute('data-capacity-state', state);
-            const strong = gauge.querySelector<HTMLElement>('.today-capacity-gauge__copy strong');
-            if (!strong) return { ok: false, reason: 'no label' };
-            const previous = strong.textContent;
-            strong.textContent = label;
-            const g = gauge.getBoundingClientRect();
-            const t = strong.getBoundingClientRect();
-            // The SVG ring uses an 88 viewBox with r=37 and stroke 5.5.
-            const scale = g.width / 88;
-            const innerRadius = (37 - 2.75) * scale;
-            const cx = g.left + g.width / 2;
-            const cy = g.top + g.height / 2;
-            const corners = [
-              [t.left, t.top], [t.right, t.top], [t.left, t.bottom], [t.right, t.bottom],
-            ];
-            const maxDistance = Math.max(...corners.map(([x, y]) => Math.hypot(x - cx, y - cy)));
-            // Text must also stay inside the copy box, not clip.
-            const clipped = strong.scrollWidth > strong.clientWidth + 1;
-            const fit = maxDistance <= innerRadius + 0.5 && !clipped;
-            strong.textContent = previous;
+            const readout = document.querySelector<HTMLElement>('.page-header__readout:not([hidden])');
+            if (!readout) return { ok: false, reason: 'no readout' };
+            readout.setAttribute('data-capacity-state', state);
+            const signal = readout.querySelector<HTMLElement>('.page-header__signal');
+            if (!signal) return { ok: false, reason: 'no signal' };
+            const previous = signal.textContent;
+            signal.textContent = label;
+            const r = readout.getBoundingClientRect();
+            const t = signal.getBoundingClientRect();
+            const inside = t.left >= r.left - 0.5 && t.right <= r.right + 0.5 && t.top >= r.top - 0.5 && t.bottom <= r.bottom + 0.5;
+            const clipped = signal.scrollWidth > signal.clientWidth + 1;
+            const fit = inside && !clipped;
+            signal.textContent = previous;
             return {
               ok: fit,
-              state, label, width: Math.round(g.width), innerRadius: +innerRadius.toFixed(1),
-              maxDistance: +maxDistance.toFixed(1), clipped, textWidth: strong.scrollWidth, clientWidth: strong.clientWidth,
-              strongW: +t.width.toFixed(1), strongH: +t.height.toFixed(1), strongCx: +(t.left + t.width / 2 - cx).toFixed(1), strongCy: +(t.top + t.height / 2 - cy).toFixed(1),
+              state, label, width: Math.round(r.width),
+              readout: { left: +r.left.toFixed(1), right: +r.right.toFixed(1), top: +r.top.toFixed(1), bottom: +r.bottom.toFixed(1) },
+              text: { left: +t.left.toFixed(1), right: +t.right.toFixed(1), top: +t.top.toFixed(1), bottom: +t.bottom.toFixed(1) },
+              clipped, textWidth: signal.scrollWidth, clientWidth: signal.clientWidth,
             };
           }, { state, label });
           expect(result.ok, JSON.stringify(result)).toBe(true);

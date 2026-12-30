@@ -174,8 +174,12 @@ describe('Today period board structure contract', () => {
     expect(surfaces).toContain('.today-capacity-gauge__progress');
     expect(surfaces).toContain('.today-capacity-gauge__copy');
     expect(surfaces).toContain('stroke: var(--warning);');
-    expect(header).toContain('deriveTodayCapacityProgress');
-    expect(header).toContain('progress01={capacityProgress?.progress01 ?? null}');
+    // The header now shows capacity in the shared readout slot (same box on
+    // every main page); the Day dial itself still uses the ring component.
+    expect(header).toContain('formatTodayCapacity');
+    expect(header).toContain('page-header__readout');
+    expect(surfaces).toContain('.page-header__readout');
+    expect(surfaces).toContain('.page-header__signal');
   });
 
   it('preserves selected-day routing and the date / sheet overlay structure', () => {

@@ -9,10 +9,9 @@ import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { fmtClock, fmtMins } from '@/lib/timeFormat';
 import { TodayInstrument } from '@/components/today/TodayInstrument';
-import { TodayCapacityGauge } from '@/components/today/TodayCapacityGauge';
 import { DayDialLauncher } from '@/components/today/DayDialLauncher';
 import { makeFallbackDayDialData, type DayDialData, type DayDialSegment } from '@/lib/today/dayDial';
-import { deriveTodayCapacityProgress, formatTodayCapacity } from '@/lib/todayCapacityPresentation';
+import { formatTodayCapacity } from '@/lib/todayCapacityPresentation';
 import { SectionGlyph, TEAMS_NAV_ITEM } from '@/components/SurfaceNav';
 import { useTeamsNav } from '@/components/teams/TeamNavProvider';
 import { PopNumber } from '@/lib/ui/motion';
@@ -163,13 +162,6 @@ export function TodayHeader(props: {
   const travel = depth?.travelMins ?? (geoAware ? routeDriveMins : 0);
   const capacityTotal = Math.max(usable, planned + fixed + travel, 1);
   const capacityPresentation = formatTodayCapacity({ overloaded, isWorkDay, minutesLeftToday: Math.max(usable, 0), remainingWorkMins: committed });
-  const capacityProgress = deriveTodayCapacityProgress({
-    usableMins: depth?.usableMins,
-    plannedTaskMins: depth?.plannedTaskMins,
-    fixedMins: depth?.fixedMins,
-    travelMins: depth?.travelMins,
-    committedMins: depth?.committedMins,
-  });
   const dialData =
     dial ??
     makeFallbackDayDialData({
@@ -227,6 +219,32 @@ export function TodayHeader(props: {
       ? `${dayRead.replace(/\.$/, '')} · ${nextCommitment.when}.`
       : dayRead;
 
+  // Data adapters for the unified shared header slots (same geometry on Today,
+  // Jobs, Meetings and Travel).
+  const freeMins = Math.max(usable - committed, 0);
+  const workdaySpanLabel = isWorkDay
+    ? `${fmtClock(workStart)}–${fmtClock(workEnd)} workday`
+    : 'Outside usual work hours';
+  const capacityStateLabel =
+    capacityPresentation.state === 'over'
+      ? 'Over capacity'
+      : capacityPresentation.state === 'clear'
+        ? 'Day clear'
+        : capacityPresentation.state === 'outside'
+          ? 'Outside hours'
+          : 'Time left';
+  const capacityCompactLabel =
+    capacityPresentation.state === 'available'
+      ? capacityPresentation.primary.replace(/^About\s+/, '')
+      : capacityPresentation.state === 'over'
+        ? capacityPresentation.primary.replace(/^About\s+/, '').replace(/\s+short$/, ' short')
+        : capacityPresentation.state === 'outside'
+          ? 'Day off'
+          : 'Clear';
+  const capacitySignalClass = capacityCompactLabel.length > 9
+    ? 'page-header__signal page-header__signal--long'
+    : 'page-header__signal';
+
   function commitmentWindow(c: {
     start_at: string;
     end_at: string;
@@ -255,7 +273,8 @@ export function TodayHeader(props: {
           remainingWorkMins={committed}
           overloaded={overloaded}
           fixedLoadMins={fixed}
-          capacityProgress01={capacityProgress?.progress01 ?? null}
+          plannedTaskMins={planned}
+          readoutMeta={workdaySpanLabel}
           loading={loading}
           datePickerControl={datePickerControl}
           selectedDateView={selectedDateView}
@@ -340,25 +359,22 @@ export function TodayHeader(props: {
         ariaLabel={selectedDateView ? `${selectedDateLabel ?? "Selected day"} context` : "Today context"}
         role="banner"
         testId="today-day-object-header"
-        eyebrow={selectedDateView ? (selectedDateLabel ?? 'Selected day').toUpperCase() : 'TODAY'}
-        eyebrowClassName="today-day-object-header__eyebrow"
+        eyebrow={selectedDateView ? (selectedDateLabel ?? 'Selected day') : isWorkDay ? 'Workday' : 'Day off'}
         title={selectedDateView ? selectedDateLabel ?? 'Selected day' : 'Today'}
-        titleClassName="motion-text-reveal"
-        supportingClassName="today-day-object-header__date-line"
         supporting={
           <>
-            <p>{weekdayLabel}, {dateOnlyLabel}</p>
-            {datePickerControl ? <div className="ins-today-instrument__date-control">{datePickerControl}</div> : null}
+            <p className="page-header__line-one">{weekdayLabel}, {dateOnlyLabel}</p>
+            {!selectedDateView ? <p className="page-header__line-two">{dayReadWithCommitment}</p> : null}
           </>
         }
-        heroClassName="today-day-object-header__hero"
-        identityClassName="today-day-object-header__date"
         asideClassName="today-day-object-header__dial-wrap"
         badge={selectedDateView ? (
-          <TodayCapacityGauge capacity={capacityPresentation} progress01={capacityProgress?.progress01 ?? null} hidden className="today-day-object-header__capacity" />
+          <span className="page-header__readout" data-testid="today-capacity-gauge" hidden />
         ) : (
           <DayDialLauncher
-            triggerClassName={`today-day-object-header__dial${loading ? ' motion-organic-shimmer' : ''}`}
+            triggerClassName={`page-header__readout today-day-object-header__dial today-capacity-gauge${loading ? ' motion-organic-shimmer' : ''}`}
+            triggerTestId="today-capacity-gauge"
+            triggerData={{ 'data-capacity-state': capacityPresentation.state }}
             dial={dialData}
             weekdayLabel={weekdayLabel}
             dateOnlyLabel={dateOnlyLabel}
@@ -370,9 +386,19 @@ export function TodayHeader(props: {
             onOpenSegment={onOpenSegment}
             onPullTaskIntoGap={onPullTaskIntoGap}
           >
-            <TodayCapacityGauge capacity={capacityPresentation} progress01={capacityProgress?.progress01 ?? null} className="today-day-object-header__capacity" />
+            <span className="page-header__readout-label">{capacityStateLabel}</span>
+            <strong className={capacitySignalClass}>{capacityCompactLabel}</strong>
+            <span className="page-header__meta">{workdaySpanLabel}</span>
           </DayDialLauncher>
         )}
+        stats={!selectedDateView ? [
+          { label: 'COMMITTED', value: loading ? '—' : <PopNumber value={fmtMins(Math.max(committed, 0))} /> },
+          { label: 'WORKDAY LEFT', value: loading ? '—' : <PopNumber value={isWorkDay ? fmtMins(Math.max(usable, 0)) : 'Off'} /> },
+          { label: 'TASK DEMAND', value: loading ? '—' : planned > 0 ? fmtMins(planned) : 'None' },
+          { label: 'FREE', value: loading ? '—' : fmtMins(freeMins) },
+        ] : undefined}
+        context="DAY PLAN"
+        actions={datePickerControl ? <div className="ins-today-instrument__date-control">{datePickerControl}</div> : null}
         after={
           <>
             <div className="today-day-object-header__controls" data-testid="today-header-utility-row">
@@ -433,17 +459,7 @@ export function TodayHeader(props: {
             ) : null}
           </>
         }
-      >
-        {!selectedDateView ? (
-          <>
-            <p className="today-day-object-header__read">{dayReadWithCommitment}</p>
-            <div className={`today-day-object-header__capacity page-header__stats${loading ? ' motion-organic-shimmer' : ''}`} aria-label="Committed demand and remaining workday time">
-              <div className="page-header__stat"><strong><PopNumber value={fmtMins(Math.max(committed, 0))} /></strong><span>committed</span></div>
-              <div className="page-header__stat"><strong><PopNumber value={isWorkDay ? fmtMins(Math.max(usable, 0)) : 'Outside hours'} /></strong><span>workday left</span></div>
-            </div>
-          </>
-        ) : null}
-      </PageHeader>
+      />
     );
   }
 

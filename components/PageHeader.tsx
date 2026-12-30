@@ -4,19 +4,19 @@
  * Dokkit shared page header.
  *
  * Every main page renders this one component. Only the information changes:
- * upper label, title, supporting line, one readout/badge in the top-right,
- * a stats row, and one action button. The frame, padding, rounding, dark ink
- * card, faint grid and the blue line are identical everywhere.
+ * upper label, title, supporting lines, one readout in the top-right, a stats
+ * row and one action row. The frame, padding, rounding, dark ink card, faint
+ * grid and the blue line are identical everywhere.
  *
- * The blue line: one thin line in the same place under the title and at the
- * same total length on every page. A short squiggle section sits at a fixed
+ * The blue line: one thin line in the same place under the supporting lines
+ * and at the same total length on every page. A smooth wave sits at a fixed
  * point along that line. Each page owns one point so the line reads as the
  * same line seen at a different part. The map below is the single source of
  * truth: pick a free position for a new page (values are 0..1 along the line,
  * where 0 is the left end and 1 is the right end) and keep it stable.
  */
 
-import type { ReactNode } from 'react';
+import { ViewTransition, type CSSProperties, type ReactNode } from 'react';
 
 export type HeaderSurface =
   | 'today'
@@ -37,7 +37,7 @@ export type HeaderSurface =
   | 'other';
 
 /**
- * Fixed squiggle point per page (0 = left end, 1 = right end of the line).
+ * Fixed wave point per page (0 = left end, 1 = right end of the line).
  * Taken: today 0.06, settings 0.14, help 0.22, jobs 0.27, contact 0.32,
  * teams 0.36, calendar 0.45, detail 0.5, incoming 0.55, meetings 0.64,
  * connections 0.7, patterns 0.78, account 0.86, travel 0.94, billing 0.4.
@@ -62,11 +62,51 @@ export const HEADER_SQUIGGLE_POINTS: Record<HeaderSurface, number> = {
   other: 0.5,
 };
 
-const LINE_LEFT = 2;
-const LINE_RIGHT = 238;
-const SQUIGGLE_WIDTH = 46;
+/**
+ * Four hand-tuned smooth wave shapes, all on the same 72×14 rail. Each is a
+ * continuous curve (no sharp corners) with the same stroke and height, so
+ * moving between pages slides the same wave family along the line and changes
+ * its shape. Shapes are assigned by a stable per-surface index.
+ */
+const HEADER_WAVE_SHAPES = [
+  'M2 7 C12 1.5 20 1.5 30 7 C40 12.5 48 12.5 58 7 C63 4.1 67 4.1 70 7',
+  'M2 7 C8 2.5 16 2.5 22 7 C28 11.5 34 11.5 40 7 C46 2.5 54 2.5 60 7 C64 9.7 68 9.7 70 7',
+  'M2 7 C7 12 13 12 18 7 C23 2 29 2 34 7 C39 12 45 12 50 7 C55 2 63 2 70 7',
+  'M2 7 C8 12.5 16 12.5 24 7 C32 1.5 42 1.5 50 7 C56 10.8 64 10.8 70 7',
+] as const;
 
-/** One fixed squiggle shape, placed at a point along the same total line. */
+const SURFACE_WAVE_INDEX: Record<HeaderSurface, number> = {
+  today: 0,
+  jobs: 1,
+  meetings: 2,
+  travel: 3,
+  calendar: 1,
+  patterns: 2,
+  settings: 3,
+  teams: 0,
+  incoming: 1,
+  connections: 2,
+  account: 3,
+  help: 0,
+  contact: 1,
+  billing: 2,
+  detail: 3,
+  other: 0,
+};
+
+export const MAIN_HEADER_SURFACES: ReadonlySet<HeaderSurface> = new Set([
+  'today',
+  'jobs',
+  'meetings',
+  'travel',
+]);
+
+const WAVE_WIDTH = 72;
+
+/**
+ * The shared mark: one thin blue line, same place and length on every page,
+ * plus one smooth wave that sits at the surface's fixed point.
+ */
 export function HeaderSquiggle({
   surface,
   className = '',
@@ -75,39 +115,53 @@ export function HeaderSquiggle({
   className?: string;
 }) {
   const point = HEADER_SQUIGGLE_POINTS[surface] ?? HEADER_SQUIGGLE_POINTS.other;
-  const start = LINE_LEFT + point * (LINE_RIGHT - LINE_LEFT - SQUIGGLE_WIDTH);
-  const x = (offset: number) => (start + offset).toFixed(2);
-  const squiggle = `M${x(0)} 6 C${x(6)} 2.2 ${x(12)} 9.8 ${x(18)} 6 S${x(30)} 2.2 ${x(36)} 6 S${x(42)} 9.8 ${x(46)} 6`;
+  const shape = HEADER_WAVE_SHAPES[SURFACE_WAVE_INDEX[surface] ?? 0];
+  const waveStyle = {
+    left: `calc((100% - ${WAVE_WIDTH}px) * ${point})`,
+  } as CSSProperties;
   return (
-    <svg
+    <div
       className={`page-header__line ${className}`.trim()}
-      viewBox="0 0 240 12"
-      preserveAspectRatio="none"
       role="img"
-      aria-label={`Page mark: same blue line, squiggle at ${Math.round(point * 100)} percent`}
+      aria-label={`Page mark: same blue line, wave at ${Math.round(point * 100)} percent`}
       data-squiggle-point={point.toFixed(2)}
-      focusable="false"
+      data-wave-index={SURFACE_WAVE_INDEX[surface] ?? 0}
     >
-      <line
-        x1={LINE_LEFT}
-        y1="6"
-        x2={LINE_RIGHT}
-        y2="6"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        vectorEffect="non-scaling-stroke"
-      />
-      <path
-        d={squiggle}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
+      <svg
+        className="page-header__line-base"
+        viewBox="0 0 300 14"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <line
+          x1="0"
+          y1="7"
+          x2="300"
+          y2="7"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+      <svg
+        className="page-header__wave"
+        style={waveStyle}
+        viewBox="0 0 72 14"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path
+          d={shape}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </div>
   );
 }
 
@@ -213,54 +267,60 @@ export default function PageHeader({
   ) : null;
 
   const attrs = dataAttrs ?? {};
+  const unified = MAIN_HEADER_SURFACES.has(surface);
 
   return (
     <>
-      <section
-        className={`page-header ${className}`.trim()}
-        aria-label={ariaLabel}
-        role={role}
-        data-testid={testId}
-        data-page-header
-        data-header-surface={surface}
-        data-surface-instrument={dataSurfaceInstrument ?? surfaceInstrument}
-        data-loading={attrs['data-loading'] ?? dataLoading}
-        data-surface-root={attrs['data-surface-root']}
-        data-active-count={attrs['data-active-count']}
-        data-upcoming-count={attrs['data-upcoming-count']}
-        data-selected-day={attrs['data-selected-day']}
-        data-capacity-state={attrs['data-capacity-state']}
-        data-overloaded={attrs['data-overloaded']}
-      >
-        <div className={`page-header__hero ${heroClassName}`.trim()}>
-          <div className={`page-header__identity ${identityClassName}`.trim()}>
-            <p className={`page-header__eyebrow ${eyebrowClassName}`.trim()}>{eyebrow}</p>
-            <h1 className={`page-header__title ${titleClassName}`.trim()}>{title}</h1>
-            {supporting ? (
-              <div className={`page-header__supporting ${supportingClassName}`.trim()}>{supporting}</div>
-            ) : null}
+      <ViewTransition name="dokkit-page-header">
+        <section
+          className={`page-header ${unified ? 'page-header--unified' : ''} ${className}`.trim()}
+          aria-label={ariaLabel}
+          role={role}
+          data-testid={testId}
+          data-page-header
+          data-header-surface={surface}
+          data-surface-instrument={dataSurfaceInstrument ?? surfaceInstrument}
+          data-loading={attrs['data-loading'] ?? dataLoading}
+          data-surface-root={attrs['data-surface-root']}
+          data-active-count={attrs['data-active-count']}
+          data-upcoming-count={attrs['data-upcoming-count']}
+          data-selected-day={attrs['data-selected-day']}
+          data-capacity-state={attrs['data-capacity-state']}
+          data-overloaded={attrs['data-overloaded']}
+        >
+          <div className={`page-header__hero ${heroClassName}`.trim()}>
+            <div className={`page-header__identity ${identityClassName}`.trim()}>
+              <p className={`page-header__eyebrow ${eyebrowClassName}`.trim()}>{eyebrow}</p>
+              <h1 className={`page-header__title ${titleClassName}`.trim()}>{title}</h1>
+            </div>
+            {aside}
           </div>
-          {aside}
-        </div>
-        <HeaderSquiggle surface={surface} />
-        {children}
-        {stats && stats.length ? (
-          <div className={`page-header__stats ${statsClassName}`.trim()}>
-            {stats.map((stat) => (
-              <div className="page-header__stat" key={stat.label}>
-                <span>{stat.label}</span>
-                <strong data-testid={stat.testId}>{stat.value}</strong>
-              </div>
-            ))}
-          </div>
-        ) : null}
-        {context || actions ? (
-          <div className={`page-header__command ${commandClassName}`.trim()}>
-            <span className="page-header__command-context">{context}</span>
-            {actions ? <div className="page-header__actions">{actions}</div> : null}
-          </div>
-        ) : null}
-      </section>
+          {supporting ? (
+            <div className={`page-header__supporting ${supportingClassName}`.trim()}>{supporting}</div>
+          ) : null}
+          <HeaderSquiggle surface={surface} />
+          {children}
+          {stats && stats.length ? (
+            <div
+              className={`page-header__stats ${statsClassName}`.trim()}
+              aria-label={surface === 'today' ? 'Committed demand and remaining workday time' : undefined}
+            >
+              {stats.map((stat) => (
+                <div className="page-header__stat" key={stat.label}>
+                  <span>{stat.label}</span>
+                  <strong data-testid={stat.testId}>{stat.value}</strong>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {context || actions ? (
+            <div className={`page-header__command ${commandClassName}`.trim()}>
+              <span className="page-header__command-context">{context}</span>
+              {actions ? <div className="page-header__actions">{actions}</div> : null}
+            </div>
+          ) : null}
+        </section>
+      </ViewTransition>
       {after ? <div className="page-header__after">{after}</div> : null}
     </>
   );

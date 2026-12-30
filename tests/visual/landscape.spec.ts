@@ -492,10 +492,10 @@ for (const viewport of VIEWPORTS) {
     await expectDockDoesNotOverlap(page, '.meetings-landscape-list');
     await expectDockDoesNotOverlap(page, '[data-testid="meetings-landscape-detail"]');
 
-    const hero = await page.locator('.meetings-shell > .ins-surface-instrument').boundingBox();
+    const hero = await page.locator('[data-page-header][data-header-surface="meetings"]').boundingBox();
     expect(hero!.height).toBeLessThanOrEqual(60);
     expect(hero!.y).toBeGreaterThanOrEqual(-1);
-    await expectSafeTopRespected(page, '.meetings-shell > .ins-surface-instrument');
+    await expectSafeTopRespected(page, '[data-page-header][data-header-surface="meetings"]');
     await expect
       .poll(() => countRowsAboveDock(page, '.meetings-landscape-list a.ins-object-row'), { timeout: 10_000 })
       .toBeGreaterThanOrEqual(2);
@@ -628,9 +628,9 @@ for (const viewport of VIEWPORTS) {
     await openLandscape(page, '/app/jobs', viewport);
     await expectHandheldShell(page);
     await expect(page.locator('.jobs-shell .ins-object-row').first()).toBeVisible({ timeout: 20_000 });
-    const jobsHero = await page.locator('.jobs-shell .jobs-instrument').boundingBox();
+    const jobsHero = await page.locator('[data-page-header][data-header-surface="jobs"]').boundingBox();
     expect(jobsHero!.height).toBeLessThanOrEqual(60);
-    await expectSafeTopRespected(page, '.jobs-shell .jobs-instrument');
+    await expectSafeTopRespected(page, '[data-page-header][data-header-surface="jobs"]');
     const jobsPad = await page
       .locator('.experience-mobile-frame__workspace')
       .evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
@@ -644,9 +644,9 @@ for (const viewport of VIEWPORTS) {
     await openLandscape(page, '/app/travel', viewport);
     await expectHandheldShell(page);
     await expect(page.locator('.travel-shell .travel-row').first()).toBeVisible({ timeout: 20_000 });
-    const travelHero = await page.locator('.travel-shell .ins-surface-instrument').boundingBox();
+    const travelHero = await page.locator('[data-page-header][data-header-surface="travel"]').boundingBox();
     expect(travelHero!.height).toBeLessThanOrEqual(60);
-    await expectSafeTopRespected(page, '.travel-shell .ins-surface-instrument');
+    await expectSafeTopRespected(page, '[data-page-header][data-header-surface="travel"]');
     const travelPad = await page
       .locator('.experience-mobile-frame__workspace')
       .evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));

@@ -7,10 +7,12 @@ export type SurfaceInstrumentProps = {
   surface: 'jobs' | 'meetings' | 'travel';
   kicker: string;
   title: string;
+  supporting?: ReactNode;
   signal: ReactNode;
   signalLabel: string;
   meta?: ReactNode;
   metaAttention?: boolean;
+  stats?: Array<{ label: string; value: ReactNode }>;
   primaryLabel?: string;
   primaryHref?: string;
   primaryTestId?: string;
@@ -28,8 +30,8 @@ export type SurfaceInstrumentProps = {
 /**
  * Single production header owner for Jobs, Meetings and Travel on mobile and
  * desktop. It renders the shared PageHeader frame so the dark ink card, the
- * blue line with the per-page squiggle point, the top-right readout and the
- * command row stay identical on every surface.
+ * blue line with the per-page wave point, the top-right readout, the stats
+ * row and the command row stay identical on every surface.
  */
 export default function SurfaceInstrument(p: SurfaceInstrumentProps) {
   const context =
@@ -62,7 +64,7 @@ export default function SurfaceInstrument(p: SurfaceInstrumentProps) {
 
   return (
     <PageHeader
-      surface={p.surface === 'jobs' ? 'jobs' : p.surface}
+      surface={p.surface}
       className={`ins-surface-instrument ins-surface-instrument--constructed ins-surface-instrument--${p.surface} ${
         p.surface === 'travel' ? 'ins-travel-instrument' : 'ins-jm-instrument'
       } ${p.surface === 'jobs' ? 'ins-jm-instrument--jobs' : ''}`}
@@ -71,18 +73,16 @@ export default function SurfaceInstrument(p: SurfaceInstrumentProps) {
       surfaceInstrument={p.surface}
       eyebrow={p.kicker}
       title={p.title}
-      heroClassName="ins-surface-instrument__hero"
-      identityClassName="ins-surface-instrument__identity"
-      eyebrowClassName="ins-surface-instrument__eyebrow"
-      readoutClassName="ins-surface-instrument__readout"
+      supporting={p.supporting}
       readout={{
+        readoutTestId: p.readoutTestId,
         label: p.signalLabel,
         value: p.signal,
+        valueTestId: p.signalTestId,
         meta: p.meta,
         attention: p.metaAttention,
-        testId: p.readoutTestId,
-        valueTestId: p.signalTestId,
       }}
+      stats={p.stats}
       context={context}
       commandClassName="ins-surface-instrument__command"
       actions={actions}

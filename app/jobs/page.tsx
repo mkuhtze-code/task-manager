@@ -33,6 +33,7 @@ import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
 import { signalHelpActivity } from '@/lib/help/activity';
 import { JobsInstrument } from '@/components/jobs/JobsInstrument';
+import { SurfaceHeaderPortal } from '@/components/SurfaceHeaderSlot';
 import JobRow from '@/components/jobs/JobRow';
 import JobsDriveRegister from '@/components/jobs/JobsDriveRegister';
 import VirtualList from '@/components/VirtualList';
@@ -511,7 +512,9 @@ export default function JobsHome() {
           </DesktopWorkspaceSlot>
         </>
       ) : null}
-      <JobsInstrument activeTodayCount={activeTodayCount} openCount={openCount} unstartedCount={unstartedCount} doneCount={doneCount} spotlightJobName={spotlightJobName} canCreate={canJobs} loading={loading || entLoading} onCreate={() => setNewJobOpen(true)} />
+      <SurfaceHeaderPortal>
+        <JobsInstrument activeTodayCount={activeTodayCount} openCount={openCount} unstartedCount={unstartedCount} doneCount={doneCount} spotlightJobName={spotlightJobName} canCreate={canJobs} loading={loading || entLoading} onCreate={() => setNewJobOpen(true)} />
+      </SurfaceHeaderPortal>
 
       {noticePresence.show && shownNotice ? (
         <p className={`ins-mutation-notice motion-toast${noticePresence.closing ? ' is-closing' : ''}`} role="status" aria-live="polite" data-persistence-notice="jobs">

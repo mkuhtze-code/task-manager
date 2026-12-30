@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { startTransition, useEffect, useLayoutEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import ActiveTimerBar from '@/components/ActiveTimerBar';
@@ -24,6 +24,7 @@ import { OfflineSyncBootstrap } from '@/components/OfflineSyncBootstrap';
 import AdminAnnouncementBanner from '@/components/AdminAnnouncementBanner';
 import PrimaryScreenPrefetcher from '@/components/PrimaryScreenPrefetcher';
 import DesktopWorkspace from '@/components/DesktopWorkspace';
+import { SurfaceHeaderSlotContext } from '@/components/SurfaceHeaderSlot';
 
 // Overlays that the first screen does not need load in their own chunks after idle.
 const DesktopContextStrip = dynamic(() => import('@/components/DesktopContextStrip'), { ssr: false });
@@ -77,11 +78,77 @@ export default function AppChrome({
     }
   }, []);
   const isTeamsHome = pathname === '/teams';
+  const isMainHeaderRoute =
+    pathname === '/' ||
+    pathname.startsWith('/jobs') ||
+    pathname.startsWith('/meetings') ||
+    pathname.startsWith('/travel');
   // The phone dock is permanent on every signed-in screen, including
   // Connections, Claude/MCP, Incoming, admin and detail routes.
   const hasMobileDock = Boolean(session?.user?.id);
   const mobileLens = isTeamsHome ? 'today' : lens ?? 'today';
   const [primaryAction, setPrimaryAction] = useState(() => getDesktopPrimaryAction());
+  // One header slot for Today, Jobs, Meetings and Travel. Today renders in it
+  // directly; the other three portal their header into it.
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
+
+  // If a new tap lands while a header view transition is still running, skip
+  // the old transition first so the previous route update commits before the
+  // next navigation starts. This keeps rapid tab taps on the last tap.
+  useIsomorphicLayoutEffect(() => {
+    if (typeof document === 'undefined') return;
+    const skipActive = () => {
+      const active = (document as Document & { activeViewTransition?: { skipTransition?: () => void } }).activeViewTransition;
+      active?.skipTransition?.();
+    };
+    document.addEventListener('pointerdown', skipActive, true);
+    return () => document.removeEventListener('pointerdown', skipActive, true);
+  }, []);
+
+  // Browser Back/Forward restores the Next router state outside a React
+  // transition, so the header's React <ViewTransition> does not start on its
+  // own. Catch the popstate early, start a browser view transition to capture
+  // the old header, then replay the same popstate inside the update callback so
+  // Next restores the route and the old and new headers morph in place.
+  // Tab and link clicks already run inside a React transition.
+  useIsomorphicLayoutEffect(() => {
+    if (typeof window === 'undefined' || typeof document.startViewTransition !== 'function') return;
+    let replaying = false;
+    const onPopState = (event: PopStateEvent) => {
+      if (replaying) return;
+      const state = event.state as { __NA?: boolean } | null;
+      if (!state || !state.__NA) return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      event.stopImmediatePropagation();
+      const path = window.location.pathname.replace(/^\/app(?=\/|$)/, '') || '/';
+      const targetSurface =
+        path === '/' ? 'today'
+        : path.startsWith('/jobs') ? 'jobs'
+        : path.startsWith('/meetings') ? 'meetings'
+        : path.startsWith('/travel') ? 'travel'
+        : path.startsWith('/calendar') ? 'calendar'
+        : document.querySelector('[data-page-header]')?.getAttribute('data-header-surface') ?? 'today';
+      document.startViewTransition(
+        () => new Promise<void>((resolve) => {
+          replaying = true;
+          window.dispatchEvent(new PopStateEvent('popstate', { state }));
+          replaying = false;
+          const startedAt = performance.now();
+          const waitForHeader = () => {
+            const current = document.querySelector('[data-page-header]')?.getAttribute('data-header-surface');
+            if (current === targetSurface || performance.now() - startedAt > 700) {
+              resolve();
+              return;
+            }
+            requestAnimationFrame(waitForHeader);
+          };
+          requestAnimationFrame(waitForHeader);
+        })
+      );
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   // On phones, Today, Meetings and Calendar have no create button in the
   // body, so the frame carries their one capture control. The other surfaces
@@ -128,6 +195,7 @@ export default function AppChrome({
 
   if (isDesktop) {
     return (
+      <SurfaceHeaderSlotContext.Provider value={headerSlot}>
       <div className="desk-shell">
         <OfflineSyncBootstrap userId={session?.user?.id ?? null} />
         <PrimaryScreenPrefetcher />
@@ -162,15 +230,15 @@ export default function AppChrome({
 
           <DesktopContextStrip />
 
-          {pathname === '/' && (signedIn || hasSignedInHint) && (
-            <div className="persistent-today-header-shell">
-              {headerProps ? (
+          <div className={`persistent-today-header-shell${isMainHeaderRoute ? ' persistent-today-header-shell--reserved' : ''}`}>
+            <div className="surface-header-slot" ref={setHeaderSlot}>
+              {pathname === '/' && (signedIn || hasSignedInHint) && headerProps ? (
                 <TodayHeader
                   {...headerProps}
                 />
               ) : null}
             </div>
-          )}
+          </div>
 
           <AppShell
             lens={lens ?? 'today'}
@@ -196,10 +264,12 @@ export default function AppChrome({
           <WalkthroughHost />
         </DeferredMount>
       </div>
+      </SurfaceHeaderSlotContext.Provider>
     );
   }
 
   return (
+    <SurfaceHeaderSlotContext.Provider value={headerSlot}>
     <div className={`experience-mobile-frame${showSurfaceCapture ? ' has-surface-capture' : ''}${isPhoneLandscape ? ' is-phone-landscape' : ''}`}>
       <OfflineSyncBootstrap userId={session?.user?.id ?? null} />
       <PrimaryScreenPrefetcher />
@@ -231,11 +301,11 @@ export default function AppChrome({
           className="experience-mobile-frame__workspace"
         >
           <DeferredMount><TutorialCue /></DeferredMount>
-          {pathname === '/' && session?.user?.id && headerProps ? (
-            <div className="instrument-shell__header-stack today-unified-scroll__header">
+          <div className="surface-header-slot instrument-shell__header-stack today-unified-scroll__header" ref={setHeaderSlot}>
+            {pathname === '/' && session?.user?.id && headerProps ? (
               <TodayHeader {...headerProps} />
-            </div>
-          ) : null}
+            ) : null}
+          </div>
           {session?.user?.id ? <AdminAnnouncementBanner accessToken={session.access_token ?? null} /> : null}
           {session?.user?.id ? <TravelAwarenessBanner userId={session.user.id} /> : null}
           {session?.user?.id ? <OfflineStatusBar userId={session.user.id} /> : null}
@@ -252,5 +322,6 @@ export default function AppChrome({
         <WalkthroughHost />
       </DeferredMount>
     </div>
+    </SurfaceHeaderSlotContext.Provider>
   );
 }
