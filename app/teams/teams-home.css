@@ -5,34 +5,8 @@
   color: var(--ink);
 }
 
-.teams-portal > .app-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: min(760px, 100%);
-  margin: 0 auto;
-  padding: 10px 12px 0;
-}
-
-.teams-portal > .app-header .app-header-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.teams-portal > .app-header .app-title {
-  margin: 0;
-  font-size: clamp(1.7rem, 7vw, 2.2rem);
-  font-weight: 760;
-  letter-spacing: -0.04em;
-  line-height: 1.1;
-}
-
-.teams-portal > .app-header .app-header-right {
-  flex: 0 0 auto;
-}
+/* The page header uses the shared PageHeader frame (dark card, grid, blue
+   line, title and action). Do not override its display, padding or rounding. */
 
 .teams-portal__main {
   width: 100%;
@@ -556,11 +530,6 @@
 
 /* Desktop: Teams home uses the shared content width and two columns of cards. */
 @media (min-width: 1280px) {
-  .teams-portal > .app-header {
-    width: 100%;
-    max-width: calc(var(--desktop-content-max) + 24px);
-  }
-
   .teams-home {
     width: min(var(--desktop-content-max), 100%);
   }

@@ -1,6 +1,7 @@
 'use client';
 
 import SharedEmptyState from '@/components/SharedEmptyState';
+import PageHeader from '@/components/PageHeader';
 
 /**
  * Calendar — the time lens.
@@ -1190,16 +1191,21 @@ export default function CalendarPage() {
 
   return (
     <div className={`app-shell calendar-shell${isPhoneLandscape ? ' is-phone-landscape' : ''}${selectedItem ? ' has-calendar-detail' : ''}`} data-surface-root="calendar" data-calendar-view={view} data-hop={selectionHop ? 'true' : undefined}>
-      <header className="calendar-header">
-        <div className="calendar-header__identity">
-          <p className="calendar-kicker">Time lens</p>
-          <h1 className="calendar-title">Calendar</h1>
-          <p className="calendar-context">{viewLabel(view, anchor)}</p>
-        </div>
-        <Link className="calendar-return" href="/">
-          Today
-        </Link>
-      </header>
+      <PageHeader
+        surface="calendar"
+        className="calendar-header"
+        eyebrow="Time lens"
+        eyebrowClassName="calendar-kicker"
+        title="Calendar"
+        titleClassName="calendar-title"
+        supporting={<p className="calendar-context">{viewLabel(view, anchor)}</p>}
+        context={<Link className="calendar-return" href="/">Today</Link>}
+        actions={
+          <button type="button" className="calendar-new" onClick={() => openEntry()}>
+            New
+          </button>
+        }
+      />
 
       <div className="calendar-toolbar">
         <div className="calendar-views" role="group" aria-label="Calendar view">
@@ -1239,9 +1245,6 @@ export default function CalendarPage() {
             ›
           </button>
         </div>
-        <button type="button" className="calendar-new" onClick={() => openEntry()}>
-          New
-        </button>
       </div>
 
       <LayerBar

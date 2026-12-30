@@ -16,6 +16,7 @@ import { deriveTodayCapacityProgress, formatTodayCapacity } from '@/lib/todayCap
 import { SectionGlyph, TEAMS_NAV_ITEM } from '@/components/SurfaceNav';
 import { useTeamsNav } from '@/components/teams/TeamNavProvider';
 import { PopNumber } from '@/lib/ui/motion';
+import PageHeader from '@/components/PageHeader';
 
 export type TodayDayDepth = {
   clockRemainingMins: number;
@@ -333,101 +334,116 @@ export function TodayHeader(props: {
 
   if (compactDayObject) {
     return (
-      <header className={`today-day-object-header today-day-object-header--desktop${overloaded && !selectedDateView ? ' is-over' : ''}`} aria-label={selectedDateView ? `${selectedDateLabel ?? "Selected day"} context` : "Today context"} data-testid="today-day-object-header">
-        <div className="today-day-object-header__hero">
-          <div className="today-day-object-header__date">
-            <span className="today-day-object-header__eyebrow">{selectedDateView ? (selectedDateLabel ?? 'Selected day').toUpperCase() : 'TODAY'}</span>
-            <h1 className="motion-text-reveal">{selectedDateView ? selectedDateLabel ?? 'Selected day' : 'Today'}</h1>
-            <div className="today-day-object-header__date-line">
-              <p>{weekdayLabel}, {dateOnlyLabel}</p>
-              {datePickerControl ? <div className="ins-today-instrument__date-control">{datePickerControl}</div> : null}
-            </div>
-            {!selectedDateView ? (
-              <>
-                <p className="today-day-object-header__read">{dayReadWithCommitment}</p>
-                <div className={`today-day-object-header__capacity${loading ? ' motion-organic-shimmer' : ''}`} aria-label="Committed demand and remaining workday time">
-                  <span><PopNumber as="strong" value={fmtMins(Math.max(committed, 0))} /> committed</span>
-                  <span><PopNumber as="strong" value={isWorkDay ? fmtMins(Math.max(usable, 0)) : 'Outside hours'} /> workday left</span>
-                </div>
-              </>
-            ) : null}
-          </div>
-          {selectedDateView ? (
-            <TodayCapacityGauge capacity={capacityPresentation} progress01={capacityProgress?.progress01 ?? null} hidden className="today-day-object-header__capacity" />
-          ) : (
-            <DayDialLauncher
-              triggerClassName={`today-day-object-header__dial${loading ? ' motion-organic-shimmer' : ''}`}
-              dial={dialData}
-              weekdayLabel={weekdayLabel}
-              dateOnlyLabel={dateOnlyLabel}
-              readLabel={dayReadWithCommitment}
-              onOpenTask={onOpenTask}
-              onAddWork={onDockIt}
-              onOpenMap={onViewMap}
-              onEditCommitment={onEditCommitment}
-              onOpenSegment={onOpenSegment}
-              onPullTaskIntoGap={onPullTaskIntoGap}
-            >
-              <TodayCapacityGauge capacity={capacityPresentation} progress01={capacityProgress?.progress01 ?? null} className="today-day-object-header__capacity" />
-            </DayDialLauncher>
-          )}
-        </div>
-        <div className="today-day-object-header__controls" data-testid="today-header-utility-row">
-          {closeDayPromptVisible ? <button type="button" className="today-closeout-primary today-closeout-primary--desktop" data-walkthrough="close-day" onClick={onRealityCheck}><strong>Close the day</strong><span>Planned vs actual</span></button> : null}
-          <div className="today-day-object-header__actions">
-            <button type="button" className="today-more-btn" aria-expanded={toolsOpen} aria-controls="today-desktop-overflow" aria-label="More" title={toolsOpen ? 'Close tools' : 'More tools'} onClick={() => setToolsOpen((value) => !value)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.5" fill="currentColor" /><circle cx="12" cy="12" r="1.5" fill="currentColor" /><circle cx="19" cy="12" r="1.5" fill="currentColor" /></svg>
-              <span className="today-more-btn__label">More</span>
-            </button>
-          </div>
-        </div>
-        {depthOpen && !selectedDateView ? (
-          <section className="today-day-object-header__context" aria-label="Day context">
-            <div className="today-day-object-header__context-heading">
-              <strong>{dayRead}</strong><span>{isWorkDay ? `${fmtClock(workStart)}–${fmtClock(workEnd)} workday` : 'Outside usual work hours'}</span>
-            </div>
-            {patternInsight ? (
-              <div className="today-day-object-header__pattern">
-                <span>LEARNED PATTERN · {patternInsight.sampleCount} examples</span>
-                <strong>{patternInsight.deltaMins > Math.max(10, patternInsight.plannedMins * 0.15)
-                  ? `Plan is short by ${fmtMins(patternInsight.deltaMins)}`
-                  : patternInsight.deltaMins < -Math.max(10, patternInsight.plannedMins * 0.15)
-                    ? `Plan allows ${fmtMins(Math.abs(patternInsight.deltaMins))} extra`
-                    : 'Plan matches your usual pace'}</strong>
-                <p>{patternInsight.patternLabel}: planned {fmtMins(patternInsight.plannedMins)}, learned {fmtMins(patternInsight.learnedMins)}.</p>
+      <PageHeader
+        surface="today"
+        className={`today-day-object-header today-day-object-header--desktop${overloaded && !selectedDateView ? ' is-over' : ''}`}
+        ariaLabel={selectedDateView ? `${selectedDateLabel ?? "Selected day"} context` : "Today context"}
+        role="banner"
+        testId="today-day-object-header"
+        eyebrow={selectedDateView ? (selectedDateLabel ?? 'Selected day').toUpperCase() : 'TODAY'}
+        eyebrowClassName="today-day-object-header__eyebrow"
+        title={selectedDateView ? selectedDateLabel ?? 'Selected day' : 'Today'}
+        titleClassName="motion-text-reveal"
+        supportingClassName="today-day-object-header__date-line"
+        supporting={
+          <>
+            <p>{weekdayLabel}, {dateOnlyLabel}</p>
+            {datePickerControl ? <div className="ins-today-instrument__date-control">{datePickerControl}</div> : null}
+          </>
+        }
+        heroClassName="today-day-object-header__hero"
+        identityClassName="today-day-object-header__date"
+        asideClassName="today-day-object-header__dial-wrap"
+        badge={selectedDateView ? (
+          <TodayCapacityGauge capacity={capacityPresentation} progress01={capacityProgress?.progress01 ?? null} hidden className="today-day-object-header__capacity" />
+        ) : (
+          <DayDialLauncher
+            triggerClassName={`today-day-object-header__dial${loading ? ' motion-organic-shimmer' : ''}`}
+            dial={dialData}
+            weekdayLabel={weekdayLabel}
+            dateOnlyLabel={dateOnlyLabel}
+            readLabel={dayReadWithCommitment}
+            onOpenTask={onOpenTask}
+            onAddWork={onDockIt}
+            onOpenMap={onViewMap}
+            onEditCommitment={onEditCommitment}
+            onOpenSegment={onOpenSegment}
+            onPullTaskIntoGap={onPullTaskIntoGap}
+          >
+            <TodayCapacityGauge capacity={capacityPresentation} progress01={capacityProgress?.progress01 ?? null} className="today-day-object-header__capacity" />
+          </DayDialLauncher>
+        )}
+        after={
+          <>
+            <div className="today-day-object-header__controls" data-testid="today-header-utility-row">
+              {closeDayPromptVisible ? <button type="button" className="today-closeout-primary today-closeout-primary--desktop" data-walkthrough="close-day" onClick={onRealityCheck}><strong>Close the day</strong><span>Planned vs actual</span></button> : null}
+              <div className="today-day-object-header__actions">
+                <button type="button" className="today-more-btn" aria-expanded={toolsOpen} aria-controls="today-desktop-overflow" aria-label="More" title={toolsOpen ? 'Close tools' : 'More tools'} onClick={() => setToolsOpen((value) => !value)}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.5" fill="currentColor" /><circle cx="12" cy="12" r="1.5" fill="currentColor" /><circle cx="19" cy="12" r="1.5" fill="currentColor" /></svg>
+                  <span className="today-more-btn__label">More</span>
+                </button>
               </div>
-            ) : <p>No reliable repeat-work signal yet.</p>}
-            {depth?.fitsNow.length ? <div className="today-day-object-header__fits"><span>Could fit in the remaining time</span><ul>{depth.fitsNow.slice(0, 3).map((item, index) => <li key={index}>{item}</li>)}</ul></div> : null}
-          </section>
+            </div>
+            {depthOpen && !selectedDateView ? (
+              <section className="today-day-object-header__context" aria-label="Day context">
+                <div className="today-day-object-header__context-heading">
+                  <strong>{dayRead}</strong><span>{isWorkDay ? `${fmtClock(workStart)}–${fmtClock(workEnd)} workday` : 'Outside usual work hours'}</span>
+                </div>
+                {patternInsight ? (
+                  <div className="today-day-object-header__pattern">
+                    <span>LEARNED PATTERN · {patternInsight.sampleCount} examples</span>
+                    <strong>{patternInsight.deltaMins > Math.max(10, patternInsight.plannedMins * 0.15)
+                      ? `Plan is short by ${fmtMins(patternInsight.deltaMins)}`
+                      : patternInsight.deltaMins < -Math.max(10, patternInsight.plannedMins * 0.15)
+                        ? `Plan allows ${fmtMins(Math.abs(patternInsight.deltaMins))} extra`
+                        : 'Plan matches your usual pace'}</strong>
+                    <p>{patternInsight.patternLabel}: planned {fmtMins(patternInsight.plannedMins)}, learned {fmtMins(patternInsight.learnedMins)}.</p>
+                  </div>
+                ) : <p>No reliable repeat-work signal yet.</p>}
+                {depth?.fitsNow.length ? <div className="today-day-object-header__fits"><span>Could fit in the remaining time</span><ul>{depth.fitsNow.slice(0, 3).map((item, index) => <li key={index}>{item}</li>)}</ul></div> : null}
+              </section>
+            ) : null}
+            {toolsOpen ? (
+              <section id="today-desktop-overflow" className="today-day-object-header__tools today-tools-panel" aria-label="Today tools" data-testid="today-tools-panel">
+                <div className="today-tools-panel__heading"><strong>Tools</strong><span>Map, day and route</span></div>
+                <div className="today-tools-panel__grid">
+                  <button className="today-tool-card" type="button" onClick={() => { onViewMap(); setToolsOpen(false); }}>
+                    <span className="today-tool-card__icon" aria-hidden="true">⌖</span>
+                    <span className="today-tool-card__copy"><strong>Map</strong><small>{travel > 0 ? `About ${fmtMins(travel)} driving` : hasRoute ? 'Stops ordered by place' : 'View places and route'}</small></span>
+                    <span className="today-tool-card__action">Open</span>
+                  </button>
+                  {closeDayMenuAvailable ? (
+                    <button className="today-tool-card" type="button" data-walkthrough="close-day" onClick={() => { onRealityCheck?.(); setToolsOpen(false); }}>
+                      <span className="today-tool-card__icon" aria-hidden="true">✓</span>
+                      <span className="today-tool-card__copy"><strong>Close the day</strong><small>{realityCheckMessage || 'Planned vs what happened'}</small></span>
+                      <span className="today-tool-card__action">Open</span>
+                    </button>
+                  ) : null}
+                  {geoAware ? (
+                    <button className="today-tool-card" type="button" onClick={onRecalcRoute} disabled={recalculatingRoute}>
+                      <span className="today-tool-card__icon" aria-hidden="true">↻</span>
+                      <span className="today-tool-card__copy"><strong>Update route</strong><small>{recalculatingRoute ? 'Updating route…' : routeError || (hasRoute ? 'Refresh drive times and order' : 'Calculate route details')}</small></span>
+                      <span className="today-tool-card__action">{recalculatingRoute ? 'Working' : 'Update'}</span>
+                    </button>
+                  ) : null}
+                </div>
+                {moreContent ? <div className="today-tools-panel__mobility">{moreContent}</div> : null}
+                {!selectedDateView ? <button className="today-tools-panel__context-toggle" type="button" aria-expanded={depthOpen} onClick={() => setDepthOpen((value) => !value)}>{depthOpen ? 'Hide day context' : 'Day context'}</button> : null}
+              </section>
+            ) : null}
+          </>
+        }
+      >
+        {!selectedDateView ? (
+          <>
+            <p className="today-day-object-header__read">{dayReadWithCommitment}</p>
+            <div className={`today-day-object-header__capacity page-header__stats${loading ? ' motion-organic-shimmer' : ''}`} aria-label="Committed demand and remaining workday time">
+              <div className="page-header__stat"><strong><PopNumber value={fmtMins(Math.max(committed, 0))} /></strong><span>committed</span></div>
+              <div className="page-header__stat"><strong><PopNumber value={isWorkDay ? fmtMins(Math.max(usable, 0)) : 'Outside hours'} /></strong><span>workday left</span></div>
+            </div>
+          </>
         ) : null}
-        {toolsOpen ? <section id="today-desktop-overflow" className="today-day-object-header__tools today-tools-panel" aria-label="Today tools" data-testid="today-tools-panel">
-          <div className="today-tools-panel__heading"><strong>Tools</strong><span>Map, day and route</span></div>
-          <div className="today-tools-panel__grid">
-            <button className="today-tool-card" type="button" onClick={() => { onViewMap(); setToolsOpen(false); }}>
-              <span className="today-tool-card__icon" aria-hidden="true">⌖</span>
-              <span className="today-tool-card__copy"><strong>Map</strong><small>{travel > 0 ? `About ${fmtMins(travel)} driving` : hasRoute ? 'Stops ordered by place' : 'View places and route'}</small></span>
-              <span className="today-tool-card__action">Open</span>
-            </button>
-            {closeDayMenuAvailable ? (
-              <button className="today-tool-card" type="button" data-walkthrough="close-day" onClick={() => { onRealityCheck?.(); setToolsOpen(false); }}>
-                <span className="today-tool-card__icon" aria-hidden="true">✓</span>
-                <span className="today-tool-card__copy"><strong>Close the day</strong><small>{realityCheckMessage || 'Planned vs what happened'}</small></span>
-                <span className="today-tool-card__action">Open</span>
-              </button>
-            ) : null}
-            {geoAware ? (
-              <button className="today-tool-card" type="button" onClick={onRecalcRoute} disabled={recalculatingRoute}>
-                <span className="today-tool-card__icon" aria-hidden="true">↻</span>
-                <span className="today-tool-card__copy"><strong>Update route</strong><small>{recalculatingRoute ? 'Updating route…' : routeError || (hasRoute ? 'Refresh drive times and order' : 'Calculate route details')}</small></span>
-                <span className="today-tool-card__action">{recalculatingRoute ? 'Working' : 'Update'}</span>
-              </button>
-            ) : null}
-          </div>
-
-          {moreContent ? <div className="today-tools-panel__mobility">{moreContent}</div> : null}
-          {!selectedDateView ? <button className="today-tools-panel__context-toggle" type="button" aria-expanded={depthOpen} onClick={() => setDepthOpen((value) => !value)}>{depthOpen ? 'Hide day context' : 'Day context'}</button> : null}
-        </section> : null}
-      </header>
+      </PageHeader>
     );
   }
 

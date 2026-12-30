@@ -86,6 +86,7 @@ export default function DesktopJobsHeader({
     <header className="surface-header desk-jobs-workspace-header">
       <div className="surface-header-bar">
         <SurfaceHeaderIdentity
+        surface="jobs"
         kicker="Work / Field"
         title="Jobs"
         signal={pulseTitle}

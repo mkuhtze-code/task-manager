@@ -4,6 +4,7 @@ import './patterns.css';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import GearMenu from '@/components/GearMenu';
+import PageHeader from '@/components/PageHeader';
 import UtilityDone from '@/components/instrument/nav/UtilityDone';
 import AnalyticsView from '@/components/analytics/AnalyticsView';
 import {
@@ -283,18 +284,21 @@ export default function Analytics() {
 
   return (
     <div className="app-shell patterns-shell">
-      <header className="pk-header">
-        <div className="pk-header-row">
-          <UtilityDone href="/" />
-          <div className="pk-title-block">
-            <span className="pk-kicker">Analytics</span>
-            <h1 className="pk-title">Analytics</h1>
-          </div>
-          <div className="pk-header-right">
+      <PageHeader
+        surface="patterns"
+        className="pk-header"
+        eyebrow="Analytics"
+        eyebrowClassName="pk-kicker"
+        title="Patterns"
+        titleClassName="pk-title"
+        supporting={<p>Work completed, time patterns and what comes next.</p>}
+        actions={
+          <>
             <GearMenu userId={userId} />
-          </div>
-        </div>
-      </header>
+            <UtilityDone href="/" />
+          </>
+        }
+      />
 
       <AnalyticsView
         loading={loading}

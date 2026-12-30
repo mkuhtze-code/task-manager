@@ -98,6 +98,7 @@ export default function DesktopMeetingsHeader({
     <header className="surface-header desk-meetings-workspace-header meetings-maybach-header">
       <div className="surface-header-bar">
         <SurfaceHeaderIdentity
+        surface="meetings"
         kicker="People / Time"
         title="Meetings"
         signal={pulseTitle}

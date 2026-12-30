@@ -2143,7 +2143,10 @@ a.today-next-commitment strong { text-decoration: none; }
     position: sticky;
     top: 12px;
     align-self: start;
-    max-height: calc(100dvh - 470px);
+    /* The shared page header is taller than the old Today hero, so cap the pane
+       a little lower to stay clear of the floating Capture button. */
+    margin-top: -26px;
+    max-height: calc(100dvh - 519px);
     min-height: 260px;
     overflow-y: auto;
     overscroll-behavior: contain;

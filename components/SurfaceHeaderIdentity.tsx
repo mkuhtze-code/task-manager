@@ -1,7 +1,14 @@
 'use client';
 
-/** Shared stable identity layer for the Jobs, Meetings, and Travel surfaces. */
+import PageHeader, { type HeaderSurface } from '@/components/PageHeader';
+
+/**
+ * Shared stable identity layer for the Jobs, Meetings, and Travel surfaces.
+ * Desktop headers use the same PageHeader frame as mobile so the dark ink
+ * card, the blue line and the readout sit in the same place on every page.
+ */
 type SurfaceHeaderIdentityProps = {
+  surface?: HeaderSurface;
   kicker: string;
   title: string;
   signal: string;
@@ -11,24 +18,27 @@ type SurfaceHeaderIdentityProps = {
 };
 
 export default function SurfaceHeaderIdentity({
-  kicker, title, signal, meta = null, attention = false, clear = false,
+  surface = 'other',
+  kicker,
+  title,
+  signal,
+  meta = null,
+  attention = false,
+  clear = false,
 }: SurfaceHeaderIdentityProps) {
   return (
-    <div className="surface-header-orient surface-context-heading">
-      <div className="surface-identity">
-        <span className="surface-kicker">{kicker}</span>
-        <h1 className="surface-title">{title}</h1>
-      </div>
-      <div
-        className={['surface-pulse', attention ? 'is-attention' : '', clear ? 'is-clear' : ''].filter(Boolean).join(' ')}
-        role="group"
-        aria-label={`${title}: ${attention ? "attention" : clear ? "clear" : "status"}, ${signal}${meta ? `. ${meta}` : ""}`}
-      >
-        <div className="surface-pulse-body">
-          <span className="surface-pulse-title">{signal}</span>
-          {meta ? <span className="surface-pulse-meta">{meta}</span> : null}
-        </div>
-      </div>
-    </div>
+    <PageHeader
+      surface={surface}
+      className="surface-header-orient surface-context-heading"
+      ariaLabel={`${title}: ${attention ? 'attention' : clear ? 'clear' : 'status'}, ${signal}${meta ? `. ${meta}` : ''}`}
+      eyebrow={kicker}
+      title={title}
+      readout={{
+        label: attention ? 'Attention' : clear ? 'Clear' : 'Status',
+        value: signal,
+        meta,
+        attention,
+      }}
+    />
   );
 }
