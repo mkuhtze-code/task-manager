@@ -41,6 +41,7 @@ import { useSurfaceReturnState } from '@/hooks/useSurfaceReturnState';
 import { registerDesktopPrimaryAction } from '@/lib/captureOpen';
 import { signalHelpActivity } from '@/lib/help/activity';
 import { MeetingsInstrument } from '@/components/meetings/MeetingsInstrument';
+import { SurfaceHeaderPortal } from '@/components/SurfaceHeaderSlot';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { SearchExpand, SkeletonSwap, VelocityTilt, useToastPresence } from '@/lib/ui/motion';
 import VirtualList from '@/components/VirtualList';
@@ -566,7 +567,9 @@ export default function MeetingsHome() {
           </DesktopWorkspaceSlot>
         </>
       ) : null}
-      <MeetingsInstrument liveCount={surface.live.length} todayCount={surface.today.length} upcomingCount={surface.upcoming.length} flexibleCount={surface.flexible.length} pastCount={surface.past.length} pulseMeta={surface.pulseMeta || null} pulseAttention={surface.pulseAttention} canCreate={canMeetings} onCreate={() => setNewMeetingOpen(true)} canCapture={isDesktop ? canMeetings : false} />
+      <SurfaceHeaderPortal>
+        <MeetingsInstrument liveCount={surface.live.length} todayCount={surface.today.length} upcomingCount={surface.upcoming.length} flexibleCount={surface.flexible.length} pastCount={surface.past.length} pulseMeta={surface.pulseMeta || null} pulseAttention={surface.pulseAttention} canCreate={canMeetings} onCreate={() => setNewMeetingOpen(true)} canCapture={isDesktop ? canMeetings : false} />
+      </SurfaceHeaderPortal>
 
       <div className="meetings-landscape-shell">
       <div className="meetings-landscape-list">

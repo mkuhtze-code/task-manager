@@ -36,6 +36,7 @@ import {
   type TripLike,
 } from '@/lib/travel/travelSurface';
 import TravelInstrument from '@/components/travel/TravelInstrument';
+import { SurfaceHeaderPortal } from '@/components/SurfaceHeaderSlot';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import DailyMobilityPanel from '@/components/today/DailyMobilityPanel';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
@@ -438,14 +439,18 @@ export default function TravelHome() {
 
   return (
     <div className="app-shell travel-shell" data-surface-root="travel" data-screen-cache={cacheState}>
-      <TravelInstrument
-        activeCount={surface.active.length}
-        upcomingCount={surface.upcoming.length}
-        pulseMeta={surface.pulseMeta || null}
-        attention={surface.pulseAttention}
-        canCreate={canTravel}
-        onPlanTrip={openCreate}
-      />
+      <SurfaceHeaderPortal>
+        <TravelInstrument
+          activeCount={surface.active.length}
+          upcomingCount={surface.upcoming.length}
+          pastCount={surface.past.length}
+          allCount={surface.active.length + surface.upcoming.length + surface.past.length}
+          pulseMeta={surface.pulseMeta || null}
+          attention={surface.pulseAttention}
+          canCreate={canTravel}
+          onPlanTrip={openCreate}
+        />
+      </SurfaceHeaderPortal>
 
       {isDesktop ? (
         <>

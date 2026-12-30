@@ -194,6 +194,14 @@ export default defineConfig({
       metadata: { theme: 'light', viewport: 'responsive' },
       use: { viewport: { width: 1440, height: 900 } },
     },
+    // Shared header geometry + morph: one frame on Today, Jobs, Meetings and
+    // Travel, and real view transitions between them on phone and desktop.
+    {
+      name: 'shared-header',
+      testMatch: /shared-header\.spec\.ts/,
+      metadata: { theme: 'light', viewport: 'responsive' },
+      use: { viewport: { width: 1440, height: 900 } },
+    },
     // Phase B speed proof: warm/cold primary switches, cache-only paint and
     // failed-refresh retention on phone and desktop widths.
     {

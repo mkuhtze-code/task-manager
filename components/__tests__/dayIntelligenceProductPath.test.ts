@@ -132,9 +132,9 @@ describe('Day intelligence product path', () => {
     expect(today).toContain('plannedTaskMins: remainingTaskMins');
     expect(today).toContain('dayDepth={dayDepth}');
     expect(today).toContain('tasks={tasksForRealityCheck(tasks)}');
-    expect(header).toContain('committedMins: depth?.committedMins');
-    expect(header).toContain('capacityProgress01={capacityProgress?.progress01 ?? null}');
-    expect(instrument).toContain('Committed');
+    expect(header).toContain('const committed = depth?.committedMins ?? remainingWorkMins');
+    expect(header).toContain('plannedTaskMins={planned}');
+    expect(instrument).toContain('COMMITTED');
     expect(instrument).toContain('fmtMins(Math.max(remainingWorkMins, 0))');
     expect(board).toContain('isDayAnchorWorkRow');
     expect(board).toContain('deriveDayObjectSegments');

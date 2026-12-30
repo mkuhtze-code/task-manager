@@ -117,7 +117,7 @@ describe('compact mobile Today composition', () => {
     expect(utilityRow.querySelector('.today-closeout-primary')).toBeNull();
     expect(screen.queryByRole('button', { name: /Close the day/ })).toBeNull();
     expect(utilityRow.querySelector('[aria-controls="today-mobile-overflow"]')?.textContent).toBe('More');
-    expect(view.container.querySelector('.ins-today-instrument__reference-header')?.contains(utilityRow)).toBe(false);
+    expect(view.container.querySelector('.page-header.today-hero')?.contains(utilityRow)).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'More' }));
     const menuEntry = screen.getByRole('button', { name: /Close the day/ });
     expect(menuEntry.closest('[data-testid="today-tools-panel"]')).toBeTruthy();
@@ -154,8 +154,9 @@ describe('compact mobile Today composition', () => {
     cleanup();
     render(<TodayHeader {...props} isDesktop overloaded remainingWorkMins={300} dayDepth={{ ...props.dayDepth, usableMins: 240, fixedMins: 0, plannedTaskMins: 300, committedMins: 300 }} />);
     expect(screen.getByText('1h short')).toBeTruthy();
-    expect(screen.getByTestId('today-capacity-gauge').getAttribute('aria-label')).toContain('over capacity');
-    expect(screen.getByTestId('today-capacity-gauge').querySelector('.today-capacity-gauge__kicker')?.textContent).toBe('OVER');
+    const readout = screen.getByTestId('today-capacity-gauge');
+    expect(readout.getAttribute('data-capacity-state')).toBe('over');
+    expect(readout.querySelector('.page-header__readout-label')?.textContent).toBe('Over capacity');
   });
 
   it('keeps capacity fit authoritative and communicates overload without changing calculations', () => {
@@ -172,8 +173,9 @@ describe('compact mobile Today composition', () => {
     render(<TodayHeader {...props} />);
 
     expect(screen.getByText('1h short')).toBeTruthy();
-    expect(screen.getByTestId('today-capacity-gauge').getAttribute('aria-label')).toContain('over capacity');
-    expect(screen.getByTestId('today-capacity-gauge').querySelector('.today-capacity-gauge__kicker')?.textContent).toBe('OVER');
+    const readout = screen.getByTestId('today-capacity-gauge');
+    expect(readout.getAttribute('data-capacity-state')).toBe('over');
+    expect(readout.querySelector('.page-header__readout-label')?.textContent).toBe('Over capacity');
     expect(screen.queryByText(/% available/)).toBeNull();
     expect(screen.queryByText('5h planned')).toBeNull();
     expect(screen.queryByText('Not all of this fits today.')).toBeNull();

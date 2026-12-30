@@ -27,7 +27,7 @@ export function JobsInstrument(p: JobsInstrumentProps) {
   const meta = p.loading
     ? 'Synchronising job and task records'
     : p.spotlightJobName
-      ? 'Today’s field focus · ' + p.spotlightJobName
+      ? 'Focus · ' + p.spotlightJobName
       : p.unstartedCount > 0
         ? p.unstartedCount + ' ready for a first task'
         : p.doneCount > 0
@@ -71,7 +71,6 @@ export function JobsInstrument(p: JobsInstrumentProps) {
         { label: 'IN REGISTER', value: typeof measures === 'string' ? measures : measures.total },
       ]}
       context="WORK REGISTER"
-      commandClassName="jobs-instrument__lower"
       actions={
         p.canCreate ? (
           <button type="button" className="btn-steel jobs-instrument__action gooey-add" onClick={p.onCreate} data-testid="jobs-create-primary">

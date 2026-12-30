@@ -8,6 +8,8 @@ import { emitWalkthroughAction } from '@/lib/help/walkthrough';
 type DayDialLauncherProps = {
   triggerClassName: string;
   triggerLabel?: string;
+  triggerTestId?: string;
+  triggerData?: Record<string, string | undefined>;
   dial: DayDialData;
   weekdayLabel: string;
   dateOnlyLabel: string;
@@ -25,6 +27,8 @@ type DayDialLauncherProps = {
 export function DayDialLauncher({
   triggerClassName,
   triggerLabel = 'Open the day dial',
+  triggerTestId,
+  triggerData,
   dial,
   weekdayLabel,
   dateOnlyLabel,
@@ -52,6 +56,8 @@ export function DayDialLauncher({
         type="button"
         className={triggerClassName}
         data-walkthrough="day-dial"
+        data-testid={triggerTestId}
+        {...triggerData}
         onClick={() => {
           emitWalkthroughAction('dial-open');
           setOpen(true);

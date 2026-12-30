@@ -7,6 +7,7 @@ const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
 describe('Today phone layout', () => {
   const dialCss = read('components/today/DayDial.css');
   const todayCss = read('app/today.css');
+  const surfacesCss = read('app/surfaces.css');
   const tokens = read('app/tokens.css');
   const shellCss = read('app/shell.css');
 
@@ -46,13 +47,17 @@ describe('Today phone layout', () => {
     expect(dialCss).toMatch(/\.today-day-object-header__dial\s*\{[^}]*width:\s*96px;[^}]*height:\s*96px;/);
   });
 
-  it('keeps the available TIME dial readable on the dark hero', () => {
-    expect(todayCss).toMatch(
-      /\.today-hero \.today-capacity-gauge\[data-capacity-state="available"\] \.today-capacity-gauge__copy strong\s*\{[^}]*color:\s*var\(--today-hero-ink\);/
+  it('keeps the Today readout and stats values readable on the dark card', () => {
+    expect(surfacesCss).toMatch(
+      /\.page-header--unified\[data-header-surface='today'\] \.page-header__readout\.today-capacity-gauge \.page-header__signal\s*\{[^}]*color:\s*#f4f7f8;/,
     );
-    expect(todayCss).toMatch(
-      /\.today-hero \.today-capacity-gauge\[data-capacity-state="available"\] \.today-capacity-gauge__kicker\s*\{[^}]*color:\s*var\(--today-hero-muted\);/
+    expect(surfacesCss).toMatch(
+      /\.page-header--unified\[data-header-surface\] \.page-header__stat strong\s*\{[^}]*color:\s*#f4f7f8;/,
     );
+    expect(surfacesCss).toMatch(
+      /\.page-header--unified\[data-header-surface='today'\] \.page-header__readout\.today-capacity-gauge/,
+    );
+    expect(todayCss).not.toContain('.today-hero {');
   });
 
   it('keeps the full-height scroller and enough padding to clear the fixed capture control', () => {

@@ -14826,3 +14826,799 @@ domain shells too. */
 .today-day-object-header .page-header__stat strong {
   color: var(--today-hero-ink);
 }
+/* ═══════════════════════════════════════════════════════════════════
+ * Unified main-surface header v2 (Today, Jobs, Meetings, Travel)
+ *
+ * One geometry for all four surfaces: fixed card height, fixed hero row,
+ * fixed two-line supporting slot, one blue line with one travelling wave,
+ * fixed top-right readout box, fixed four-column stats row and one command
+ * row. Pages differ only in the words inside these slots.
+ * This block is last in surfaces.css so it wins over the older page rules
+ * above (including today.css and jobs.css, which are loaded earlier).
+ * ═══════════════════════════════════════════════════════════════════ */
+
+.surface-header-slot {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding-top: 4px;
+}
+
+.surface-header-slot.instrument-shell__header-stack {
+  display: block;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+.surface-header-slot .today-redesign-mobile {
+  width: 100%;
+  min-width: 0;
+}
+
+.surface-header-slot .today-redesign-mobile .ins-today-instrument {
+  display: block;
+  gap: 0;
+  padding: 0;
+  border: 0;
+}
+
+.surface-header-slot .ins-today-instrument__secondary {
+  display: block;
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+}
+
+/* Fixed frame */
+.page-header.page-header--unified[data-header-surface] {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0;
+  width: 100%;
+  height: 304px;
+  min-height: 304px;
+  margin: 0 0 12px;
+  padding: 16px 16px 14px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 22px;
+  background:
+    radial-gradient(145% 125% at 100% -12%, color-mix(in srgb, var(--today-hero-glow) 46%, transparent) 0%, transparent 58%),
+    linear-gradient(158deg, var(--today-hero-bg) 0%, var(--today-hero-bg-2) 62%, var(--today-hero-bg) 100%);
+  color: #f4f7f8;
+  box-shadow: 0 24px 46px -30px rgba(8, 16, 24, 0.75);
+  isolation: isolate;
+  animation: none;
+}
+
+:root[data-theme='dark'] .page-header.page-header--unified[data-header-surface] {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background:
+    radial-gradient(145% 125% at 100% -12%, color-mix(in srgb, var(--today-hero-glow) 34%, transparent) 0%, transparent 58%),
+    linear-gradient(158deg, #1d2f3d 0%, #15232d 62%, #101a24 100%);
+}
+
+.page-header.page-header--unified[data-header-surface]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 30px 30px;
+  -webkit-mask-image: radial-gradient(130% 100% at 100% 0%, #000 0%, transparent 72%);
+  mask-image: radial-gradient(130% 100% at 100% 0%, #000 0%, transparent 72%);
+  pointer-events: none;
+}
+
+.page-header.page-header--unified[data-header-surface] > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Hero row: identity on the left, one fixed readout box on the right */
+.page-header.page-header--unified[data-header-surface] .page-header__hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px;
+  align-items: start;
+  gap: 10px;
+  min-width: 0;
+  height: 88px;
+  min-height: 88px;
+  padding: 0;
+}
+
+.page-header.page-header--unified[data-header-surface] .page-header__identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  height: 88px;
+  overflow: hidden;
+}
+
+.page-header.page-header--unified[data-header-surface] .page-header__eyebrow {
+  display: block;
+  width: 100%;
+  height: 14px;
+  margin: 0;
+  overflow: hidden;
+  color: rgba(244, 247, 248, 0.72);
+  font-size: 10.5px;
+  font-weight: 760;
+  letter-spacing: 0.14em;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.page-header.page-header--unified[data-header-surface] .page-header__title {
+  display: block;
+  width: 100%;
+  margin: 0;
+  overflow: visible;
+  color: #f4f7f8;
+  font-size: clamp(1.75rem, 8vw, 2.35rem);
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  line-height: 1.05;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+/* Supporting slot: always two lines tall (Today uses date + read lines) */
+.page-header.page-header--unified[data-header-surface] .page-header__supporting {
+  display: block;
+  width: 100%;
+  height: 34px;
+  min-height: 34px;
+  margin: 8px 0 0;
+  overflow: hidden;
+  color: rgba(244, 247, 248, 0.72);
+  font-size: 12.5px;
+  font-weight: 520;
+  line-height: 1.32;
+}
+
+.page-header.page-header--unified[data-header-surface] .page-header__supporting > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+
+.page-header.page-header--unified[data-header-surface] .page-header__supporting p {
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+
+.page-header.page-header--unified[data-header-surface="today"] .page-header__supporting {
+  display: grid;
+  grid-template-rows: 17px 16px;
+  gap: 1px;
+}
+
+.page-header.page-header--unified[data-header-surface="today"] .page-header__line-one,
+.page-header.page-header--unified[data-header-surface="today"] .page-header__line-two {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The shared mark: same thin line, same height, small travelling wave */
+.page-header.page-header--unified[data-header-surface] .page-header__line {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 14px;
+  margin: 8px 0 0;
+  overflow: visible;
+  color: var(--page-header-line, #6f95ff);
+  opacity: 1;
+  animation: none;
+}
+
+.page-header__line-base {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  opacity: 0.42;
+}
+
+.page-header__wave {
+  position: absolute;
+  top: 0;
+  display: block;
+  width: 72px;
+  height: 14px;
+  overflow: visible;
+  filter: drop-shadow(0 0 5px rgba(111, 149, 255, 0.4));
+}
+
+/* Readout box: identical size and type scale on every page */
+.page-header.page-header--unified[data-header-surface] .page-header__readout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 20px 24px minmax(0, 1fr);
+  align-content: start;
+  justify-items: end;
+  gap: 2px;
+  width: 110px;
+  max-width: 110px;
+  height: 88px;
+  min-height: 88px;
+  padding: 8px 9px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.07);
+  text-align: right;
+  animation: none;
+}
+
+.page-header.page-header--unified[data-header-surface] .page-header__readout-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  width: 100%;
+  height: 20px;
+  max-height: 20px;
+  overflow: hidden;
+  color: rgba(244, 247, 248, 0.74);
+  font-size: 8.5px;
+  font-weight: 760;
+  letter-spacing: 0.07em;
+  line-height: 1.18;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+}
+
+.page-header.page-header--unified[data-header-surface] .page-header__signal {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  color: #f4f7f8;
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.05em;
+  line-height: 1.05;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-header.page-header--unified[data-header-surface] .page-header__signal.page-header__signal--long {
+  font-size: 14px;
+  letter-spacing: -0.04em;
+}
+
+.page-header.page-header--unified[data-header-surface] .page-header__meta {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  width: 100%;
+  max-width: 100%;
+  height: 21px;
+  max-height: 21px;
+  overflow: hidden;
+  color: rgba(244, 247, 248, 0.66);
+  font-size: 8.5px;
+  font-weight: 520;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.page-header.page-header--unified[data-header-surface] .page-header__meta[data-attention='true'] {
+  color: #ffc79b;
+}
+
+.page-header.page-header--unified[data-header-surface] .page-header__aside {
+  display: grid;
+  justify-items: end;
+  min-width: 0;
+  animation: none;
+}
+
+/* Today readout is the Day dial button: same box, same content slots */
+.page-header.page-header--unified[data-header-surface='today'] .page-header__readout.today-capacity-gauge,
+.page-header.page-header--unified[data-header-surface='today'] .page-header__readout.today-day-object-header__dial {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: stretch;
+  align-content: start;
+  justify-items: end;
+  width: 110px;
+  height: 88px;
+  min-height: 88px;
+  flex: 0 0 auto;
+  gap: 2px;
+  padding: 8px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.07);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.page-header.page-header--unified[data-header-surface='today'] .page-header__readout.today-capacity-gauge:hover,
+.page-header.page-header--unified[data-header-surface='today'] .page-header__readout.today-day-object-header__dial:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.page-header.page-header--unified[data-header-surface='today'] .page-header__readout.today-capacity-gauge:focus-visible,
+.page-header.page-header--unified[data-header-surface='today'] .page-header__readout.today-day-object-header__dial:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.78);
+  outline-offset: 2px;
+}
+
+.page-header.page-header--unified[data-header-surface='today'] .page-header__readout.today-capacity-gauge .page-header__signal {
+  color: #f4f7f8;
+}
+
+.page-header.page-header--unified[data-header-surface='today'] .page-header__readout.today-capacity-gauge[data-capacity-state='over'] .page-header__signal {
+  color: #ffc79b;
+}
+
+/* Four-column stats row: readable light values, fixed height, never clipped */
+.page-header.page-header--unified[data-header-surface] .page-header__stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  height: 49px;
+  min-height: 49px;
+  margin: 10px 0 0;
+  padding: 8px 0 0;
+  overflow: hidden;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f4f7f8;
+  opacity: 1;
+  animation: none;
+}
+
+.page-header.page-header--unified[data-header-surface] .page-header__stat {
+  display: grid;
+  align-content: start;
+  justify-content: start;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.page-header.page-header--unified[data-header-surface] .page-header__stat > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  height: 20px;
+  max-height: 20px;
+  min-height: 20px;
+  overflow: hidden;
+  color: rgba(244, 247, 248, 0.74);
+  font-size: 8.5px;
+  font-weight: 760;
+  letter-spacing: 0.04em;
+  line-height: 1.16;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+}
+
+.page-header.page-header--unified[data-header-surface] .page-header__stat strong {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  color: #f4f7f8;
+  font-size: 13px;
+  font-weight: 780;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  text-transform: none;
+  line-height: 1.05;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A stat value can wrap a PopNumber span; keep the old label rule above from
+   turning that inner span into an 8.5px uppercase label. */
+.page-header.page-header--unified[data-header-surface] .page-header__stat strong span {
+  display: inline-block;
+  vertical-align: baseline;
+  height: auto;
+  max-height: none;
+  min-height: 0;
+  overflow: visible;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  text-overflow: clip;
+  text-transform: none;
+}
+
+/* Command row: same height and alignment on every page */
+.page-header.page-header--unified[data-header-surface] .page-header__command {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 53px;
+  min-height: 53px;
+  margin: 10px 0 0;
+  padding: 8px 0 0;
+  overflow: visible;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  animation: none;
+}
+
+.page-header.page-header--unified[data-header-surface] .page-header__command-context {
+  flex: 0 0 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: rgba(244, 247, 248, 0.74);
+  font-size: 8.5px;
+  font-weight: 760;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.page-header.page-header--unified[data-header-surface] .page-header__actions {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  height: 44px;
+}
+
+.page-header.page-header--unified[data-header-surface] .page-header__actions :is(.btn, button, a) {
+  display: inline-flex;
+  min-height: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 12px;
+  background: #f4f7f8;
+  color: #101a24;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 720;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.page-header.page-header--unified[data-header-surface] .page-header__actions :is(.btn, button, a):hover {
+  background: #ffffff;
+}
+
+.page-header.page-header--unified[data-header-surface] .page-header__actions .ins-surface-instrument__secondary {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4f7f8;
+}
+
+/* Today date pill sits in the same action slot as the other pages' button */
+.page-header.page-header--unified[data-header-surface='today'] .page-header__actions .ins-today-instrument__date-control {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.page-header.page-header--unified[data-header-surface='today'] .page-header__actions .ins-today-instrument__date-control button,
+.page-header.page-header--unified[data-header-surface='today'] .page-header__actions .ins-today-instrument__date-control [role='button'] {
+  min-height: 44px;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4f7f8;
+  font-size: 13px;
+  font-weight: 680;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.page-header.page-header--unified[data-header-surface='today'] .page-header__actions .ins-today-instrument__date-control button:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.page-header.page-header--unified[data-header-surface] .page-header__title,
+.page-header.page-header--unified[data-header-surface] .page-header__eyebrow,
+.page-header.page-header--unified[data-header-surface] .page-header__supporting {
+  animation: none;
+}
+
+/* Jobs / Meetings / Travel extra class hooks must not change the frame */
+.page-header.page-header--unified[data-header-surface] .jobs-instrument__action,
+.page-header.page-header--unified[data-header-surface] .ins-surface-instrument__action {
+  box-shadow: none;
+}
+
+/* Desktop: same structure, slightly larger frame and spacing */
+@media (min-width: 900px) {
+  .page-header.page-header--unified[data-header-surface] {
+    height: 310px;
+    min-height: 310px;
+    padding: 20px 24px 16px;
+    border-radius: 24px;
+  }
+
+  .page-header.page-header--unified[data-header-surface] .page-header__hero {
+    grid-template-columns: minmax(0, 1fr) 118px;
+    gap: 14px;
+  }
+
+  .page-header.page-header--unified[data-header-surface] .page-header__title {
+    font-size: 2.35rem;
+  }
+
+  .page-header.page-header--unified[data-header-surface] .page-header__readout,
+  .page-header.page-header--unified[data-header-surface='today'] .page-header__readout.today-capacity-gauge,
+  .page-header.page-header--unified[data-header-surface='today'] .page-header__readout.today-day-object-header__dial {
+    width: 118px;
+    max-width: 118px;
+  }
+
+  .page-header.page-header--unified[data-header-surface] .page-header__supporting {
+    font-size: 13px;
+  }
+
+  .page-header.page-header--unified[data-header-surface] .page-header__stats {
+    gap: 14px;
+  }
+
+  .page-header.page-header--unified[data-header-surface] .page-header__stat > span {
+    font-size: 9px;
+    letter-spacing: 0.07em;
+    height: 21px;
+    max-height: 21px;
+    min-height: 21px;
+  }
+
+  .page-header.page-header--unified[data-header-surface] .page-header__stat strong {
+    font-size: 16px;
+  }
+
+  .page-header.page-header--unified[data-header-surface] .page-header__signal {
+    font-size: 19px;
+  }
+
+  .page-header.page-header--unified[data-header-surface] .page-header__signal.page-header__signal--long {
+    font-size: 15px;
+  }
+}
+
+/* Desktop persistent slot: always the same top place for all four surfaces */
+.desk-main .persistent-today-header-shell {
+  flex: 0 0 auto;
+  padding: var(--space-4) clamp(var(--space-4), 2vw, var(--space-6)) 0;
+}
+
+.desk-main .persistent-today-header-shell:has(> .surface-header-slot:empty) {
+  display: none;
+}
+
+.desk-main .persistent-today-header-shell--reserved {
+  min-height: 338px;
+}
+
+.desk-main .persistent-today-header-shell--reserved:has(> .surface-header-slot:empty) {
+  display: block;
+}
+
+.desk-main .persistent-today-header-shell > .surface-header-slot {
+  padding-top: 0;
+}
+
+@media (min-width: 1280px) {
+  .desk-main .persistent-today-header-shell {
+    min-height: 0;
+    padding-inline: var(--desktop-page-gutter);
+  }
+
+  .desk-main .persistent-today-header-shell > .surface-header-slot {
+    width: 100%;
+    max-width: var(--desktop-content-max);
+    margin-inline: auto;
+  }
+
+  /* Reserve the same right-hand column as the context pane so the More
+     control sits over the timeline column, not over the pane. */
+  .today-day-object-header__controls {
+    max-width: calc(100% - 344px);
+  }
+
+  /* Header shell grows on main routes: hold its height from first paint so
+     the body below never shifts when the header slot resolves. */
+  .desk-main .persistent-today-header-shell--reserved {
+    min-height: 338px;
+  }
+
+  .desk-main .persistent-today-header-shell--reserved:has(> .surface-header-slot:empty) {
+    display: block;
+  }
+}
+
+/* Today desktop: place Capture at the lower-right of the timeline column,
+   clear of the context pane rows it used to cover once the header grew. */
+@media (min-width: 1280px) {
+  .desk-shell:has(.today-desk-page) .surface-capture-fab {
+    right: calc(max(var(--desktop-page-gutter), (100vw - 248px - 1680px) / 2) + 332px);
+  }
+}
+
+@media (min-width: 1440px) {
+  .desk-shell:has(.today-desk-page) .surface-capture-fab {
+    right: calc(max(var(--desktop-page-gutter), (100vw - 248px - 1680px) / 2) + 352px);
+  }
+}
+
+@media (min-width: 1800px) {
+  .desk-shell:has(.today-desk-page) .surface-capture-fab {
+    right: calc(max(var(--desktop-page-gutter), (100vw - 248px - 1680px) / 2) + 372px);
+  }
+}
+
+/* Phone landscape: keep the compact chrome contract (short header under 60px) */
+@media (orientation: landscape) and (max-height: 560px) {
+  .experience-mobile-frame.is-phone-landscape .surface-header-slot {
+    padding-top: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .page-header.page-header--unified[data-header-surface] {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: auto;
+    min-height: 0;
+    margin: 2px 0 6px;
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 12px;
+    animation: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .page-header.page-header--unified[data-header-surface] .page-header__hero {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 8px;
+    height: auto;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .page-header.page-header--unified[data-header-surface] .page-header__identity {
+    display: flex;
+    height: auto;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .page-header.page-header--unified[data-header-surface] .page-header__eyebrow,
+  .experience-mobile-frame.is-phone-landscape .page-header.page-header--unified[data-header-surface] .page-header__supporting,
+  .experience-mobile-frame.is-phone-landscape .page-header.page-header--unified[data-header-surface] .page-header__line,
+  .experience-mobile-frame.is-phone-landscape .page-header.page-header--unified[data-header-surface] .page-header__readout,
+  .experience-mobile-frame.is-phone-landscape .page-header.page-header--unified[data-header-surface] .page-header__stats,
+  .experience-mobile-frame.is-phone-landscape .page-header.page-header--unified[data-header-surface] .page-header__command-context,
+  .experience-mobile-frame.is-phone-landscape .page-header.page-header--unified[data-header-surface] .page-header__after {
+    display: none;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .page-header.page-header--unified[data-header-surface] .page-header__title {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .experience-mobile-frame.is-phone-landscape .page-header.page-header--unified[data-header-surface] .page-header__command {
+    flex: 0 0 auto;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}
+
+/* ── Real page-to-page morph (View Transitions) ─────────────────────
+ * React's <ViewTransition> around the header starts a browser view
+ * transition on navigation. Each slot has a stable name so the browser
+ * snapshots old and new headers and morphs them in place: the title and
+ * readout change where they are, and the wave slides along the same line.
+ */
+.page-header__identity { view-transition-name: dokkit-header-identity; }
+.page-header__readout { view-transition-name: dokkit-header-readout; }
+.page-header__supporting { view-transition-name: dokkit-header-supporting; }
+.page-header__line { view-transition-name: dokkit-header-line; }
+.page-header__wave { view-transition-name: dokkit-header-wave; }
+.page-header__stats { view-transition-name: dokkit-header-stats; }
+.page-header__command { view-transition-name: dokkit-header-command; }
+
+::view-transition-group(dokkit-page-header),
+::view-transition-group(dokkit-header-identity),
+::view-transition-group(dokkit-header-readout),
+::view-transition-group(dokkit-header-supporting),
+::view-transition-group(dokkit-header-line),
+::view-transition-group(dokkit-header-stats),
+::view-transition-group(dokkit-header-command) {
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Let taps pass through the transition overlay so rapid navigation works. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(dokkit-header-wave) {
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(0.22, 0.9, 0.24, 1);
+}
+
+::view-transition-old(dokkit-header-identity),
+::view-transition-new(dokkit-header-identity),
+::view-transition-old(dokkit-header-readout),
+::view-transition-new(dokkit-header-readout),
+::view-transition-old(dokkit-header-supporting),
+::view-transition-new(dokkit-header-supporting),
+::view-transition-old(dokkit-header-stats),
+::view-transition-new(dokkit-header-stats),
+::view-transition-old(dokkit-header-command),
+::view-transition-new(dokkit-header-command),
+::view-transition-old(dokkit-header-line),
+::view-transition-new(dokkit-header-line),
+::view-transition-old(dokkit-header-wave),
+::view-transition-new(dokkit-header-wave) {
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+::view-transition-old(dokkit-page-header),
+::view-transition-new(dokkit-page-header) {
+  animation-duration: 180ms;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 160ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
+}

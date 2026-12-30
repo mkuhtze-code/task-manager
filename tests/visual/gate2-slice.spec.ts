@@ -39,7 +39,8 @@ test('Gate 2 seven-step slice', async ({ page }) => {
     // At 1440 Today renders the context banner and the capacity readout; the
     // floating capture control is only the phone entry point.
     await expect(page.getByRole('banner', { name: 'Today context' })).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole('img', { name: /^Capacity:/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open the day dial' })).toBeVisible();
+    await expect(page.locator('[data-testid="today-capacity-gauge"]:visible')).toContainText(/left|short|Clear|Day off/i);
     // The seeded task is on the board as a task row. The timer chrome can
     // repeat its title, so target the row itself.
     await expect(
