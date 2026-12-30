@@ -35,7 +35,7 @@ export type SurfaceInstrumentProps = {
  */
 export default function SurfaceInstrument(p: SurfaceInstrumentProps) {
   const context =
-    p.surface === 'jobs' ? 'WORK REGISTER' : p.surface === 'meetings' ? 'CONVERSATION RECORD' : 'MOVEMENT PLAN';
+    p.surface === 'jobs' ? 'WORK REGISTER' : p.surface === 'meetings' ? 'MEETING RECORD' : 'MOVEMENT PLAN';
 
   const actions = (
     <>

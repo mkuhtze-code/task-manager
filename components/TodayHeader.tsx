@@ -15,7 +15,7 @@ import { formatTodayCapacity } from '@/lib/todayCapacityPresentation';
 import { SectionGlyph, TEAMS_NAV_ITEM } from '@/components/SurfaceNav';
 import { useTeamsNav } from '@/components/teams/TeamNavProvider';
 import { PopNumber } from '@/lib/ui/motion';
-import PageHeader from '@/components/PageHeader';
+import PageHeader, { FitText } from '@/components/PageHeader';
 
 export type TodayDayDepth = {
   clockRemainingMins: number;
@@ -387,14 +387,14 @@ export function TodayHeader(props: {
             onPullTaskIntoGap={onPullTaskIntoGap}
           >
             <span className="page-header__readout-label">{capacityStateLabel}</span>
-            <strong className={capacitySignalClass}>{capacityCompactLabel}</strong>
+            <FitText as="strong" className={capacitySignalClass}>{capacityCompactLabel}</FitText>
             <span className="page-header__meta">{workdaySpanLabel}</span>
           </DayDialLauncher>
         )}
         stats={!selectedDateView ? [
           { label: 'COMMITTED', value: loading ? '—' : <PopNumber value={fmtMins(Math.max(committed, 0))} /> },
-          { label: 'WORKDAY LEFT', value: loading ? '—' : <PopNumber value={isWorkDay ? fmtMins(Math.max(usable, 0)) : 'Off'} /> },
-          { label: 'TASK DEMAND', value: loading ? '—' : planned > 0 ? fmtMins(planned) : 'None' },
+          { label: 'WORK LEFT', value: loading ? '—' : <PopNumber value={isWorkDay ? fmtMins(Math.max(usable, 0)) : 'Off'} /> },
+          { label: 'TASK LOAD', value: loading ? '—' : planned > 0 ? fmtMins(planned) : 'None' },
           { label: 'FREE', value: loading ? '—' : fmtMins(freeMins) },
         ] : undefined}
         context="DAY PLAN"

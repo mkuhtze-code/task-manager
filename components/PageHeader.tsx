@@ -16,7 +16,7 @@
  * where 0 is the left end and 1 is the right end) and keep it stable.
  */
 
-import { ViewTransition, type CSSProperties, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, ViewTransition, type CSSProperties, type ReactNode } from 'react';
 
 export type HeaderSurface =
   | 'today'
@@ -63,18 +63,11 @@ export const HEADER_SQUIGGLE_POINTS: Record<HeaderSurface, number> = {
 };
 
 /**
- * Four hand-tuned smooth wave shapes, all on the same 72×14 rail. Each is a
- * continuous curve (no sharp corners) with the same stroke and height, so
- * moving between pages slides the same wave family along the line and changes
- * its shape. Shapes are assigned by a stable per-surface index.
+ * One flowing wave rail. Every page shows the same full-width wave family at
+ * the same place in the header; each page uses its own phase so the curve
+ * changes shape as the header morphs, while the continuous flow animation
+ * carries the line along at a calm, even speed.
  */
-const HEADER_WAVE_SHAPES = [
-  'M2 7 C12 1.5 20 1.5 30 7 C40 12.5 48 12.5 58 7 C63 4.1 67 4.1 70 7',
-  'M2 7 C8 2.5 16 2.5 22 7 C28 11.5 34 11.5 40 7 C46 2.5 54 2.5 60 7 C64 9.7 68 9.7 70 7',
-  'M2 7 C7 12 13 12 18 7 C23 2 29 2 34 7 C39 12 45 12 50 7 C55 2 63 2 70 7',
-  'M2 7 C8 12.5 16 12.5 24 7 C32 1.5 42 1.5 50 7 C56 10.8 64 10.8 70 7',
-] as const;
-
 const SURFACE_WAVE_INDEX: Record<HeaderSurface, number> = {
   today: 0,
   jobs: 1,
@@ -101,11 +94,31 @@ export const MAIN_HEADER_SURFACES: ReadonlySet<HeaderSurface> = new Set([
   'travel',
 ]);
 
-const WAVE_WIDTH = 72;
+const WAVE_WIDTH = 300;
+const WAVE_HEIGHT = 18;
+const WAVE_POINTS = 64;
+
+function wavePathFor(point: number) {
+  // Two gentle cycles plus a softer third harmonic keep the curve organic and
+  // exactly periodic across the 300-unit rail, so the looping track is seamless.
+  const phase = point * Math.PI * 4;
+  let d = '';
+  for (let index = 0; index <= WAVE_POINTS; index += 1) {
+    const x = (index / WAVE_POINTS) * WAVE_WIDTH;
+    const t = (x / WAVE_WIDTH) * Math.PI * 2;
+    const y =
+      WAVE_HEIGHT / 2 +
+      2.85 * Math.sin(2 * t + phase) +
+      0.85 * Math.sin(3 * t + phase * 1.35);
+    d += `${index === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(2)}`;
+  }
+  return d;
+}
 
 /**
- * The shared mark: one thin blue line, same place and length on every page,
- * plus one smooth wave that sits at the surface's fixed point.
+ * The shared mark: one full-width flowing wave with a soft glow and a crisp
+ * stroke. Two copies sit on a looping track so the wave travels smoothly along
+ * the line; each page uses a different phase of the same wave family.
  */
 export function HeaderSquiggle({
   surface,
@@ -115,53 +128,108 @@ export function HeaderSquiggle({
   className?: string;
 }) {
   const point = HEADER_SQUIGGLE_POINTS[surface] ?? HEADER_SQUIGGLE_POINTS.other;
-  const shape = HEADER_WAVE_SHAPES[SURFACE_WAVE_INDEX[surface] ?? 0];
-  const waveStyle = {
-    left: `calc((100% - ${WAVE_WIDTH}px) * ${point})`,
-  } as CSSProperties;
+  const shape = wavePathFor(point);
   return (
     <div
       className={`page-header__line ${className}`.trim()}
       role="img"
-      aria-label={`Page mark: same blue line, wave at ${Math.round(point * 100)} percent`}
+      aria-label="Flowing blue wave accent"
       data-squiggle-point={point.toFixed(2)}
       data-wave-index={SURFACE_WAVE_INDEX[surface] ?? 0}
     >
-      <svg
-        className="page-header__line-base"
-        viewBox="0 0 300 14"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <line
-          x1="0"
-          y1="7"
-          x2="300"
-          y2="7"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          vectorEffect="non-scaling-stroke"
-        />
-      </svg>
-      <svg
-        className="page-header__wave"
-        style={waveStyle}
-        viewBox="0 0 72 14"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <path
-          d={shape}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <div className="page-header__wave-track" aria-hidden="true">
+        {[0, 1].map((copy) => (
+          <svg
+            key={copy}
+            className="page-header__wave"
+            viewBox={`0 0 ${WAVE_WIDTH} ${WAVE_HEIGHT}`}
+            preserveAspectRatio="none"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path className="page-header__wave-glow" d={shape} fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+            <path className="page-header__wave-stroke" d={shape} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          </svg>
+        ))}
+      </div>
     </div>
+  );
+}
+
+/**
+ * Shrinks a single line of text just enough to sit inside its slot. Real
+ * values are never clipped or replaced with an ellipsis: they scale down and
+ * stay whole when the phone is narrow or the system font is larger.
+ */
+export function FitText({
+  as: Tag = 'span',
+  className = '',
+  children,
+  ...rest
+}: {
+  as?: 'span' | 'strong' | 'h1';
+  className?: string;
+  children?: ReactNode;
+} & Record<string, unknown>) {
+  const ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let baseSize = 0;
+    const fit = () => {
+      const available = el.clientWidth;
+      if (!available) return;
+      const hasInline = Boolean(el.style.fontSize);
+      const needed = el.scrollWidth;
+      if (needed > available + 0.5) {
+        const cs = getComputedStyle(el);
+        if (!baseSize || !hasInline) baseSize = parseFloat(cs.fontSize) || 14;
+        const base = baseSize;
+        const current = hasInline ? parseFloat(cs.fontSize) || base : base;
+        let next = Math.max(9, Math.floor(current * (available / needed) * 0.985 * 10) / 10);
+        if (next > current) next = current;
+        el.style.fontSize = `${next}px`;
+        while (el.scrollWidth > available + 0.5 && next > 9) {
+          next = Math.max(9, Math.round((next - 0.2) * 10) / 10);
+          el.style.fontSize = `${next}px`;
+        }
+      } else if (hasInline && baseSize) {
+        const current = parseFloat(getComputedStyle(el).fontSize) || baseSize;
+        if (current < baseSize - 0.05) {
+          el.style.removeProperty('font-size');
+          if (el.scrollWidth > available + 0.5) el.style.fontSize = `${current}px`;
+        }
+      }
+    };
+    let lastWidth = el.clientWidth;
+    fit();
+    const onResize = () => {
+      const width = el.clientWidth;
+      if (width === lastWidth) return;
+      lastWidth = width;
+      fit();
+    };
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
+    observer?.observe(el);
+    const mutations = typeof MutationObserver !== 'undefined'
+      ? new MutationObserver(fit)
+      : null;
+    mutations?.observe(el, { childList: true, subtree: true, characterData: true });
+    const onWindowResize = () => fit();
+    window.addEventListener('resize', onWindowResize);
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      void document.fonts.ready.then(fit).catch(() => undefined);
+    }
+    return () => {
+      window.removeEventListener('resize', onWindowResize);
+      observer?.disconnect();
+      mutations?.disconnect();
+    };
+  }, [children, className]);
+  return (
+    <Tag ref={ref as never} className={className} {...rest}>
+      {children}
+    </Tag>
   );
 }
 
@@ -253,9 +321,13 @@ export default function PageHeader({
       <span className={`page-header__readout-label ${readoutClassName ? `${readoutClassName}-label` : ''}`.trim()} data-testid={readout.testId}>
         {readout.label}
       </span>
-      <strong className={`page-header__signal ${readoutClassName ? `${readoutClassName}-strong` : ''}`.trim()} data-testid={readout.valueTestId}>
+      <FitText
+        as="strong"
+        className={`page-header__signal ${readoutClassName ? `${readoutClassName}-strong` : ''}`.trim()}
+        data-testid={readout.valueTestId}
+      >
         {readout.value}
-      </strong>
+      </FitText>
       {readout.meta ? (
         <span className="page-header__meta" data-attention={readout.attention ? 'true' : 'false'}>
           {readout.meta}
@@ -291,7 +363,7 @@ export default function PageHeader({
           <div className={`page-header__hero ${heroClassName}`.trim()}>
             <div className={`page-header__identity ${identityClassName}`.trim()}>
               <p className={`page-header__eyebrow ${eyebrowClassName}`.trim()}>{eyebrow}</p>
-              <h1 className={`page-header__title ${titleClassName}`.trim()}>{title}</h1>
+              <FitText as="h1" className={`page-header__title ${titleClassName}`.trim()}>{title}</FitText>
             </div>
             {aside}
           </div>
@@ -307,8 +379,8 @@ export default function PageHeader({
             >
               {stats.map((stat) => (
                 <div className="page-header__stat" key={stat.label}>
-                  <span>{stat.label}</span>
-                  <strong data-testid={stat.testId}>{stat.value}</strong>
+                  <FitText as="span" className="page-header__stat-label">{stat.label}</FitText>
+                  <FitText as="strong" className="page-header__stat-value" data-testid={stat.testId}>{stat.value}</FitText>
                 </div>
               ))}
             </div>

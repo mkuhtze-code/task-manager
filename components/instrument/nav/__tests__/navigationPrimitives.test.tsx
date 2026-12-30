@@ -121,7 +121,7 @@ describe('Instrument navigation primitives', () => {
     expect(css).toContain('background: var(--paper);');
     expect(css).toContain('color: var(--ink);');
     expect(css).toContain('background: var(--steel);');
-    expect(css).toContain('min-height: 76px;');
+    expect(css).toContain('max(4px, env(safe-area-inset-bottom, 0px))');
     expect(css).toContain('min-height: 44px;');
     expect(css).toContain('env(safe-area-inset-bottom');
     expect(readFileSync('app/reset/base.css', 'utf8')).toContain('prefers-reduced-motion: reduce');
@@ -144,7 +144,7 @@ describe('Instrument navigation primitives', () => {
   it('keeps dock clearance authoritative and utility visibility unchanged', () => {
     const shell = readFileSync('app/shell.css', 'utf8');
     const chrome = readFileSync('components/AppChrome.tsx', 'utf8');
-    expect(shell).toContain('calc(92px + env(safe-area-inset-bottom, 0px))');
+    expect(shell).toContain('calc(72px + env(safe-area-inset-bottom, 0px))');
     expect(chrome).toContain('data-surface-capture={showSurfaceCapture');
     expect(chrome).toContain('lensForPath');
     expect(chrome).not.toContain('router.back(');

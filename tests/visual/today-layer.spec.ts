@@ -68,8 +68,8 @@ test('phone: day identity, capacity, fixed commitments, next work', async ({ pag
   const header = page.getByTestId('today-instrument');
   await expect(header).toBeVisible();
   await expect(header.getByTestId('today-capacity-gauge')).toBeVisible();
-  await expect(header.getByText('Committed')).toBeVisible();
-  await expect(header.getByText('Workday left')).toBeVisible();
+  await expect(header.getByText(/^COMMITTED$/i)).toBeVisible();
+  await expect(header.getByText(/^WORK LEFT$/i)).toBeVisible();
 
   // Fixed commitments appear on the timeline at their time.
   const commitment = page.getByText('Survey with the Bramble builder').first();
@@ -165,7 +165,7 @@ test('wide: the day header states the same read and numbers', async ({ page }) =
   await expect(header.getByLabel('Committed demand and remaining workday time')).toBeVisible();
   const text = await header.innerText();
   expect(text).toMatch(/committed/i);
-  expect(text).toMatch(/workday left/i);
+  expect(text).toMatch(/work left/i);
   expect(text).toMatch(/room|clear|on track|tight/i);
 
   // The same fixed commitment is on the day board, with work after it.
