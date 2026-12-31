@@ -1,7 +1,7 @@
 import type { CommitmentKind } from '@/lib/meetingTypes';
 import { parseThought } from '@/lib/unifiedInput/parse';
 import { localDateStr, parseClockText } from '@/lib/timeFormat';
-import { normalizeCaptureAmbiguousClock, stripCaptureLabelPrefix, stripAppliedCaptureTemporalPhrase } from './captureSemantics';
+import { extractExplicitStreetAddress, formatCaptureStreetAddress, normalizeCaptureAmbiguousClock, stripCaptureLabelPrefix, stripAppliedCaptureTemporalPhrase } from './captureSemantics';
 import type { CaptureProposalItem } from './proposal';
 
 /**
@@ -98,6 +98,9 @@ export function detectCaptureMeetingFields(
   const originalBody = labelled.text || original;
   const text = stripLead(originalBody).replace(/[.!?]+$/g, '').trim();
   const rest = text;
+  const rawStreet = extractExplicitStreetAddress(originalBody);
+  const location = rawStreet ? formatCaptureStreetAddress(rawStreet) : null;
+  const locationPlace = location ? location.split(',')[0].trim() : null;
 
   let kind: CommitmentKind | null = null;
   let title = '';
@@ -140,7 +143,9 @@ export function detectCaptureMeetingFields(
     const tail = genericMeeting[1] ?? '';
     const withPerson = tail.match(/\bwith\s+([\s\S]+)$/i);
     person = withPerson ? personAfter(withPerson[1], true) : null;
-    title = person ? `Meeting with ${person}` : 'Meeting';
+    title = person
+      ? `Meeting with ${person}`
+      : locationPlace ? `Meeting at ${locationPlace}` : 'Meeting';
   } else if (callLike) {
     kind = 'call';
     const rawPersonPhrase = cleanPhrase(callLike[1]
@@ -217,11 +222,11 @@ export function detectCaptureMeetingFields(
   }
   time = normalizeCaptureAmbiguousClock(originalBody, time);
   if (time && !date) date = today;
-  const locationMatch = originalBody.match(/\b(?:at|in)\s+(?:the\s+)?([A-Z][\p{L}'’-]+(?:\s+(?!(?:at|on|in|by|for|with|tomorrow|today|tonight|should|about|regarding)\b)[\p{L}'’-]+){0,2})(?=\s*(?:[,.;!?]|$|\s+(?:at|on|in|by|for|with|tomorrow|today|tonight|should|about|regarding)\b))/u);
-  const location = locationMatch && !/^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Today|Tomorrow)$/i.test(locationMatch[1])
+  const locationMatch = location ? null : originalBody.match(/\b(?:at|in)\s+(?:the\s+)?([A-Z][\p{L}'’-]+(?:\s+(?!(?:at|on|in|by|for|with|tomorrow|today|tonight|should|about|regarding)\b)[\p{L}'’-]+){0,2})(?=\s*(?:[,.;!?]|$|\s+(?:at|on|in|by|for|with|tomorrow|today|tonight|should|about|regarding)\b))/u);
+  const fallbackLocation = locationMatch && !/^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Today|Tomorrow)$/i.test(locationMatch[1])
     ? locationMatch[1].trim()
     : null;
-  return { meetingKind: kind, meetingPerson: person, meetingAbout: about, location, title, date, time };
+  return { meetingKind: kind, meetingPerson: person, meetingAbout: about, location: location ?? fallbackLocation, title, date, time };
 }
 
 /** Apply clear meeting phrases to the canonical proposals before review. */

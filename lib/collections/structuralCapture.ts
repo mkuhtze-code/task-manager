@@ -118,11 +118,21 @@ export function tryStructuralMultiItemCapture(raw: string): StructuralCapture | 
   body = collapseWhitespace(body);
   if (!body) return null;
 
-  // Optional trailing anchor
+  // One event sentence with a comma is not a list. "I have a meeting at 146b
+  // sunset road, Unsworth heights" names one commitment, not two list items.
+  const head = body.split(/,|\band\b/i)[0] ?? body;
+  if (/\b(?:meeting|meet|appointment|booking|inspection|viewing|site\s+visit|catch\s+up|event|dentist|doctor)\b/i.test(head)) {
+    return null;
+  }
+
+  // Optional trailing anchor. A bare clock or day ("at 11am") is timing, not
+  // a place anchor, so it must never become the list title.
   let contextHint: string | null = null;
   const anchor = body.match(TRAILING_ANCHOR_RE);
-  if (anchor) {
-    contextHint = collapseWhitespace(anchor[1]);
+  const anchorHint = anchor ? collapseWhitespace(anchor[1]) : '';
+  const timeOnlyAnchor = /^(?:\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)?|today|tomorrow|tonight|this\s+\w+|next\s+\w+|(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*)(?:\s+(?:today|tomorrow))?$/i.test(anchorHint);
+  if (anchor && !timeOnlyAnchor) {
+    contextHint = anchorHint;
     body = collapseWhitespace(body.slice(0, anchor.index));
   }
 
