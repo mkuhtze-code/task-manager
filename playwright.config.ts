@@ -224,6 +224,13 @@ export default defineConfig({
       metadata: { theme: 'light', viewport: '390' },
       use: { viewport: { width: 390, height: 844 } },
     },
+    // Travel design-review capture (opt-in via TRAVEL_REVIEW=before|after).
+    {
+      name: 'travel-review',
+      testMatch: /travel-review\.spec\.ts/,
+      metadata: { theme: 'light', viewport: 'responsive' },
+      use: { viewport: { width: 1440, height: 900 } },
+    },
     // Account and security rule checks set their own phone and desktop widths
     // and both themes, with paired light/dark visual baselines.
     {

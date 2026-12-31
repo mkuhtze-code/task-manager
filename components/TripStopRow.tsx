@@ -86,7 +86,7 @@ export default function TripStopRow({
             )}
             {a.activity_type === 'flight' && flightDetailLabel && <div className="trip-stop-work-label">{flightDetailLabel}</div>}
             {workLabel && <div className="trip-stop-work-label">{workLabel}</div>}
-            {mapsUrl && <a href={mapsUrl} target="_blank" rel="noreferrer" className="trip-stop-maps-link ins-travel-stop-row__maps" onClick={(e) => e.stopPropagation()}>Open in Maps ↗</a>}
+            {mapsUrl && <a href={mapsUrl} target="_blank" rel="noreferrer" aria-label="Open in Maps" className="trip-stop-maps-link ins-travel-stop-row__maps" onClick={(e) => e.stopPropagation()}>Maps ↗</a>}
           </div>
           <span className={conflict ? 'activity-glance conflict mono ins-travel-stop-row__glance' : 'activity-glance mono ins-travel-stop-row__glance'}>
             {formatStopGlance({

@@ -1452,3 +1452,951 @@
   background: color-mix(in srgb, var(--danger) 6%, var(--surface));
   color: var(--danger);
 }
+
+/*
+ * Travel phone pass — brings Travel list, trip detail and its sheets into the
+ * same visual family as Today: shared dark ink header with the wave, crisp
+ * ink-on-light sheets, compact day strip and quiet secondary tools.
+ * Portrait phone only; desktop and landscape rules elsewhere stay untouched.
+ */
+
+.trip-day-sheet { display: contents; }
+.travel-detail-phone-readout,
+.travel-detail-phone-support,
+.travel-detail-header .travel-detail-phone-wave { display: none; }
+
+@media (max-width: 767px) and (orientation: portrait) {
+  /* ── Trip detail header ──────────────────────────────────────────── */
+  .travel-detail-surface .app-header.travel-detail-header {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    width: 100%;
+    margin: 4px 0 10px;
+    padding: 14px 16px 12px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 22px;
+    background:
+      radial-gradient(145% 125% at 100% -12%, color-mix(in srgb, var(--today-hero-glow) 46%, transparent) 0%, transparent 58%),
+      linear-gradient(158deg, var(--today-hero-bg) 0%, var(--today-hero-bg-2) 62%, var(--today-hero-bg) 100%);
+    color: var(--today-hero-ink);
+    box-shadow: 0 24px 46px -30px rgba(8, 16, 24, .75);
+    isolation: isolate;
+    text-align: left;
+  }
+  :root[data-theme='dark'] .travel-detail-surface .app-header.travel-detail-header {
+    border: 1px solid rgba(255, 255, 255, .14);
+    background:
+      radial-gradient(145% 125% at 100% -12%, color-mix(in srgb, var(--today-hero-glow) 34%, transparent) 0%, transparent 58%),
+      linear-gradient(158deg, #1d2f3d 0%, #15232d 62%, #101a24 100%);
+  }
+  .travel-detail-surface .app-header.travel-detail-header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, .055) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, .055) 1px, transparent 1px);
+    background-size: 30px 30px;
+    -webkit-mask-image: radial-gradient(130% 100% at 100% 0%, #000 0%, transparent 72%);
+    mask-image: radial-gradient(130% 100% at 100% 0%, #000 0%, transparent 72%);
+    pointer-events: none;
+  }
+  .travel-detail-surface .app-header.travel-detail-header > * {
+    position: relative;
+    z-index: 1;
+  }
+  .travel-detail-surface .app-header.travel-detail-header .app-header-left {
+    display: grid;
+    align-items: start;
+    justify-items: start;
+    gap: 8px;
+    width: 100%;
+  }
+  .travel-detail-surface .app-header.travel-detail-header .ins-nav-up {
+    position: static;
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 3px;
+    margin-left: -4px;
+    padding: 0 12px 0 7px;
+    border: 1px solid rgba(255, 255, 255, .2);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, .06);
+    color: #f4f7f8;
+    font-size: 12.5px;
+    font-weight: 650;
+    text-decoration: none;
+  }
+  .travel-detail-surface .app-header.travel-detail-header .ins-nav-up svg {
+    width: 16px;
+    height: 16px;
+  }
+  .travel-detail-surface .app-header.travel-detail-header .travel-detail-identity {
+    display: grid;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+    text-align: left;
+  }
+  .travel-detail-surface .app-header.travel-detail-header .ins-travel-eyebrow {
+    margin: 0;
+    padding-right: 102px;
+    color: rgba(244, 247, 248, .68);
+    font-size: 10.5px;
+    font-weight: 760;
+    letter-spacing: .12em;
+    line-height: 1.25;
+    text-transform: uppercase;
+  }
+  .travel-detail-surface .app-header.travel-detail-header .app-title.travel-detail-title {
+    margin: 0;
+    color: #f4f7f8;
+    font-size: clamp(26px, 8vw, 34px);
+    font-weight: 800;
+    letter-spacing: -.055em;
+    line-height: 1.08;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .travel-detail-surface .app-header.travel-detail-header .trip-timezone-control {
+    margin-top: 2px;
+  }
+  .travel-detail-surface .app-header.travel-detail-header .trip-timezone-trigger {
+    min-height: 36px;
+    padding: 4px 10px;
+    border: 1px solid rgba(255, 255, 255, .16);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .07);
+    color: #f4f7f8;
+  }
+  .travel-detail-surface .app-header.travel-detail-header .trip-timezone-label {
+    color: rgba(244, 247, 248, .62);
+    font-size: 10px;
+  }
+  .travel-detail-surface .app-header.travel-detail-header .trip-timezone-value {
+    color: #f4f7f8;
+    font-size: 11.5px;
+  }
+  .travel-detail-surface .travel-detail-phone-readout {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    z-index: 2;
+    display: grid;
+    width: 94px;
+    justify-items: end;
+    gap: 1px;
+    padding: 7px 9px;
+    border: 1px solid rgba(255, 255, 255, .16);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, .07);
+    color: #f4f7f8;
+    text-align: right;
+  }
+  .travel-detail-surface .travel-detail-phone-readout__label {
+    max-width: 100%;
+    color: rgba(244, 247, 248, .72);
+    font-size: 8.5px;
+    font-weight: 760;
+    letter-spacing: .06em;
+    line-height: 1.2;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+  .travel-detail-surface .travel-detail-phone-readout__value {
+    max-width: 100%;
+    color: #f4f7f8;
+    font-size: 18px;
+    font-weight: 790;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.03em;
+    line-height: 1.05;
+    white-space: nowrap;
+  }
+  .travel-detail-surface .travel-detail-phone-readout__meta {
+    max-width: 100%;
+    color: rgba(244, 247, 248, .72);
+    font-size: 9px;
+    font-weight: 560;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .travel-detail-surface .travel-detail-phone-support {
+    display: block;
+    margin: 8px 0 0;
+    color: rgba(244, 247, 248, .72);
+    font-size: 12px;
+    font-weight: 520;
+    line-height: 1.35;
+  }
+  .travel-detail-surface .travel-detail-header .travel-detail-phone-wave.page-header__line {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 18px;
+    min-height: 18px;
+    margin: 8px 0 0;
+    overflow: hidden;
+    color: #8fb0ff;
+    opacity: .95;
+  }
+
+  /* Trip record: ink-on-light facts sheet. */
+  .travel-detail-surface .trip-record-panel {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px 12px;
+    margin: 0 0 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--surface);
+    box-shadow: 0 14px 32px -32px rgba(8, 16, 24, .45);
+  }
+  .travel-detail-surface .trip-record-panel__identity { gap: 4px; }
+  .travel-detail-surface .trip-record-panel__kicker {
+    color: var(--ink-muted);
+    font-size: 10px;
+    font-weight: 780;
+    letter-spacing: .1em;
+  }
+  .travel-detail-surface .trip-record-panel__context {
+    gap: 2px 8px;
+    color: var(--ink);
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+  .travel-detail-surface .trip-record-panel__context > * + *::before {
+    margin-right: 8px;
+    opacity: .4;
+  }
+  .travel-detail-surface .trip-record-panel__action {
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--line-strong, var(--line));
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--ink) 4%, var(--paper));
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+  .travel-detail-surface .trip-record-panel__action:hover {
+    border-color: color-mix(in srgb, var(--steel) 55%, var(--line));
+    color: var(--steel);
+  }
+
+  /* Day strip: compact scrollable date chips with a clear active day. */
+  .travel-detail-surface .trip-day-strip {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    gap: 6px;
+    margin: 0 calc(-1 * var(--space-4, 16px));
+    padding: 8px var(--space-4, 16px) 10px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: color-mix(in srgb, var(--paper) 94%, transparent);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .travel-detail-surface .trip-day-strip::-webkit-scrollbar { display: none; }
+  .travel-detail-surface .trip-day-chip {
+    display: grid;
+    flex: 0 0 54px;
+    min-width: 54px;
+    min-height: 64px;
+    align-content: center;
+    justify-items: center;
+    gap: 1px;
+    padding: 8px 6px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--ink-muted);
+    box-shadow: none;
+  }
+  .travel-detail-surface .trip-day-chip-wd {
+    color: var(--ink-muted);
+    font-size: 10.5px;
+    font-weight: 760;
+    letter-spacing: .08em;
+    line-height: 1.1;
+  }
+  .travel-detail-surface .trip-day-chip-num {
+    color: var(--ink);
+    font-size: 19px;
+    font-weight: 780;
+    letter-spacing: -.02em;
+    line-height: 1.05;
+  }
+  .travel-detail-surface .trip-day-chip-pos {
+    margin-top: 1px;
+    color: color-mix(in srgb, var(--paper) 78%, transparent);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    line-height: 1.1;
+  }
+  .travel-detail-surface .trip-day-chip.is-today:not(.active) {
+    border-color: color-mix(in srgb, var(--steel) 60%, var(--line));
+  }
+  .travel-detail-surface .trip-day-chip.is-today:not(.active) .trip-day-chip-wd {
+    color: var(--steel);
+  }
+  .travel-detail-surface .trip-day-chip.active {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow: none;
+  }
+  .travel-detail-surface .trip-day-chip.active .trip-day-chip-wd {
+    color: color-mix(in srgb, var(--paper) 78%, transparent);
+  }
+  .travel-detail-surface .trip-day-chip.active .trip-day-chip-num {
+    color: var(--paper);
+  }
+
+  /* Day panel: ruled wrapper stays shape-neutral; inner sheet carries the card. */
+  .travel-detail-surface .trip-day-panel {
+    display: block;
+    margin: 0;
+    padding: 10px 0 12px;
+    border: 0;
+    border-bottom: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .travel-detail-surface .trip-day-sheet {
+    display: grid;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--surface);
+    box-shadow: 0 14px 34px -30px rgba(8, 16, 24, .5);
+  }
+  .travel-detail-surface .trip-day-sheet .ins-travel-day__identity {
+    display: grid;
+    gap: 6px;
+  }
+  .travel-detail-surface .trip-day-sheet .ins-travel-day__name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 3px 8px;
+  }
+  .travel-detail-surface .trip-day-sheet .ins-travel-day__name .ins-travel-eyebrow {
+    width: 100%;
+    margin: 0;
+    color: var(--ink-muted);
+    font-size: 10.5px;
+    font-weight: 760;
+    letter-spacing: .1em;
+    line-height: 1.2;
+    text-transform: uppercase;
+  }
+  .travel-detail-surface .trip-day-sheet .ins-travel-day__name h2 {
+    margin: 0;
+    color: var(--ink);
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -.045em;
+    line-height: 1.05;
+  }
+  .travel-detail-surface .trip-day-sheet .ins-travel-day__date {
+    color: var(--ink-muted);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .travel-detail-surface .trip-day-sheet .ins-travel-day__pulse {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 9px;
+  }
+  .travel-detail-surface .trip-day-sheet .ins-travel-day__window {
+    color: var(--ink-muted);
+    font-size: 12.5px;
+    font-weight: 560;
+    line-height: 1.35;
+  }
+  .travel-detail-surface .trip-day-sheet .ins-travel-day__fit {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    padding: 0 9px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--family-accent) 12%, transparent);
+    color: var(--family-accent);
+    font-size: 11.5px;
+    font-weight: 760;
+    line-height: 1.2;
+  }
+  .travel-detail-surface .trip-day-sheet .ins-travel-day__meta {
+    color: var(--ink-muted);
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+  .travel-detail-surface .trip-day-sheet .trip-day-plan-glance {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    padding: 12px;
+    border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--paper) 72%, var(--surface));
+  }
+  .travel-detail-surface .trip-day-sheet .trip-day-plan-glance__item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .travel-detail-surface .trip-day-sheet .trip-day-plan-glance__item strong {
+    color: var(--ink);
+    font-size: 17px;
+    font-weight: 780;
+    letter-spacing: -.02em;
+    line-height: 1.1;
+  }
+  .travel-detail-surface .trip-day-sheet .trip-day-plan-glance__item span {
+    color: var(--ink-muted);
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: .03em;
+    line-height: 1.25;
+    text-transform: uppercase;
+  }
+  .travel-detail-surface .trip-day-sheet .trip-day-plan-warning {
+    margin: 0;
+    color: var(--warning);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .travel-detail-surface .trip-day-sheet .ins-travel-day__primary {
+    display: flex;
+    justify-content: stretch;
+  }
+  :root .travel-detail-surface .trip-day-sheet .trip-day-add-stop {
+    display: inline-flex;
+    width: 100%;
+    min-height: 48px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 14.5px;
+    font-weight: 760;
+    letter-spacing: -.01em;
+    box-shadow: none;
+  }
+  :root .travel-detail-surface .trip-day-sheet .trip-day-add-stop:hover {
+    background: color-mix(in srgb, var(--ink) 88%, var(--paper));
+    color: var(--paper);
+  }
+  .travel-detail-surface .trip-day-sheet .trip-day-add-stop .gooey-plus {
+    display: inline-grid;
+    width: 22px;
+    height: 22px;
+    place-items: center;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--paper) 16%, transparent);
+    color: var(--paper);
+  }
+  .travel-detail-surface .trip-day-sheet .ins-travel-day__tools {
+    grid-column: auto;
+    min-width: 0;
+    padding-top: 2px;
+    border-top: 0;
+  }
+  .travel-detail-surface .trip-day-sheet .ins-travel-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 2px 0 0;
+    overflow: visible;
+  }
+  .travel-detail-surface .trip-day-sheet .ins-travel-tools button {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 0 13px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 680;
+    white-space: nowrap;
+  }
+  .travel-detail-surface .trip-day-sheet .ins-travel-tools button:hover {
+    border-color: color-mix(in srgb, var(--steel) 50%, var(--line));
+    background: color-mix(in srgb, var(--steel) 7%, var(--paper));
+    color: var(--steel);
+  }
+  .travel-detail-surface .trip-day-sheet .trip-day-panel-fit.ins-travel-day__details {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 0 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .travel-detail-surface .trip-day-sheet .trip-day-panel-details {
+    margin-left: 0;
+    color: var(--ink-muted);
+    font-size: 11.5px;
+    font-weight: 560;
+  }
+
+  /* Day sequence: ruled section, quiet ink-on-light row sheet inside. */
+  .travel-detail-surface .ins-detail-section--travel-day {
+    margin-top: 0;
+    padding: 0 0 10px;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .travel-detail-surface .ins-detail-section--travel-day > .ins-detail-section__header {
+    align-items: baseline;
+    padding: 4px 0 10px;
+    border-bottom: 0;
+  }
+  .travel-detail-surface .ins-detail-section--travel-day > .ins-detail-section__header .ins-detail-section__title {
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 780;
+    letter-spacing: -.02em;
+  }
+  .travel-detail-surface .ins-detail-section--travel-day > .ins-detail-section__header .ins-detail-section__meta {
+    color: var(--ink-muted);
+    font-size: 11.5px;
+    font-weight: 620;
+  }
+  .travel-detail-surface .travel-unified-sequence {
+    gap: 0;
+    padding: 2px 12px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--surface);
+    box-shadow: 0 14px 34px -32px rgba(8, 16, 24, .45);
+  }
+  .travel-detail-surface .travel-sequence-meeting {
+    margin: 8px 0;
+    padding: 10px 10px 10px 8px;
+    border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--paper) 70%, var(--surface));
+  }
+  .travel-detail-surface .ins-travel-stop-row {
+    position: relative;
+    padding: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .travel-detail-surface .ins-travel-stop-row:last-child { border-bottom: 0; }
+  .travel-detail-surface .ins-travel-stop-row > .task-row {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .travel-detail-surface .task-main.ins-travel-stop-row__main {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "check body glance"
+      ". body handle";
+    align-items: start;
+    gap: 0 4px;
+    min-width: 0;
+    padding: 10px 0;
+  }
+  .travel-detail-surface .ins-travel-stop-row .check-btn {
+    grid-area: check;
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    margin-left: -10px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: var(--paper);
+    color: var(--ink-muted);
+  }
+  .travel-detail-surface .ins-travel-stop-row__body {
+    grid-area: body;
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    padding-right: 4px;
+  }
+  .travel-detail-surface .ins-travel-stop-row__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 3px 6px;
+    font-size: 15.5px;
+    font-weight: 700;
+    letter-spacing: -.015em;
+    line-height: 1.3;
+  }
+  .travel-detail-surface .ins-travel-stop-row__name {
+    color: var(--ink);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .travel-detail-surface .ins-travel-stop-row__kind {
+    display: inline-block;
+    margin: 0;
+    padding: 1px 6px;
+    border: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--family-accent) 12%, transparent);
+    color: var(--family-accent);
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: .07em;
+    line-height: 1.5;
+    text-transform: uppercase;
+  }
+  .travel-detail-surface .ins-travel-stop-row__meta {
+    margin-top: 0;
+    color: var(--ink-muted);
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .travel-detail-surface .ins-travel-stop-row__body .trip-stop-work-label {
+    color: var(--ink-muted);
+    font-size: 11.5px;
+    font-weight: 560;
+    line-height: 1.35;
+  }
+  .travel-detail-surface .ins-travel-stop-row__body .trip-stop-maps-link {
+    display: inline-flex;
+    width: fit-content;
+    min-height: 0;
+    align-items: center;
+    margin-top: 0;
+    padding: 1px 0;
+    color: var(--steel);
+    font-size: 11.5px;
+    font-weight: 650;
+    line-height: 1.4;
+    text-decoration: none;
+  }
+  .travel-detail-surface .ins-travel-stop-row__glance {
+    grid-area: glance;
+    align-self: start;
+    justify-self: end;
+    padding-top: 2px;
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .travel-detail-surface .ins-travel-stop-row__handle {
+    grid-area: handle;
+    align-self: end;
+    justify-self: end;
+    display: inline-flex;
+    width: 36px;
+    height: 36px;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ink-muted);
+  }
+
+  /* Travel sheets: ink-on-light bottom sheets with a clear title and grip. */
+  .travel-detail-surface .sheet-backdrop .capture-sheet {
+    padding: 10px 16px max(18px, env(safe-area-inset-bottom, 0px));
+    border: 1px solid var(--line);
+    border-radius: 22px 22px 0 0;
+    background: var(--surface);
+    box-shadow: 0 -20px 52px -30px rgba(8, 16, 24, .5);
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet::before {
+    content: '';
+    display: block;
+    width: 38px;
+    height: 4px;
+    margin: 2px auto 12px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 20%, transparent);
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet > .task-detail-header {
+    align-items: center;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet > .task-detail-header .settings-panel-title {
+    color: var(--ink);
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -.035em;
+    line-height: 1.15;
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .gear-btn {
+    display: inline-flex;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--ink-muted);
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .settings-panel-title {
+    color: var(--ink);
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -.035em;
+    line-height: 1.15;
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet :is(input:not([type='checkbox']):not([type='radio']), select, textarea) {
+    min-height: 46px;
+    padding: 0 12px;
+    border: 1px solid var(--line-strong, var(--line));
+    border-radius: 12px;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 14px;
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet textarea {
+    min-height: 96px;
+    padding: 10px 12px;
+    line-height: 1.45;
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet :is(.field-label, .settings-label) {
+    color: var(--ink-muted);
+    font-size: 11px;
+    font-weight: 760;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .settings-help {
+    margin: 0 0 10px;
+    color: var(--ink-muted);
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+  :root .travel-detail-surface .sheet-backdrop .capture-sheet .btn.btn-steel {
+    min-height: 46px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--ink);
+    color: var(--paper);
+    font-weight: 740;
+    box-shadow: none;
+  }
+  :root .travel-detail-surface .sheet-backdrop .capture-sheet .btn.btn-ghost {
+    min-height: 46px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--paper);
+    color: var(--ink);
+    font-weight: 680;
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .meeting-pill {
+    min-height: 44px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 650;
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .meeting-pill--primary {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+  }
+  :root[data-theme='dark'] .travel-detail-surface .sheet-backdrop .capture-sheet .meeting-pill--primary:not(:disabled) {
+    color: var(--paper);
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .capture-more-toggle {
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .settings-panel-title span,
+  .travel-detail-surface .sheet-backdrop .capture-sheet .day-sheet-day-pos {
+    color: var(--ink-muted);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .stop-context-strip {
+    margin: 2px 0 10px;
+    padding: 11px 12px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--paper) 72%, var(--surface));
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .day-sheet .day-sheet-link,
+  .travel-detail-surface .sheet-backdrop .capture-sheet .day-sheet-link {
+    min-height: 46px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 12.5px;
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .stay-row {
+    padding: 11px 12px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--paper);
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .stay-row__remove {
+    border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--line));
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--danger) 6%, var(--paper));
+    color: var(--danger);
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .library-row-open,
+  .travel-detail-surface .sheet-backdrop .capture-sheet .vault-doc-toggle {
+    min-height: 48px;
+    padding: 9px 12px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .library-row-title,
+  .travel-detail-surface .sheet-backdrop .capture-sheet .vault-doc-toggle > div:last-child {
+    color: var(--ink);
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .library-row-meta {
+    color: var(--ink-muted);
+    font-size: 12px;
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .library-row .btn-text {
+    min-width: 74px;
+    min-height: 44px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 680;
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .library-actions {
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .library-actions .btn {
+    flex: 1 1 140px;
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .empty-state--shared {
+    margin: 4px 0 2px;
+    padding: 20px 12px;
+    border: 1px dashed color-mix(in srgb, var(--line-strong, var(--line)) 80%, var(--line));
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--paper) 72%, var(--surface));
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .empty-state-title {
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 760;
+    letter-spacing: -.02em;
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .empty-state-sub {
+    color: var(--ink-muted);
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .empty-state-action .btn {
+    min-height: 46px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--ink);
+    color: var(--paper);
+    font-weight: 740;
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .find-place-result {
+    padding: 12px 0;
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .find-place-result-copy strong {
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .find-place-result-copy span,
+  .travel-detail-surface .sheet-backdrop .capture-sheet .find-place-result-copy small {
+    color: var(--ink-muted);
+    font-size: 12px;
+  }
+}
+
+/* Phone follow-up: detail without duplicate banner, calm empty states, single vault card. */
+@media (max-width: 767px) and (orientation: portrait) {
+  .experience-mobile-frame__workspace:has(.travel-detail-surface) > .travel-aware-banner {
+    display: none;
+  }
+  .travel-detail-surface .ins-detail-empty {
+    margin: 2px 0 0;
+    padding: 20px 16px;
+    border: 1px dashed color-mix(in srgb, var(--line-strong, var(--line)) 80%, var(--line));
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--surface) 72%, transparent);
+  }
+  .travel-detail-surface .ins-detail-empty .ins-surface-state__mark {
+    display: none;
+  }
+  .travel-detail-surface .ins-detail-empty .empty-state-title {
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 760;
+    letter-spacing: -.02em;
+  }
+  .travel-detail-surface .ins-detail-empty .empty-state-sub {
+    max-width: 36ch;
+    color: var(--ink-muted);
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  .travel-detail-surface .sheet-backdrop .capture-sheet .vault-doc-toggle {
+    padding: 2px 0;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+  }
+}

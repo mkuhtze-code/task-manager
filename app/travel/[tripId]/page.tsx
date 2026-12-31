@@ -37,6 +37,7 @@ import {
   TrashIcon,
 } from '@/components/icons';
 import UpLink from '@/components/instrument/nav/UpLink';
+import { HeaderSquiggle } from '@/components/PageHeader';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { useEntitlements } from '@/hooks/useEntitlements';
@@ -1928,6 +1929,37 @@ export default function TripDayView() {
     );
   }
 
+  const dayEpoch = (value: string) => {
+    const [year, month, day] = value.split('-').map((n) => parseInt(n, 10));
+    return Math.floor(Date.UTC(year, month - 1, day) / 86400000);
+  };
+  const startEpoch = dayEpoch(trip.start_date);
+  const endEpoch = dayEpoch(trip.end_date);
+  const todayEpoch = dayEpoch(todayStr);
+  const tripTotalDays = Math.max(1, endEpoch - startEpoch + 1);
+  const daysUntilStart = startEpoch - todayEpoch;
+  const daysUntilEnd = endEpoch - todayEpoch;
+  const tripDayNumber = Math.min(tripTotalDays, Math.max(1, todayEpoch - startEpoch + 1));
+  const tripEndLabel = fmtDayLabel(trip.end_date);
+  const tripStartLabel = fmtDayLabel(trip.start_date);
+  let tripPhaseLabel = 'TO GO';
+  let tripPhaseValue = '';
+  let tripPhaseMeta = '';
+  if (daysUntilStart > 0) {
+    tripPhaseLabel = 'TO GO';
+    tripPhaseValue = `${daysUntilStart} ${daysUntilStart === 1 ? 'day' : 'days'}`;
+    tripPhaseMeta = daysUntilStart === 1 ? 'starts tomorrow' : `starts ${tripStartLabel.weekday} ${tripStartLabel.date}`;
+  } else if (daysUntilEnd < 0) {
+    tripPhaseLabel = 'TRIP';
+    tripPhaseValue = 'Past';
+    tripPhaseMeta = `ended ${tripEndLabel.weekday} ${tripEndLabel.date}`;
+  } else {
+    tripPhaseLabel = 'DAY OF TRIP';
+    tripPhaseValue = `${tripDayNumber} / ${tripTotalDays}`;
+    tripPhaseMeta = daysUntilEnd === 0 ? 'back today' : `back in ${daysUntilEnd} ${daysUntilEnd === 1 ? 'day' : 'days'}`;
+  }
+  const tripSupportLine = `${fmtDateRange(trip.start_date, trip.end_date)} · ${tripTotalDays} ${tripTotalDays === 1 ? 'day' : 'days'} · ${daysUntilEnd < 0 ? 'ended' : 'back'} ${tripEndLabel.weekday} ${tripEndLabel.date}`;
+
   return (
     <div className="app-shell travel-detail-surface">
       {isDesktop ? (
@@ -2025,6 +2057,13 @@ export default function TripDayView() {
             /> : null}
           </div>
         </div>
+        <div className="travel-detail-phone-readout">
+          <span className="travel-detail-phone-readout__label">{tripPhaseLabel}</span>
+          <strong className="travel-detail-phone-readout__value">{tripPhaseValue}</strong>
+          <span className="travel-detail-phone-readout__meta">{tripPhaseMeta}</span>
+        </div>
+        <p className="travel-detail-phone-support">{tripSupportLine}</p>
+        <HeaderSquiggle surface="travel" className="travel-detail-phone-wave" />
       </div>
 
       <section className="trip-record-panel ins-detail-identity-panel" aria-label="Trip record">
@@ -2171,8 +2210,7 @@ export default function TripDayView() {
           <SharedEmptyState
             className="ins-detail-empty"
             title={`Nothing planned for ${selectedDay ? fmtDayLabel(selectedDay.date).weekday : 'this day'} yet`}
-            description="Add a stop or schedule a meeting — Dokkit will assess how the day fits together."
-            action={<button type="button" className="btn btn-steel" onClick={() => setCaptureOpen(true)}>Add a stop</button>}
+            description="Use Add stop above to add a place, or link a meeting from your day — Dokkit will assess how the day fits together."
           />
         )}
 

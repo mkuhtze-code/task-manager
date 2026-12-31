@@ -555,8 +555,7 @@ export default function TravelHome() {
         <SharedEmptyState
           className="travel-empty"
           title="No trips yet"
-          description="Your trips and their movement context will appear here."
-          action={<button type="button" className="btn btn-steel" onClick={openCreate}>Plan trip</button>}
+          description="A single timed event with an address stays on your day. A multi-day or multi-stop event can become a trip — plan one from the button above."
         />)
       ) : totalVisible === 0 ? (
         <SharedEmptyState
@@ -582,24 +581,25 @@ export default function TravelHome() {
       )}
       </SkeletonSwap>
 
-      <DailyMobilityPanel date={selectedDate || todayStr} />
+      <DailyMobilityPanel date={selectedDate || todayStr} variant={isDesktop ? 'panel' : 'dayTool'} />
 
       {createOpen && (
         <div className="sheet-backdrop" onClick={closeCreate}>
           <div
             ref={createDialogRef}
-            className="capture-sheet"
+            className="capture-sheet travel-plan-sheet"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
             aria-label="Plan a trip"
           >
-            <div className="task-detail-header" style={{ marginBottom: 0 }}>
+            <div className="task-detail-header travel-plan-sheet__header">
               <div className="settings-panel-title">Plan a trip</div>
-              <button type="button" className="gear-btn" onClick={closeCreate} aria-label="Close">
+              <button type="button" className="gear-btn travel-plan-sheet__close" onClick={closeCreate} aria-label="Close">
                 <CloseIcon />
               </button>
             </div>
+            <p className="travel-plan-sheet__rule">Only for events that span several days or have multiple stops. A single timed event with an address stays on your day.</p>
 
             <div className="sheet-body">
               <label className="field-label" htmlFor="trip-plan-name">Name</label>
@@ -679,7 +679,7 @@ export default function TravelHome() {
 
               <button
                 type="button"
-                className="btn btn-steel"
+                className="btn btn-steel travel-plan-sheet__submit"
                 style={{ marginTop: 16, width: '100%' }}
                 disabled={saving}
                 onClick={createTrip}

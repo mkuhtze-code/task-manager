@@ -60,6 +60,7 @@ export default function TripDayPanel({
 
   return (
     <section className="trip-day-panel ins-travel-day-instrument ins-detail-section" aria-label="Selected trip day" data-testid="travel-trip-day-instrument">
+      <div className="trip-day-sheet">
       <div className="ins-travel-day__identity">
         <div className="ins-travel-day__name">
           <p className="ins-travel-eyebrow">Trip day</p>
@@ -119,6 +120,7 @@ export default function TripDayPanel({
         <span>Day details</span>
         <span className="trip-day-panel-details">Open schedule and fit</span>
       </button>
+      </div>
     </section>
   );
 }
