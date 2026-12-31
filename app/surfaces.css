@@ -3201,9 +3201,9 @@
 .ins-system-dock__tab {
   position: relative;
   z-index: 1;
-  min-height: 48px;
+  min-height: 44px;
   gap: 3px;
-  padding: 3px 0 2px;
+  padding: 3px 0;
   font-size: var(--text-xs);
   line-height: 1.15;
   border-radius: var(--radius-md);
@@ -8855,9 +8855,13 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
      hid the dock no longer wins on a short landscape screen. */
   .experience-mobile-frame.is-phone-landscape .ins-system-dock {
     display: grid;
-    min-height: var(--landscape-dock-h);
-    padding: 3px max(8px, var(--landscape-safe-right)) calc(3px + var(--landscape-safe-bottom)) max(8px, var(--landscape-safe-left));
+    min-height: 0;
+    padding: 2px max(8px, var(--landscape-safe-right)) calc(2px + var(--landscape-safe-bottom)) max(8px, var(--landscape-safe-left));
     gap: 4px;
+  }
+
+  :root[data-dokkit-native-shell="1"] .experience-mobile-frame.is-phone-landscape .ins-system-dock {
+    padding-bottom: 2px;
   }
 
   .experience-mobile-frame.is-phone-landscape .ins-system-dock__tab {
@@ -9934,7 +9938,7 @@ aside.desk-workspace__inspector:has(.desk-job-inspector, .desk-jobs-overview) .d
 
   /* Dock: compact bar. The one Capture control is a labelled action here. */
   .experience-mobile-frame.is-phone-landscape .ins-system-dock {
-    min-height: 48px;
+    min-height: 0;
     padding: 2px max(8px, var(--landscape-safe-right)) calc(2px + var(--landscape-safe-bottom)) max(8px, var(--landscape-safe-left));
     gap: 4px;
   }

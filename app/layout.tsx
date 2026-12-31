@@ -46,6 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 try {
                   var nativeShell = typeof window.DokkitShareFilesNative !== 'undefined';
                   if (nativeShell) {
+                    document.documentElement.setAttribute('data-dokkit-native-shell', '1');
                     try {
                       sessionStorage.setItem('dokkit-splash-seen', '1');
                     } catch (e) {}
