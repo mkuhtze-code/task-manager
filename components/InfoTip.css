@@ -2,18 +2,27 @@
   position: relative;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   vertical-align: middle;
   flex: none;
+  width: 22px;
+  height: 22px;
 }
 
-.info-tip__trigger {
+.info-tip .info-tip__trigger {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0;
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: 999px;
   background: transparent;
   color: var(--ink-muted);
@@ -23,22 +32,34 @@
   touch-action: manipulation;
 }
 
-.info-tip__trigger::before {
+.info-tip .info-tip__trigger::after {
   content: '';
   position: absolute;
-  inset: -5px;
+  left: 50%;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  pointer-events: none;
 }
 
-.info-tip__trigger:hover,
-.info-tip__trigger:focus-visible,
+.info-tip .info-tip__trigger:hover,
+.info-tip .info-tip__trigger:focus-visible,
 .info-tip.is-open .info-tip__trigger {
   color: var(--ink);
-  border-color: currentColor;
-  outline: none;
 }
 
-.info-tip__trigger:focus-visible {
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink);
+.info-tip .info-tip__trigger:hover::after,
+.info-tip .info-tip__trigger:focus-visible::after,
+.info-tip.is-open .info-tip__trigger::after {
+  border-color: currentColor;
+}
+
+.info-tip .info-tip__trigger:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -11px;
 }
 
 .info-tip__panel {

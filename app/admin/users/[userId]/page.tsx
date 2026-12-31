@@ -358,7 +358,7 @@ export default function AdminUserDetailPage() {
 
           <div className="adm-action-card">
             <div className="adm-action-card-title">Send a sign-in link</div>
-            <InfoTip label="About sign-in links">Creates a one-time magic link. It is shown once here and never stored or written to the audit log.</InfoTip>
+            <InfoTip label="About magic links">Creates a one-time magic link. It is shown once here and never stored or written to the audit log.</InfoTip>
             <button type="button" className="adm-btn" onClick={createSignInLink} disabled={busy === 'link' || isSuspended || !u.email}>
               {busy === 'link' ? 'Creating…' : 'Create sign-in link'}
             </button>
