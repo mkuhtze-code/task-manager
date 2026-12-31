@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
+import { authedGet } from '@/lib/authedFetch';
 import { resolveEntitlements } from '@/lib/billing/entitlements';
 import {
   loadCachedEntitlements,
@@ -59,15 +60,21 @@ export function useEntitlements(userId?: string | null): {
 
       try {
         const next = await loadCachedEntitlements(uid, async () => {
-          const { data } = await supabase
-            .from('user_settings')
-            .select('account_tier, billing_status')
-            .eq('user_id', uid)
-            .maybeSingle();
+          const [{ data }, ownerResult] = await Promise.all([
+            supabase
+              .from('user_settings')
+              .select('account_tier, billing_status')
+              .eq('user_id', uid)
+              .maybeSingle(),
+            authedGet<{ isOwner?: unknown }>('/api/entitlements/owner').catch(() => null),
+          ]);
+          const serverIsOwner =
+            ownerResult?.ok === true && ownerResult.data?.isOwner === true;
           return resolveEntitlements({
             accountTier: data?.account_tier as string | undefined,
             billingStatus: data?.billing_status as string | undefined,
             userId: uid,
+            isOwner: serverIsOwner,
           });
         });
 
