@@ -505,9 +505,9 @@ test('phone bottom dock hugs the icons and labels, with and without a safe-area 
   expect(base!.indicator!.width, 'active pill has width').toBeGreaterThan(30);
   expect(base!.indicator!.height, 'active pill has height').toBeGreaterThan(30);
   expect(base!.desktopTabs).toBe(4);
-  expect(base!.dock.height, 'dock hugs tabs instead of leaving a tall bar').toBeLessThanOrEqual(60);
-  expect(base!.dock.height, 'dock keeps a comfortable touch target').toBeGreaterThanOrEqual(54);
-  expect(parseFloat(base!.paddingBottom), 'base bottom padding is minimal').toBeLessThanOrEqual(5);
+  expect(base!.dock.height, 'dock hugs tabs instead of leaving a tall bar').toBeLessThanOrEqual(56);
+  expect(base!.dock.height, 'dock keeps a comfortable touch target').toBeGreaterThanOrEqual(46);
+  expect(parseFloat(base!.paddingBottom), 'base bottom padding is minimal').toBeLessThanOrEqual(3);
   expectClose(base!.dock.bottom, 800, 'dock sits at viewport bottom', 0.5);
   for (const tab of base!.tabs) {
     expect(tab.height, 'tab touch target').toBeGreaterThanOrEqual(44);
@@ -537,11 +537,11 @@ test('phone bottom dock hugs the icons and labels, with and without a safe-area 
   await page.waitForTimeout(150);
   const safe = await readDock();
   expect(safe, 'phone dock rendered with safe-area inset').not.toBeNull();
-  expectClose(safe!.dock.height, base!.dock.height + SAFE - 4, 'dock grows only by the safe-area inset', 1.5);
+  expectClose(safe!.dock.height, base!.dock.height + SAFE - 2, 'dock grows only by the safe-area inset', 1.5);
   expect(safe!.dock.height, 'dock with inset still compact').toBeLessThanOrEqual(82);
   expect(parseFloat(safe!.paddingBottom), 'safe-area padding is reserved').toBeGreaterThanOrEqual(SAFE);
   for (const tab of safe!.tabs) {
-    expect(tab.labelBottom, 'label sits above the gesture area').toBeLessThanOrEqual(safe!.dock.bottom - SAFE - 4);
+    expect(tab.labelBottom, 'label sits above the gesture area').toBeLessThanOrEqual(safe!.dock.bottom - SAFE - 3);
     expect(tab.labelBottom, 'label hugs the safe-area edge').toBeGreaterThanOrEqual(safe!.dock.bottom - SAFE - 10);
     expect(tab.labelBottom, 'label stays inside the dock').toBeGreaterThanOrEqual(safe!.dock.top + 4);
   }

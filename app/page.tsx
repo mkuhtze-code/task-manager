@@ -29,6 +29,18 @@ const AuthScreen = dynamic(
 );
 import { useTodayAuth } from '@/hooks/useTodayAuth';
 
+// A returning signed-in device starts the Today chunk while auth settles, so
+// cold start does not wait for the route chunk after the session check.
+if (typeof window !== 'undefined') {
+  try {
+    if (window.localStorage.getItem('dokkit-has-signed-in') === 'true') {
+      void import('@/components/today/TodayPage');
+    }
+  } catch {
+    // Storage can be unavailable; the normal dynamic import still loads.
+  }
+}
+
 export default function Home() {
   const router = useRouter();
   const {

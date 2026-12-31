@@ -1,15 +1,11 @@
-// Dokkit PWA Service Worker v14.
+// Dokkit PWA Service Worker v15.
 // Shell caching + web-push + FCM + ongoing active-task timer notification
 // + task, meeting, incoming and morning-plan alerts with actions.
-
-try {
-  self.importScripts(
-    'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js',
-    'https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js'
-  );
-} catch (e) {
-  console.error('[dokkit:fcm] Firebase SDK failed to load', e);
-}
+//
+// The shell is served from device cache first and refreshed behind the open
+// page, so a cold launch never waits on the network for code the device holds.
+// Firebase messaging scripts load only when a push needs them, not on every
+// service worker start.
 
 var TIMER_TAG = 'dokkit-active-timer';
 
@@ -144,6 +140,17 @@ function showAlertNotification(d) {
 var fcmReady = false;
 function ensureFcm() {
   if (fcmReady) return true;
+  if (typeof firebase === 'undefined') {
+    try {
+      self.importScripts(
+        'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js',
+        'https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js'
+      );
+    } catch (e) {
+      console.error('[dokkit:fcm] Firebase SDK failed to load', e);
+      return false;
+    }
+  }
   if (typeof firebase === 'undefined') return false;
   try {
     self.importScripts('/app/api/firebase-config');
@@ -191,7 +198,7 @@ function ensureFcm() {
   }
 }
 
-const CACHE_VERSION = 'dokkit-v14';
+const CACHE_VERSION = 'dokkit-v15';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -216,6 +223,57 @@ function extractAssetUrls(html) {
     }
   });
   return urls;
+}
+
+// A cached document is only safe to serve when every script, stylesheet and
+// asset it names is already on the device. After a deploy the old files stay
+// in the runtime cache, so the old shell keeps working until the background
+// refresh swaps both the document and its new assets in.
+function cachedShellIsComplete(html) {
+  var urls = extractAssetUrls(html || '');
+  return Promise.all(
+    urls.map(function (url) {
+      return caches.match(url).then(function (hit) { return Boolean(hit); });
+    })
+  ).then(function (flags) {
+    return flags.every(Boolean);
+  });
+}
+
+// The background refresh writes the newest document to the runtime cache, so
+// that copy wins over the older install-time shell document.
+function matchDocument(req) {
+  return caches.open(RUNTIME_CACHE)
+    .then(function (cache) { return cache.match(req, { ignoreSearch: true }); })
+    .then(function (hit) { return hit || caches.match(req, { ignoreSearch: true }); });
+}
+
+// Fetches the current document and keeps it and its named assets cached for
+// the next cold launch. Failures are silent: the open page still has its copy.
+function refreshDocument(req) {
+  return fetch(req).then(function (res) {
+    if (!res || !res.ok) return;
+    var copy = res.clone();
+    return caches.open(RUNTIME_CACHE)
+      .then(function (cache) {
+        return cache.put(req, copy).then(function () { return res.text(); });
+      })
+      .then(function (html) {
+        return Promise.all(
+          extractAssetUrls(html).map(function (url) {
+            return caches.match(url).then(function (hit) {
+              if (hit) return;
+              return fetch(url).then(function (assetRes) {
+                if (!assetRes || !assetRes.ok) return;
+                return caches.open(RUNTIME_CACHE).then(function (cache) {
+                  return cache.put(url, assetRes);
+                });
+              }).catch(function () {});
+            });
+          })
+        );
+      });
+  }).catch(function () {});
 }
 
 self.addEventListener('install', function (event) {
@@ -296,16 +354,42 @@ self.addEventListener('fetch', function (event) {
   }
 
   if (req.mode === 'navigate') {
+    // Start the network refresh at once, then answer from the cached document
+    // when its assets are all on the device. The page paints without waiting
+    // for any network read; the fresh copy is ready for the next launch.
+    var networkRefresh = refreshDocument(req);
+    event.waitUntil(networkRefresh);
     event.respondWith(
-      fetch(req)
-        .then(function (res) {
-          var copy = res.clone();
-          caches.open(RUNTIME_CACHE).then(function (cache) { cache.put(req, copy); });
-          return res;
+      matchDocument(req)
+        .then(function (cached) {
+          if (!cached) return networkRefresh.then(function () {
+            return matchDocument(req);
+          }).catch(function () {
+            return null;
+          });
+          return cached.clone().text().then(function (html) {
+            return cachedShellIsComplete(html).then(function (complete) {
+              if (complete) return cached;
+              return networkRefresh.then(function () {
+                return matchDocument(req);
+              }).then(function (fresh) {
+                return fresh || cached;
+              }).catch(function () { return cached; });
+            });
+          }).catch(function () { return cached; });
         })
-        .catch(function () {
-          return caches.match(req).then(function (cached) {
-            return cached || caches.match('/app/offline.html');
+        .then(function (res) {
+          if (res) return res;
+          return fetch(req).then(function (freshRes) {
+            if (freshRes && freshRes.ok) {
+              var copy = freshRes.clone();
+              caches.open(RUNTIME_CACHE).then(function (cache) { cache.put(req, copy); });
+            }
+            return freshRes;
+          }).catch(function () {
+            return caches.match('/app/offline.html').then(function (offline) {
+              return offline || Response.error();
+            });
           });
         })
     );

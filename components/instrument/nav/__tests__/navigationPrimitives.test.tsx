@@ -121,7 +121,8 @@ describe('Instrument navigation primitives', () => {
     expect(css).toContain('background: var(--paper);');
     expect(css).toContain('color: var(--ink);');
     expect(css).toContain('background: var(--steel);');
-    expect(css).toContain('max(4px, env(safe-area-inset-bottom, 0px))');
+    expect(css).toContain('calc(2px + env(safe-area-inset-bottom, 0px))');
+    expect(css).toContain(':root[data-dokkit-native-shell="1"] .ins-system-dock');
     expect(css).toContain('min-height: 44px;');
     expect(css).toContain('env(safe-area-inset-bottom');
     expect(readFileSync('app/reset/base.css', 'utf8')).toContain('prefers-reduced-motion: reduce');

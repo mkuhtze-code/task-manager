@@ -298,6 +298,9 @@
   .prefs-nav::-webkit-scrollbar { display: none; }
   .prefs-nav__label { display: none; }
   .prefs-nav a { flex: 0 0 auto; min-height: 44px; padding-inline: 11px; white-space: nowrap; font-size: var(--text-xs); }
+  /* The sticky jump row is 58 px tall; anchor jumps must land below it so the
+     section heading and the Speed Hide control stay visible. */
+  .prefs-content .prefs-section { scroll-margin-top: calc(72px + env(safe-area-inset-top, 0px)); }
   .prefs-content { gap: 22px; }
   .prefs-content .settings-panel { padding: 14px; }
   .prefs-content :is(button, .btn, .ux-button) { min-height: 44px; }
@@ -491,4 +494,25 @@
   display: block;
   color: var(--ink-muted);
   font-weight: 400;
+}
+
+/* Phone: all four Speed columns fit 360 px. Headers and long values wrap
+   instead of pushing the last column into a horizontal cut. Desktop stays a
+   single-line table. */
+@media (max-width: 600px) {
+  .prefs-content .speed-panel__table {
+    table-layout: fixed;
+  }
+
+  .prefs-content .speed-panel__table th,
+  .prefs-content .speed-panel__table td {
+    padding: 7px 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .prefs-content .speed-panel__table th:nth-child(1) { width: 30%; }
+  .prefs-content .speed-panel__table th:nth-child(2) { width: 22%; }
+  .prefs-content .speed-panel__table th:nth-child(3) { width: 28%; }
+  .prefs-content .speed-panel__table th:nth-child(4) { width: 20%; }
 }
