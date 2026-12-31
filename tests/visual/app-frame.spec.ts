@@ -160,7 +160,9 @@ test('phone: permanent dock stays on Connections and Claude/MCP with Today curre
     await expect(page.locator('.experience-mobile-frame')).toHaveClass(/experience-mobile-frame/);
     const workspace = page.locator('.experience-mobile-frame__workspace');
     const clearance = await workspace.evaluate((node) => Number.parseFloat(getComputedStyle(node).paddingBottom));
-    expect(clearance).toBeGreaterThanOrEqual(90);
+    const dockBox = await dock.boundingBox();
+    expect(dockBox).not.toBeNull();
+    expect(clearance, 'workspace clears the compact dock with a safe margin').toBeGreaterThanOrEqual(dockBox!.height + 10);
   }
 });
 

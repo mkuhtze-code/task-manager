@@ -62,9 +62,9 @@ describe('Today phone layout', () => {
 
   it('keeps the full-height scroller and enough padding to clear the fixed capture control', () => {
     expect(shellCss).toMatch(
-      /\.experience-mobile-frame__workspace\[data-surface-capture="true"\]\s*\{[^}]*padding-bottom:\s*calc\(184px \+ env\(safe-area-inset-bottom,\s*0px\)\);/
+      /\.experience-mobile-frame__workspace\[data-surface-capture="true"\]\s*\{[^}]*padding-bottom:\s*calc\(154px \+ env\(safe-area-inset-bottom,\s*0px\)\);/
     );
-    expect(shellCss).toMatch(/\.surface-capture-fab\s*\{[^}]*bottom:\s*calc\(96px \+ env\(safe-area-inset-bottom,\s*0px\)\);/);
+    expect(shellCss).toMatch(/\.surface-capture-fab\s*\{[^}]*bottom:\s*calc\(71px \+ env\(safe-area-inset-bottom,\s*0px\)\);/);
     expect(shellCss).toMatch(/\.surface-capture-fab\s*\{[^}]*min-height:\s*52px;/);
     const captureWorkspaceRule =
       shellCss.match(

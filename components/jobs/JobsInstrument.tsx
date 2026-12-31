@@ -27,7 +27,7 @@ export function JobsInstrument(p: JobsInstrumentProps) {
   const meta = p.loading
     ? 'Synchronising job and task records'
     : p.spotlightJobName
-      ? 'Focus · ' + p.spotlightJobName
+      ? p.spotlightJobName
       : p.unstartedCount > 0
         ? p.unstartedCount + ' ready for a first task'
         : p.doneCount > 0
@@ -66,9 +66,9 @@ export function JobsInstrument(p: JobsInstrumentProps) {
       statsClassName="jobs-instrument__measures"
       stats={[
         { label: 'OPEN', value: typeof measures === 'string' ? measures : measures.open },
-        { label: 'ACTIVE TODAY', value: typeof measures === 'string' ? measures : measures.active },
+        { label: 'TODAY', value: typeof measures === 'string' ? measures : measures.active },
         { label: 'COMPLETE', value: typeof measures === 'string' ? measures : measures.done },
-        { label: 'IN REGISTER', value: typeof measures === 'string' ? measures : measures.total },
+        { label: 'ALL JOBS', value: typeof measures === 'string' ? measures : measures.total },
       ]}
       context="WORK REGISTER"
       actions={

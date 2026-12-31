@@ -30,7 +30,7 @@ const SURFACES = [
   {
     name: 'meetings',
     path: '/app/meetings',
-    marker: /MEETING INTELLIGENCE|CONVERSATION RECORD/i,
+    marker: /MEETING INTELLIGENCE|MEETING RECORD/i,
     seed: 'Survey with the Bramble builder',
   },
   { name: 'travel', path: '/app/travel', marker: /Daily mobility/, seed: 'Bristol site week' },

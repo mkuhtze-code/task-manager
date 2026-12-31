@@ -6,7 +6,7 @@ import { DayDialLauncher } from '@/components/today/DayDialLauncher';
 import { makeFallbackDayDialData, type DayDialData, type DayDialSegment } from '@/lib/today/dayDial';
 import { fmtMins } from '@/lib/timeFormat';
 import { PopNumber } from '@/lib/ui/motion';
-import PageHeader from '@/components/PageHeader';
+import PageHeader, { FitText } from '@/components/PageHeader';
 
 export type TodayInstrumentProps = {
   weekdayLabel: string;
@@ -131,15 +131,15 @@ export function TodayInstrument({
               onPullTaskIntoGap={onPullTaskIntoGap}
             >
               <span className="page-header__readout-label">{capacityLabelFor(capacity.state)}</span>
-              <strong className={signalClass}>{capacityCompact}</strong>
+              <FitText as="strong" className={signalClass}>{capacityCompact}</FitText>
               {readoutMeta ? <span className="page-header__meta">{readoutMeta}</span> : null}
             </DayDialLauncher>
           )
         }
         stats={[
           { label: 'COMMITTED', value: loading ? '—' : <PopNumber value={fmtMins(Math.max(remainingWorkMins, 0))} /> },
-          { label: 'WORKDAY LEFT', value: loading ? '—' : <PopNumber value={isWorkDay ? fmtMins(Math.max(minutesLeftToday, 0)) : 'Off'} /> },
-          { label: 'TASK DEMAND', value: loading ? '—' : demandLabel },
+          { label: 'WORK LEFT', value: loading ? '—' : <PopNumber value={isWorkDay ? fmtMins(Math.max(minutesLeftToday, 0)) : 'Off'} /> },
+          { label: 'TASK LOAD', value: loading ? '—' : demandLabel },
           { label: 'FREE', value: loading ? '—' : fmtMins(freeMins) },
         ]}
         context="DAY PLAN"

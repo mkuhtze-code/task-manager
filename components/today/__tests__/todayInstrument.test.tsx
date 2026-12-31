@@ -27,9 +27,9 @@ describe('TodayInstrument live compact context', () => {
     expect(screen.getByText('Monday, Oct 26')).toBeTruthy();
     expect(screen.getByText('COMMITTED')).toBeTruthy();
     expect(screen.getByText('3h')).toBeTruthy();
-    expect(screen.getByText('WORKDAY LEFT')).toBeTruthy();
+    expect(screen.getByText('WORK LEFT')).toBeTruthy();
     expect(screen.getByText('4h')).toBeTruthy();
-    expect(screen.getByText('TASK DEMAND')).toBeTruthy();
+    expect(screen.getByText('TASK LOAD')).toBeTruthy();
     expect(screen.getByText('2h')).toBeTruthy();
     expect(screen.getByText('FREE')).toBeTruthy();
     expect(screen.getByText('1h')).toBeTruthy();

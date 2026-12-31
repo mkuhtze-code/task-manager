@@ -3150,7 +3150,7 @@
 
 /* Shell + detail construction C1: final shared presentation overrides. */
 .ins-system-dock {
-  min-height: 80px;
+  min-height: 0;
   border-top-color: var(--line);
   /* B — the dock is a pane over content, not a strip painted on it.
      An opaque --paper background made the earlier backdrop-filter a no-op;
@@ -3201,8 +3201,11 @@
 .ins-system-dock__tab {
   position: relative;
   z-index: 1;
-  min-height: 52px;
+  min-height: 48px;
+  gap: 3px;
+  padding: 3px 0 2px;
   font-size: var(--text-xs);
+  line-height: 1.15;
   border-radius: var(--radius-md);
   color: var(--ink-muted);
   font-weight: 550;
@@ -3220,6 +3223,17 @@
 
 .ins-system-dock__tab.is-active .ins-system-dock__icon {
   color: var(--steel);
+}
+
+.ins-system-dock__label {
+  line-height: 1.15;
+}
+
+@media (max-width: 359px) {
+  .ins-system-dock__label {
+    font-size: 11px;
+    letter-spacing: -0.01em;
+  }
 }
 
 .ins-system-dock__tab:focus-visible,
@@ -13966,8 +13980,8 @@ domain shells too. */
 
 /* ── Today inside the shared frame ─────────────────────────────────── */
 
-:is(.today-redesign-mobile, .today-redesign-page) .page-header.today-hero,
-:root[data-theme='dark'] :is(.today-redesign-mobile, .today-redesign-page) .page-header.today-hero {
+:is(.today-redesign-mobile, .today-redesign-page) .page-header.today-hero:not(.page-header--unified),
+:root[data-theme='dark'] :is(.today-redesign-mobile, .today-redesign-page) .page-header.today-hero:not(.page-header--unified) {
   --today-hero-ink: #f4f7f8;
   --today-hero-muted: rgba(244, 247, 248, 0.7);
   --today-hero-glow: #7ea0ff;
@@ -14568,6 +14582,7 @@ domain shells too. */
     align-items: center;
     gap: 8px;
     min-width: 0;
+    min-height: 0;
   }
 
   .experience-mobile-frame.is-phone-landscape .page-header .page-header__identity {
@@ -14575,6 +14590,7 @@ domain shells too. */
     align-items: baseline;
     gap: 8px;
     min-width: 0;
+    min-height: 0;
   }
 
   .experience-mobile-frame.is-phone-landscape .page-header .page-header__eyebrow {
@@ -14869,18 +14885,19 @@ domain shells too. */
   border: 0;
 }
 
-/* Fixed frame */
+/* Fixed frame: one card geometry, auto height with a shared minimum so
+   larger phone fonts make every surface grow together instead of clipping. */
 .page-header.page-header--unified[data-header-surface] {
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   gap: 0;
   width: 100%;
-  height: 304px;
   min-height: 304px;
+  height: auto;
   margin: 0 0 12px;
-  padding: 16px 16px 14px;
+  padding: 14px;
   overflow: hidden;
   border: 0;
   border-radius: 22px;
@@ -14927,7 +14944,6 @@ domain shells too. */
   align-items: start;
   gap: 10px;
   min-width: 0;
-  height: 88px;
   min-height: 88px;
   padding: 0;
 }
@@ -14936,24 +14952,24 @@ domain shells too. */
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
-  height: 88px;
-  overflow: hidden;
+  min-height: 88px;
+  overflow: visible;
 }
 
 .page-header.page-header--unified[data-header-surface] .page-header__eyebrow {
   display: block;
   width: 100%;
-  height: 14px;
+  min-height: 14px;
   margin: 0;
-  overflow: hidden;
+  overflow: visible;
   color: rgba(244, 247, 248, 0.72);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 760;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   line-height: 14px;
-  text-overflow: ellipsis;
+  text-overflow: clip;
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -14964,32 +14980,33 @@ domain shells too. */
   margin: 0;
   overflow: visible;
   color: #f4f7f8;
-  font-size: clamp(1.75rem, 8vw, 2.35rem);
+  font-size: clamp(25px, 7.8vw, 38px);
   font-weight: 800;
   letter-spacing: -0.055em;
-  line-height: 1.05;
+  line-height: 1.06;
   text-overflow: clip;
   white-space: nowrap;
 }
 
-/* Supporting slot: always two lines tall (Today uses date + read lines) */
+/* Supporting slot: always at least two lines tall; it grows with the phone
+   font instead of cutting the second line. */
 .page-header.page-header--unified[data-header-surface] .page-header__supporting {
   display: block;
   width: 100%;
-  height: 34px;
-  min-height: 34px;
-  margin: 8px 0 0;
-  overflow: hidden;
+  min-height: calc(2 * 1.36em);
+  margin: 6px 0 0;
+  overflow: visible;
   color: rgba(244, 247, 248, 0.72);
   font-size: 12.5px;
   font-weight: 520;
-  line-height: 1.32;
+  line-height: 1.36;
 }
 
 .page-header.page-header--unified[data-header-surface] .page-header__supporting > span {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  min-height: calc(2 * 1.36em);
   overflow: hidden;
   overflow-wrap: break-word;
 }
@@ -15004,8 +15021,8 @@ domain shells too. */
 
 .page-header.page-header--unified[data-header-surface="today"] .page-header__supporting {
   display: grid;
-  grid-template-rows: 17px 16px;
-  gap: 1px;
+  grid-template-rows: 1.36em 1.36em;
+  min-height: calc(2 * 1.36em);
 }
 
 .page-header.page-header--unified[data-header-surface="today"] .page-header__line-one,
@@ -15016,53 +15033,77 @@ domain shells too. */
   white-space: nowrap;
 }
 
-/* The shared mark: same thin line, same height, small travelling wave */
+/* The shared mark: one full-width flowing wave with a soft glow, a crisp
+   stroke and a calm travelling flow. Two identical rails sit on a looped
+   track so the movement never jumps at the seam. */
 .page-header.page-header--unified[data-header-surface] .page-header__line {
   position: relative;
   display: block;
   width: 100%;
-  height: 14px;
+  height: 18px;
+  min-height: 18px;
   margin: 8px 0 0;
-  overflow: visible;
-  color: var(--page-header-line, #6f95ff);
+  overflow: hidden;
+  color: var(--page-header-line, #8ea9ff);
   opacity: 1;
   animation: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%);
 }
 
-.page-header__line-base {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
+.page-header__wave-track {
+  display: flex;
+  width: 200%;
   height: 100%;
-  overflow: visible;
-  opacity: 0.42;
+  animation: dokkit-header-wave-flow 18s linear infinite;
+  will-change: transform;
 }
 
 .page-header__wave {
-  position: absolute;
-  top: 0;
+  flex: 0 0 50%;
   display: block;
-  width: 72px;
-  height: 14px;
-  overflow: visible;
-  filter: drop-shadow(0 0 5px rgba(111, 149, 255, 0.4));
+  width: 50%;
+  height: 100%;
+  overflow: hidden;
 }
 
-/* Readout box: identical size and type scale on every page */
+.page-header__wave-glow {
+  opacity: 0.22;
+}
+
+.page-header__wave-stroke {
+  filter: drop-shadow(0 0 3px rgba(126, 158, 255, 0.45));
+}
+
+@keyframes dokkit-header-wave-flow {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-header__wave-track {
+    animation: none;
+    transform: translate3d(-12%, 0, 0);
+  }
+}
+
+/* Readout box: identical size and type scale on every page. Slots reserve two
+   lines so the label, value and meta line up even when one page has shorter
+   words; a larger system font grows the box instead of cutting the meta. */
 .page-header.page-header--unified[data-header-surface] .page-header__readout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 20px 24px minmax(0, 1fr);
-  align-content: start;
+  grid-template-rows: auto auto auto;
+  align-content: center;
+  align-items: center;
   justify-items: end;
   gap: 2px;
   width: 110px;
   max-width: 110px;
-  height: 88px;
   min-height: 88px;
+  height: auto;
   padding: 8px 9px;
-  overflow: hidden;
+  overflow: visible;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.07);
@@ -15075,36 +15116,39 @@ domain shells too. */
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   width: 100%;
-  height: 20px;
-  max-height: 20px;
+  min-height: calc(2 * 1.18em);
+  max-height: calc(2 * 1.18em);
   overflow: hidden;
   color: rgba(244, 247, 248, 0.74);
   font-size: 8.5px;
   font-weight: 760;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.06em;
   line-height: 1.18;
-  text-overflow: ellipsis;
+  text-overflow: clip;
   text-transform: uppercase;
   overflow-wrap: break-word;
+  white-space: normal;
 }
 
 .page-header.page-header--unified[data-header-surface] .page-header__signal {
   display: block;
   width: 100%;
   max-width: 100%;
-  overflow: hidden;
+  min-height: 23px;
+  height: 23px;
+  margin: 0;
+  overflow: visible;
   color: #f4f7f8;
   font-size: 18px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.05em;
-  line-height: 1.05;
-  text-overflow: ellipsis;
+  line-height: 23px;
+  text-overflow: clip;
   white-space: nowrap;
 }
 
 .page-header.page-header--unified[data-header-surface] .page-header__signal.page-header__signal--long {
-  font-size: 14px;
   letter-spacing: -0.04em;
 }
 
@@ -15113,15 +15157,14 @@ domain shells too. */
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   width: 100%;
-  max-width: 100%;
-  height: 21px;
-  max-height: 21px;
+  min-height: calc(2 * 1.2em);
+  max-height: calc(2 * 1.2em);
   overflow: hidden;
-  color: rgba(244, 247, 248, 0.66);
+  color: rgba(244, 247, 248, 0.68);
   font-size: 8.5px;
   font-weight: 520;
   line-height: 1.2;
-  text-overflow: ellipsis;
+  text-overflow: clip;
   overflow-wrap: anywhere;
   word-break: break-word;
 }
@@ -15142,15 +15185,18 @@ domain shells too. */
 .page-header.page-header--unified[data-header-surface='today'] .page-header__readout.today-day-object-header__dial {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  place-items: stretch;
-  align-content: start;
+  grid-template-rows: auto auto auto;
+  place-items: center stretch;
+  align-content: center;
+  align-items: center;
   justify-items: end;
   width: 110px;
-  height: 88px;
   min-height: 88px;
+  height: auto;
   flex: 0 0 auto;
   gap: 2px;
   padding: 8px 9px;
+  overflow: visible;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.07);
@@ -15178,16 +15224,17 @@ domain shells too. */
   color: #ffc79b;
 }
 
-/* Four-column stats row: readable light values, fixed height, never clipped */
+/* Four-column stats row: short one-line labels, a clear gap and values that
+   never overlap the labels; the row grows with the font, never clips. */
 .page-header.page-header--unified[data-header-surface] .page-header__stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  height: 49px;
-  min-height: 49px;
-  margin: 10px 0 0;
+  gap: 8px;
+  height: auto;
+  min-height: 0;
+  margin: 8px 0 0;
   padding: 8px 0 0;
-  overflow: hidden;
+  overflow: visible;
   border-top: 1px solid rgba(255, 255, 255, 0.14);
   color: #f4f7f8;
   opacity: 1;
@@ -15198,41 +15245,46 @@ domain shells too. */
   display: grid;
   align-content: start;
   justify-content: start;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .page-header.page-header--unified[data-header-surface] .page-header__stat > span {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  height: 20px;
-  max-height: 20px;
-  min-height: 20px;
-  overflow: hidden;
-  color: rgba(244, 247, 248, 0.74);
-  font-size: 8.5px;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: auto;
+  max-height: none;
+  min-height: 0;
+  overflow: visible;
+  color: rgba(244, 247, 248, 0.76);
+  font-size: 8px;
   font-weight: 760;
-  letter-spacing: 0.04em;
-  line-height: 1.16;
-  text-overflow: ellipsis;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  text-overflow: clip;
   text-transform: uppercase;
-  overflow-wrap: break-word;
+  overflow-wrap: normal;
+  white-space: nowrap;
 }
 
 .page-header.page-header--unified[data-header-surface] .page-header__stat strong {
   display: block;
   width: 100%;
-  overflow: hidden;
+  max-width: 100%;
+  min-width: 0;
+  height: auto;
+  overflow: visible;
   color: #f4f7f8;
   font-size: 13px;
   font-weight: 780;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
   text-transform: none;
-  line-height: 1.05;
-  text-overflow: ellipsis;
+  line-height: 1.2;
+  text-overflow: clip;
   white-space: nowrap;
 }
 
@@ -15254,15 +15306,17 @@ domain shells too. */
   text-transform: none;
 }
 
-/* Command row: same height and alignment on every page */
+/* Command row: pinned to the bottom of the card; the context label can wrap
+   onto a second line on very narrow screens instead of colliding with the
+   action or clipping. */
 .page-header.page-header--unified[data-header-surface] .page-header__command {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  height: 53px;
-  min-height: 53px;
-  margin: 10px 0 0;
+  height: auto;
+  min-height: 52px;
+  margin: auto 0 0;
   padding: 8px 0 0;
   overflow: visible;
   border-top: 1px solid rgba(255, 255, 255, 0.14);
@@ -15270,22 +15324,23 @@ domain shells too. */
 }
 
 .page-header.page-header--unified[data-header-surface] .page-header__command-context {
-  flex: 0 0 auto;
+  flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
   color: rgba(244, 247, 248, 0.74);
   font-size: 8.5px;
   font-weight: 760;
-  letter-spacing: 0.1em;
-  line-height: 1.2;
-  text-overflow: ellipsis;
+  letter-spacing: 0.08em;
+  line-height: 1.25;
+  text-overflow: clip;
   text-transform: uppercase;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .page-header.page-header--unified[data-header-surface] .page-header__actions {
   display: flex;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
@@ -15301,7 +15356,7 @@ domain shells too. */
   justify-content: center;
   gap: 5px;
   margin: 0;
-  padding: 0 14px;
+  padding: 0 12px;
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 12px;
   background: #f4f7f8;
@@ -15336,7 +15391,7 @@ domain shells too. */
 .page-header.page-header--unified[data-header-surface='today'] .page-header__actions .ins-today-instrument__date-control [role='button'] {
   min-height: 44px;
   height: 44px;
-  padding: 0 14px;
+  padding: 0 12px;
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.08);
@@ -15366,9 +15421,9 @@ domain shells too. */
 /* Desktop: same structure, slightly larger frame and spacing */
 @media (min-width: 900px) {
   .page-header.page-header--unified[data-header-surface] {
-    height: 310px;
     min-height: 310px;
-    padding: 20px 24px 16px;
+    height: auto;
+    padding: 18px 24px 16px;
     border-radius: 24px;
   }
 
@@ -15378,7 +15433,7 @@ domain shells too. */
   }
 
   .page-header.page-header--unified[data-header-surface] .page-header__title {
-    font-size: 2.35rem;
+    font-size: 38px;
   }
 
   .page-header.page-header--unified[data-header-surface] .page-header__readout,
@@ -15398,10 +15453,7 @@ domain shells too. */
 
   .page-header.page-header--unified[data-header-surface] .page-header__stat > span {
     font-size: 9px;
-    letter-spacing: 0.07em;
-    height: 21px;
-    max-height: 21px;
-    min-height: 21px;
+    letter-spacing: 0.04em;
   }
 
   .page-header.page-header--unified[data-header-surface] .page-header__stat strong {
@@ -15410,10 +15462,6 @@ domain shells too. */
 
   .page-header.page-header--unified[data-header-surface] .page-header__signal {
     font-size: 19px;
-  }
-
-  .page-header.page-header--unified[data-header-surface] .page-header__signal.page-header__signal--long {
-    font-size: 15px;
   }
 }
 
@@ -15496,6 +15544,7 @@ domain shells too. */
 
   .experience-mobile-frame.is-phone-landscape .page-header.page-header--unified[data-header-surface] {
     display: flex;
+    flex-direction: row;
     align-items: center;
     gap: 10px;
     height: auto;
@@ -15520,6 +15569,7 @@ domain shells too. */
   .experience-mobile-frame.is-phone-landscape .page-header.page-header--unified[data-header-surface] .page-header__identity {
     display: flex;
     height: auto;
+    min-height: 0;
     align-items: baseline;
     gap: 8px;
     min-width: 0;
@@ -15562,7 +15612,8 @@ domain shells too. */
 .page-header__readout { view-transition-name: dokkit-header-readout; }
 .page-header__supporting { view-transition-name: dokkit-header-supporting; }
 .page-header__line { view-transition-name: dokkit-header-line; }
-.page-header__wave { view-transition-name: dokkit-header-wave; }
+.page-header__wave-track { view-transition-name: dokkit-header-wave; }
+.page-header__wave { view-transition-name: none; }
 .page-header__stats { view-transition-name: dokkit-header-stats; }
 .page-header__command { view-transition-name: dokkit-header-command; }
 
