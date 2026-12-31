@@ -580,7 +580,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                             ? <Link className="today-period-board__commitment" data-kind={item.kind ?? 'calendar'} href={item.href}>{content}</Link>
                             : <div className="today-period-board__commitment" data-kind={item.kind ?? 'calendar'}>{content}</div>}
                           {item.kind === 'meeting' && item.recordId && onEditCommitment ? <button type="button" className="today-period-board__commitment-edit" onClick={() => onEditCommitment(item.recordId!)}>Edit</button> : null}
-                          {!isDesktop && !landscape && eventMapsUrl ? <a className="today-period-board__commitment-map" href={eventMapsUrl} target="_blank" rel="noreferrer" aria-label={`Directions to ${item.title}`}>Maps ↗</a> : null}
+                          {!isDesktop && !landscape && eventMapsUrl ? <Link className="today-period-board__commitment-map" href={eventMapsUrl} target="_blank" rel="noreferrer" aria-label={`Directions to ${item.title}`}>Maps ↗</Link> : null}
                         </div>
                       );
                     }
