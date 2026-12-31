@@ -97,7 +97,7 @@ export const tutorials: Tutorial[] = [
         id: 'review',
         title: 'Check the review cards',
         body:
-          'Dokkit reads the dump and shows what it thinks you meant: a task, a list with items, a reminder with a day. Each card has a tick. Open a card to change the wording, add a time estimate or a note. On a list card you can edit the items. Nothing is saved yet.',
+          'Dokkit reads the dump and shows what it thinks you meant: a task, a list with items, a reminder with a day. Each card has a tick. Open a card to change the wording, add a time estimate or a note. On a list card you can edit the items. Nothing is saved yet. Optional suggestions only apply if you accept them. Any learned time comes from your past work.',
         tryIt: {
           href: href('/', {
             capture: '1',
@@ -142,7 +142,7 @@ export const tutorials: Tutorial[] = [
         id: 'start',
         title: 'Start on Today',
         body:
-          'Open Dokkit to Today. Morning, Midday, Afternoon and Evening show the work in each part of the day. The ring at the top says how much workday is left, and the capacity bar shows how much is committed.',
+          'Open Dokkit to Today. Morning, Midday, Afternoon and Evening show the work in each part of the day. The ring at the top says how much workday is left, and the capacity bar shows how much is committed. An empty day stays open. Work stays in Work Dokkit couldn’t place only when a real constraint, a dependency or missing information blocks it. Due later reminders wait until their due date.',
         tryIt: {
           href: href('/', { coach: coach('shape-your-day', 'start') }),
           hint: 'Today is open. Look at the ring, the capacity bar and the periods.',
@@ -191,7 +191,7 @@ export const tutorials: Tutorial[] = [
       },
     ],
     tip:
-      'You do not need to estimate times. Untimed work still gets a soft cost, and the guesses improve as Dokkit sees similar work finish.',
+      'You do not need to estimate times. Untimed work still gets a soft cost, and the guesses improve as Dokkit sees similar work finish. The day dial previews a gap without moving work. Tap a gap, a booked block or a number to see what makes it up. Selected day lists only work assigned to that date.'
   },
   {
     slug: 'client-call-site-meeting',
@@ -260,7 +260,7 @@ export const tutorials: Tutorial[] = [
       },
     ],
     tip:
-      'Write only what you must do or remember. Dokkit links the notes, people, job and place in one record, so you do not have to file them later.',
+      'Write only what you must do or remember. Dokkit links the notes, people, job and place in one record. A meeting time is optional. Voice sources are found on this device only and the choice can be remembered here. In an export, transcripts use the connected provider. PDF photos are re-encoded; an Evidence Package keeps your originals. Actions not yet in your task list count as open loops.'
   },
   {
     slug: 'call-to-job',
@@ -336,7 +336,7 @@ export const tutorials: Tutorial[] = [
       },
     ],
     tip:
-      'Write the chase as a task with a day, such as “Chase Sarah about the quote Friday”. Then it shows on Today when it is due.',
+      'Write the chase as a task with a day, such as “Chase Sarah about the quote Friday”. Then it shows on Today when it is due. A Job can link a Drive folder at any depth. Dokkit does not move or delete Drive files. Creating a Job from a folder keeps both records as the source.',
   },
   {
     slug: 'keep-calendar-honest',
@@ -363,7 +363,7 @@ export const tutorials: Tutorial[] = [
         id: 'connect',
         title: 'Connect the calendar you already use',
         body:
-          'Go to Connections and connect Google Calendar, Outlook Calendar or a calendar feed. Connected events stay read-only in Dokkit, show on the calendar and count toward what fits. Hidden layers still count in the total.',
+          'Go to Connections and connect Google Calendar, Outlook Calendar or a calendar feed. Connected events stay read-only in Dokkit, show on the calendar and count toward what fits. Every layer is drawn by default. The fit read always counts all four. A hidden layer leaves the drawing, not the count. Solo shows one layer but still counts every layer.',
         tryIt: {
           href: href('/connections', { coach: coach('keep-calendar-honest', 'connect') }),
           hint: 'Open Connections to add the calendar you already use.',
@@ -373,7 +373,7 @@ export const tutorials: Tutorial[] = [
         id: 'clash',
         title: 'Catch clashes before they happen',
         body:
-          'Calendar tells you when commitments overlap, for example “One clash”. Open the day, drag a Dokkit meeting up or down to move it, or hold Alt and use the arrow keys. Provider events stay read-only, so move those in your own calendar.',
+          'Calendar tells you when commitments overlap, for example “One clash”. Open the day, drag a Dokkit meeting up or down to move it, or hold Alt and use the arrow keys. Outlook blocks and provider events stay read-only, so move those in your own calendar. Blocks outside the workday are listed for the whole day but do not count in capacity.',
         tryIt: {
           href: href('/calendar', { coach: coach('keep-calendar-honest', 'clash') }),
           hint: 'Open a day and check for clashes.',
@@ -401,7 +401,7 @@ export const tutorials: Tutorial[] = [
       },
     ],
     tip:
-      'Overlapping blocks merge and each commitment is counted once. Outlook rows that mirror a synced event stay out, so the hours do not double up.',
+      'Overlapping blocks merge and each commitment is counted once. Hidden layers still count in the fit read. Outlook rows that mirror a synced event stay out, so the hours do not double up.',
   },
   {
     slug: 'offline-sync',

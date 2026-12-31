@@ -15,7 +15,7 @@ type DriveItem = { id: string; name: string; mimeType: string; modifiedTime: str
 type FolderState = { loading: boolean; error: string; items: DriveItem[] };
 
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
-const EMPTY_LISTING_MESSAGE = 'No folders show here. Pick a folder at any depth in the Google Picker to add it as a root.';
+const EMPTY_LISTING_MESSAGE = 'No folders here. Pick a folder in Google Drive.';
 
 /**
  * Google Drive on the Jobs portfolio.

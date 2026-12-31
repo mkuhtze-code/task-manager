@@ -1,4 +1,5 @@
 import type { ProductAreaSummary } from '@/lib/admin/types';
+import InfoTip from '@/components/InfoTip';
 import AdminPanel from './AdminPanel';
 import MetricGrid from './MetricGrid';
 
@@ -23,7 +24,7 @@ export default function UsageOverview({
           <div key={area.key} className="adm-usage-block">
             <div className="adm-usage-head">
               <span className="adm-usage-name">{area.name}</span>
-              {area.note && <span className="adm-usage-note">{area.note}</span>}
+              {area.note && <InfoTip label={`About ${area.name} usage`}>{area.note}</InfoTip>}
             </div>
             <MetricGrid metrics={area.metrics} cols={4} />
           </div>
@@ -32,7 +33,7 @@ export default function UsageOverview({
         <div className="adm-usage-block">
           <div className="adm-usage-head">
             <span className="adm-usage-name">Surface activity</span>
-            <span className="adm-usage-note">Deliberate navigation logged in the last 14 days</span>
+            <InfoTip label="About surface activity">Deliberate navigation logged in the last 14 days.</InfoTip>
           </div>
           <MetricGrid
             cols={3}

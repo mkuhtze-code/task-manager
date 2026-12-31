@@ -898,7 +898,7 @@ for (const theme of ['light', 'dark'] as const) {
         await board.waitFor({ timeout: 20_000 });
         await expect(board).toHaveAttribute('data-day-state', 'empty');
         await expect(board.locator('.today-period-board__open-day')).toContainText('Open capacity');
-        await expect(board.locator('.today-period-board__open-day')).toContainText(
+        await expect(board.locator('.today-period-board__open-day')).not.toContainText(
           'The whole day is clear for what comes up.',
         );
         await expect(board.locator('.today-period-board__period')).toHaveCount(4);

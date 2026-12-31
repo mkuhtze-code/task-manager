@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import InfoTip from '@/components/InfoTip';
 
 type Candidate = { id: string; label: string; arrival: string; transfer: string; bookingUrl: string };
 type Assessment = {
@@ -91,7 +92,7 @@ export default function TravelRecoveryComparison({
       {open ? (
         <div style={{ display: 'grid', gap: 9, padding: 10, marginTop: 7, border: '1px solid var(--line)', borderRadius: 9 }}>
           <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
-            Add alternative arrival times. Dokkit compares them with the next fixed itinerary commitment. Transfer estimates are user-supplied and remain unverified.
+            Compare with the next fixed stop <InfoTip label="About recovery options">Add alternative arrival times. Dokkit compares them with the next fixed itinerary commitment. Transfer estimates are user-supplied and remain unverified.</InfoTip>
           </div>
           {candidates.map((candidate, index) => (
             <div key={candidate.id} style={{ display: 'grid', gap: 6, paddingTop: index ? 8 : 0, borderTop: index ? '1px solid var(--line)' : undefined }}>
@@ -118,7 +119,7 @@ export default function TravelRecoveryComparison({
               <strong style={{ fontSize: 12 }}>Downstream commitment</strong>
               {assessment.downstreamCommitment ? (
                 <div style={{ fontSize: 12 }}>{assessment.downstreamCommitment.title} · {assessment.downstreamCommitment.tripDate} {assessment.downstreamCommitment.tripLocalTime} ({assessment.downstreamCommitment.timeZone})</div>
-              ) : <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>No next fixed commitment is linked. Timing remains unknown.</div>}
+              ) : <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>No linked commitment · timing unknown</div>}
               {assessment.options.map((option) => (
                 <article key={option.id} style={{ borderTop: '1px solid var(--line)', paddingTop: 7 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>

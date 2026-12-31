@@ -231,7 +231,8 @@ test('phone: Calendar reads the day and the week with one counted load', async (
   await expect(day.locator('.calendar-read')).toHaveText(
     '2h 15m committed · 5h 45m left of the 8h workday'
   );
-  await expect(day).toContainText('Counted once. Overlapping blocks merge.');
+  await expect(day).not.toContainText('Counted once. Overlapping blocks merge.');
+  await expect(day.getByRole('button', { name: 'About the day count' })).toBeVisible();
   await expect(day.locator('.calendar-origin')).toHaveText(
     '2 from Outlook · 1 Dokkit meeting · 1 Outlook mirror excluded'
   );
@@ -563,9 +564,11 @@ test('layers: a failed tasks and jobs read is partial until Retry recovers', asy
   await expect(jobsPill).toHaveAttribute('data-unavailable', 'true');
   await expect(tasksPill.locator('.calendar-layer__count')).toHaveText('—');
   await expect(jobsPill.locator('.calendar-layer__count')).toHaveText('—');
-  await expect(page.locator('.calendar-layers__note')).toContainText(
+  await page.getByRole('button', { name: 'About calendar layers' }).click();
+  await expect(page.getByRole('dialog', { name: 'About calendar layers' })).toContainText(
     'Tasks and Jobs did not load'
   );
+  await page.keyboard.press('Escape');
 
   // The rail keeps the hours it knows, and it does not call an unread day free.
   const monday = page.locator('.calendar-day-rail button').first();
@@ -592,7 +595,9 @@ test('layers: a failed tasks and jobs read is partial until Retry recovers', asy
   await expect(jobsPill).not.toHaveAttribute('data-unavailable', 'true');
   await expect(tasksPill.locator('.calendar-layer__count')).toHaveText('1');
   await expect(jobsPill.locator('.calendar-layer__count')).toHaveText('1');
-  await expect(page.locator('.calendar-layers__note')).toContainText('Every layer is drawn');
+  await page.getByRole('button', { name: 'About calendar layers' }).click();
+  await expect(page.getByRole('dialog', { name: 'About calendar layers' })).toContainText('Every layer is drawn');
+  await page.keyboard.press('Escape');
   await expect(tuesday.locator('.calendar-day-load')).toHaveText('Free');
   await expect(page.locator('.calendar-fit')).toContainText('4 commitments · 1 clash');
   await expect(page.locator('.calendar-marker')).toContainText('Delivery');
@@ -686,7 +691,9 @@ test('layers: hidden Tasks leaves the Week drawing but keeps the clash and count
   await tasksPill.click();
   await expect(tasksPill).toHaveAttribute('data-on', 'false');
   await expect(page.locator('.calendar-marker')).toHaveCount(0);
-  await expect(page.locator('.calendar-layers__note')).toContainText('Hidden layers still count');
+  await page.getByRole('button', { name: 'About calendar layers' }).click();
+  await expect(page.getByRole('dialog', { name: 'About calendar layers' })).toContainText('Hidden layers still count');
+  await page.keyboard.press('Escape');
   await expect(page.locator('.calendar-fit')).toContainText('4 commitments · 1 clash');
   await expect(clash).toContainText('Tasks hidden. The clash still counts.');
   await expect(tasksPill).toContainText('1');
@@ -717,17 +724,21 @@ test('layers: hidden Tasks leaves the Week drawing but keeps the clash and count
 
   // Solo isolates one layer for reading. The fit read still counts all four.
   await page.getByRole('button', { name: 'Solo one layer', exact: true }).click();
-  await expect(page.locator('.calendar-layers__note')).toContainText(
+  await page.getByRole('button', { name: 'About calendar layers' }).click();
+  await expect(page.getByRole('dialog', { name: 'About calendar layers' })).toContainText(
     'Solo on: only Tasks is drawn'
   );
+  await page.keyboard.press('Escape');
   await expect(page.locator('.calendar-marker')).toHaveCount(1);
   await expect(page.locator('.calendar-event')).toHaveCount(0);
   await expect(page.locator('.calendar-range-read')).toContainText('4 commitments · 1 clash');
 
   await page.locator('.calendar-layer[data-layer="meetings"]').click();
-  await expect(page.locator('.calendar-layers__note')).toContainText(
+  await page.getByRole('button', { name: 'About calendar layers' }).click();
+  await expect(page.getByRole('dialog', { name: 'About calendar layers' })).toContainText(
     'Solo on: only Meetings is drawn'
   );
+  await page.keyboard.press('Escape');
   await expect(page.locator('.calendar-marker')).toHaveCount(0);
   await expect(page.locator('.calendar-event')).toHaveCount(1);
 

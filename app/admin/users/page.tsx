@@ -1,5 +1,7 @@
 'use client';
 
+import InfoTip from '@/components/InfoTip';
+
 import { SearchExpand } from '@/lib/ui/motion';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -119,10 +121,7 @@ export default function AdminUsersPage() {
     <div className="adm-page">
       <div className="adm-page-head">
         <div>
-          <div className="adm-page-title">Users</div>
-          <p className="adm-page-description">
-            Search, filter and manage user accounts. Open a user to change role or plan, suspend, send a sign-in link or delete.
-          </p>
+          <div className="adm-page-title">Users <InfoTip label="About user accounts">Search, filter and manage user accounts. Open a user to change role or plan, suspend, send a sign-in link or delete.</InfoTip></div>
         </div>
         <div className="adm-page-head-right">
           {!loading && data && <span className="adm-toolbar-count">{data.total} {data.total === 1 ? 'user' : 'users'}</span>}

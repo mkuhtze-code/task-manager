@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAdminSession } from '../AdminContext';
 import { apiUrl } from '@/lib/authedFetch';
 import { formatRelative } from '@/components/admin/format';
+import InfoTip from '@/components/InfoTip';
 
 const FILTERS = [
   'all', 'users', 'teams', 'plans', 'credits', 'announcements', 'settings', 'flags',
@@ -154,10 +155,7 @@ export default function AdminAuditLogPage() {
     <div className="adm-page">
       <div className="adm-page-head">
         <div>
-          <div className="adm-page-title">Audit log</div>
-          <p className="adm-page-description">
-            Every admin action: who, what, target, when, and the value before and after. Read-only. Actor emails are masked.
-          </p>
+          <div className="adm-page-title">Audit log <InfoTip label="About the audit log">Every admin action: who, what, target, when, and the value before and after. Read-only. Actor emails are masked.</InfoTip></div>
         </div>
         <div className="adm-page-head-right">
           <span className="adm-updated" title={generatedAt ? new Date(generatedAt).toLocaleString() : undefined}>
@@ -239,7 +237,7 @@ export default function AdminAuditLogPage() {
       ) : events.length === 0 ? (
         <div className="adm-panel">
           <h2 className="adm-panel-title">No audit events match</h2>
-          <p className="adm-empty-note">Events appear here when an admin changes a user, team, plan, flag, announcement or setting.</p>
+          <p className="adm-empty-note">No matching events.</p>
         </div>
       ) : (
         <div className="adm-panel">

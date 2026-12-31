@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import { authedFetch } from '@/lib/authedFetch';
 import TripDateRangeEditor from '@/components/TripDateRangeEditor';
+import InfoTip from '@/components/InfoTip';
 import TripTimeZoneControl from '@/components/TripTimeZoneControl';
 import { cacheTravelDayActivities, cacheTravelSnapshot, loadCachedTravelSnapshot, queueTravelMutation, reconcileCachedTravelDay, registerTravelSyncHandler } from '@/lib/travel/travelOffline';
 import { flushSyncQueue, startSyncOnReconnect, subscribeOnline } from '@/lib/offline';
@@ -2012,8 +2013,7 @@ export default function TripDayView() {
                     )) : <p>No stops recorded for this day.</p>}
                   </section>
                   <section className="desk-trip-inspector__section">
-                    <h2>Movement evidence</h2>
-                    <p>{meetingTravelAssessment.assessment.unknownLegCount > 0 ? 'Some route legs remain unverified. Unknown travel time is not treated as zero.' : 'Saved route evidence is available for the assessed sequence.'}</p>
+                    <h2>Movement evidence <InfoTip label="About movement evidence">{meetingTravelAssessment.assessment.unknownLegCount > 0 ? 'Some route legs remain unverified. Unknown travel time is not treated as zero.' : 'Saved route evidence is available for the assessed sequence.'}</InfoTip></h2>
                     <p>{meetingTravelAssessment.assessment.tightIds.length} tight arrival windows · {Object.values(fixedTimeConflicts).filter(Boolean).length} fixed-time conflicts</p>
                   </section>
                 </>

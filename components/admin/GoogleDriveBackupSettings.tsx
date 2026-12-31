@@ -1,6 +1,7 @@
 'use client';
 
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
+import InfoTip from '@/components/InfoTip';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { apiUrl } from '@/lib/authedFetch';
@@ -199,12 +200,7 @@ export default function GoogleDriveBackupSettings({ accessToken }: { accessToken
 
   return (
     <section className="adm-panel" aria-label="Google Drive backup" style={{ marginTop: 16 }}>
-      <h2 className="adm-panel-title">Google Drive backup</h2>
-      <p className="adm-panel-subtitle">Keep a second copy of the nightly database backup in your own Google Drive.</p>
-      <p className="adm-empty-note">
-        A backup file contains all of the account&apos;s data. It lives in your own Google Drive and is visible to whoever can see that Drive.
-        Dokkit does not create sharing links. Keep the folder private.
-      </p>
+      <h2 className="adm-panel-title">Google Drive backup <InfoTip label="About Google Drive backup">Keep a second copy of the nightly database backup in your own Google Drive. A backup file contains all account data and is visible to whoever can see that Drive. Dokkit does not create sharing links. Keep the folder private.</InfoTip></h2>
 
       {error && <div className={`adm-notice adm-notice-error ${errorShake}`} role="alert">{error}</div>}
       {notice && <div className="adm-notice adm-notice-success" role="status">{notice}</div>}
@@ -263,7 +259,7 @@ export default function GoogleDriveBackupSettings({ accessToken }: { accessToken
                 Folder: {data.config.folderName || 'Dokkit Backups (created when you turn this on)'}
                 {data.folderUrl ? <> · <a href={data.folderUrl} target="_blank" rel="noreferrer">Open folder</a></> : null}
               </p>
-              {!enabled && <p className="adm-empty-note">Turn this on to choose a folder. The default is a Dokkit Backups folder made by Dokkit.</p>}
+              {!enabled && <p className="adm-empty-note">Off. Default folder: Dokkit Backups.</p>}
 
               <div className="adm-btn-row" style={{ marginTop: 10 }}>
                 <button
@@ -302,9 +298,6 @@ export default function GoogleDriveBackupSettings({ accessToken }: { accessToken
                   Last Google Drive backup error: {/reconnect/i.test(data.config.lastError) ? 'Google Drive needs reconnecting' : data.config.lastError}
                 </p>
               )}
-              <p className="adm-empty-note">
-                The nightly job copies the newest dump after the Supabase bucket backup at 03:00 UTC. Dokkit keeps 30 daily copies in this folder.
-              </p>
             </>
           )}
         </>

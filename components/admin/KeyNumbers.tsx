@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import InfoTip from '@/components/InfoTip';
 import type { OverviewPayload } from '@/lib/admin/types';
 
 /** Seven console key numbers with a small 14-day trend line. */
@@ -15,7 +16,7 @@ export default function KeyNumbers({
           <span className="adm-key-value">{n.display}</span>
           <span className="adm-key-label">{n.label}</span>
           <Sparkline series={n.series} label={`${n.label} trend, last 14 days`} />
-          {n.note && <span className="adm-key-note">{n.note}</span>}
+          {n.note && <InfoTip label={`About ${n.label}`}>{n.note}</InfoTip>}
         </Link>
       ))}
     </div>

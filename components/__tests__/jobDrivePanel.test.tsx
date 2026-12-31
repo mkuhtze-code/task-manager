@@ -94,7 +94,12 @@ describe('JobDrivePanel states', () => {
     expect(screen.queryByLabelText('Folder layout')).toBeNull();
     expect(screen.queryByLabelText('Google account')).toBeNull();
     expect(screen.queryByText(/Matched by your routing rules/)).toBeNull();
-    expect(screen.getByText('Dokkit does not move or delete Drive files.')).toBeTruthy();
+    expect(screen.getByText('Drive files')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'About Google Drive files' }));
+    expect(screen.getByRole('dialog', { name: 'About Google Drive files' }).textContent).toContain(
+      'Dokkit does not move or delete Drive files.',
+    );
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
 
     fireEvent.click(createButton);
     await screen.findByText('Folders: Plans, Orders');

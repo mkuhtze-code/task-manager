@@ -1,3 +1,5 @@
+import InfoTip from '@/components/InfoTip';
+
 export type MetricCell = {
   label: string;
   value: string;
@@ -20,11 +22,11 @@ export default function SimpleMetricGrid({ cells }: { cells: MetricCell[] }) {
           className="settings-panel"
           style={{ margin: 0, padding: '12px 14px' }}
         >
-          <div style={{ fontSize: 11, color: 'var(--ink-muted)', marginBottom: 4 }}>{c.label}</div>
+          <div style={{ fontSize: 11, color: 'var(--ink-muted)', marginBottom: 4 }}>
+            {c.label}
+            {c.note && <InfoTip label={`About ${c.label}`}>{c.note}</InfoTip>}
+          </div>
           <div style={{ fontSize: 22, fontWeight: 600, color: 'var(--ink)' }}>{c.value}</div>
-          {c.note && (
-            <div style={{ fontSize: 11, color: 'var(--ink-muted)', marginTop: 4 }}>{c.note}</div>
-          )}
         </div>
       ))}
     </div>

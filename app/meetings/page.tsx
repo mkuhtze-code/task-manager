@@ -1,6 +1,7 @@
 'use client';
 
 import SharedEmptyState from '@/components/SharedEmptyState';
+import InfoTip from '@/components/InfoTip';
 import { handleRovingListKeys } from '@/lib/desktop/listKeyboard';
 
 /**
@@ -559,9 +560,9 @@ export default function MeetingsHome() {
             <aside className="desk-meetings-overview">
               <header className="desk-meetings-overview__heading"><span>MEETING INTELLIGENCE</span><strong>Follow-through</strong></header>
               <div className="desk-meetings-overview__metrics"><div><strong>{surface.live.length}</strong><span>In progress</span></div><div><strong>{surface.today.length}</strong><span>Today</span></div><div><strong>{surface.upcoming.length + surface.flexible.length}</strong><span>Ahead / unscheduled</span></div><div><strong>{surface.openLoopCount}</strong><span>Open actions</span></div></div>
-              <section className="desk-meetings-overview__section"><h2>Time committed today</h2><strong>{fmtDur(surface.todayLoadMins) || 'None'}</strong><p>Fixed meeting time currently on the day</p></section>
+              <section className="desk-meetings-overview__section"><h2>Time committed today</h2><strong>{fmtDur(surface.todayLoadMins) || 'None'}</strong></section>
               <section className="desk-meetings-overview__section"><h2>Next conversation</h2>{surface.next ? <Link href={`/meetings/${surface.next.id}`}>{surface.next.text || 'Unnamed meeting'}<small>{surface.nextRelative || fmtMeetingWindow(surface.next.start_time, surface.next.duration_mins)}</small></Link> : <p>No upcoming conversation yet. Add a meeting to see it here.</p>}</section>
-              <section className="desk-meetings-overview__section"><h2>Open loops</h2><p>{surface.openLoopCount ? `${surface.openLoopCount} actions have not yet been placed into the task ledger.` : 'No unpromoted meeting actions.'}</p></section>
+              <section className="desk-meetings-overview__section"><h2>Open loops <InfoTip label="About open loops">Meeting actions that have not yet been placed into the task ledger.</InfoTip></h2><p>{surface.openLoopCount ? `${surface.openLoopCount} not in task list` : 'None'}</p></section>
               <SurfaceTransitionPanel assessment={transitionContext.assessment} loading={transitionContext.loading} error={transitionContext.error} day={transitionDay} surface="meetings" />
             </aside>
           </DesktopWorkspaceSlot>
@@ -666,7 +667,7 @@ export default function MeetingsHome() {
                 <h2 className="meeting-section-title">External calendar</h2>
                 <PopNumber className="meeting-section-count" value={visibleCalendarEvents.length} />
               </header>
-              <p className="meeting-section-lede">Provider-owned · read-only in Dokkit</p>
+              <p className="meeting-section-lede">Read-only</p>
               <VelocityTilt className="meeting-list ins-object-list">
                 {visibleCalendarEvents.map((event) => {
                   const start = new Date(event.start_at);

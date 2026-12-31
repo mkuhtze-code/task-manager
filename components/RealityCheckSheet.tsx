@@ -9,6 +9,7 @@ import {
   buildRealityPrefillMaps,
 } from '@/lib/realityCapture';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
+import InfoTip from '@/components/InfoTip';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { shouldShowRealityIntro, markRealityIntroSeen } from '@/lib/uxFlags';
 
@@ -29,12 +30,8 @@ const OUTCOMES: { key: RealityOutcome; label: string; description: string }[] = 
 /** Reality Check is the close-out act: record the day that happened, not a score. */
 export function RealityCheckSheet({ tasks, onClose, onReshape, busy }: Props) {
   const dialogRef = useDialogA11y<HTMLElement>(onClose);
-  const [showIntro, setShowIntro] = useState(false);
   useEffect(() => {
-    if (shouldShowRealityIntro()) {
-      setShowIntro(true);
-      markRealityIntroSeen();
-    }
+    if (shouldShowRealityIntro()) markRealityIntroSeen();
   }, []);
 
   const prefill = useMemo(() => buildRealityPrefillMaps(tasks), [tasks]);
@@ -96,13 +93,11 @@ export function RealityCheckSheet({ tasks, onClose, onReshape, busy }: Props) {
         <header className="day-act-header ins-day-act-header reality-check-header">
           <div className="day-act-heading">
             <span className="day-act-kicker">CLOSE · THE DAY</span>
-            <h2 id="reality-check-title">Reality Check</h2>
-            <p id="reality-check-description">Planned work beside recorded reality. The plan was a forecast; this is the record of what happened.</p>
+            <h2 id="reality-check-title">Reality Check <InfoTip label="About Reality Check">Planned work beside recorded reality. The plan was a forecast; this is the record of what happened. No score. Just useful evidence for the next day.</InfoTip></h2>
           </div>
           <SheetDismiss onDismiss={onClose} label="Close Reality Check" disabled={busy} />
         </header>
 
-        {showIntro ? <p className="day-act-note" role="note">No score. Just useful evidence for the next day.</p> : null}
 
         <section className="reality-check-ledger reality-check-summary" aria-label="Planned and actual time">
           <div className="reality-check-ledger__heading">

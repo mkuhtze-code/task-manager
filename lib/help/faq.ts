@@ -54,6 +54,66 @@ export const HELP_FAQ: HelpFaqItem[] = [
       'Calendar sync is live. Connect the calendar you already use from Connections, and its commitments show on the calendar and count toward what fits. Provider events stay read-only in Dokkit. Meetings and fixed commitments in Dokkit also stay where they are when movable work moves.',
   },
   {
+    id: 'calendar-counting',
+    question: 'How does Calendar count hours and layers?',
+    answer:
+      'Every layer is drawn by default, and the fit read always counts all four. Overlapping blocks merge and each commitment is counted once. A hidden layer leaves the drawing, not the count. Solo shows one layer but still counts every layer. Outlook rows that mirror a synced event stay out, so hours do not double up. Blocks outside the workday are listed for the whole day but do not count in capacity.',
+  },
+  {
+    id: 'calendar-move',
+    question: 'How do I move a meeting on Calendar?',
+    answer:
+      'Drag a Dokkit meeting up or down to move it. With a keyboard, hold Alt and press the up or down arrow. Outlook blocks and connected calendar events stay read-only. Move those in your own calendar.',
+  },
+  {
+    id: 'day-plan',
+    question: 'How does the day plan decide what fits?',
+    answer:
+      'An empty day stays open for what comes up. Work stays in Work Dokkit couldn’t place only when a real constraint, a dependency or missing information blocks it. Due later reminders stay visible and are considered when their due date arrives. The day dial previews a gap without moving work. Tap a gap, a booked block or a number to see what makes it up. Selected day lists only work assigned to that date.',
+  },
+  {
+    id: 'pattern-reality',
+    question: 'What do the pattern note and Reality Check mean?',
+    answer:
+      'The pattern note comes from repeated completed work, not a generic productivity rule. Recorded time is what future plans use. Reality Check compares planned work with the record of what happened. It is not a score; it is useful evidence for the next day.',
+  },
+  {
+    id: 'capture-review',
+    question: 'What happens before Capture saves work?',
+    answer:
+      'Nothing is saved until you add the selected proposals to Today. Review each card first. Optional suggestions only apply if you accept them. Any learned time comes from your past work. If you change the capture after review, re-interpret it before adding anything.',
+  },
+  {
+    id: 'jobs-drive',
+    question: 'Does Dokkit change my Google Drive files?',
+    answer:
+      'No. Dokkit does not move or delete Drive files. You can link a folder at any depth, or create this Job’s folder. Creating a Job from a folder keeps the Drive folder and the Dokkit Job as one record.',
+  },
+  {
+    id: 'meetings-export',
+    question: 'What should I know about meeting records and exports?',
+    answer:
+      'A meeting time is optional. Voice sources are found on this device only and nothing is sent off your phone. Always remembers the choice on this device. Transcripts use the connected provider; if none is set up they are marked unavailable and original audio is included. PDF photos are re-encoded. An Evidence Package keeps your originals. Meeting actions not yet in your task list count as open loops.',
+  },
+  {
+    id: 'travel-evidence',
+    question: 'How does Travel assess routes and disruption evidence?',
+    answer:
+      'Commutes and local travel are assessed separately from multi-day trip plans. Unknown travel time is not treated as zero. A disruption is user-reported information, not a live provider update. Timing is checked against linked fixed stops. Transfer time stays unverified and nothing is rescheduled. Landing opens a flight day after 45 minutes; departure closes it. Recovery transfer estimates are user-supplied.',
+  },
+  {
+    id: 'incoming-email',
+    question: 'What happens to work that arrives in Incoming?',
+    answer:
+      'Work from email and connected tools lands in Incoming first. Review what Dokkit understood, then approve what becomes part of your day. Nothing is added without your approval. If Outlook supplies only the message-list row, Dokkit has the sender and subject only. Paste the body or load the original message to create work. Information-only emails stay in their own section.',
+  },
+  {
+    id: 'admin-notes',
+    question: 'What do the admin notes mean?',
+    answer:
+      'Admin shows aggregate numbers, not individual file contents or message bodies. Metric notes define what each number counts. Active session inventories are not listed yet because they need a defined retention and privacy policy. Secrets stay in environment variables and are never shown. Role and owner changes are recorded in the audit log. Deleting an account cannot be undone.',
+  },
+  {
     id: 'unfinished',
     question: 'What if I don’t finish everything?',
     answer:

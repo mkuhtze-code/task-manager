@@ -144,7 +144,7 @@ describe('Today period board composition', () => {
     const board = screen.getByRole('region', { name: 'Today' });
     expect(board.getAttribute('data-day-state')).toBe('empty');
     expect(screen.getAllByText('Open capacity')).toHaveLength(1);
-    expect(screen.getByText('The whole day is clear for what comes up.')).toBeTruthy();
+    expect(screen.queryByText('The whole day is clear for what comes up.')).toBeNull();
     expect(screen.queryByText(/Keep this period open for what comes up/)).toBeNull();
     expect(screen.queryByRole('link', { name: 'See how Dokkit works' })).toBeNull();
     const periods = Array.from(document.querySelectorAll<HTMLElement>('.today-period-board__period'));

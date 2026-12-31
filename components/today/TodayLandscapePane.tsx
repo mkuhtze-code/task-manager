@@ -80,10 +80,9 @@ export default function TodayLandscapePane({
             ) : (
               <>
                 <h2>Nothing queued</h2>
-                <p className="today-landscape-empty__meta">Tap a task or meeting on the left to see it here, or capture something new.</p>
+                <p className="today-landscape-empty__meta">Select an item to see it here.</p>
               </>
             )}
-            <p className="today-landscape-empty__hint">Select an item on the left to open its details and quick actions here.</p>
           </div>
         ) : null}
         {gap && !taskSelected ? (
@@ -124,7 +123,6 @@ export default function TodayLandscapePane({
               </p>
             )}
             {error ? <p className="today-landscape-gap__error" role="alert">{error}</p> : null}
-            <p className="today-landscape-gap__hint">Tap a booked block on the ring to open it. Tap another gap to switch.</p>
           </section>
         ) : null}
         <div id="today-landscape-detail-slot" className="today-landscape-detail-slot" />

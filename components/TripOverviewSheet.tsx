@@ -148,7 +148,7 @@ export default function TripOverviewSheet({
           </button>
         </div>
 
-        <p className="trip-overview-lead">Jump to any day. Tap a card to open it.</p>
+        <p className="trip-overview-lead">Tap a day.</p>
 
         <div className="trip-overview-grid" role="list">
           {tripDays.map((d, i) => {
