@@ -69,8 +69,13 @@ describe('NewMeetingSheet language', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'New meeting' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add meeting' })).toBeTruthy();
     expect(
+      screen.queryByText('Describe it in your own words and Dokkit fills in the date, time and place.'),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'About meeting capture' }));
+    expect(
       screen.getByText('Describe it in your own words and Dokkit fills in the date, time and place.'),
     ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'About meeting capture' }));
     expect(screen.queryByText(/Record a commitment/i)).toBeNull();
     expect(screen.queryByText(/Give this meeting a starting point/i)).toBeNull();
 
