@@ -1,5 +1,7 @@
 'use client';
 
+import InfoTip from '@/components/InfoTip';
+
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useCallback, useEffect, useState } from 'react';
 import { useAdminSession } from '../AdminContext';
@@ -165,8 +167,7 @@ export default function AdminPlansPage() {
     <div className="adm-page">
       <div className="adm-page-head">
         <div>
-          <div className="adm-page-title">Plans and credits</div>
-          <p className="adm-page-description">Plan definitions, entitlements and credit balances. The billing gate is on: paid surfaces need a Dokkit plan.</p>
+          <div className="adm-page-title">Plans and credits <InfoTip label="About plans and credits">Plan definitions, entitlements and credit balances. The billing gate is on: paid surfaces need a Dokkit plan.</InfoTip></div>
         </div>
         <div className="adm-page-head-right">
           <span className="adm-badge adm-badge-ok">Billing gate on</span>

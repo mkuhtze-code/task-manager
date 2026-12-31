@@ -4,6 +4,7 @@ import SharedEmptyState from '@/components/SharedEmptyState';
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import InfoTip from '@/components/InfoTip';
 import { authedFetch, authedGet } from '@/lib/authedFetch';
 import { supabase } from '@/lib/supabaseClient';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
@@ -391,8 +392,8 @@ export default function IncomingWorkspace() {
         <div className="incoming-page__identity">
           <Link href="/" className="incoming-page__back" aria-label="Return to Today"><span aria-hidden="true">←</span><span>Today</span></Link>
           <span className="incoming-page__eyebrow">DOKKIT WORKSPACE · INBOUND</span>
-          <h1 id="incoming-title">Incoming</h1>
-          <p>Work arriving from email and connected tools lands here first. Review what Dokkit understood, then approve what should become part of your day. Nothing is added without your approval.</p>
+          <h1 id="incoming-title">Incoming <InfoTip label="About Incoming">Work arriving from email and connected tools lands here first. Review what Dokkit understood, then approve what should become part of your day. Nothing is added without your approval.</InfoTip></h1>
+          <p>Review before adding.</p>
         </div>
         <button type="button" className="btn btn-secondary" onClick={() => void refresh()} disabled={loading}>Refresh</button>
       </header>
@@ -473,7 +474,7 @@ export default function IncomingWorkspace() {
           <SharedEmptyState
             className="incoming-page__empty"
             title="No work awaiting review."
-            description="New actionable proposals will appear here. Information-only emails are kept in the section below."
+            description="Nothing waiting."
             action={<button type="button" className="btn btn-steel" onClick={() => void loadBatches()}>Refresh</button>}
           />
         )}
@@ -504,7 +505,7 @@ export default function IncomingWorkspace() {
               </article>
             ))}
           </div>
-        ) : <p className="incoming-page__empty">No information-only emails yet. Forward or send email to your Dokkit address from Connections, and it will appear here.</p>}
+        ) : <p className="incoming-page__empty">No information-only emails.</p>}
       </section>
 
       {notice ? <p className="incoming-page__notice" role="status">{notice}</p> : null}

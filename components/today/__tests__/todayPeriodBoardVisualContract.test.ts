@@ -48,7 +48,7 @@ describe('Today period board structure contract', () => {
 
   it('keeps the empty day to one open-day message and quiet open periods', () => {
     expect(board).toContain('today-period-board__open-day');
-    expect(board).toContain('The whole day is clear for what comes up.');
+    expect(board).not.toContain('The whole day is clear for what comes up.');
     expect(board).not.toContain('Your day is clear. Keep this period open for what comes up.');
     expect(board).not.toContain('today-period-board__empty-period');
     expect(board).not.toContain('today-period-board__help-link');

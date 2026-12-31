@@ -1,5 +1,7 @@
 'use client';
 
+import InfoTip from '@/components/InfoTip';
+
 import { useAdminSession } from '../AdminContext';
 import { useAdminFetch } from '@/lib/admin/useAdminFetch';
 import SimpleMetricGrid from '@/components/admin/SimpleMetricGrid';
@@ -27,7 +29,7 @@ export default function AdminThinkingPage() {
   return (
     <div style={{ marginTop: 'var(--space-4)' }}>
       <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 12 }}>
-        Thinking engine — estimate accuracy evidence. Aggregate ratios only; no per-task predictions.
+        Thinking engine <InfoTip label="About thinking numbers">Estimate accuracy evidence. Aggregate ratios only; no per-task predictions.</InfoTip>
       </p>
       {error && <p style={{ color: 'var(--danger)', fontSize: 13 }}>{error}</p>}
       {t && (
@@ -55,7 +57,7 @@ export default function AdminThinkingPage() {
               },
             ]}
           />
-          <p style={{ fontSize: 11, color: 'var(--ink-muted)', marginTop: 16 }}>{data!.privacyNote}</p>
+          <InfoTip label="About thinking privacy">{data!.privacyNote}</InfoTip>
         </>
       )}
     </div>

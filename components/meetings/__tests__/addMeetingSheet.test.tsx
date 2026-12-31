@@ -12,8 +12,8 @@ describe('AddMeetingSheet', () => {
 
     expect(screen.getByRole('heading', { name: 'New meeting' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Site visit' } });
-    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '14:00' } });
-    fireEvent.change(screen.getByLabelText('Duration'), { target: { value: '45' } });
+    fireEvent.change(screen.getByLabelText('Time (optional)'), { target: { value: '14:00' } });
+    fireEvent.change(screen.getByLabelText('Duration (minutes)'), { target: { value: '45' } });
     fireEvent.change(screen.getByLabelText('Place'), { target: { value: '12 Milsom Street, Bath' } });
     fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'Bring the keys' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add meeting' }));
@@ -47,7 +47,7 @@ describe('AddMeetingSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add meeting' }));
     expect(screen.getByRole('alert').textContent).toBe('Add a title');
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Site visit' } });
-    fireEvent.change(screen.getByLabelText('Duration'), { target: { value: '0' } });
+    fireEvent.change(screen.getByLabelText('Duration (minutes)'), { target: { value: '0' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add meeting' }));
     expect(screen.getByRole('alert').textContent).toContain('Duration');
     expect(onCreate).not.toHaveBeenCalled();

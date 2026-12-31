@@ -8,6 +8,7 @@
  * A layer that did not load shows a dash, because a zero would say "empty".
  */
 
+import InfoTip from '@/components/InfoTip';
 import {
   CALENDAR_LAYERS,
   LAYER_META,
@@ -76,7 +77,10 @@ export default function LayerBar({
       data-solo={soloLayer ? 'true' : undefined}
     >
       <div className="calendar-layers__row">
-        <span className="calendar-layers__title">Layers</span>
+        <span className="calendar-layers__title">
+          Layers
+          <InfoTip label="About calendar layers">{note}</InfoTip>
+        </span>
         <div className="calendar-layers__pills">
           {CALENDAR_LAYERS.map((layer) => {
             const isDrawn = drawn(layer);
@@ -133,9 +137,6 @@ export default function LayerBar({
           </button>
         </div>
       </div>
-      <p className="calendar-layers__note" role="status" aria-live="polite">
-        {note}
-      </p>
     </section>
   );
 }

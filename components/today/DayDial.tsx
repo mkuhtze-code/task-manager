@@ -41,6 +41,7 @@ import {
 } from '@/lib/today/dayDial';
 import { fmtMins } from '@/lib/timeFormat';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import InfoTip from '@/components/InfoTip';
 import {
   SWIPE_LOCK_DISTANCE,
   beginSwipeLock,
@@ -569,7 +570,7 @@ export function DayDial({
         <header className="day-dial__head">
           <div>
             <p className="day-dial__eyebrow">The day</p>
-            <h2 id={titleId}>{weekdayLabel}, {dateOnlyLabel}</h2>
+            <h2 id={titleId}>{weekdayLabel}, {dateOnlyLabel} <InfoTip label="How to use the day dial">Tap a gap or a booked block. Tap a number to see what makes it up.</InfoTip></h2>
           </div>
           <button type="button" className="day-dial__close" onClick={onClose} aria-label="Close the day dial">
             ×
@@ -1055,16 +1056,12 @@ export function DayDial({
             ) : (
               <p className="day-dial__panel-text">{previewRoomSentence(preview)}</p>
             )}
-            <p className="day-dial__fine">Preview only. No work is moved.</p>
             <button type="button" className="day-dial__btn" onClick={() => jumpToPreview(null)}>
               Back to now
             </button>
           </section>
         ) : null}
 
-        {!panel && !hasPreview ? (
-          <p className="day-dial__hint-note">Tap a gap or a booked block. Tap a number to see what makes it up.</p>
-        ) : null}
       </div>
   );
   if (variant === 'inline') {
@@ -1079,7 +1076,7 @@ export function DayDial({
       {card}
       <div className="day-dial__rotate-hint" role="status">
         <strong>Day dial is better upright</strong>
-        <span>Rotate your phone to portrait for the full day dial. In landscape, Today keeps a compact ring in its side pane.</span>
+        <span>Rotate to portrait for the full dial.</span>
         <button type="button" className="day-dial__btn" onClick={onClose}>Close</button>
       </div>
     </div>,

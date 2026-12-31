@@ -1,5 +1,7 @@
 'use client';
 
+import InfoTip from '@/components/InfoTip';
+
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useCallback, useEffect, useState } from 'react';
 import { useAdminSession } from '../AdminContext';
@@ -116,10 +118,7 @@ export default function AdminPricingPage() {
     <div className="adm-page">
       <div className="adm-page-head">
         <div>
-          <div className="adm-page-title">Pricing</div>
-          <p className="adm-page-description">
-            Website pricing for the public Dokkit site. Only the owner can view or change these settings. Every change is recorded in the audit log.
-          </p>
+          <div className="adm-page-title">Pricing <InfoTip label="About pricing settings">Website pricing for the public Dokkit site. Only the owner can view or change these settings. Every change is recorded in the audit log.</InfoTip></div>
         </div>
         <div className="adm-page-head-right">
           {pricing && (

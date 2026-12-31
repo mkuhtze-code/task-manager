@@ -90,7 +90,6 @@ export default function AddMeetingSheet(props: {
         <div className="meeting-create-head">
           <div className="meeting-create-head__copy">
             <h2 id="new-meeting-title" className="meeting-create-title">New {kindWord}</h2>
-            <p className="meeting-create-helper">Fill in the details and save.</p>
           </div>
           <SheetDismiss onDismiss={onClose} label="Close" />
         </div>
@@ -127,13 +126,12 @@ export default function AddMeetingSheet(props: {
           </div>
 
           <div className="meeting-create-field">
-            <label className="meeting-create-label" htmlFor="new-meeting-time">Time</label>
+            <label className="meeting-create-label" htmlFor="new-meeting-time">Time (optional)</label>
             <input id="new-meeting-time" type="time" value={time} onChange={(event) => setTime(event.target.value)} />
-            <p className="meeting-create-helper">Leave empty for no fixed time.</p>
           </div>
 
           <div className="meeting-create-field">
-            <label className="meeting-create-label" htmlFor="new-meeting-duration">Duration</label>
+            <label className="meeting-create-label" htmlFor="new-meeting-duration">Duration (minutes)</label>
             <input
               id="new-meeting-duration"
               type="number"
@@ -143,7 +141,6 @@ export default function AddMeetingSheet(props: {
               value={duration}
               onChange={(event) => setDuration(event.target.value)}
             />
-            <p className="meeting-create-helper">Minutes</p>
           </div>
 
           <div className="meeting-create-field">

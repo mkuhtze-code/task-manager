@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import InfoTip from '@/components/InfoTip';
 import type { OverviewMetric } from '@/lib/admin/types';
 
 // A single headline number in the metric band. Clickable when the metric
@@ -9,6 +10,7 @@ export default function AdminMetric({ metric }: { metric: OverviewMetric }) {
     <div className={`adm-metric${metric.state === 'attention' ? ' adm-metric-attention' : ''}${metric.state === 'critical' ? ' adm-metric-critical' : ''}`}>
       <div className="adm-metric-value">
         {metric.display}
+        {metric.note && <InfoTip label={`About ${metric.label}`}>{metric.note}</InfoTip>}
         {metric.deltaLabel && metric.deltaDirection && (
           <span
             className={`adm-metric-delta adm-metric-delta-${metric.deltaDirection}`}
@@ -19,12 +21,11 @@ export default function AdminMetric({ metric }: { metric: OverviewMetric }) {
         )}
       </div>
       <div className="adm-metric-label">{metric.label}</div>
-      {metric.note && <div className="adm-metric-note">{metric.note}</div>}
     </div>
   );
 
   return metric.href ? (
-    <Link href={metric.href} className="adm-metric-link" title={metric.note}>
+    <Link href={metric.href} className="adm-metric-link">
       {inner}
     </Link>
   ) : (

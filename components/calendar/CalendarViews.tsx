@@ -500,7 +500,6 @@ function EventBlock({
       draggable={false}
       aria-pressed={selected}
       aria-label={eventLabel(item, previewMins ?? undefined, clash)}
-      aria-describedby={editable ? 'calendar-move-hint' : undefined}
       aria-keyshortcuts={editable ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
       title={editable ? 'Hold, then drag up or down to move. Hold Alt and press the up or down arrow.' : undefined}
       onTouchStart={(event) => event.stopPropagation()}
@@ -1089,7 +1088,7 @@ export function MonthGrid({
               ) : null}
             </div>
           ) : (
-            <p className="calendar-month__day-empty">Nothing planned. Tap Open day or add one to this day.</p>
+            <p className="calendar-month__day-empty">Nothing planned.</p>
           )}
           {onAddDay ? (
             <button type="button" className="calendar-month__add" onClick={() => onAddDay(selectedRow.day.key)}>

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { authedFetch, authedGet } from '@/lib/authedFetch';
 import './DailyMobilityPanel.css';
 import DailyMobilityMap from './DailyMobilityMap';
+import InfoTip from '@/components/InfoTip';
 
 type Plan = { status: string; totalDriveMins: number | null; stops: Array<{ stop: { id: string; label: string; lat?: number | null; lng?: number | null; fixedStartAt?: string | null }; arrivalAt: string | null; driveFromPreviousMins: number | null; waitBeforeStartMins: number; slackBeforeFixedStartMins: number | null }>; unlocatedStopIds: string[]; unverifiedLegs: string[]; conflicts: Array<{ stopId: string; lateByMins: number }>; notes: string[] };
 type WorkLocation = { preference: 'home' | 'office' | 'flexible'; override: 'home' | 'office' | 'flexible' | null; intended: 'home' | 'office' | 'flexible'; source: 'date_override' | 'weekday_preference'; requiresUserChoice: boolean };
@@ -103,11 +104,10 @@ export default function DailyMobilityPanel({ date, variant = 'panel' }: { date: 
       </button>
     ) : (
       <div className="daily-mobility-panel-head">
-        <div><span className="daily-mobility-eyebrow">MOVEMENT</span><h2>Daily mobility</h2></div>
+        <div><span className="daily-mobility-eyebrow">MOVEMENT</span><h2>Daily mobility <InfoTip label="About daily mobility">Compare Home and Office against today’s located visits and fixed commitments. Nothing is moved or rescheduled.</InfoTip></h2></div>
         <button type="button" onClick={assess} disabled={loading}>{loading ? 'Assessing…' : assessment ? 'Refresh routes' : 'Assess routes'}</button>
       </div>
     )}
-    {!assessment && !error && !dayTool && <p>Compare Home and Office against today’s located visits and fixed commitments. Nothing is moved or rescheduled.</p>}
     {error && <p className="daily-mobility-error">{error}</p>}
     {assessment && <>
       {payload?.workLocation && <div className="daily-mobility-intention">

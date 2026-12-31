@@ -538,7 +538,8 @@ async function audit(page: Page) {
         if (el.classList.contains('contact-thread__summary')) return false;
         if (el.matches('.calendar-views__button, .calendar-week__day, .calendar-month__date, .calendar-month__chip, .calendar-month__more, .calendar-row, .calendar-marker, .today-period-board__task-row, .btn-text, .ins-nav-dismiss')) return false;
         if (el.closest('.calendar-day-rail')) return false;
-        return s.borderTopStyle === 'none' && s.backgroundColor === 'rgba(0, 0, 0, 0)';
+        const hasBorder = (s.borderTopStyle !== 'none' && parseFloat(s.borderTopWidth) >= 1) || (s.borderRightStyle !== 'none' && parseFloat(s.borderRightWidth) >= 1) || (s.borderBottomStyle !== 'none' && parseFloat(s.borderBottomWidth) >= 1) || (s.borderLeftStyle !== 'none' && parseFloat(s.borderLeftWidth) >= 1);
+        return !hasBorder && s.backgroundColor === 'rgba(0, 0, 0, 0)';
       })
       .map(describe);
 

@@ -133,7 +133,6 @@ export default function AdminActivity() {
       <div className="adm-page-head">
         <div>
           <div className="adm-page-title">Activity</div>
-          <p className="adm-page-description">A chronological log of what has been happening across Dokkit.</p>
         </div>
         <div className="adm-page-head-right">
           <div className="adm-chip-row" role="group" aria-label="Time window">

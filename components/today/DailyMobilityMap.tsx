@@ -48,7 +48,7 @@ export default function DailyMobilityMap({ encodedPolyline, mapImageDataUrl, sto
       start: project(projected[0]), end: project(projected[projected.length - 1]),
     };
   }, [encodedPolyline, stops]);
-  if (mapImageDataUrl) return <figure className="daily-mobility-map"><img className="daily-mobility-map-image" src={mapImageDataUrl} alt={label + ' road map with calculated route and stop markers'} /><figcaption><span><i className="start" />Start</span><span><i className="stop" />Numbered stops</span><span><i className="finish" />Return</span><small>Google Maps road map · traffic-aware route estimate</small></figcaption></figure>;
+  if (mapImageDataUrl) return <figure className="daily-mobility-map"><img className="daily-mobility-map-image" src={mapImageDataUrl} alt={label + ' road map with calculated route and stop markers'} /><figcaption><span><i className="start" />Start</span><span><i className="stop" />Numbered stops</span><span><i className="finish" />Return</span><small>Google Maps estimate</small></figcaption></figure>;
   if (!drawing) return <div className="daily-mobility-map-unavailable">Road geometry is not available for this route. The stop sequence remains available below.</div>;
   return <figure className="daily-mobility-map">
     <svg viewBox="0 0 720 280" role="img" aria-label={label + ' route map with calculated road geometry'}>
@@ -61,6 +61,6 @@ export default function DailyMobilityMap({ encodedPolyline, mapImageDataUrl, sto
         <text className="daily-mobility-map-stop-number" x={stop.point[0]} y={stop.point[1] + 3.5}>{stop.index}</text>
       </g>)}
     </svg>
-    <figcaption><span><i className="start" />Start</span><span><i className="stop" />Stops</span><span><i className="finish" />Return</span><small>Google Routes road geometry · not a confirmed journey</small></figcaption>
+    <figcaption><span><i className="start" />Start</span><span><i className="stop" />Stops</span><span><i className="finish" />Return</span><small>Calculated route estimate</small></figcaption>
   </figure>;
 }

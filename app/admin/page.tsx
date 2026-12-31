@@ -186,12 +186,8 @@ export default function AdminOverview() {
       <InfrastructureSummary items={data.infrastructure} />
 
       {data.limitations.length > 0 && (
-        <AdminPanel title="Measurement notes" subtitle="What is and is not currently measured">
-          <ul className="adm-notes">
-            {data.limitations.map((l, i) => (
-              <li key={i} className="adm-note">{l}</li>
-            ))}
-          </ul>
+        <AdminPanel title="Measurement notes" subtitle={`What is and is not currently measured. ${data.limitations.join(' ')}`}>
+          <></>
         </AdminPanel>
       )}
     </div>

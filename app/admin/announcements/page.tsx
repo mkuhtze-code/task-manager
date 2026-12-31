@@ -6,6 +6,7 @@ import { useAdminSession } from '../AdminContext';
 import { apiUrl } from '@/lib/authedFetch';
 import { HoldToConfirm } from '@/lib/ui/motion';
 import { requestConfirm } from '@/lib/ui/confirm';
+import InfoTip from '@/components/InfoTip';
 
 type Announcement = {
   id: string;
@@ -136,10 +137,7 @@ export default function AdminAnnouncementsPage() {
     <div className="adm-page">
       <div className="adm-page-head">
         <div>
-          <div className="adm-page-title">Announcements</div>
-          <p className="adm-page-description">
-            Messages shown to signed-in users as a dismissible banner. The newest live one shows while the announcements flag is on.
-          </p>
+          <div className="adm-page-title">Announcements <InfoTip label="About announcements">Messages shown to signed-in users as a dismissible banner. The newest live one shows while the announcements flag is on.</InfoTip></div>
         </div>
       </div>
 
@@ -189,7 +187,7 @@ export default function AdminAnnouncementsPage() {
       {!loading && items.length === 0 && !error && (
         <div className="adm-panel">
           <h2 className="adm-panel-title">No announcements yet</h2>
-          <p className="adm-empty-note">Create one above. Users see it as a banner in the app until they dismiss it or you turn it off.</p>
+          <p className="adm-empty-note">No announcements yet.</p>
         </div>
       )}
 

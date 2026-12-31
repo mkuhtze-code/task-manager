@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { fmtMins } from '@/lib/timeFormat';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import InfoTip from '@/components/InfoTip';
 
 export { shouldAskCompletionDuration } from '@/components/today/completionDurationRule';
 
@@ -49,13 +50,11 @@ export function CompletionDurationPrompt({ taskText, estimateMins, onChoose }: P
         role="dialog"
         aria-modal="true"
         aria-labelledby="duration-ask-title"
-        aria-describedby="duration-ask-description"
       >
         <header className="day-act-header ins-day-act-header">
           <div className="day-act-heading">
             <span className="day-act-kicker">RECORD · TIME</span>
-            <h2 id="duration-ask-title">How long did that take?</h2>
-            <p id="duration-ask-description">Recorded time is what future plans use.</p>
+            <h2 id="duration-ask-title">How long did that take? <InfoTip label="Why record the time">Recorded time is what future plans use.</InfoTip></h2>
           </div>
           <SheetDismiss onDismiss={() => onChoose(null)} label="Close without a time" />
         </header>
@@ -75,7 +74,6 @@ export function CompletionDurationPrompt({ taskText, estimateMins, onChoose }: P
         </div>
 
         <footer className="day-act-footer ins-day-act-footer">
-          <p>Skip records the completion without a time.</p>
           <button type="button" className="btn-text" onClick={() => onChoose(null)}>Skip this time</button>
         </footer>
       </section>
