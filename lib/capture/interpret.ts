@@ -13,7 +13,7 @@ import {
   type ProcessCaptureSpeechInput,
 } from '@/lib/speech/captureAdapter';
 import { cleanCaptureTranscript, normalizeCaptureWorkspaceLexicon } from './cleanTranscript';
-import { isCaptureLabelOnly } from './captureSemantics';
+import { extractExplicitStreetAddress, formatCaptureStreetAddress, isCaptureLabelOnly } from './captureSemantics';
 import { stripCaptureSignatureBlocks } from './signature';
 import { detectSameTimePlaceContradiction } from './contradictions';
 import { fromSpeechInterpretation } from '@/lib/semantic-contract/adapters';
@@ -933,7 +933,14 @@ export function interpretCapture(input: InterpretCaptureInput): CaptureInterpret
     applyTravelRequirements(dropBareDateAnchorsBesideActions(anchoredProposals)),
     rawText,
     input.todayIso,
-  );
+  ).map((proposal) => {
+    // A stated street address always becomes the location of its own action.
+    if (proposal.locationText?.trim()) return proposal;
+    const address = extractExplicitStreetAddress(proposal.sourceText ?? proposal.summary);
+    return address
+      ? { ...proposal, locationText: formatCaptureStreetAddress(address) }
+      : proposal;
+  });
   // Explicit prohibitions are constraints, never dropped frames. Append only
   // when no existing proposal already owns the same prohibition sentence.
   const prohibitionProposals = detectProhibitionProposals(rawText).filter((candidate) =>

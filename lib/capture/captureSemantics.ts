@@ -31,12 +31,24 @@ export function isCaptureLabelOnly(value: string): boolean {
 }
 
 const STREET_TYPE = '(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Lane|Ln|Terrace|Tce|Crescent|Cres|Place|Pl|Way|Highway|Hwy)';
-const STREET_ADDRESS_RE = new RegExp(`\\b\\d{1,5}\\s+(?:[A-Z][\\p{L}'’.-]*\\s+){1,4}${STREET_TYPE}\\b(?:,\\s*[A-Z][\\p{L}'’.-]*(?:\\s+[A-Z][\\p{L}'’.-]*){0,2})?`, 'u');
+// A unit letter may follow the street number ("5a", "146b"). Street names are
+// matched in any case because people often type in lower case, and trailing
+// time words such as "today" are never part of the suburb.
+const STREET_PLACE_WORD = `(?!(?:today|tomorrow|tonight|this|next|the|and|at|on|in|for|by|from|with|morning|afternoon|evening)\\b)[\\p{L}][\\p{L}'’.-]*`;
+const STREET_ADDRESS_RE = new RegExp(`\\b\\d{1,5}[a-z]?\\s+(?:${STREET_PLACE_WORD}\\s+){1,4}${STREET_TYPE}\\b(?:,\\s*${STREET_PLACE_WORD}(?:\\s+${STREET_PLACE_WORD}){0,2})?`, 'iu');
 
 /** Explicit street address in the owner's words, independent of a saved place. */
 export function extractExplicitStreetAddress(value: string): string | null {
   const match = value.match(STREET_ADDRESS_RE);
   return match ? match[0].replace(/[.,;:]+$/, '').trim() : null;
+}
+
+/** Tidy a stated place into readable title case without changing its words. */
+export function formatCaptureStreetAddress(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const tidied = value.trim().replace(/\s+/g, ' ').replace(/\s*,\s*/g, ', ');
+  if (!tidied) return null;
+  return tidied.replace(/(^|[\s,])([a-z])/g, (_whole, lead: string, letter: string) => `${lead}${letter.toLocaleUpperCase()}`);
 }
 
 export function isExplicitStreetAddress(value: string): boolean {

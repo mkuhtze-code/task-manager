@@ -3,6 +3,7 @@ import { interpretCapture } from '../interpret';
 import { detectCaptureMeetingFields } from '../meetingIntent';
 import { commitCaptureProposals, type CaptureMeetingCreate } from '../commit';
 import type { CaptureProposalItem } from '../proposal';
+import { detectCaptureCollection } from '@/lib/speech/collectionBridge';
 
 const TODAY = '2026-12-17';
 
@@ -75,6 +76,35 @@ describe('capture meeting detection — clear phrases only', () => {
       expect(result.proposals.every((proposal) => !proposal.meetingKind), text).toBe(true);
     }
   });
+
+  it('captures a meeting with a lowercase street address as one meeting with a location, not a list', () => {
+    const text = 'I have a meeting at 146b sunset road, Unsworth heights today at 11am';
+    const result = interpretCapture({ text, source: 'text', todayIso: '2027-01-01' });
+    expect(result.proposals).toHaveLength(1);
+    expect(result.proposals[0]).toMatchObject({
+      meetingKind: 'meeting',
+      summary: 'Meeting at 146b Sunset Road',
+      locationText: '146b Sunset Road, Unsworth Heights',
+      meetingPerson: null,
+      meetingAbout: null,
+      surfaceDate: '2027-01-01',
+      intendedTime: '11:00',
+    });
+    expect(result.proposals[0].listItems ?? null).toBeNull();
+    expect(detectCaptureCollection(text, null)).toBeNull();
+  });
+
+  it.each([
+    ['dentist at 12 Queen St tomorrow 3pm', '12 Queen St', '15:00', '2027-01-02'],
+    ['drop van at 5a Victoria Rd friday 9am', '5a Victoria Rd', '09:00', null],
+  ])('stores the address of %s as the action location, not a list item', (text, locationText, intendedTime, date) => {
+    const result = interpretCapture({ text, source: 'text', todayIso: '2027-01-01' });
+    expect(result.proposals).toHaveLength(1);
+    expect(result.proposals[0]).toMatchObject({ locationText, intendedTime });
+    if (date) expect(result.proposals[0].surfaceDate ?? result.proposals[0].dueDate).toBe(date);
+    expect(result.proposals[0].listItems ?? null).toBeNull();
+    expect(detectCaptureCollection(text, null)).toBeNull();
+  });
 });
 
 describe('meeting proposal commit', () => {
@@ -114,5 +144,32 @@ describe('meeting proposal commit', () => {
     });
     expect(result.completed).toBe(true);
     expect(result.results[0]).toMatchObject({ status: 'created', meetingId: 'meeting-1', taskId: null });
+  });
+
+  it('passes the captured meeting location and time to createMeeting', async () => {
+    const text = 'I have a meeting at 146b sunset road, Unsworth heights today at 11am';
+    const interpreted = interpretCapture({ text, source: 'text', todayIso: '2027-01-01' });
+    let sent: CaptureMeetingCreate | null = null;
+    const result = await commitCaptureProposals({
+      rawText: text,
+      proposals: interpreted.proposals,
+      write: async () => {
+        throw new Error('task writer must not run for a meeting');
+      },
+      createMeeting: async (meeting) => {
+        sent = meeting;
+        return 'meeting-2';
+      },
+      createId: () => 'id-2',
+    });
+    expect(result.completed).toBe(true);
+    expect(sent).toMatchObject({
+      text: 'Meeting at 146b Sunset Road',
+      kind: 'meeting',
+      about: null,
+      date: '2027-01-01',
+      time: '11:00',
+      locationText: '146b Sunset Road, Unsworth Heights',
+    });
   });
 });
