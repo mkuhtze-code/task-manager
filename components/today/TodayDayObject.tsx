@@ -46,6 +46,7 @@ type TodayDayObjectProps = {
   focusTaskId?: string | null;
   commitments?: DayObjectCommitment[];
   eventTravel?: Record<string, EventTravelSummary>;
+  eventTravelTimeZone?: string | null;
   liveDayPlan?: LiveDayPlan;
   nextWork?: NextWorkProjection | null;
   taskWaits?: Record<string, TaskWaitStatus>;
@@ -84,6 +85,7 @@ export function TodayDayObject({
   onDismissMetadata,
   focusTaskId = null,
   eventTravel,
+  eventTravelTimeZone,
 }: TodayDayObjectProps) {
   const [emailDragActive, setEmailDragActive] = useState(false);
   const dragDepth = useRef(0);
@@ -159,6 +161,7 @@ export function TodayDayObject({
           rowProps={rowProps}
           commitments={commitments}
           eventTravel={eventTravel}
+          eventTravelTimeZone={eventTravelTimeZone}
           liveDayPlan={liveDayPlan}
           nextWork={nextWork}
           taskWaits={taskWaits}

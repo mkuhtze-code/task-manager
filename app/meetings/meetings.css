@@ -4735,3 +4735,11 @@ aside.desk-workspace__inspector:has(.desk-meeting-inspector, .desk-meetings-over
     border-radius: 9px;
   }
 }
+
+/* Travel navigation on a phone meeting; desktop keeps its existing facts. */
+.commitment-travel-directions { display: none; }
+@media (max-width: 767px) and (orientation: portrait) {
+  .commitment-travel-directions {
+    display: inline-flex;
+  }
+}

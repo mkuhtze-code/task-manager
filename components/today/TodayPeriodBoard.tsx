@@ -22,6 +22,7 @@ import TeamActionSheet from '@/components/teams/TeamActionSheet';
 import { useTeamsNav } from '@/components/teams/TeamNavProvider';
 import { LONG_PRESS_MS, resolveSwipe } from '@/lib/gestures/swipe';
 import { formatEventTravelLabel, type EventTravelSummary } from '@/lib/mobility/eventTravel';
+import { buildGoogleMapsDirectionsUrl } from '@/lib/travel/driveLegs';
 import { MagneticButton, PopNumber, RollingLabel, StateSwap, TimerStateIcon, useMotionDismiss, useMotionOriginStyle, useVelocityTilt } from '@/lib/ui/motion';
 
 type Props = {
@@ -50,6 +51,7 @@ type Props = {
   focusTaskId?: string | null;
   commitments?: DayObjectCommitment[];
   eventTravel?: Record<string, EventTravelSummary>;
+  eventTravelTimeZone?: string | null;
   liveDayPlan?: LiveDayPlan;
   nextWork?: NextWorkProjection | null;
   taskWaits?: Record<string, import('@/lib/intelligence/waitingOn').TaskWaitStatus>;
@@ -98,7 +100,7 @@ const clockLabel = (value: string, timeLabel?: string) => {
   return fmtClock(`${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`);
 };
 
-export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWorkHours = false, isDesktop, landscape = false, rowProps, commitments = [], eventTravel = {}, liveDayPlan, nextWork, taskWaits = {}, onNotThisOne, onMoveTaskRank, onMoveTaskPeriod, onEditCommitment, onCapture, captureOpen = false, isLoading = false, onCarry, onDismissMetadata, focusTaskId = null }: Props) {
+export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWorkHours = false, isDesktop, landscape = false, rowProps, commitments = [], eventTravel = {}, eventTravelTimeZone = null, liveDayPlan, nextWork, taskWaits = {}, onNotThisOne, onMoveTaskRank, onMoveTaskPeriod, onEditCommitment, onCapture, captureOpen = false, isLoading = false, onCarry, onDismissMetadata, focusTaskId = null }: Props) {
   const viewedDate = localDateStr(new Date());
   const belongsOnViewedDay = (row: TodayTaskRowModel) => !row.task.surface_date || row.task.surface_date.slice(0, 10) <= viewedDate;
   const allDayWorkRows = useMemo(() => rowProps.rows.filter((row) => belongsOnViewedDay(row) && isDayAnchorWorkRow(row)), [rowProps.rows, viewedDate]);
@@ -565,7 +567,10 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                       const travelSummary = (item.kind === 'meeting' || item.kind === 'calendar') && travelRecordId
                         ? eventTravel[`${item.kind}:${travelRecordId}`]
                         : undefined;
-                      const eventTravelLine = travelSummary ? formatEventTravelLabel(travelSummary) : null;
+                      const eventTravelLine = travelSummary ? formatEventTravelLabel(travelSummary, eventTravelTimeZone ?? undefined) : null;
+                      const eventMapsUrl = item.kind !== 'travel' && (item.kind === 'meeting' || item.kind === 'calendar') && item.detail?.trim()
+                        ? buildGoogleMapsDirectionsUrl({ lat: null, lng: null, locationText: item.detail, label: item.title })
+                        : null;
                       const travelBlock = item.kind === 'travel';
                       const durationLabel = travelBlock && item.scheduled === false ? '' : fmtMins(commitmentDurationMins(item));
                       const content = <><span>{clockLabel(item.start_at, item.timeLabel)}</span><strong>{item.title}{kindLabel ? <span className="today-period-board__commitment-kind">{kindLabel}</span> : null}</strong><small>{item.status === 'done' ? 'Done' : durationLabel}{item.jobLabel ? ` · ${item.jobLabel}` : ''}{item.detail ? ` · ${item.detail}` : ''}{eventTravelLine ? <span className="today-period-board__event-travel"> · {eventTravelLine}</span> : null}{arrival ? <span className="today-period-board__arrival" data-status={transitionByTarget.get(item.id)?.status}> · {arrival}</span> : null}</small></>;
@@ -575,6 +580,7 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                             ? <Link className="today-period-board__commitment" data-kind={item.kind ?? 'calendar'} href={item.href}>{content}</Link>
                             : <div className="today-period-board__commitment" data-kind={item.kind ?? 'calendar'}>{content}</div>}
                           {item.kind === 'meeting' && item.recordId && onEditCommitment ? <button type="button" className="today-period-board__commitment-edit" onClick={() => onEditCommitment(item.recordId!)}>Edit</button> : null}
+                          {!isDesktop && !landscape && eventMapsUrl ? <a className="today-period-board__commitment-map" href={eventMapsUrl} target="_blank" rel="noreferrer" aria-label={`Directions to ${item.title}`}>Maps ↗</a> : null}
                         </div>
                       );
                     }

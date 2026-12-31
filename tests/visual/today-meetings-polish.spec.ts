@@ -517,6 +517,10 @@ for (const theme of ['light', 'dark'] as const) {
     const eventRow = page.locator('.today-period-board__commitment[data-kind="meeting"]').filter({ hasText: 'Survey with the Bramble builder' });
     await expect(eventRow).toContainText('18 min drive');
     await expect(eventRow).toContainText('Leave by 09:12');
+    const mapLink = page.getByRole('link', { name: 'Directions to Survey with the Bramble builder' });
+    await expect(mapLink).toBeVisible();
+    await expect(mapLink).toHaveAttribute('href', /google\.com\/maps\/dir/);
+    await expect(mapLink).toHaveAttribute('target', '_blank');
     const driveOut = page.locator('.today-period-board__commitment[data-kind="travel"]').filter({ hasText: 'Drive to Survey with the Bramble builder' });
     const driveBack = page.locator('.today-period-board__commitment[data-kind="travel"]').filter({ hasText: 'Drive back home' });
     await expect(driveOut).toBeVisible();
@@ -621,6 +625,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Survey with the Bramble builder');
     await expect(page.locator('body')).toContainText('18 min drive');
     await expect(page.locator('body')).toContainText('Leave by 09:12');
+    await expect(page.getByRole('link', { name: 'Open directions' }).first()).toBeVisible();
     const actions = page.locator('[data-testid="event-trip-actions"]');
     await expect(actions).toBeVisible();
     await expect(actions.getByRole('button', { name: 'Make a trip' })).toBeVisible();

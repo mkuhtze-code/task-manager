@@ -579,3 +579,17 @@
     opacity: .55;
   }
 }
+
+/* Trip clock field on the phone plan sheet; desktop keeps its existing form. */
+.travel-plan-sheet .travel-plan-sheet__clock { display: none; }
+@media (max-width: 767px) and (orientation: portrait) {
+  .travel-plan-sheet .travel-plan-sheet__clock {
+    display: grid;
+    gap: 6px;
+    margin-top: 14px;
+  }
+  .travel-plan-sheet .travel-plan-sheet__clock select {
+    width: 100%;
+    appearance: auto;
+  }
+}

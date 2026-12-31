@@ -132,6 +132,7 @@ export default function CalendarDetail({
   meeting = null,
   jobName = null,
   eventTravel = null,
+  eventTravelTimeZone,
   sameDayStopCount = 0,
   onLinkTrip,
   onUpdateMeeting,
@@ -143,6 +144,7 @@ export default function CalendarDetail({
   meeting?: CalendarLensMeeting | null;
   jobName?: string | null;
   eventTravel?: EventTravelSummary | null;
+  eventTravelTimeZone?: string;
   sameDayStopCount?: number;
   onLinkTrip?: (tripId: string | null) => Promise<boolean>;
   onUpdateMeeting?: (meetingId: string, body: Record<string, unknown>) => Promise<{ ok: boolean; error?: string }>;
@@ -181,7 +183,7 @@ export default function CalendarDetail({
     setNotes(item.description ?? '');
   }, [item.key, item.title, item.startAt, item.durationMins, item.location, item.description]);
 
-  const travelLine = item.kind === 'block' && eventTravel ? formatEventTravelLabel(eventTravel) : null;
+  const travelLine = item.kind === 'block' && eventTravel ? formatEventTravelLabel(eventTravel, eventTravelTimeZone) : null;
   const joinUrl = safeUrl(item.description);
   const externalUrl = item.externalUrl && safeUrl(item.externalUrl) !== null ? item.externalUrl : null;
   const people = item.people ?? [];
@@ -365,6 +367,7 @@ export default function CalendarDetail({
                 endAt={item.endAt.toISOString()}
                 tripId={item.tripId ?? null}
                 sameDayStopCount={sameDayStopCount}
+                timeZone={eventTravelTimeZone}
                 onLinkTrip={onLinkTrip}
               />
             ) : null}

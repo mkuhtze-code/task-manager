@@ -553,6 +553,7 @@ test('plan trip sheet at phone and desktop dark', async ({ page }) => {
     await page.getByRole('button', { name: 'Plan trip' }).first().click();
     const dialog = page.getByRole('dialog', { name: 'Plan a trip' });
     await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel('Trip clock')).toBeVisible();
     await expectAuditRules(page, `Plan trip sheet 360x640 ${theme}`);
     await focusAudit(page, `Plan trip sheet ${theme}`);
     await expect(dialog).toHaveScreenshot(`travel-plan-sheet-360x640-${theme}.png`);
@@ -563,6 +564,7 @@ test('plan trip sheet at phone and desktop dark', async ({ page }) => {
   }
   await openTravel(page, { width: 1440, height: 900, theme: 'dark' });
   await page.getByRole('button', { name: 'Plan trip' }).first().click();
+  await expect(page.getByRole('dialog', { name: 'Plan a trip' }).getByLabel('Trip clock')).toBeHidden();
   await expectAuditRules(page, 'Plan trip sheet 1440x900 dark');
   await closeDialog(page);
 });

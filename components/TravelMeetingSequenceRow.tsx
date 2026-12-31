@@ -1,6 +1,7 @@
 'use client';
 
 import DesktopContextLink from '@/components/DesktopContextLink';
+import { MapPinIcon } from '@/components/icons';
 
 type Props = {
   id: string;
@@ -11,6 +12,8 @@ type Props = {
   status: 'clear' | 'tight' | 'conflict' | 'unverifiable';
   slackMins: number | null;
   latestDepartureMins: number | null;
+  locationText?: string | null;
+  mapsUrl?: string | null;
 };
 
 function clock(minutes: number): string {
@@ -29,6 +32,7 @@ const STATUS_LABEL: Record<Props['status'], string> = {
 
 export default function TravelMeetingSequenceRow({
   id, title, startAt, startTimeLocal, durationMins, status, slackMins, latestDepartureMins,
+  locationText = null, mapsUrl = null,
 }: Props) {
   const startMinutes = startTimeLocal ? Number(startTimeLocal.slice(0, 2)) * 60 + Number(startTimeLocal.slice(3, 5)) : null;
   const timing = startMinutes === null || !Number.isFinite(startMinutes)
@@ -49,6 +53,12 @@ export default function TravelMeetingSequenceRow({
         </div>
         <DesktopContextLink href={`/meetings/${id}`} className="travel-sequence-meeting__title">{title}</DesktopContextLink>
         <div className="travel-sequence-meeting__meta mono">{timing}</div>
+        {locationText ? (
+          <div className="travel-sequence-meeting__place">
+            <MapPinIcon size={12} />
+            <span>{locationText}</span>
+          </div>
+        ) : null}
         {(departure || slack) ? (
           <div className="travel-sequence-meeting__evidence">
             {departure ? <span>{departure}</span> : null}
@@ -56,6 +66,17 @@ export default function TravelMeetingSequenceRow({
           </div>
         ) : status === 'unverifiable' ? (
           <p className="travel-sequence-meeting__note">The route into this meeting is not verified. No departure time is assumed.</p>
+        ) : null}
+        {mapsUrl ? (
+          <a
+            className="travel-sequence-meeting__map"
+            href={mapsUrl}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`Open directions to ${title} in Maps`}
+          >
+            Maps ↗
+          </a>
         ) : null}
       </div>
     </article>

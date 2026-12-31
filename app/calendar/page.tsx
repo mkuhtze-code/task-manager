@@ -1602,6 +1602,7 @@ export default function CalendarPage() {
           meeting={selectedMeeting}
           jobName={selectedJobName}
           eventTravel={selectedTravel}
+          eventTravelTimeZone={detailTravelData?.timeZone}
           sameDayStopCount={detailTravelData?.events.length ?? 0}
           onLinkTrip={linkEventTrip}
           onUpdateMeeting={updateMeeting}

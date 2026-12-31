@@ -8,6 +8,7 @@ type Props = {
   dayAnchor: DayAnchor;
   dayLabel?: string;
   dateLabel?: string;
+  timeZone?: string | null;
   secondary?: ReactNode;
   flightScheduled: boolean;
   fitLabel: string;
@@ -41,7 +42,7 @@ function formatMins(minutes: number): string {
 }
 
 export default function TripDayPanel({
-  dayAnchor, dayLabel = 'Trip day', dateLabel, flightScheduled, fitLabel, conflictCount, meetingCount, meetingDataState,
+  dayAnchor, dayLabel = 'Trip day', dateLabel, timeZone = null, flightScheduled, fitLabel, conflictCount, meetingCount, meetingDataState,
   stopCount, knownDriveMins, unknownLegCount, tightCount, projectedEndMins, dayEndOverrunMins,
   daySheetOpen, onOpenDaySheet, onAddStop, secondary,
 }: Props) {
@@ -66,6 +67,7 @@ export default function TripDayPanel({
           <p className="ins-travel-eyebrow">Trip day</p>
           <h2>{dayLabel}</h2>
           {dateLabel ? <span className="ins-travel-day__date">{dateLabel}</span> : null}
+          {timeZone ? <span className="trip-day-zone">Times in {timeZone}</span> : null}
         </div>
         <div className="ins-travel-day__pulse" aria-live="polite">
           <strong className="ins-travel-day__window">{windowGlance}</strong>

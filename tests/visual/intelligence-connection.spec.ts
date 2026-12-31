@@ -378,6 +378,7 @@ test('Make a trip from same-day events creates one trip and shows its stop on Tr
   expect(trips).toHaveLength(1);
   expect(trips[0].name).toBe('Quote review at Matakana');
   expect(trips[0].start_date).toBe(DAY);
+  expect(trips[0].time_zone).toBe('Pacific/Auckland');
   expect(backend.rows('trip_days').filter((day) => day.trip_id === trips[0].id)).toHaveLength(1);
   expect(backend.rows('meetings').find((row) => row.id === MEETING_C.id)?.trip_id).toBe(trips[0].id);
 

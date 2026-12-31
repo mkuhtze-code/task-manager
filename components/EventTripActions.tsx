@@ -4,11 +4,18 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import { shouldOfferMakeTrip } from '@/lib/mobility/eventTravel';
+import { validTimeZone, deviceTimeZone } from '@/lib/travel/commonTimeZones';
 import './EventTripActions.css';
 
 type TripOption = { id: string; name: string; start_date: string; end_date: string };
 
-function localDateKey(date: Date): string {
+function localDateKey(date: Date, timeZone?: string): string {
+  const zone = validTimeZone(timeZone);
+  if (zone) {
+    try {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+    } catch { /* fall through to the device clock */ }
+  }
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
@@ -81,6 +88,15 @@ export default function EventTripActions({
     return () => { cancelled = true; };
   }, [userId]);
 
+  const eventStart = startAt ? localDateKey(new Date(startAt), timeZone) : null;
+  const eventEnd = endAt ? localDateKey(new Date(endAt), timeZone) : eventStart;
+  const matchingTrips = useMemo(() => {
+    if (!eventStart) return trips;
+    const last = eventEnd && eventEnd >= eventStart ? eventEnd : eventStart;
+    return trips.filter(
+      (trip) => trip.id === linkedTripId || (trip.start_date <= last && trip.end_date >= eventStart),
+    );
+  }, [trips, eventStart, eventEnd, linkedTripId]);
   const linkedTrip = useMemo(
     () => trips.find((trip) => trip.id === linkedTripId) ?? null,
     [trips, linkedTripId],
@@ -109,8 +125,9 @@ export default function EventTripActions({
 
   async function makeTrip() {
     if (!userId || !startAt) return;
-    const startDate = localDateKey(new Date(startAt));
-    const endDate = endAt ? localDateKey(new Date(endAt)) : startDate;
+    const tripZone = validTimeZone(timeZone) || deviceTimeZone();
+    const startDate = localDateKey(new Date(startAt), timeZone);
+    const endDate = endAt ? localDateKey(new Date(endAt), timeZone) : startDate;
     const safeEnd = endDate < startDate ? startDate : endDate;
     const name = title.trim() || 'Trip';
     setBusy(true);
@@ -118,7 +135,7 @@ export default function EventTripActions({
     try {
       const { data: tripRow, error: tripError } = await supabase
         .from('trips')
-        .insert({ user_id: userId, name, start_date: startDate, end_date: safeEnd, intent: 'work' })
+        .insert({ user_id: userId, name, start_date: startDate, end_date: safeEnd, intent: 'work', time_zone: tripZone })
         .select('id, name, start_date, end_date')
         .single();
       if (tripError || !tripRow) throw new Error(tripError?.message || 'Could not create the trip.');
@@ -140,6 +157,8 @@ export default function EventTripActions({
       setBusy(false);
     }
   }
+
+  if (!linkedTripId && !showMakeTrip && matchingTrips.length === 0) return null;
 
   if (linkedTripId) {
     return (
@@ -165,12 +184,12 @@ export default function EventTripActions({
   }
 
   function tripList() {
-    if (trips.length === 0) {
-      return <p className="event-trip-actions__note">No trips yet.</p>;
+    if (matchingTrips.length === 0) {
+      return <p className="event-trip-actions__note">No trips on this date.</p>;
     }
     return (
       <div className="event-trip-actions__list" role="group" aria-label="Choose a trip">
-        {trips.map((trip) => (
+        {matchingTrips.map((trip) => (
           <button
             key={trip.id}
             type="button"
@@ -189,15 +208,17 @@ export default function EventTripActions({
   return (
     <div className="event-trip-actions" data-testid="event-trip-actions">
       <div className="event-trip-actions__buttons">
-        <button
-          type="button"
-          className="event-trip-actions__btn"
-          onClick={() => setOpen((value) => !value)}
-          disabled={busy}
-          aria-expanded={open}
-        >
-          {open ? 'Cancel' : 'Add to trip'}
-        </button>
+        {matchingTrips.length > 0 ? (
+          <button
+            type="button"
+            className="event-trip-actions__btn"
+            onClick={() => setOpen((value) => !value)}
+            disabled={busy}
+            aria-expanded={open}
+          >
+            {open ? 'Cancel' : 'Add to trip'}
+          </button>
+        ) : null}
         {showMakeTrip ? (
           <button
             type="button"

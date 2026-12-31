@@ -2,19 +2,9 @@
 
 import { useState } from 'react';
 import { authedPatch } from '@/lib/authedFetch';
+import { COMMON_TIME_ZONES } from '@/lib/travel/commonTimeZones';
 
-const COMMON_TIME_ZONES = [
-  'Pacific/Auckland','Pacific/Chatham','Australia/Sydney','Australia/Melbourne','Australia/Brisbane',
-  'Australia/Perth','Pacific/Fiji','Pacific/Honolulu','America/Anchorage','America/Los_Angeles',
-  'America/Denver','America/Chicago','America/New_York','America/Toronto','America/Vancouver',
-  'America/Mexico_City','America/Sao_Paulo','America/Argentina/Buenos_Aires',
-  'Atlantic/Reykjavik','Europe/London','Europe/Dublin','Europe/Paris','Europe/Berlin',
-  'Europe/Amsterdam','Europe/Madrid','Europe/Rome','Europe/Athens','Europe/Helsinki',
-  'Europe/Istanbul','Europe/Moscow','Africa/Cairo','Africa/Johannesburg','Africa/Nairobi',
-  'Asia/Dubai','Asia/Kolkata','Asia/Bangkok','Asia/Singapore','Asia/Hong_Kong',
-  'Asia/Shanghai','Asia/Tokyo','Asia/Seoul','Asia/Jerusalem','Asia/Riyadh',
-  'Pacific/Apia','Pacific/Tahiti','UTC',
-];
+
 
 export default function TripTimeZoneControl(props: {
   tripId: string;
@@ -53,7 +43,7 @@ export default function TripTimeZoneControl(props: {
 
   return (
     <div className="trip-timezone-control">
-      <button type="button" className="trip-timezone-trigger" onClick={() => { setValue(props.timeZone); setError(''); setOpen((current) => !current); }} aria-expanded={open}>
+      <button type="button" className="trip-timezone-trigger" onClick={() => { setValue(props.timeZone); setError(''); setOpen((current) => !current); }} aria-expanded={open} aria-label={`Trip clock: ${props.timeZone}. Times on this trip use ${props.timeZone}.`} title={`Times on this trip use ${props.timeZone}`}>
         <span className="trip-timezone-label">Trip clock</span>
         <span className="trip-timezone-value">{props.timeZone}</span>
       </button>

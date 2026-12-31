@@ -70,6 +70,7 @@ export default function CommitmentFacts({
   userId,
   trip,
   eventTravel = null,
+  eventTravelTimeZone,
   sameDayStopCount = 0,
   onLinkTrip,
   onAction,
@@ -85,6 +86,7 @@ export default function CommitmentFacts({
   userId: string;
   trip?: TripLinkInfo | null;
   eventTravel?: EventTravelSummary | null;
+  eventTravelTimeZone?: string;
   sameDayStopCount?: number;
   onLinkTrip?: (tripId: string | null) => Promise<boolean>;
   onAction: (action: CommitmentAction) => void;
@@ -99,7 +101,7 @@ export default function CommitmentFacts({
   const displayPlace = meeting.location_text?.trim() || tripPlace || '';
   const directions = directionsHref(displayPlace || meeting.location_text, meeting.lat, meeting.lng);
   const place = displayPlace;
-  const travelLine = eventTravel ? formatEventTravelLabel(eventTravel) : null;
+  const travelLine = eventTravel ? formatEventTravelLabel(eventTravel, eventTravelTimeZone) : null;
   const linkedTripId = meeting.trip_id ?? null;
   const linkedTripName = linkedTripId && trip?.id === linkedTripId ? trip.name : null;
   const meetingStartMs = meeting.start_time ? Date.parse(meeting.start_time) : Number.NaN;
@@ -116,11 +118,20 @@ export default function CommitmentFacts({
       tripId={linkedTripId}
       tripName={linkedTripName}
       sameDayStopCount={sameDayStopCount}
+      timeZone={eventTravelTimeZone}
       onLinkTrip={onLinkTrip}
     />
   ) : null;
-  const travelFact = (
-    <Fact label="Travel">
+  const travelFact = (includePlaceAndDirections = false) => (
+    <Fact
+      label="Travel"
+      action={includePlaceAndDirections && directions ? (
+        <span className="commitment-travel-directions">
+          <CommitmentActionButton action={{ kind: 'link', label: 'Open directions', href: directions }} variant="quiet" onAction={onAction} />
+        </span>
+      ) : undefined}
+    >
+      {includePlaceAndDirections && place ? <span>{place}</span> : null}
       {travelLine ? <p className="commitment-prose commitment-travel-line">{travelLine}</p> : null}
       {!travelLine && place ? <span className="commitment-muted">Drive time is not available yet.</span> : null}
       <MeetingTripPill userId={userId} meetingStartIso={meeting.start_time} />
@@ -262,14 +273,14 @@ export default function CommitmentFacts({
         <Fact label="Cost">
           {details.cost?.trim() || <Missing onEdit={onEdit} action="Add cost">Not set.</Missing>}
         </Fact>
-        {travelFact}
+        {travelFact()}
         {briefRow('Add brief')}
       </>
     );
   } else if (kind === 'meeting') {
     body = (
       <>
-        {place ? travelFact : null}
+        {place ? travelFact(true) : null}
         {peopleRow}
         {briefRow('Add agenda')}
         <Fact label="Job">{job}</Fact>
@@ -289,7 +300,7 @@ export default function CommitmentFacts({
           {place ? <span>{place}</span> : <Missing onEdit={onEdit} action="Add place">No place yet.</Missing>}
         </Fact>
         {peopleRow}
-        {place ? travelFact : null}
+        {place ? travelFact() : null}
         {briefRow('Add brief')}
         <Fact label="Job">{job}</Fact>
       </>
@@ -307,7 +318,7 @@ export default function CommitmentFacts({
         >
           {place ? <span>{place}</span> : <Missing onEdit={onEdit} action="Add location">No place added.</Missing>}
         </Fact>
-        {place ? travelFact : null}
+        {place ? travelFact() : null}
         <Fact label="Job">{job}</Fact>
         {briefRow('Add brief')}
       </>

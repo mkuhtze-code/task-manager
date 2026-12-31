@@ -1210,6 +1210,7 @@ export default function MeetingDetail() {
             userId={session.user.id}
             trip={linkedTrip}
             eventTravel={eventTravel}
+            eventTravelTimeZone={eventTravelData?.timeZone ?? undefined}
             sameDayStopCount={sameDayStopCount}
             onLinkTrip={linkMeetingTrip}
             onAction={handleAction}

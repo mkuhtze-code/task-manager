@@ -2400,3 +2400,58 @@
     background: transparent;
   }
 }
+
+/* Trip times are labelled in the saved trip clock on phones only. */
+.travel-detail-surface .trip-day-zone,
+.travel-detail-surface .travel-sequence-zone,
+.travel-sequence-meeting__place,
+.travel-sequence-meeting__map { display: none; }
+@media (max-width: 767px) and (orientation: portrait) {
+  .travel-detail-surface .trip-day-zone {
+    display: block;
+    margin-top: 2px;
+    color: var(--ink-muted);
+    font-size: 11.5px;
+    font-weight: 620;
+    line-height: 1.35;
+  }
+  .travel-detail-surface .travel-sequence-zone { display: inline; }
+  .travel-detail-surface .travel-sequence-meeting__place {
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+    min-width: 0;
+    color: var(--ink-muted);
+    font-size: 12px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .travel-detail-surface .travel-sequence-meeting__place svg {
+    flex: 0 0 auto;
+    margin-top: 2px;
+  }
+  .travel-detail-surface .travel-sequence-meeting__map {
+    position: relative;
+    display: inline-flex;
+    width: fit-content;
+    align-items: center;
+    margin-top: 1px;
+    padding: 1px 0;
+    color: var(--steel);
+    font-size: 11.5px;
+    font-weight: 650;
+    line-height: 1.4;
+    text-decoration: none;
+  }
+  .travel-detail-surface .travel-sequence-meeting__map::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    min-width: 44px;
+    min-height: 44px;
+    transform: translateY(-50%);
+  }
+}

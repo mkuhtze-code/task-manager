@@ -699,7 +699,7 @@ export default function TripDayView() {
   const [daySheetOpen, setDaySheetOpen] = useState(false);
   const [travelTimeZone, setTravelTimeZone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
   const [dayMeetings, setDayMeetings] = useState<
-    Array<{ id: string; text: string; startAt: string | null; durationMins?: number }>
+    Array<{ id: string; text: string; startAt: string | null; durationMins?: number; locationText?: string | null; lat?: number | null; lng?: number | null }>
   >([]);
   const [dayMeetingsLoading, setDayMeetingsLoading] = useState(true);
   const [dayMeetingsError, setDayMeetingsError] = useState(false);
@@ -1834,14 +1834,14 @@ export default function TripDayView() {
       const [meetingResult, eventResult] = await Promise.all([
         supabase
           .from('meetings')
-          .select('id, text, start_time, planned_date, duration_mins, trip_id')
+          .select('id, text, start_time, planned_date, duration_mins, trip_id, location_text, lat, lng')
           .eq('user_id', uid)
           .in('status', ['scheduled', 'tentative'])
           .or(`trip_id.eq.${tripId},and(start_time.gte.${dayStart},start_time.lt.${dayEnd}),and(planned_date.eq.${dateStr})`)
           .order('start_time', { ascending: true }),
         supabase
           .from('calendar_events')
-          .select('id, title, start_at, end_at, all_day, trip_id, status')
+          .select('id, title, start_at, end_at, all_day, trip_id, status, location')
           .eq('user_id', uid)
           .in('status', ['confirmed', 'tentative'])
           .or(`trip_id.eq.${tripId},and(start_at.lt.${dayEnd},end_at.gt.${dayStart})`),
@@ -1860,11 +1860,14 @@ export default function TripDayView() {
           return day === dateStr || (m.planned_date ?? null) === dateStr;
         })
         .map(
-        (m: { id: string; text: string; start_time: string | null; duration_mins?: number }) => ({
+        (m: { id: string; text: string; start_time: string | null; duration_mins?: number; location_text?: string | null; lat?: number | null; lng?: number | null }) => ({
           id: m.id,
           text: m.text,
           startAt: m.start_time,
           durationMins: m.duration_mins ?? 45,
+          locationText: m.location_text ?? null,
+          lat: m.lat ?? null,
+          lng: m.lng ?? null,
         })
       );
       const eventRows = (eventResult.data || [])
@@ -1879,11 +1882,14 @@ export default function TripDayView() {
           }
           return startDate === dateStr;
         })
-        .map((event: { id: string; title: string; start_at: string; end_at: string; all_day?: boolean }) => ({
+        .map((event: { id: string; title: string; start_at: string; end_at: string; all_day?: boolean; location?: string | null }) => ({
           id: event.id,
           text: event.title,
           startAt: event.all_day ? `${dateStr}T00:00:00` : event.start_at,
           durationMins: event.all_day ? 0 : Math.max(1, Math.round((Date.parse(event.end_at) - Date.parse(event.start_at)) / 60000)),
+          locationText: event.location ?? null,
+          lat: null,
+          lng: null,
         }));
       setDayMeetings([...meetingRows, ...eventRows]);
       setDayMeetingsLoading(false);
@@ -2136,6 +2142,7 @@ export default function TripDayView() {
           key={selectedDay.id}
           dayLabel={fmtDayLabel(selectedDay.date).weekday}
           dateLabel={fmtDayLabel(selectedDay.date).date}
+          timeZone={trip.time_zone || travelTimeZone}
           dayAnchor={dayAnchor}
           flightScheduled={hasScheduledFlight}
           fitLabel={dayMeetingsLoading
@@ -2197,7 +2204,7 @@ export default function TripDayView() {
 
         <div className="ins-detail-section__header">
           <h2 className="ins-detail-section__title">Day sequence</h2>
-          <span className="ins-detail-section__meta">{activities.length + dayMeetings.length} {activities.length + dayMeetings.length === 1 ? 'stop' : 'stops'}</span>
+          <span className="ins-detail-section__meta">{activities.length + dayMeetings.length} {activities.length + dayMeetings.length === 1 ? 'stop' : 'stops'}<span className="travel-sequence-zone"> · {trip.time_zone || travelTimeZone}</span></span>
         </div>
 
         {dayMeetingsLoading && <div className="travel-sequence-loading" role="status">Checking linked meetings…</div>}
@@ -2247,6 +2254,14 @@ export default function TripDayView() {
                   status={meetingAssessment?.status ?? 'unverifiable'}
                   slackMins={meetingAssessment?.slackMins ?? null}
                   latestDepartureMins={meetingAssessment?.latestDepartureMins ?? null}
+                  locationText={meeting.locationText ?? null}
+                  mapsUrl={meeting.locationText?.trim() || (meeting.lat != null && meeting.lng != null)
+                    ? buildGoogleMapsDirectionsUrl({
+                        lat: meeting.lat ?? null,
+                        lng: meeting.lng ?? null,
+                        locationText: meeting.locationText ?? null,
+                      })
+                    : null}
                 />
               );
             }

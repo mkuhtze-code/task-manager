@@ -43,6 +43,7 @@ import { useSurfaceMode } from '@/hooks/useSurfaceMode';
 import { DesktopWorkspaceSlot } from '@/components/DesktopWorkspace';
 import VirtualList from '@/components/VirtualList';
 import { requestConfirm } from '@/lib/ui/confirm';
+import { deviceTimeZone, timeZoneOptions, validTimeZone } from '@/lib/travel/commonTimeZones';
 
 type TravelListFilter = 'active' | 'upcoming' | 'past' | 'all';
 
@@ -113,6 +114,7 @@ export default function TravelHome() {
         return localDateStr(end);
       });
       setTripIntent('work');
+      setTripTimeZone((current) => validTimeZone(current) || deviceTimeZone());
       setError('');
       setCreateOpen(true);
     });
@@ -133,6 +135,7 @@ export default function TravelHome() {
   const [listFilter, setListFilter] = useState<TravelListFilter>('all');
   const [search, setSearch] = useState('');
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [tripTimeZone, setTripTimeZone] = useState(() => deviceTimeZone());
 
   useSurfaceReturnState(
     session?.user?.id ? `dokkit.surface-return.${session.user.id}.travel.v1` : null,
@@ -201,6 +204,7 @@ export default function TravelHome() {
       setEndDate(localDateStr(d));
     }
     setTripIntent('work');
+    if (!validTimeZone(tripTimeZone)) setTripTimeZone(deviceTimeZone());
     setError('');
     setCreateOpen(true);
   }
@@ -261,6 +265,7 @@ export default function TravelHome() {
         start_date: startDate,
         end_date: endDate,
         intent: tripIntent,
+        time_zone: validTimeZone(tripTimeZone) || deviceTimeZone(),
       })
       .select()
       .single();
@@ -296,6 +301,7 @@ export default function TravelHome() {
     setStartDate('');
     setEndDate('');
     setTripIntent('work');
+    setTripTimeZone(deviceTimeZone());
     setCreateOpen(false);
     router.push(`/travel/${tripRow.id}`);
   }
@@ -633,6 +639,20 @@ export default function TravelHome() {
                   Personal
                 </button>
               </div>
+
+              <label className="travel-plan-sheet__clock" htmlFor="trip-plan-time-zone">
+                <span className="field-label">Trip clock</span>
+                <select
+                  id="trip-plan-time-zone"
+                  className="field-input"
+                  value={tripTimeZone}
+                  onChange={(e) => setTripTimeZone(e.target.value)}
+                >
+                  {timeZoneOptions(tripTimeZone).map((zone) => (
+                    <option key={zone} value={zone}>{zone}</option>
+                  ))}
+                </select>
+              </label>
 
               <span className="field-label" style={{ marginTop: 14, display: 'block' }}>
                 Dates

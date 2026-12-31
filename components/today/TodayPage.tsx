@@ -4163,6 +4163,7 @@ export function TodayPage() {
         taskWaits={taskWaitStatusByTaskId(effectiveWaitingOn)}
         commitments={activeCommitments}
         eventTravel={eventTravelByKey}
+        eventTravelTimeZone={eventTravelData?.timeZone ?? null}
         onEditCommitment={(meetingId) => {
           const record = meetings.find((item) => item.id === meetingId);
           if (record?.updated_at) setEditingCommitment(record);
