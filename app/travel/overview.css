@@ -272,3 +272,43 @@
 .travel-shell .place-field-empty { padding: 8px 10px; color: var(--ink-muted); font-size: var(--text-sm); }
 .travel-shell .place-field-hint { margin: 0; color: var(--ink-muted); font-size: var(--text-xs); }
 .travel-shell .place-field-error { margin: 0; color: var(--danger); font-size: var(--text-xs); }
+
+/* ── Phone utilisation: compact trip register ────────────────────── */
+@media (max-width: 767px) {
+  .experience-mobile-frame .travel-shell .surface-controls--instrument {
+    gap: 6px;
+    margin: 0 0 4px;
+  }
+  .experience-mobile-frame .travel-shell .travel-workspace {
+    gap: 8px;
+    padding-top: 2px;
+  }
+  .experience-mobile-frame .travel-shell .trip-section {
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .experience-mobile-frame .travel-shell .trip-section > header {
+    padding-bottom: 2px;
+  }
+  .experience-mobile-frame .travel-shell .trip-section-lede {
+    margin: -2px 0 0;
+  }
+  .experience-mobile-frame .travel-shell .travel-row .ins-object-row {
+    gap: 8px;
+    min-height: 52px;
+    padding: 7px 8px;
+  }
+  .experience-mobile-frame .travel-shell .travel-row .ins-object-row:hover {
+    padding-right: 8px;
+    padding-left: 8px;
+  }
+  .experience-mobile-frame .travel-shell .travel-row .ins-object-row__identity {
+    font-size: var(--text-ui);
+    line-height: 1.25;
+  }
+  .experience-mobile-frame .travel-shell .travel-row .ins-object-row__context {
+    margin-top: 2px;
+    font-size: var(--text-kicker);
+    line-height: 1.3;
+  }
+}

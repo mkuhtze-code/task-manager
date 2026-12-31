@@ -736,7 +736,9 @@ test('travel banner stays compact on desktop and fits on phone', async ({ page }
     await page.setViewportSize(viewport);
     await stubBackend(page, { trips: TRIPS, trip_days: TRIP_DAYS, activities: ACTIVITIES, travel_documents: TRAVEL_DOCUMENTS });
     await preparePage(page, 'light');
-    await gotoSurface(page, '/app');
+    // On Today a phone shows the compact travel regime row instead of this
+    // banner, so the phone banner is checked on the Jobs list.
+    await gotoSurface(page, viewport.width === 1440 ? '/app' : '/app/jobs');
     const banner = page.locator('.travel-aware-banner').first();
     await banner.waitFor({ timeout: 15_000 });
     await settleChrome(page, true);

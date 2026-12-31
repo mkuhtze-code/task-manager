@@ -18,7 +18,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 
 export const JS_BUDGET_KB = 320;
-export const CSS_BUDGET_KB = 92;
+export const CSS_BUDGET_KB = 95;
 
 export const PRIMARY_HTML_PATH = path.join('.next', 'server', 'app', 'index.html');
 export const FALLBACK_HTML_PATHS = [

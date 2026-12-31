@@ -1898,3 +1898,96 @@ a.today-next-commitment strong { text-decoration: none; }
     transition: none;
   }
 }
+
+/* ── Phone utilisation: the day ledger fits the screen ──────────────
+   Tighter periods, rows and next card; the trip regime row on Today
+   replaces the shared trip banner so trip context is not repeated. */
+@media (max-width: 767px) {
+  .experience-mobile-frame__workspace:has(.today-travel-regime) > .travel-aware-banner {
+    display: none;
+  }
+
+  .today-live-shell { gap: 6px; }
+
+  .today-travel-regime {
+    gap: 2px 6px;
+    padding: 5px 10px;
+    font-size: var(--text-kicker);
+    line-height: 1.35;
+  }
+
+  .today-next-commitment {
+    gap: 2px 8px;
+    padding: 5px 0;
+  }
+  .today-next-commitment strong { font-size: var(--text-ui); line-height: 1.3; }
+  .today-next-commitment small { font-size: var(--text-kicker); line-height: 1.3; }
+
+  .today-period-board {
+    gap: 8px;
+    padding-top: 0;
+    padding-bottom: 0;
+    scroll-padding-bottom: 0;
+  }
+  .today-period-board__period {
+    row-gap: 3px;
+    padding: 2px 0 6px;
+  }
+  .today-period-board__period[data-empty="true"] { padding: 3px 0; }
+
+  /* Period heading: name, time range and count share one line. */
+  .today-period-board__period-heading > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+  }
+  .today-period-board__period-heading h2 {
+    font-size: var(--text-body);
+    line-height: 1.2;
+  }
+  .today-period-board__period[data-empty="true"] .today-period-board__period-heading h2 {
+    font-size: var(--text-sm);
+    line-height: 1.25;
+  }
+  .today-period-board__period-heading p { gap: 0 5px; line-height: 1.3; }
+  .today-period-board__period-count {
+    padding: 0 7px;
+    font-size: var(--text-meta);
+    line-height: 1.6;
+  }
+
+  .today-period-board__period:not([data-empty="true"]) .today-period-board__period-content {
+    margin-top: 0;
+    padding: 0 8px;
+    border-radius: 14px;
+  }
+  .today-period-board__period-content .today-period-board__task-row {
+    gap: 8px;
+    min-height: 46px;
+    padding: 6px 0;
+  }
+  .today-period-board__period-content .today-period-board__commitment-entry .today-period-board__commitment {
+    padding: 7px 0;
+  }
+  .today-period-board__task-line { gap: 6px; }
+  .today-period-board__task-copy { gap: 1px; }
+  .today-period-board__task-copy strong { font-size: var(--text-ui); line-height: 1.25; }
+  .today-period-board__task-copy small { font-size: var(--text-kicker); line-height: 1.3; }
+
+  /* The next card keeps its 2px accent and 17px title, with a tighter box. */
+  .today-redesign-page .today-period-board__task-line.is-next .today-period-board__task-row {
+    margin: 4px 0 2px;
+    padding: 8px 9px;
+    border: 2px solid var(--steel);
+    border-radius: 12px;
+    box-shadow: none;
+  }
+  .today-period-board__task-line.is-next .today-period-board__task-copy { gap: 3px; }
+  .today-period-board__next-lead { font-size: var(--text-xs); gap: 1px 6px; line-height: 1.3; }
+  .today-period-board__next-meta { font-size: var(--text-kicker); line-height: 1.3; margin-top: 0; }
+  /* The row under the next card already names the following task. */
+  .today-period-board__task-line.is-next .today-period-board__task-copy > .today-period-board__next-after {
+    display: none;
+  }
+}
