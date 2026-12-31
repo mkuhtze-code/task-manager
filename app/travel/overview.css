@@ -593,3 +593,8 @@
     appearance: auto;
   }
 }
+
+/* Phone landscape keeps the borderless row look and a painted top edge. */
+.experience-mobile-frame.is-phone-landscape .travel-shell .daily-mobility-panel--day-tool .daily-mobility-row {
+  border-top: 1px solid transparent;
+}
