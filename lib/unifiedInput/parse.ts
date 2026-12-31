@@ -175,6 +175,16 @@ function parseClockMatch(text: string, offset: number): { token: string; clock: 
   };
 }
 
+const ADDRESS_NUMBER_RE = new RegExp(
+  `^\\d{1,2}[a-z]?\\s+(?:[\\p{L}][\\p{L}'’.-]*\\s+){1,2}(?:road|rd|street|st|avenue|ave|lane|ln|drive|dr|boulevard|blvd|terrace|tce|place|pl|crescent|cres|highway|hwy|way|court|ct)\\b`,
+  'iu',
+);
+
+/** A number directly before a street name is an address, never a clock. */
+function isAddressNumberAt(text: string, offset: number): boolean {
+  return ADDRESS_NUMBER_RE.test(text.slice(offset));
+}
+
 /** "9" in "at 9" or "before 9" means 9am, not an arbitrary number. */
 function parseBareHourMatch(text: string, offset: number): { token: string; clock: ParsedClock } | null {
   const m = text.slice(offset).match(/^(\d{1,2})(?=$|[\s,.;:!?])/);
@@ -293,7 +303,7 @@ export function parseThought(raw: string, today: string = localDateStr(new Date(
     // time preposition: "at 9", "before 9", "by 9". Plain numbers in task
     // text ("order 9 screws") stay untouched.
     const clock = parseClockMatch(working, i) ??
-      (/(?:\bat|\bbefore|\bby)\s+$/i.test(working.slice(0, i))
+      (/(?:\bat|\bbefore|\bby)\s+$/i.test(working.slice(0, i)) && !isAddressNumberAt(working, i)
         ? parseBareHourMatch(working, i)
         : null);
     if (clock) {
