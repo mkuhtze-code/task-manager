@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import type { TodayFigureMarksProps, TodayTaskRowModel } from '@/components/today/TodayFigureMarks';
@@ -83,6 +83,7 @@ const PERIODS: { id: PeriodId; label: string; range: readonly [number, number] }
 const rangeLabel = (range: readonly [number, number]) => fmtShortHourRange(range[0], range[1]);
 
 const itemCount = (period: Period) => period.rows.length + period.commitments.length;
+const periodLoadPct = (period: Period) => Math.max(0, Math.min(100, Math.round((period.loadMins / Math.max(1, period.range[1] - period.range[0])) * 100)));
 const periodLoadLabel = (period: Period) => {
   const count = itemCount(period);
   if (!count) return 'Open';
@@ -763,8 +764,26 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
       ) : null}
       {!isLoading && !taskLoadError && dayItemCount === 0 ? (
         <div className="today-period-board__open-day" role="status">
-          <strong>Open capacity</strong>
+          <strong><span className="today-period-board__open-day-dot" aria-hidden="true" />Open capacity</strong>
           <span>The whole day is clear for what comes up.</span>
+          <div className="today-period-board__day-strip" aria-hidden="true">
+            <div className="today-period-board__day-strip-track">
+              {periods.map(period => (
+                <span
+                  key={period.id}
+                  className="today-period-board__day-strip-seg"
+                  data-period={period.id}
+                  style={{ flexGrow: period.range[1] - period.range[0] }}
+                />
+              ))}
+            </div>
+            {nowMinute != null && nowMinute >= periods[0].range[0] && nowMinute < periods[periods.length - 1].range[1] ? (
+              <span
+                className="today-period-board__day-strip-now"
+                style={{ left: `${((nowMinute - periods[0].range[0]) / Math.max(1, periods[periods.length - 1].range[1] - periods[0].range[0])) * 100}%` }}
+              />
+            ) : null}
+          </div>
         </div>
       ) : null}
       {isLoading && !taskLoadError ? (
@@ -810,17 +829,21 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
                 onDrop={isDesktop ? event => void commitPeriodDrop(event, period.id) : undefined}
                 aria-label={period.label + ', ' + rangeLabel(period.range)}
               >
-                <span className="today-period-board__period-node" aria-hidden="true" />
+                <span
+                  className="today-period-board__period-node"
+                  aria-hidden="true"
+                  style={{ '--period-load': `${periodLoadPct(period)}%` } as CSSProperties}
+                />
                 <header className="today-period-board__period-heading">
                   <div>
                     <h2>{period.label}</h2>
-                    <p><span className="today-period-board__period-range">{rangeLabel(period.range)}</span><span className="today-period-board__period-separator" aria-hidden="true">·</span><span>{periodLoadLabel(period)}</span></p>
+                    <p><span className="today-period-board__period-range">{rangeLabel(period.range)}</span><span className="today-period-board__period-separator" aria-hidden="true">·</span><span className="today-period-board__period-state">{periodLoadLabel(period)}</span></p>
                   </div>
                   {count ? <PopNumber className="today-period-board__period-count" value={count + (count === 1 ? ' item' : ' items')} /> : null}
                 </header>
                 {period.loadMins > 0 ? (
                   <div className="today-period-board__period-load" role="img" aria-label={fmtMins(period.loadMins) + ' committed in ' + period.label}>
-                    <span style={{ width: Math.min(period.loadMins / Math.max(1, period.range[1] - period.range[0]) * 100, 100) + '%' }} />
+                    <span style={{ width: periodLoadPct(period) + '%' }} />
                   </div>
                 ) : null}
                 {entries.length > 0 || dragPeriodId === period.id ? (

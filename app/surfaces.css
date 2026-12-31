@@ -15161,13 +15161,13 @@ domain shells too. */
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   width: 100%;
-  min-height: calc(2 * 1.2em);
-  max-height: calc(2 * 1.2em);
+  min-height: calc(2 * 1.24em);
+  max-height: calc(2 * 1.24em + 1.5px);
   overflow: hidden;
   color: rgba(244, 247, 248, 0.68);
   font-size: 8.5px;
   font-weight: 520;
-  line-height: 1.2;
+  line-height: 1.24;
   text-overflow: clip;
   overflow-wrap: anywhere;
   word-break: break-word;
