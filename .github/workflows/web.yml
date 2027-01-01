@@ -184,7 +184,6 @@ jobs:
           npx playwright test --max-failures=5 > visual-tests.log 2>&1
           status=$?
           grep -E "^ +[0-9]+\) |pixels \\(ratio|Snapshot:" visual-tests.log | sed 's/^ *//' | head -40
-          grep -E "^ +[0-9]+\\) " visual-tests.log | sed 's/^ *//' | head -10 | while IFS= read -r line; do echo "::error title=Playwright::${line}"; done
           node scripts/visual-diff-report.mjs test-results || true
           exit $status
 
