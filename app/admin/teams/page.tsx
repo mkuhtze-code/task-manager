@@ -1,5 +1,7 @@
 'use client';
 
+import InfoTip from '@/components/InfoTip';
+
 import { SearchExpand } from '@/lib/ui/motion';
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useEffect, useState } from 'react';
@@ -39,8 +41,7 @@ export default function AdminTeamsPage() {
     <div className="adm-page">
       <div className="adm-page-head">
         <div>
-          <div className="adm-page-title">Teams</div>
-          <p className="adm-page-description">Teams, members, owners, seats and activity. Open a team to manage members safely.</p>
+          <div className="adm-page-title">Teams <InfoTip label="About teams in admin">Teams, members, owners, seats and activity. Open a team to manage members safely.</InfoTip></div>
         </div>
         <div className="adm-page-head-right">
           {!loading && data && <span className="adm-toolbar-count">{teams.length} {teams.length === 1 ? 'team' : 'teams'}</span>}

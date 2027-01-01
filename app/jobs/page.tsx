@@ -1,6 +1,7 @@
 'use client';
 
 import SharedEmptyState from '@/components/SharedEmptyState';
+import InfoTip from '@/components/InfoTip';
 import { handleRovingListKeys } from '@/lib/desktop/listKeyboard';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PopNumber } from '@/lib/ui/motion';
@@ -496,7 +497,7 @@ export default function JobsHome() {
               </section>
               <section className="desk-jobs-overview__section">
                 <h2>Drive configuration</h2>
-                <p>Live Drive folders beside the Dokkit register. Creating a Job from a folder keeps both records canonical.</p>
+                <p>Live folders <InfoTip label="About Drive and the job register">Live Drive folders sit beside the Dokkit register. Creating a Job from a folder keeps both records canonical.</InfoTip></p>
                 <Link href="/connections#prefs-drive">Open Jobs &amp; Drive settings</Link>
                 <JobsDriveRegister />
               </section>
@@ -505,9 +506,7 @@ export default function JobsHome() {
                   <h2>Commitment transitions</h2>
                   <SurfaceTransitionPanel assessment={transitionContext.assessment} loading={transitionContext.loading} error={transitionContext.error} day={transitionDay} surface="jobs" />
                 </section>
-              ) : (
-                <p className="desk-jobs-overview__hint">Choose a date in the register to inspect commitment transitions.</p>
-              )}
+              ) : null}
             </div>
           </DesktopWorkspaceSlot>
         </>

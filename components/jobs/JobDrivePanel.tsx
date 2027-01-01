@@ -1,6 +1,7 @@
 'use client';
 
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
+import InfoTip from '@/components/InfoTip';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
@@ -574,7 +575,6 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
                     {accountPicker}
                     {connected.length ? (
                       <>
-                        <p className="job-drive-panel__muted">Pick any folder in Google Drive, at any depth. Pick a different folder any time.</p>
                         <button type="button" className="job-drive-panel__action" disabled={busy} onClick={() => void openPicker()}>
                           {busy ? 'Opening Google…' : 'Link a different folder'}
                         </button>
@@ -606,7 +606,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
 
       {!loading && !loadFailed && !creating && !links.length ? (
         <div className="job-drive-panel__empty">
-          <p className="job-drive-panel__muted">This Job has no Drive folder yet. Pick any folder in Google Drive, at any depth, or create this Job&apos;s folder.</p>
+          <p className="job-drive-panel__muted">No Drive folder yet.</p>
           {accountPicker}
           {connected.length ? (
             <div className="job-drive-panel__actions">
@@ -630,7 +630,7 @@ export default function JobDrivePanel({ jobId }: { jobId: string }) {
 
       {notice ? <p className="job-drive-panel__message" role="status">{notice}</p> : null}
       {error && !(loadFailed && !links.length) ? <p className="job-drive-panel__error" role="alert">{error}</p> : null}
-      {!loading ? <p className="job-drive-panel__hint">Dokkit does not move or delete Drive files.</p> : null}
+      {!loading ? <p className="job-drive-panel__hint">Drive files <InfoTip label="About Google Drive files">Dokkit does not move or delete Drive files. Pick any folder in Google Drive, at any depth, or create this Job&apos;s folder.</InfoTip></p> : null}
     </section>
   );
 }

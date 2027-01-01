@@ -1,5 +1,7 @@
 'use client';
 
+import InfoTip from '@/components/InfoTip';
+
 import { useAdminSession } from '../AdminContext';
 import { useAdminFetch } from '@/lib/admin/useAdminFetch';
 import SimpleMetricGrid from '@/components/admin/SimpleMetricGrid';
@@ -18,7 +20,7 @@ export default function AdminJobsPage() {
   return (
     <div style={{ marginTop: 'var(--space-4)' }}>
       <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 12 }}>
-        Jobs surface — aggregate job containers. No job names, clients, or locations.
+        Jobs <InfoTip label="About jobs numbers">Aggregate job containers only. No job names, clients or locations.</InfoTip>
       </p>
       {error && <p style={{ color: 'var(--danger)', fontSize: 13 }}>{error}</p>}
       {data && (
@@ -34,7 +36,7 @@ export default function AdminJobsPage() {
               },
             ]}
           />
-          <p style={{ fontSize: 11, color: 'var(--ink-muted)', marginTop: 16 }}>{data.privacyNote}</p>
+          <InfoTip label="About jobs privacy">{data.privacyNote}</InfoTip>
         </>
       )}
     </div>

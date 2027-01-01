@@ -479,7 +479,6 @@ export default function SelectedDayView({ date, userId }: { date: string; userId
       {!loading && !error && itemCount === 0 ? (
         <div className="selected-day-empty">
           <strong>{relation === 'past' ? 'Nothing recorded for this day.' : relation === 'future' ? 'Nothing assigned to this day yet.' : 'Nothing dated for today.'}</strong>
-          <p>{relation === 'past' ? 'This is the record of what was assigned to the day.' : relation === 'future' ? 'Items assigned to this date will appear here.' : 'Only items explicitly assigned to this date appear here.'}</p>
         </div>
       ) : null}
       <SkeletonSwap loading={loading} label="Loading selected day" skeleton={<InstrumentLoadingState label="Loading selected day" variant="panel" rows={4} />}>

@@ -1,6 +1,7 @@
 'use client';
 
 import SharedEmptyState from '@/components/SharedEmptyState';
+import InfoTip from '@/components/InfoTip';
 import PageHeader from '@/components/PageHeader';
 
 /**
@@ -1224,6 +1225,9 @@ export default function CalendarPage() {
             </button>
           ))}
         </div>
+        <InfoTip label="How to move a meeting">
+          Drag a Dokkit meeting up or down to move it. On a keyboard, hold Alt and press the up or down arrow. Outlook blocks stay read-only.
+        </InfoTip>
         <div className="calendar-nav">
           <button
             type="button"
@@ -1389,16 +1393,14 @@ export default function CalendarPage() {
             {fetching ? <span className="calendar-updating" role="status"> · updating</span> : null}
           </p>
           <p className="calendar-policy">
-            Counted once. Overlapping blocks merge. Hidden layers still count. Outlook rows that mirror a sync event stay out.
+            Counted once
+            <InfoTip label="About the period count">
+              Overlapping blocks merge. Hidden layers still count. Outlook rows that mirror a sync event stay out.
+            </InfoTip>
           </p>
         </div>
       ) : null}
 
-      {view !== 'month' ? (
-        <p id="calendar-move-hint" className="calendar-move-hint">
-          Drag up or down to move a Dokkit meeting. Hold Alt and press the up or down arrow for the keyboard. Outlook blocks stay read-only.
-        </p>
-      ) : null}
 
       <div
         ref={stageRef}
@@ -1455,6 +1457,9 @@ export default function CalendarPage() {
                     <span>{lens.availableMins > 0 ? `${fmtMins(lens.availableMins)} left` : 'Full'}</span>
                   </button>
                 ) : null}
+                <InfoTip label="About the day count">
+                  Overlapping blocks merge. Hidden layers still count. Outlook rows that mirror a sync event stay out.
+                </InfoTip>
                 <button type="button" className="calendar-day__add" onClick={() => openEntry(anchorKey)}>
                   Add
                 </button>
@@ -1474,9 +1479,6 @@ export default function CalendarPage() {
                     {fit.clashes.length === 1 ? 'clash' : 'clashes'}
                   </>
                 )}
-              </p>
-              <p className="calendar-policy">
-                Counted once. Overlapping blocks merge. Outlook rows that mirror a sync event stay out.
               </p>
               <p className="calendar-origin">
                 {lens.providerCount} from Outlook · {lens.meetingCount} Dokkit{' '}
@@ -1543,7 +1545,12 @@ export default function CalendarPage() {
             <h2>Outside the workday</h2>
             <PopNumber className="calendar-day-count" value={dayVisibleOutside.length} />
           </header>
-          <p className="calendar-policy">Listed for the whole day, but not counted in capacity.</p>
+          <p className="calendar-policy">
+            Not counted
+            <InfoTip label="About outside-workday items">
+              Listed for the whole day, but not counted in capacity.
+            </InfoTip>
+          </p>
           <div className="calendar-list ins-object-list">{dayVisibleOutside.map(renderRow)}</div>
         </section>
       ) : null}
@@ -1590,7 +1597,7 @@ export default function CalendarPage() {
                 ))}
             </div>
           ) : (
-            <p className="calendar-week-side__hint">No commitments on this day. Tap an event on the left or pick another day.</p>
+            <p className="calendar-week-side__hint">No commitments.</p>
           )}
         </aside>
       ) : null}

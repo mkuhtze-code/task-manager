@@ -16,6 +16,7 @@ import { AudioNote, PhotoImage } from '@/components/MediaRender';
 import { ChevronIcon, CloseIcon, MapPinIcon, TrashIcon } from '@/components/icons';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
+import InfoTip from '@/components/InfoTip';
 import { RollingLabel, ShimmerText } from '@/lib/ui/motion';
 
 export type NewMeetingPayload = {
@@ -196,8 +197,7 @@ export function NewMeetingSheet(props: {
       >
         <div className="meeting-create-head">
           <div className="meeting-create-head__copy">
-            <h2 id="new-meeting-title" className="meeting-create-title">New {kindWord}</h2>
-            <p className="meeting-create-helper">Describe it in your own words and Dokkit fills in the date, time and place.</p>
+            <h2 id="new-meeting-title" className="meeting-create-title">New {kindWord} <InfoTip label="About meeting capture">Describe it in your own words and Dokkit fills in the date, time and place.</InfoTip></h2>
           </div>
           <SheetDismiss onDismiss={onClose} label="Close" />
         </div>

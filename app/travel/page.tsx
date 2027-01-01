@@ -1,6 +1,7 @@
 'use client';
 
 import SharedEmptyState from '@/components/SharedEmptyState';
+import InfoTip from '@/components/InfoTip';
 import { handleRovingListKeys } from '@/lib/desktop/listKeyboard';
 
 /**
@@ -522,8 +523,7 @@ export default function TravelHome() {
               </section>
               {surface.consequenceLine ? <section className="desk-travel-overview__section"><h2>Day impact</h2><p>{surface.consequenceLine}</p></section> : null}
               <section className="desk-travel-overview__section">
-                <h2>Daily movement</h2>
-                <p>Commutes and local travel are assessed separately from multi-day trip plans.</p>
+                <h2>Daily movement <InfoTip label="About daily movement">Commutes and local travel are assessed separately from multi-day trip plans.</InfoTip></h2>
                 <Link href="/preferences">Work location settings</Link>
               </section>
             </aside>

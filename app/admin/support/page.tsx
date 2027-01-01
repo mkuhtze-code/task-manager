@@ -1,5 +1,7 @@
 'use client';
 
+import InfoTip from '@/components/InfoTip';
+
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { ShimmerText } from '@/lib/ui/motion';
 import { useCallback, useEffect, useState } from 'react';
@@ -107,10 +109,7 @@ export default function AdminSupportPage() {
     <div className="adm-page">
       <div className="adm-page-head">
         <div>
-          <div className="adm-page-title">Support tools</div>
-          <p className="adm-page-description">
-            Support queue via Feedback, plus a user data export and a safe read-only data view. There is no act-as-user login.
-          </p>
+          <div className="adm-page-title">Support tools <InfoTip label="About support tools">Support queue via Feedback, plus a user data export and a safe read-only data view. There is no act-as-user login.</InfoTip></div>
         </div>
       </div>
 
@@ -118,10 +117,7 @@ export default function AdminSupportPage() {
 
       <div className="adm-grid adm-grid-7-5">
         <section className="adm-panel" aria-label="Feedback queue">
-          <h2 className="adm-panel-title">Feedback queue</h2>
-          <p className="adm-panel-subtitle">
-            Support is handled through the Feedback inbox. Message content is only available on the Feedback page (admin API, audited).
-          </p>
+          <h2 className="adm-panel-title">Feedback queue <InfoTip label="About the feedback queue">Support is handled through the Feedback inbox. Message content is only available on the Feedback page (admin API, audited).</InfoTip></h2>
           {error && <p className="adm-error" role="alert">{error}</p>}
           {loading && !fb && <InstrumentLoadingState label="Loading feedback summary" variant="panel" rows={3} />}
           {fb && (
@@ -137,8 +133,7 @@ export default function AdminSupportPage() {
         </section>
 
         <section className="adm-panel" aria-label="User data tools">
-          <h2 className="adm-panel-title">User data tools</h2>
-          <p className="adm-panel-subtitle">Choose a user, then export their data or open the read-only view. Both actions are audited.</p>
+          <h2 className="adm-panel-title">User data tools <InfoTip label="About user data tools">Choose a user, then export their data or open the read-only view. Both actions are audited.</InfoTip></h2>
           <label className="adm-field">
             <span className="adm-field-label">User</span>
             <select className="adm-select" value={userId} onChange={(e) => { setUserId(e.target.value); setDataView(null); }} aria-label="Choose a user">

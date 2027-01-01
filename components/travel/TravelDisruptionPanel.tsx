@@ -4,6 +4,7 @@ import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingSta
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { TravelDocument } from '@/lib/travel/travelDocuments';
 import TravelRecoveryComparison from '@/components/travel/TravelRecoveryComparison';
+import InfoTip from '@/components/InfoTip';
 
 type Disruption = {
   id: string;
@@ -191,6 +192,7 @@ export default function TravelDisruptionPanel({
           <h3 style={{ margin: '3px 0 0', fontSize: 16 }}>Disruptions</h3>
         </div>
         <button type="button" className="btn btn-secondary" onClick={startReport}>Report disruption</button>
+        <InfoTip label="About reporting a disruption">This records user-reported information, not a live provider update. Timing is assessed against linked fixed stops; transfer time remains unverified. Nothing is rescheduled.</InfoTip>
       </div>
       {message ? <p role="status" style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{message}</p> : null}
       {error ? <p role="alert" style={{ fontSize: 12, color: 'var(--danger, #b42318)' }}>{error}</p> : null}
@@ -227,11 +229,10 @@ export default function TravelDisruptionPanel({
             <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setReporting(false)}>Cancel</button>
             <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void submit()}>{saving ? 'Recording…' : 'Record disruption'}</button>
           </div>
-          <p style={{ margin: 0, fontSize: 11, color: 'var(--ink-muted)' }}>This records user-reported information, not a live provider update. Timing is assessed against linked fixed stops; transfer time remains unverified. Nothing is rescheduled.</p>
         </div>
       ) : null}
       {loading ? <InstrumentLoadingState label="Loading disruption history" variant="panel" rows={2} /> : items.length === 0 ? (
-        <p style={{ fontSize: 12, color: 'var(--ink-muted)', marginBottom: 0 }}>No disruptions have been recorded for this trip. Use Report disruption above if a delay, closure or change affects it.</p>
+        <p style={{ fontSize: 12, color: 'var(--ink-muted)', marginBottom: 0 }}>No disruptions recorded.</p>
       ) : (
         <div style={{ display: 'grid', gap: 9, marginTop: 12 }}>
           {items.map((item) => (

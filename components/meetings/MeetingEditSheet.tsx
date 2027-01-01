@@ -233,7 +233,6 @@ export default function MeetingEditSheet(props: {
               <input id="commitment-edit-time" type="time" value={timeValue} onChange={(event) => setTimeValue(event.target.value)} placeholder="No fixed time" />
             </div>
           </div>
-          <p className="settings-help">Leave Time empty for “No fixed time”.</p>
 
           <label className="settings-label" htmlFor="commitment-edit-duration">Duration (minutes)</label>
           <input id="commitment-edit-duration" type="number" min="1" max="1440" value={duration} onChange={(event) => setDuration(event.target.value)} />

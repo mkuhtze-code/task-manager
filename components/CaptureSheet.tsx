@@ -55,6 +55,7 @@ import { runCaptureDock, loadPriorForDock } from '@/lib/engine/captureDock';
 import type { UniversalContextSnapshot } from '@/lib/cpu/context/contract';
 import { MapPinIcon } from '@/components/icons';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import InfoTip from '@/components/InfoTip';
 import { signalHelpActivity } from '@/lib/help/activity';
 import { emitWalkthroughAction } from '@/lib/help/walkthrough';
 import { shouldShowEstimateHint, markEstimateHintSeen } from '@/lib/uxFlags';
@@ -1831,7 +1832,7 @@ aria-labelledby="capture-sheet-title"
 aria-describedby={error ? 'capture-error' : undefined}
 ref={dialogRef}
 onClick={(e) => e.stopPropagation()}
-> <header className="capture-sheet-header day-act-header ins-day-act-header"><div className="capture-sheet-heading day-act-heading"><h2 id="capture-sheet-title" className="capture-sheet-title">Capture the day</h2><p>Nothing is saved until you add the selected proposals.</p></div>
+> <header className="capture-sheet-header day-act-header ins-day-act-header"><div className="capture-sheet-heading day-act-heading"><h2 id="capture-sheet-title" className="capture-sheet-title">Capture the day</h2></div>
 
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <SheetDismiss onDismiss={requestClose} label="Close" />
@@ -1891,11 +1892,10 @@ onClick={(e) => e.stopPropagation()}
 
       <MicButton onResult={onSpeechResult} onStart={onSpeechStart} onTranscript={onSpeechTranscript} onStateChange={onSpeechStateChange} onModeChange={setSpeechMode} />
     </div>
-    <div className={`capture-speech-live capture-speech-live--${speechUiState}`} role="status" aria-live="polite" data-testid="capture-speech-state"><span aria-hidden="true">{speechUiState === 'listening' ? '●' : speechUiState === 'processing' ? '···' : speechUiState === 'idle' ? '○' : '!'}</span><span>{speechUiState === 'idle' ? 'Ready — speak naturally or type. Nothing is added until review.' : speechUiState === 'listening' ? speechMode === 'after-stop' ? 'Recording — full text appears when you stop' : 'Listening — your words appear here as you speak' : speechUiState === 'processing' ? speechMode === 'after-stop' ? 'Transcribing recording — full text will appear here when ready' : 'Settling transcript…' : speechUiState === 'denied' ? 'Microphone access was denied. You can still type.' : speechUiState === 'unsupported' ? 'Live dictation is unavailable in this browser. You can still type.' : 'Dictation stopped unexpectedly. Your text is still editable; try again or keep typing.'}</span></div>
-    {!taskText.trim() && !pendingCaptureBatch ? <p className="capture-dump-empty">Review before anything reaches Today.</p> : null}
+    <div className={`capture-speech-live capture-speech-live--${speechUiState}`} role="status" aria-live="polite" data-testid="capture-speech-state"><span aria-hidden="true">{speechUiState === 'listening' ? '●' : speechUiState === 'processing' ? '···' : speechUiState === 'idle' ? '○' : '!'}</span><span>{speechUiState === 'idle' ? 'Ready — speak or type.' : speechUiState === 'listening' ? speechMode === 'after-stop' ? 'Recording — full text appears when you stop' : 'Listening — your words appear here as you speak' : speechUiState === 'processing' ? speechMode === 'after-stop' ? 'Transcribing recording — full text will appear here when ready' : 'Settling transcript…' : speechUiState === 'denied' ? 'Microphone access was denied. You can still type.' : speechUiState === 'unsupported' ? 'Live dictation is unavailable in this browser. You can still type.' : 'Dictation stopped unexpectedly. Your text is still editable; try again or keep typing.'}</span></div>
     </section>
 
-    {dockBusy ? <div className="capture-interpreting-state" role="status" aria-live="polite"><span className="capture-interpreting-state__mark" aria-hidden="true">···</span><div><strong>Reading your capture</strong><p>Separating actions and checking their dates. Nothing is committed yet.</p></div></div> : null}
+    {dockBusy ? <div className="capture-interpreting-state" role="status" aria-live="polite"><span className="capture-interpreting-state__mark" aria-hidden="true">···</span><div><strong>Reading your capture</strong><p>Reading actions and dates.</p></div></div> : null}
 
     {pendingCaptureBatch ? (
       <section className="capture-batch-review capture-review-workspace" data-walkthrough="capture-review" role="group" aria-label="Review actions to create or update" aria-busy={dockBusy} data-stale={transcriptNeedsInterpretation ? 'true' : undefined}>
@@ -1980,7 +1980,7 @@ onClick={(e) => e.stopPropagation()}
                     ) : null}
                     {geminiSuggestions.length > 0 ? (
                       <section className="capture-gemini-suggestions" aria-label="Optional Gemini suggestions">
-                        <div className="capture-gemini-suggestions__header"><strong>Optional suggestions</strong><span>Nothing changes unless you accept it.</span></div>
+                        <div className="capture-gemini-suggestions__header"><strong>Optional suggestions</strong></div>
                         {geminiSuggestions.map((suggestion) => {
                           const fieldLabel = suggestion.field === 'summary' ? 'Title'
                             : suggestion.field === 'estimateMins' ? 'Duration'
@@ -2301,9 +2301,7 @@ onClick={(e) => e.stopPropagation()}
       )}
 
     {durationExplain && showTimeField && (
-      <p className="settings-help capture-duration-explain">
-        {durationExplain}
-      </p>
+      <InfoTip label="About the time estimate">{durationExplain}</InfoTip>
     )}
 
 

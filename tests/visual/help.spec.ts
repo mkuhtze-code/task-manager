@@ -84,7 +84,7 @@ for (const theme of ['light', 'dark'] as const) {
     await openHelp(page, theme, '/app/help/faq');
     await expect(page.getByRole('heading', { name: 'Quick answers.' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'FAQ' })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('.help-faq__item')).toHaveCount(10);
+    await expect(page.locator('.help-faq__item')).toHaveCount(20);
     const android = page.locator('.help-faq__item').first();
     await android.locator('summary').click();
     await expect(android.locator('.help-faq__answer')).toBeVisible();

@@ -2,6 +2,7 @@
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import SharedEmptyState from '@/components/SharedEmptyState';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
+import InfoTip from '@/components/InfoTip';
 import TravelDisruptionPanel from '@/components/travel/TravelDisruptionPanel';
 
 /**
@@ -673,7 +674,7 @@ export default function TravelVaultSheet({
               {tripDays.length > 0 && addToItinerary ? (
                 <label className="vault-check-row">
                   <input type="checkbox" className="motion-checkbox" checked={shapeDay} onChange={(e) => setShapeDay(e.target.checked)} />
-                  <span>Use flight times as this day’s boundaries <span style={{ color: 'var(--ink-muted)', fontSize: 11 }}>(landing opens after 45 min; departure closes the window)</span></span>
+                  <span>Use flight times as this day’s boundaries <InfoTip label="About flight day boundaries">Landing opens the day after 45 minutes. Departure closes the day window.</InfoTip></span>
                 </label>
               ) : null}
               </>

@@ -10,6 +10,7 @@ import type {
 import { planCounts, resolvePlanFromReview } from '@/lib/meetingExport';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import SheetDismiss from './instrument/nav/SheetDismiss';
+import InfoTip from '@/components/InfoTip';
 
 // ── Export review ────────────────────────────────────────────────────
 // The per-export surface: what goes in, adjusted once, for THIS export
@@ -250,11 +251,11 @@ export default function MeetingExportReview(props: Props) {
             <span className="export-select-label">Transcripts of voice notes</span>
             <span className="export-select-meta">{hasAudio ? includedLabel(state.transcribe) : 'No audio to transcribe'}</span>
           </button>
-          <p className="settings-hint">
+          <InfoTip label="About transcripts">
             {transcriptProviderAvailable
               ? 'Transcripts are written by the connected transcription provider.'
               : 'No transcription provider is set up yet — transcripts will be marked unavailable, with the original recordings included.'}
-          </p>
+          </InfoTip>
         </div>
 
         {state.exportType !== 'evidence_package' && (
@@ -271,7 +272,7 @@ export default function MeetingExportReview(props: Props) {
                 </button>
               ))}
             </div>
-            <p className="settings-hint">Photos in the record are re-encoded for the PDF; the Evidence Package always keeps your originals.</p>
+            <InfoTip label="About PDF photo quality">Photos in the record are re-encoded for the PDF. The Evidence Package always keeps your originals.</InfoTip>
           </div>
         )}
 

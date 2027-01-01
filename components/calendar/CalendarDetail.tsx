@@ -454,9 +454,7 @@ export default function CalendarDetail({
                   />
                 ) : null}
                 {!item.href && !externalUrl ? (
-                  <span className="calendar-detail__note">
-                    This block comes from a connected calendar. Changes happen there.
-                  </span>
+                  <span className="calendar-detail__note">Read-only in source calendar</span>
                 ) : null}
               </div>
             )}

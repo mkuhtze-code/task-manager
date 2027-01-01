@@ -113,7 +113,7 @@ function PeoplePanel({
         />
       ) : null}
       {people.length === 0 && !adding ? (
-        <p className="commitment-empty">No one listed yet. Add the people in the room so decisions and actions have an owner.</p>
+        <p className="commitment-empty">No people listed.</p>
       ) : null}
       {people.length ? (
         <ul className="commitment-people-rows" aria-label="Meeting attendees">
@@ -177,7 +177,7 @@ function DecisionsPanel({
         />
       ) : null}
       {decisions.length === 0 && !adding ? (
-        <p className="commitment-empty">No decisions recorded. Write down what was agreed while it is still fresh.</p>
+        <p className="commitment-empty">No decisions recorded.</p>
       ) : null}
       {decisions.length ? (
         <ol className="meeting-ledger" aria-label="Decisions recorded">
@@ -245,7 +245,7 @@ function ActionsPanel({
         />
       ) : null}
       {actions.length === 0 && !adding ? (
-        <p className="commitment-empty">No actions yet. Each action is a loop; place it in the task ledger so it appears on your day.</p>
+        <p className="commitment-empty">No actions yet.</p>
       ) : null}
       {actions.length ? (
         <ul className="meeting-action-list" aria-label="Meeting actions">

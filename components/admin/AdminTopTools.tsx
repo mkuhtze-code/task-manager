@@ -138,7 +138,7 @@ export default function AdminQuickSearch({ accessToken }: { accessToken: string 
               </button>
             </div>
             <div className={`adm-search-results${query.trim() ? ' search-results-fade' : ''}`} aria-live="polite">
-              {!query.trim() && <p className="adm-empty-note">Type to search. Press Enter to open the first result.</p>}
+              {!query.trim() && <p className="adm-empty-note">Type to search.</p>}
               {query.trim() && loading && <p className="adm-empty-note">Searching…</p>}
               {query.trim() && !loading && !hasResults && (
                 <p className="adm-empty-note">No pages, users or teams match “{query.trim()}”.</p>

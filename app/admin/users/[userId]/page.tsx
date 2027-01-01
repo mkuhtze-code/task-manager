@@ -7,6 +7,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useAdminSession } from '../../AdminContext';
 import { apiUrl } from '@/lib/authedFetch';
 import { formatRelative } from '@/components/admin/format';
+import InfoTip from '@/components/InfoTip';
 
 type User = {
   id: string;
@@ -310,8 +311,7 @@ export default function AdminUserDetailPage() {
       </div>
 
       <section className="adm-panel">
-        <h2 className="adm-panel-title">Role and plan</h2>
-        <p className="adm-panel-subtitle">Role changes need an owner. Plan changes need an admin. Both are recorded in the audit log with before and after values.</p>
+        <h2 className="adm-panel-title">Role and plan <InfoTip label="About role and plan changes">Role changes need an owner. Plan changes need an admin. Both are recorded in the audit log with before and after values.</InfoTip></h2>
         <div className="adm-btn-row" style={{ alignItems: 'flex-end' }}>
           <label className="adm-field">
             <span className="adm-field-label">Role</span>
@@ -341,11 +341,11 @@ export default function AdminUserDetailPage() {
         <div className="adm-action-grid">
           <div className="adm-action-card">
             <div className="adm-action-card-title">{isSuspended ? 'Reactivate account' : 'Suspend account'}</div>
-            <p className="adm-action-card-copy">
+            <InfoTip label="About account status">
               {isSuspended
                 ? 'Restore access. The user can sign in again.'
                 : 'Signs the user out everywhere and blocks protected routes until reactivated.'}
-            </p>
+            </InfoTip>
             <button
               type="button"
               className={`adm-btn${isSuspended ? ' adm-btn-primary' : ' adm-btn-danger'}`}
@@ -358,7 +358,7 @@ export default function AdminUserDetailPage() {
 
           <div className="adm-action-card">
             <div className="adm-action-card-title">Send a sign-in link</div>
-            <p className="adm-action-card-copy">Creates a one-time magic link. It is shown once here and never stored or written to the audit log.</p>
+            <InfoTip label="About magic links">Creates a one-time magic link. It is shown once here and never stored or written to the audit log.</InfoTip>
             <button type="button" className="adm-btn" onClick={createSignInLink} disabled={busy === 'link' || isSuspended || !u.email}>
               {busy === 'link' ? 'Creating…' : 'Create sign-in link'}
             </button>
@@ -373,7 +373,7 @@ export default function AdminUserDetailPage() {
 
           <div className="adm-action-card">
             <div className="adm-action-card-title">Export data</div>
-            <p className="adm-action-card-copy">Downloads a JSON file of this user&apos;s data. Secrets and tokens are removed. Recorded in the audit log.</p>
+            <InfoTip label="About exporting user data">Downloads a JSON file of this user&apos;s data. Secrets and tokens are removed. Recorded in the audit log.</InfoTip>
             <button type="button" className="adm-btn" onClick={exportUser} disabled={busy === 'export'}>
               {busy === 'export' ? 'Preparing…' : 'Export data (JSON)'}
             </button>
@@ -381,7 +381,7 @@ export default function AdminUserDetailPage() {
 
           <div className="adm-action-card">
             <div className="adm-action-card-title">Read-only data view</div>
-            <p className="adm-action-card-copy">Counts, titles and dates only. No tokens, files or message bodies. There is no act-as-user login.</p>
+            <InfoTip label="About the read-only data view">Counts, titles and dates only. No tokens, files or message bodies. There is no act-as-user login.</InfoTip>
             <button type="button" className="adm-btn" onClick={loadDataView} disabled={busy === 'data'}>
               {busy === 'data' ? 'Loading…' : 'Show read-only view'}
             </button>

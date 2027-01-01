@@ -34,7 +34,9 @@ describe('Calendar layer contract', () => {
     const page = read('app/calendar/page.tsx');
 
     expect(page).toContain('Time lens');
-    expect(page).toContain('Counted once. Overlapping blocks merge.');
+    expect(page).toContain('Counted once');
+    expect(page).toContain('Overlapping blocks merge.');
+    expect(page).toContain('InfoTip');
     expect(page).toContain('left of the');
     expect(page).toContain('from Outlook');
     expect(page).toContain('excluded');
@@ -74,7 +76,8 @@ describe('Calendar layer contract', () => {
     expect(views).toContain('snapMove');
     expect(views).toContain('onPointerMove');
     expect(views).toContain('aria-keyshortcuts');
-    expect(page).toContain('calendar-move-hint');
+    expect(page).toContain('How to move a meeting');
+    expect(page).not.toContain('calendar-move-hint');
     expect(page).toContain('authedPatch(`/api/meetings/${meeting.id}`');
     expect(page).toContain('Undo');
     expect(page).toContain('calendar-move');

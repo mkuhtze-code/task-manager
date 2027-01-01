@@ -18,14 +18,14 @@ describe('Constructed day-loop acts', () => {
     expect(capture).toContain('<article className="capture-review-item"');
     expect(capture).toContain('<span className="day-act-kicker">SOURCE</span>');
     expect(capture).not.toContain('capture-review-source');
-    expect(capture).toContain('capture-dump-empty');
+    expect(capture).not.toContain('Review before anything reaches Today.');
     expect(capture).toContain('capture-interpreting-state');
     expect(capture).toContain('data-status={proposal.status}');
     expect(capture).toContain('capture-proposal-facets');
     expect(capture).toContain('capture-proposal-actions');
     expect(capture).toContain(": 'Review'}");
     expect(capture).toContain('REVIEW / EDIT BEFORE ADDING');
-    expect(capture).toContain('Nothing is saved until you add the selected proposals.');
+    expect(capture).not.toContain('Nothing is saved until you add the selected proposals.');
     expect(capture).toContain('Add selected to Today');
     expect(capture).toContain('const canReview = (proposal: CaptureProposalItem)');
     expect(capture).not.toContain('currentGate.ready');
@@ -46,8 +46,9 @@ describe('Constructed day-loop acts', () => {
     expect(capture).not.toContain('type your day dump');
     expect(capture).not.toContain('The day dump changed');
     expect(capture).not.toContain('Re-interpret day');
-    expect(capture).toContain('Nothing is saved until you add the selected proposals.');
-    expect(capture).toContain('Ready — speak naturally or type. Nothing is added until review.');
+    expect(capture).not.toContain('Nothing is saved until you add the selected proposals.');
+    expect(capture).toContain('Ready — speak or type.');
+    expect(capture).not.toContain('Ready — speak naturally or type.');
     expect(capture).toContain('capture-plan');
     expect(capture).toContain('capture-more');
     expect(capture).toContain('capture-speech-live');

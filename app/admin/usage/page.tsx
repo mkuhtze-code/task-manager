@@ -1,6 +1,7 @@
 'use client';
 
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
+import InfoTip from '@/components/InfoTip';
 import { useState } from 'react';
 import { useAdminSession } from '../AdminContext';
 import { useAdminFetch } from '@/lib/admin/useAdminFetch';
@@ -89,7 +90,7 @@ function UsageAnalytics() {
             <div className="adm-key-card"><span className="adm-key-value">{data.captures.total}</span><span className="adm-key-label">Captures</span><span className="adm-key-note">Tasks created from Capture</span></div>
             <div className="adm-key-card"><span className="adm-key-value">{data.tasksCompleted.total}</span><span className="adm-key-label">Tasks completed</span><span className="adm-key-note">Last {data.range} days</span></div>
             <div className="adm-key-card"><span className="adm-key-value">{data.meetings.total}</span><span className="adm-key-label">Meetings</span><span className="adm-key-note">Recorded in range</span></div>
-            <div className="adm-key-card"><span className="adm-key-value">{data.retention.rate}%</span><span className="adm-key-label">Retention</span><span className="adm-key-note">{data.retention.returningUsers} of {data.retention.activeUsers} active users returned · {data.retention.rate30}% over 30 days</span></div>
+            <div className="adm-key-card"><span className="adm-key-value">{data.retention.rate}%</span><span className="adm-key-label">Retention <InfoTip label="About retention">{data.retention.returningUsers} of {data.retention.activeUsers} active users returned · {data.retention.rate30}% over 30 days</InfoTip></span></div>
           </div>
 
           <div className="adm-grid adm-grid-charts">
@@ -109,7 +110,7 @@ function UsageAnalytics() {
               <BarChart series={data.meetings.series} height={84} emptyLabel="No meetings in this window" />
             </AdminPanel>
             <AdminPanel title="Retention" subtitle="Returning users and 30-day retention">
-              <p className="adm-empty-note">{data.retention.note}</p>
+              <InfoTip label="About retention">{data.retention.note}</InfoTip>
               <div className="adm-stat-row">
                 <div className="adm-stat"><span className="adm-stat-value">{data.retention.rate}%</span><span className="adm-stat-label">Returning in range</span></div>
                 <div className="adm-stat"><span className="adm-stat-value">{data.retention.rate30}%</span><span className="adm-stat-label">30-day retention</span></div>
@@ -138,10 +139,7 @@ export default function AdminUsagePage() {
     <div className="adm-page">
       <div className="adm-page-head">
         <div>
-          <div className="adm-page-title">Usage</div>
-          <p className="adm-page-description">
-            Cross-product usage — active users and surface activity. No per-user breakdowns.
-          </p>
+          <div className="adm-page-title">Usage <InfoTip label="About usage">Cross-product usage — active users and surface activity. No per-user breakdowns.</InfoTip></div>
         </div>
       </div>
 
@@ -167,14 +165,13 @@ export default function AdminUsagePage() {
                 { label: 'Trips active', value: String(data.travel.tripsActive) },
               ]}
             />
-            <p className="adm-empty-note" style={{ marginTop: 8 }}>{data.privacyNote}</p>
+            <InfoTip label="About usage privacy">{data.privacyNote}</InfoTip>
           </>
         )}
       </section>
 
       <section className="adm-panel" aria-label="Hosted file storage">
-        <h2 className="adm-panel-title">Hosted file storage (system)</h2>
-        <p className="adm-panel-subtitle">Aggregate Dokkit-hosted media only. No individual accounts or file contents.</p>
+        <h2 className="adm-panel-title">Hosted file storage (system) <InfoTip label="About storage numbers">Aggregate Dokkit-hosted media only. No individual accounts or file contents.</InfoTip></h2>
         {storageError && <p className="adm-error" role="alert">{storageError}</p>}
         {storageLoading && !storage && <InstrumentLoadingState label="Loading storage" variant="panel" rows={3} />}
         {storage && (

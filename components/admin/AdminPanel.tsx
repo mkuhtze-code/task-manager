@@ -1,3 +1,5 @@
+import InfoTip from '@/components/InfoTip';
+
 // Consistent panel wrapper for the Admin dashboard. Title on the left,
 // optional action slot on the right (refresh, links, filters).
 export default function AdminPanel({
@@ -19,8 +21,10 @@ export default function AdminPanel({
     <section className={`adm-panel${wide ? ' adm-panel-wide' : ''} ${className}`}>
       <div className="adm-panel-head">
         <div>
-          <h2 className="adm-panel-title">{title}</h2>
-          {subtitle && <p className="adm-panel-subtitle">{subtitle}</p>}
+          <h2 className="adm-panel-title">
+            {title}
+            {subtitle && <InfoTip label={`About ${title}`}>{subtitle}</InfoTip>}
+          </h2>
         </div>
         {action && <div className="adm-panel-action">{action}</div>}
       </div>

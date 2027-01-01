@@ -240,7 +240,6 @@ export default function CalendarEntrySheet({
         </div>
         {mode === 'task' ? (
           <div className="calendar-entry__task">
-            <p>Tasks use the normal capture sheet. The day you are looking at is already set.</p>
             <button type="button" className="calendar-entry__primary" onClick={() => onChooseTask(dateValue)}>
               Open task capture
             </button>

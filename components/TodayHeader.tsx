@@ -16,6 +16,7 @@ import { SectionGlyph, TEAMS_NAV_ITEM } from '@/components/SurfaceNav';
 import { useTeamsNav } from '@/components/teams/TeamNavProvider';
 import { PopNumber } from '@/lib/ui/motion';
 import PageHeader, { FitText } from '@/components/PageHeader';
+import InfoTip from '@/components/InfoTip';
 
 export type TodayDayDepth = {
   clockRemainingMins: number;
@@ -649,14 +650,13 @@ export function TodayHeader(props: {
                     <b>{fmtMins(patternInsight.learnedMins)}</b>
                   </div>
                 </div>
-                <span className="today-pattern-footnote">Based on repeated completed work, not a generic productivity rule.</span>
+                <InfoTip label="About the pattern note">Based on repeated completed work, not a generic productivity rule.</InfoTip>
               </aside>
             ) : null}
 
             {!patternInsight ? (
               <div className="today-pattern-empty">
                 <strong>No reliable repeat-work signal yet</strong>
-                <p>As Dokkit records more completed work, this space will surface a specific pattern—not another capacity summary.</p>
               </div>
             ) : null}
 

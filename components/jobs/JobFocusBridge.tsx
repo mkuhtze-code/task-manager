@@ -33,7 +33,7 @@ export default function JobFocusBridge({
         ) : (
           <>
             <h2>Define the next move</h2>
-            <p>This job has no open task yet. Add one when you are ready to move the work forward.</p>
+            <p>No open task.</p>
           </>
         )}
       </div>

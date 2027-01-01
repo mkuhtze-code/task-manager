@@ -7,6 +7,7 @@ import { parseMeetingInput } from '@/lib/meetingUtils';
 import { localDateStr } from '@/lib/timeFormat';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
+import InfoTip from '@/components/InfoTip';
 
 export type EmailMeetingSeed = { text: string; notes: string; participants: string[]; date: string; time: string; locationText: string; jobId: string | null };
 export type EmailJobSeed = { name: string; locationText: string; scheduledDate: string; rawText: string };
@@ -42,7 +43,7 @@ export function EmailDropReviewSheet(props: {
         <div className="task-detail-header ins-detail-sheet-header">
           <div>
             <p className="job-detail-kicker">INBOUND EMAIL</p>
-            <h2>Bring this into Dokkit</h2>
+            <h2>Bring this into Dokkit <InfoTip label="About email review">Choose what this email represents. Dokkit opens the matching review form. Nothing is saved by this choice. Metadata alone is not enough to create work.</InfoTip></h2>
           </div>
           <SheetDismiss onDismiss={onClose} label="Close" />
         </div>
@@ -80,12 +81,10 @@ export function EmailDropReviewSheet(props: {
                 />
               </label>
               {fileError ? <small role="alert">{fileError}</small> : null}
-              <small>Paste the message body or load the original Outlook message file. Metadata alone is not enough to create work.</small>
             </div>
           )}
           {email.links.map((link, index) => <a key={link} href={link} target="_blank" rel="noreferrer">{index === 0 ? 'Open original message' : 'Open link ' + (index + 1)}</a>)}
         </div>
-        <p className="email-drop-review__instruction">Choose what this email actually represents. Dokkit will open the matching review form; nothing is saved by this choice.</p>
         <div className="email-drop-review__choices">
           <button type="button" className="email-drop-review__choice email-drop-review__choice--primary" disabled={!hasBody} onClick={() => onTask(captureText)}>
             <strong>Task or actions</strong>

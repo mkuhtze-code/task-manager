@@ -37,7 +37,7 @@ const SURFACES = [
   {
     name: 'incoming',
     path: '/app/incoming',
-    marker: /Work arriving from email and connected tools/,
+    marker: /Review before adding\./,
     seed: 'tile delivery',
   },
   // The analytics summary is analytics-only vocabulary and survives both states.

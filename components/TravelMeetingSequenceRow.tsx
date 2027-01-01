@@ -65,7 +65,7 @@ export default function TravelMeetingSequenceRow({
             {slack ? <span>{slack}</span> : null}
           </div>
         ) : status === 'unverifiable' ? (
-          <p className="travel-sequence-meeting__note">The route into this meeting is not verified. No departure time is assumed.</p>
+          <p className="travel-sequence-meeting__note">Route unverified · no departure time</p>
         ) : null}
         {mapsUrl ? (
           <a

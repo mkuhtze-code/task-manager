@@ -1,5 +1,7 @@
 'use client';
 
+import InfoTip from '@/components/InfoTip';
+
 import InstrumentLoadingState from '@/components/instrument/InstrumentLoadingState';
 import { useCallback, useEffect, useState } from 'react';
 import { useAdminSession } from '../AdminContext';
@@ -67,8 +69,7 @@ export default function AdminFeatureFlagsPage() {
     <div className="adm-page">
       <div className="adm-page-head">
         <div>
-          <div className="adm-page-title">Feature flags</div>
-          <p className="adm-page-description">Flags with a real effect in the app. Changing a flag needs an owner and is recorded in the audit log.</p>
+          <div className="adm-page-title">Feature flags <InfoTip label="About feature flags">Flags with a real effect in the app. Changing a flag needs an owner and is recorded in the audit log.</InfoTip></div>
         </div>
       </div>
 
@@ -87,8 +88,7 @@ export default function AdminFeatureFlagsPage() {
         <section key={flag.key} className="adm-panel" aria-label={flag.label}>
           <div className="adm-panel-head">
             <div>
-              <h2 className="adm-panel-title">{flag.label}</h2>
-              <p className="adm-panel-subtitle">{flag.description}</p>
+              <h2 className="adm-panel-title">{flag.label} <InfoTip label={`About ${flag.label}`}>{flag.description}</InfoTip></h2>
             </div>
             <button
               type="button"

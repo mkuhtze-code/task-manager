@@ -167,7 +167,8 @@ describe('DayDial ring control', () => {
     expect(within(panel).getByText('14:27 · 2h 33m left')).toBeTruthy();
     expect(within(panel).getByText('Next fixed: Site visit, 15:00–15:45.')).toBeTruthy();
     expect(within(panel).getByText('If the rest of the day starts at 14:27: 33m committed, 2h room.')).toBeTruthy();
-    expect(within(panel).getByText('Preview only. No work is moved.')).toBeTruthy();
+    expect(within(panel).getByText('Preview only')).toBeTruthy();
+    expect(screen.queryByText('Preview only. No work is moved.')).toBeNull();
     expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe('14:27, 2h 33m of workday left');
   });
 

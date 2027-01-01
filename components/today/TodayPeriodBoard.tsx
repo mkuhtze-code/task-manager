@@ -15,6 +15,7 @@ import { commitmentKindLabel } from '@/lib/commitments/project';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { useVisibleInterval } from '@/hooks/useVisibleInterval';
 import SheetDismiss from '@/components/instrument/nav/SheetDismiss';
+import InfoTip from '@/components/InfoTip';
 import QuickActions from '@/components/QuickActions';
 import DesktopContextMenu from '@/components/DesktopContextMenu';
 import VirtualList from '@/components/VirtualList';
@@ -771,7 +772,6 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
       {!isLoading && !taskLoadError && dayItemCount === 0 ? (
         <div className="today-period-board__open-day" role="status">
           <strong><span className="today-period-board__open-day-dot" aria-hidden="true" />Open capacity</strong>
-          <span>The whole day is clear for what comes up.</span>
           <div className="today-period-board__day-strip" aria-hidden="true">
             <div className="today-period-board__day-strip-track">
               {periods.map(period => (
@@ -875,10 +875,9 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
       {!isLoading && futureDueRows.length > 0 ? (
         <section className="today-future-reminders" aria-label="Due later reminders">
           <header className="today-future-reminders__heading">
-            <strong>Due later</strong>
+            <strong>Due later <InfoTip label="About due later reminders">These reminders stay visible. Dokkit will consider them for placement when their due date arrives.</InfoTip></strong>
             <span>{futureDueRows.length} {futureDueRows.length === 1 ? 'reminder' : 'reminders'}</span>
           </header>
-          <p>These reminders stay visible. Dokkit will consider them for placement when their due date arrives.</p>
           <div className="today-future-reminders__items">
             {futureDueRows.map((row) => (
               <div
@@ -912,10 +911,9 @@ export function TodayPeriodBoard({ taskLoadError, overloaded = false, outsideWor
       {!isLoading && placementItemCount > 0 ? (
         <section className="today-placement-review" data-placement="exceptions" aria-label="Placement exceptions">
           <header className="today-placement-review__heading">
-            <strong>Work Dokkit couldn’t place</strong>
+            <strong>Work Dokkit couldn’t place <InfoTip label="About placement exceptions">Dokkit has checked the available periods. Only work blocked by a real constraint, dependency or missing information stays here.</InfoTip></strong>
             <span>{placementItemCount} {placementItemCount === 1 ? 'item' : 'items'}</span>
           </header>
-          <p>Dokkit has checked the available periods. Only work blocked by a real constraint, dependency or missing information stays here.</p>
           <div className="today-placement-review__items">
             {placementSegments.flatMap(segment => segment.rows.map(row => ({ segment, row }))).map(({ segment, row }) => (
               <div key={row.task.id} className="today-placement-review__item" data-reason={segment.id}>

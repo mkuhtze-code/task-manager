@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAdminSession } from '../AdminContext';
 import { apiUrl } from '@/lib/authedFetch';
 import { useErrorShake } from '@/lib/ui/motion';
+import InfoTip from '@/components/InfoTip';
 
 type Setting = { key: string; value: Record<string, unknown>; description: string; updatedAt: string | null };
 type SettingsResponse = {
@@ -91,8 +92,7 @@ export default function AdminSystemSettingsPage() {
     <div className="adm-page">
       <div className="adm-page-head">
         <div>
-          <div className="adm-page-title">System settings</div>
-          <p className="adm-page-description">Limits and service status. Secrets stay in environment variables and are never shown here.</p>
+          <div className="adm-page-title">System settings <InfoTip label="About system settings">Limits and service status. Secrets stay in environment variables and are never shown here.</InfoTip></div>
         </div>
         <div className="adm-page-head-right">
           <span className={`adm-badge ${data?.posture.planGatesOpen ? 'adm-badge-warn' : 'adm-badge-ok'}`}>
@@ -112,8 +112,7 @@ export default function AdminSystemSettingsPage() {
           )}
 
           <section className="adm-panel" aria-label="Limits">
-            <h2 className="adm-panel-title">Limits</h2>
-            <p className="adm-panel-subtitle">Changes need an owner. Every change records the value before and after.</p>
+            <h2 className="adm-panel-title">Limits <InfoTip label="About changing limits">Changes need an owner. Every change records the value before and after.</InfoTip></h2>
             <div className="adm-btn-row" style={{ alignItems: 'flex-end' }}>
               <label className="adm-field">
                 <span className="adm-field-label">Team seats per team on a paid plan</span>
@@ -143,8 +142,7 @@ export default function AdminSystemSettingsPage() {
           </section>
 
           <section className="adm-panel" aria-label="Service posture">
-            <h2 className="adm-panel-title">Service posture</h2>
-            <p className="adm-panel-subtitle">Read-only. Shows whether a service is configured, never a key value.</p>
+            <h2 className="adm-panel-title">Service posture <InfoTip label="About service posture">Read-only. Shows whether a service is configured, never a key value.</InfoTip></h2>
             <ul className="adm-rows">
               <li className="adm-row">
                 <span className="adm-row-primary">Billing gate ({data.posture.planGatesFlag})</span>
