@@ -3516,6 +3516,31 @@ export function TodayPage() {
     currentBase,
     basePolyline,
     isRouteStop: (task) => isRouteStop(task, visitOpts),
+    commitmentStops: [
+      ...todayMeetings
+        .filter((meeting) =>
+          meeting.source !== 'outlook' &&
+          !['cancelled', 'completed', 'no_show'].includes(meeting.status ?? '')
+        )
+        .map((meeting) => ({
+          id: `meeting-${meeting.id}`,
+          text: meeting.text,
+          location_text: meeting.location_text ?? null,
+          lat: meeting.lat ?? null,
+          lng: meeting.lng ?? null,
+          start_at: meeting.start_time,
+          all_day: false,
+        })),
+      ...calendarEvents.map((event) => ({
+        id: `event-${event.id}`,
+        text: event.title,
+        location_text: event.location,
+        lat: null,
+        lng: null,
+        start_at: event.start_at,
+        all_day: event.all_day,
+      })),
+    ],
   });
 
   const remainingTaskMins = sumRemainingTaskDemand(ordered, effectiveRemainingForTask, todayStr);
@@ -4825,10 +4850,10 @@ export function TodayPage() {
           onClose={() => setMapOpen(false)}
           title="Today's order"
           subtitle={
-            locatedInOrder.length === 0
+            mapActivities.length === 0
               ? undefined
               : [
-                  `${locatedInOrder.length} stop${locatedInOrder.length === 1 ? '' : 's'}`,
+                  `${mapActivities.length} stop${mapActivities.length === 1 ? '' : 's'}`,
                   routeDriveMins > 0 ? `about ${fmtMins(routeDriveMins)} driving` : null,
                 ]
                   .filter(Boolean)
