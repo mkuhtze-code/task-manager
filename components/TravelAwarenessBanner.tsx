@@ -9,6 +9,7 @@ import {
   localDateStr,
   type ActiveTripSummary,
 } from '@/lib/travelContext';
+import { loadTripStopCounts } from '@/lib/travel/tripStopCounts';
 
 function fmtEndDate(dateStr: string): string {
   const [y, m, d] = dateStr.split('-').map((n) => parseInt(n, 10));
@@ -20,7 +21,10 @@ type BannerState = {
   trip: ActiveTripSummary;
   dayIndex: number;
   totalDays: number;
-  stopCount: number;
+  /** Today's open stops, shown in the subtitle only. */
+  todayStopCount: number;
+  /** All stops on the trip, matching the Travel list row. */
+  tripStopCount: number;
   stopLabels: string[];
 };
 
@@ -61,14 +65,21 @@ export default function TravelAwarenessBanner({ userId }: { userId?: string | nu
       return;
     }
 
-    const { data: dayRow } = await supabase
-      .from('trip_days')
-      .select('id, date')
-      .eq('trip_id', trip.id)
-      .eq('date', todayStr)
-      .maybeSingle();
+    const [dayResult, stopCounts] = await Promise.all([
+      supabase
+        .from('trip_days')
+        .select('id, date')
+        .eq('trip_id', trip.id)
+        .eq('date', todayStr)
+        .maybeSingle(),
+      loadTripStopCounts([trip.id]).catch((e) => {
+        console.warn('[Travel] stop count unavailable', e);
+        return {} as Record<string, number>;
+      }),
+    ]);
+    const dayRow = dayResult.data;
 
-    let stopCount = 0;
+    let todayStopCount = 0;
     let stopLabels: string[] = [];
     if (dayRow?.id) {
       const { data: acts } = await supabase
@@ -80,7 +91,7 @@ export default function TravelAwarenessBanner({ userId }: { userId?: string | nu
         .order('order_index', { ascending: true })
         .limit(6);
       const list = acts || [];
-      stopCount = list.length;
+      todayStopCount = list.length;
       stopLabels = list.map((a) => a.text).filter(Boolean);
       const allDay = list.some((a) => a.presence === 'all_day');
       const workHours = list.some((a) => a.presence === 'work_hours');
@@ -92,20 +103,21 @@ export default function TravelAwarenessBanner({ userId }: { userId?: string | nu
       trip: trip as ActiveTripSummary,
       dayIndex: dayIndexOnTrip(trip.start_date, todayStr),
       totalDays: daysBetweenInclusive(trip.start_date, trip.end_date),
-      stopCount,
+      todayStopCount,
+      tripStopCount: stopCounts[trip.id] ?? 0,
       stopLabels,
     });
   }
 
   if (!state) return null;
 
-  const { trip, dayIndex, totalDays, stopCount, stopLabels } = state;
+  const { trip, dayIndex, totalDays, todayStopCount, tripStopCount, stopLabels } = state;
   const stopsLine =
-    stopCount === 0
+    todayStopCount === 0
       ? 'Nothing planned for today yet'
-      : stopCount === 1
+      : todayStopCount === 1
         ? stopLabels[0]
-        : `${stopLabels[0]}${stopLabels[1] ? ` · ${stopLabels[1]}` : ''}${stopCount > 2 ? ` +${stopCount - 2}` : ''}`;
+        : `${stopLabels[0]}${stopLabels[1] ? ` · ${stopLabels[1]}` : ''}${todayStopCount > 2 ? ` +${todayStopCount - 2}` : ''}`;
 
   return (
     <button
@@ -120,7 +132,7 @@ export default function TravelAwarenessBanner({ userId }: { userId?: string | nu
           <span className="travel-aware-banner-meta">
             {' '}
             · Day {dayIndex} of {totalDays}
-            {stopCount > 0 ? ` · ${stopCount} stop${stopCount === 1 ? '' : 's'}` : ''}
+            {tripStopCount > 0 ? ` · ${tripStopCount} stop${tripStopCount === 1 ? '' : 's'}` : ''}
           </span>
         </span>
         <span className="travel-aware-banner-chev" aria-hidden="true">

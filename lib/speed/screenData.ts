@@ -14,6 +14,7 @@ import type { JobEvidenceSummary } from '@/components/DesktopJobCard';
 import { TASK_COLUMNS } from '@/lib/today/constants';
 import { cacheOpenTasks, loadCachedOpenTasks } from '@/lib/offline/taskBridge';
 import { writeScreenCache } from './screenCache';
+import { loadTripStopCounts } from '@/lib/travel/tripStopCounts';
 
 export type EvidenceCounts = Record<string, JobEvidenceSummary>;
 
@@ -278,41 +279,10 @@ async function readTravelScreen(): Promise<ScreenLoadResult<TravelScreenData>> {
   }
 
   const list = (data as TravelTrip[]) || [];
-  const counts: Record<string, number> = {};
+  let counts: Record<string, number> = {};
   if (list.length > 0) {
     try {
-      const ids = list.map((trip) => trip.id);
-      const { data: dayRows } = await supabase
-        .from('trip_days')
-        .select('id, trip_id')
-        .in('trip_id', ids);
-      if (dayRows && dayRows.length > 0) {
-        const dayIds = dayRows.map((day: { id: string }) => day.id);
-        const tripByDay = new Map(
-          dayRows.map((day: { id: string; trip_id: string }) => [day.id, day.trip_id])
-        );
-        const { data: acts } = await supabase
-          .from('activities')
-          .select('trip_day_id')
-          .in('trip_day_id', dayIds);
-        if (acts) {
-          for (const activity of acts as { trip_day_id: string }[]) {
-            const tripId = tripByDay.get(activity.trip_day_id);
-            if (tripId) counts[tripId] = (counts[tripId] ?? 0) + 1;
-          }
-        }
-      }
-      // Linked events show as stops in the trip and count on Travel.
-      const [{ data: linkedMeetings }, { data: linkedEvents }] = await Promise.all([
-        supabase.from('meetings').select('trip_id').not('trip_id', 'is', null).in('status', ['scheduled', 'tentative']),
-        supabase.from('calendar_events').select('trip_id').not('trip_id', 'is', null).in('status', ['confirmed', 'tentative']),
-      ]);
-      const tripIds = new Set(list.map((trip) => trip.id));
-      for (const row of [...(linkedMeetings ?? []), ...(linkedEvents ?? [])] as Array<{ trip_id?: string | null }>) {
-        if (row.trip_id && tripIds.has(row.trip_id)) {
-          counts[row.trip_id] = (counts[row.trip_id] ?? 0) + 1;
-        }
-      }
+      counts = await loadTripStopCounts(list.map((trip) => trip.id));
     } catch (e) {
       console.warn('[Travel] stop counts unavailable', e);
     }
