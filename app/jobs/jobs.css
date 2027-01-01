@@ -18,8 +18,8 @@
   border: 0;
   border-radius: 24px;
   background:
-    radial-gradient(145% 125% at 100% -12%, color-mix(in srgb, var(--today-hero-glow) 46%, transparent) 0%, transparent 58%),
-    linear-gradient(158deg, var(--today-hero-bg) 0%, var(--today-hero-bg-2) 62%, var(--today-hero-bg) 100%);
+    radial-gradient(145% 125% at 100% -12% in oklch, color-mix(in srgb, var(--today-hero-glow) 46%, transparent) 0%, transparent 58%),
+    linear-gradient(158deg in oklch, var(--today-hero-bg) 0%, var(--today-hero-bg-2) 62%, var(--today-hero-bg) 100%);
   color: var(--today-hero-ink);
   box-shadow: 0 24px 46px -30px rgba(8, 16, 24, 0.75);
 }
@@ -618,8 +618,8 @@
 :root[data-theme="dark"] .jobs-shell .jobs-instrument {
   border: 1px solid rgba(255, 255, 255, 0.14);
   background:
-    radial-gradient(145% 125% at 100% -12%, color-mix(in srgb, var(--today-hero-glow) 34%, transparent) 0%, transparent 58%),
-    linear-gradient(158deg, #1d2f3d 0%, #15232d 62%, #101a24 100%);
+    radial-gradient(145% 125% at 100% -12% in oklch, color-mix(in srgb, var(--today-hero-glow) 34%, transparent) 0%, transparent 58%),
+    linear-gradient(158deg in oklch, #1d2f3d 0%, #15232d 62%, #101a24 100%);
   box-shadow: 0 24px 46px -30px #000;
 }
 

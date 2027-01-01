@@ -1848,7 +1848,7 @@
 .calendar-marker--week .calendar-marker__dot {
   width: 7px;
   height: 7px;
-  border: 1px solid var(--ink);
+  border: 1px solid color-mix(in oklch, var(--ink) 74%, transparent);
   background: var(--paper);
 }
 
@@ -1868,7 +1868,7 @@
 }
 
 .calendar-allday__glyph[data-layer="external"] {
-  border: 1px solid var(--ink-muted);
+  border: 1px solid color-mix(in oklch, var(--ink-muted) 80%, transparent);
   border-radius: 50%;
 }
 

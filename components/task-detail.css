@@ -18,8 +18,8 @@
   padding: 14px 16px 12px;
   border-radius: 22px 22px 0 0;
   background:
-    radial-gradient(135% 115% at 100% -18%, color-mix(in srgb, var(--today-hero-glow) 30%, transparent) 0%, transparent 60%),
-    linear-gradient(158deg, var(--today-hero-bg) 0%, var(--today-hero-bg-2) 100%);
+    radial-gradient(135% 115% at 100% -18% in oklch, color-mix(in srgb, var(--today-hero-glow) 30%, transparent) 0%, transparent 60%),
+    linear-gradient(158deg in oklch, var(--today-hero-bg) 0%, var(--today-hero-bg-2) 100%);
   color: var(--today-hero-ink);
 }
 

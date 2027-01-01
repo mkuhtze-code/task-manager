@@ -793,19 +793,27 @@ label:active > input[type='radio'] {
 .motion-timer-icon__stop {
   transform-box: fill-box;
   transform-origin: center;
-  transition: transform 190ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 150ms ease;
+  /* Directional blur swap: the leaving icon slides out and softens, the
+     arriving icon slides in from the other side and sharpens. */
+  transition:
+    transform 190ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 150ms ease,
+    filter 190ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .motion-timer-icon__stop {
   opacity: 0;
-  transform: scale(0.35) rotate(-45deg);
+  filter: blur(2px);
+  transform: translateX(3px) scale(0.35) rotate(-45deg);
 }
 .motion-timer-icon.is-active .motion-timer-icon__play {
   opacity: 0;
-  transform: scale(0.35) rotate(45deg);
+  filter: blur(2px);
+  transform: translateX(-3px) scale(0.35) rotate(45deg);
 }
 .motion-timer-icon.is-active .motion-timer-icon__stop {
   opacity: 1;
-  transform: scale(1) rotate(0deg);
+  filter: blur(0);
+  transform: translateX(0) scale(1) rotate(0deg);
 }
 
 .motion-check path {
