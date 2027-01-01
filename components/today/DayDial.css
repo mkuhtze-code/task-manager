@@ -88,9 +88,9 @@
   border: 1px solid var(--dial-line);
   border-radius: 24px 24px 0 0;
   background:
-    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--dial-accent) 14%, transparent) 0%, transparent 56%),
-    radial-gradient(90% 70% at 0% 100%, color-mix(in srgb, var(--dial-arc-3) 9%, transparent) 0%, transparent 60%),
-    linear-gradient(165deg, var(--dial-bg-1) 0%, var(--dial-bg-2) 100%);
+    radial-gradient(120% 90% at 100% 0% in oklch, color-mix(in srgb, var(--dial-accent) 14%, transparent) 0%, transparent 56%),
+    radial-gradient(90% 70% at 0% 100% in oklch, color-mix(in srgb, var(--dial-arc-3) 9%, transparent) 0%, transparent 60%),
+    linear-gradient(165deg in oklch, var(--dial-bg-1) 0%, var(--dial-bg-2) 100%);
   box-shadow: var(--dial-shadow);
   color: var(--dial-ink);
   opacity: 0;
@@ -1091,7 +1091,7 @@ button.day-dial__row:focus-visible,
     padding: 18px 20px;
     border: 1px solid var(--dial-line);
     border-radius: 16px;
-    background: linear-gradient(165deg, var(--dial-bg-1) 0%, var(--dial-bg-2) 100%);
+    background: linear-gradient(165deg in oklch, var(--dial-bg-1) 0%, var(--dial-bg-2) 100%);
     box-shadow: var(--dial-shadow);
     color: var(--dial-ink);
   }

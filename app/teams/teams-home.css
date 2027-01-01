@@ -1,6 +1,6 @@
 /* Teams home: phone first at 390 px. Calm paper cards, one column. */
 .teams-portal {
-  min-height: 100vh;
+  min-height: 100dvh;
   background: var(--paper);
   color: var(--ink);
 }

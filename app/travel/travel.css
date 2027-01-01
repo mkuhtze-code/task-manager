@@ -488,7 +488,7 @@
 
 /* Travel S3: compact contextual place search, not an explore feed. */
 .find-place-sheet {
-  max-height: min(88vh, 760px);
+  max-height: min(88dvh, 760px);
   overflow-y: auto;
 }
 .find-place-context,
@@ -1245,7 +1245,7 @@
     right: 16px;
     left: 16px;
     width: auto;
-    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
     overflow-y: auto;
     transform: translateY(-50%);
   }
@@ -1479,8 +1479,8 @@
     border: 0;
     border-radius: 22px;
     background:
-      radial-gradient(145% 125% at 100% -12%, color-mix(in srgb, var(--today-hero-glow) 46%, transparent) 0%, transparent 58%),
-      linear-gradient(158deg, var(--today-hero-bg) 0%, var(--today-hero-bg-2) 62%, var(--today-hero-bg) 100%);
+      radial-gradient(145% 125% at 100% -12% in oklch, color-mix(in srgb, var(--today-hero-glow) 46%, transparent) 0%, transparent 58%),
+      linear-gradient(158deg in oklch, var(--today-hero-bg) 0%, var(--today-hero-bg-2) 62%, var(--today-hero-bg) 100%);
     color: var(--today-hero-ink);
     box-shadow: 0 24px 46px -30px rgba(8, 16, 24, .75);
     isolation: isolate;
@@ -1489,8 +1489,8 @@
   :root[data-theme='dark'] .travel-detail-surface .app-header.travel-detail-header {
     border: 1px solid rgba(255, 255, 255, .14);
     background:
-      radial-gradient(145% 125% at 100% -12%, color-mix(in srgb, var(--today-hero-glow) 34%, transparent) 0%, transparent 58%),
-      linear-gradient(158deg, #1d2f3d 0%, #15232d 62%, #101a24 100%);
+      radial-gradient(145% 125% at 100% -12% in oklch, color-mix(in srgb, var(--today-hero-glow) 34%, transparent) 0%, transparent 58%),
+      linear-gradient(158deg in oklch, #1d2f3d 0%, #15232d 62%, #101a24 100%);
   }
   .travel-detail-surface .app-header.travel-detail-header::before {
     content: '';

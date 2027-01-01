@@ -338,7 +338,7 @@
 }
 
 .today-period-board__period-load > span {
-  background: linear-gradient(90deg, var(--steel), color-mix(in srgb, var(--steel) 72%, white));
+  background: linear-gradient(90deg in oklch, var(--steel), color-mix(in oklch, var(--steel) 72%, white));
 }
 
 .today-period-board__period[data-empty="true"] {
@@ -932,8 +932,8 @@ a.today-next-commitment strong { text-decoration: none; }
   padding: 10px 0 max(18px, env(safe-area-inset-bottom, 0px));
   border-radius: 22px 22px 0 0;
   background:
-    radial-gradient(135% 110% at 100% -14%, color-mix(in srgb, var(--today-hero-glow) 28%, transparent) 0%, transparent 58%),
-    linear-gradient(158deg, var(--today-hero-bg) 0%, var(--today-hero-bg-2) 100%);
+    radial-gradient(135% 110% at 100% -14% in oklch, color-mix(in srgb, var(--today-hero-glow) 28%, transparent) 0%, transparent 58%),
+    linear-gradient(158deg in oklch, var(--today-hero-bg) 0%, var(--today-hero-bg-2) 100%);
   color: var(--today-hero-ink);
 }
 
@@ -2235,7 +2235,7 @@ a.today-next-commitment strong { text-decoration: none; }
     display: block;
     height: 100%;
     border-radius: inherit;
-    background: linear-gradient(90deg, var(--steel), color-mix(in srgb, var(--steel) 66%, white));
+    background: linear-gradient(90deg in oklch, var(--steel), color-mix(in oklch, var(--steel) 66%, white));
     transition: width 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
