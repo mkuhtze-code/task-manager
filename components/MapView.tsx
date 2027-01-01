@@ -124,14 +124,84 @@ function MapView(props: {
   // root cause of routes/pins never appearing on first open.
   const [mapReady, setMapReady] = useState(false);
   const [hitPoints, setHitPoints] = useState<{ key: string; x: number; y: number; text: string; url: string }[]>([]);
+  const [resolvedPlaces, setResolvedPlaces] = useState<Record<string, { lat: number; lng: number }>>({});
+  const [geocoding, setGeocoding] = useState(false);
+  const geocodeAttemptedRef = useRef<Set<string>>(new Set());
+
+  const addressTargets = useMemo(() => {
+    const list: { key: string; address: string }[] = [];
+    const baseText = base?.location_text?.trim();
+    if (base && (base.lat == null || base.lng == null) && baseText) {
+      list.push({ key: `base:${baseText}`, address: baseText });
+    }
+    activities.forEach((a) => {
+      if (a.lat != null && a.lng != null) return;
+      const text = a.location_text?.trim();
+      if (text) list.push({ key: `${a.id}:${text}`, address: text });
+    });
+    return list;
+  }, [base, activities]);
+
+  const resolvedBase = useMemo(() => {
+    if (!base || (base.lat != null && base.lng != null)) return base;
+    const text = base.location_text?.trim();
+    const hit = text ? resolvedPlaces[`base:${text}`] : undefined;
+    return hit ? { ...base, lat: hit.lat, lng: hit.lng } : base;
+  }, [base, resolvedPlaces]);
+
+  const resolvedActivities = useMemo(() => activities.map((a) => {
+    if (a.lat != null && a.lng != null) return a;
+    const text = a.location_text?.trim();
+    const hit = text ? resolvedPlaces[`${a.id}:${text}`] : undefined;
+    return hit ? { ...a, lat: hit.lat, lng: hit.lng } : a;
+  }), [activities, resolvedPlaces]);
+
+  // Text addresses on tasks, meetings and all-day events become map stops
+  // even when they were saved without coordinates.
+  useEffect(() => {
+    if (loading || error) return;
+    const g = (window as any).google;
+    if (!g?.maps?.Geocoder) return;
+    const pending = addressTargets.filter((target) => !geocodeAttemptedRef.current.has(target.key));
+    if (pending.length === 0) {
+      setGeocoding(false);
+      return;
+    }
+    let cancelled = false;
+    const geocoder = new g.maps.Geocoder();
+    let remaining = pending.length;
+    setGeocoding(true);
+    const finish = () => {
+      remaining -= 1;
+      if (remaining === 0 && !cancelled) setGeocoding(false);
+    };
+    pending.forEach((target) => {
+      geocodeAttemptedRef.current.add(target.key);
+      geocoder.geocode({ address: target.address }, (results: any[], status: string) => {
+        if (cancelled) return;
+        const loc = results?.[0]?.geometry?.location;
+        if (status === 'OK' && loc) {
+          const lat = typeof loc.lat === 'function' ? loc.lat() : loc.lat;
+          const lng = typeof loc.lng === 'function' ? loc.lng() : loc.lng;
+          if (Number.isFinite(lat) && Number.isFinite(lng)) {
+            setResolvedPlaces((prev) => ({ ...prev, [target.key]: { lat, lng } }));
+          }
+        }
+        finish();
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [addressTargets, loading, error]);
 
   const fingerprint = useMemo(() => {
-    const basePart = base ? `${base.lat ?? ''},${base.lng ?? ''},${base.route_polyline ?? ''}` : '';
-    const actsPart = activities
+    const basePart = resolvedBase ? `${resolvedBase.lat ?? ''},${resolvedBase.lng ?? ''},${resolvedBase.route_polyline ?? ''}` : '';
+    const actsPart = resolvedActivities
       .map((a) => `${a.id}|${a.lat ?? ''},${a.lng ?? ''},${a.route_polyline ?? ''}`)
       .join(';');
     return basePart + '||' + actsPart;
-  }, [base, activities]);
+  }, [resolvedBase, resolvedActivities]);
 
   // Positions our own clickable hit-targets over each marker using the
   // map's projection. Marker 'click' events proved unreliable in some
@@ -164,17 +234,17 @@ function MapView(props: {
       };
 
       const items: { id: string; lat: number; lng: number; text: string; url: string }[] = [];
-      if (base?.lat != null && base?.lng != null) {
-        const query = base.location_text ?? `${base.lat},${base.lng}`;
+      if (resolvedBase?.lat != null && resolvedBase?.lng != null) {
+        const query = resolvedBase.location_text ?? `${resolvedBase.lat},${resolvedBase.lng}`;
         items.push({
           id: 'base',
-          lat: base.lat,
-          lng: base.lng,
-          text: base.location_text || 'Base',
+          lat: resolvedBase.lat,
+          lng: resolvedBase.lng,
+          text: resolvedBase.location_text || 'Base',
           url: mapsUrlFor(query),
         });
       }
-      activities.forEach((a) => {
+      resolvedActivities.forEach((a) => {
         if (a.lat == null || a.lng == null) return;
         const query = a.location_text ?? `${a.lat},${a.lng}`;
         items.push({ id: a.id, lat: a.lat, lng: a.lng, text: a.location_text || a.text, url: mapsUrlFor(query) });
@@ -201,7 +271,7 @@ function MapView(props: {
       // Projection isn't ready yet — the idle/bounds_changed listener
       // will re-run this the moment the map finishes initializing.
     }
-  }, [base, activities, mapReady]);
+  }, [resolvedBase, resolvedActivities, mapReady]);
 
   // Keeps a live reference to the latest syncHits closure so the map's
   // event listeners (attached once, when the map is created) always call
@@ -305,8 +375,8 @@ function MapView(props: {
 
     // Build points list from base + activities
     const points: { lat: number; lng: number }[] = [];
-    if (base?.lat != null && base?.lng != null) points.push({ lat: base.lat, lng: base.lng });
-    activities.forEach((a) => {
+    if (resolvedBase?.lat != null && resolvedBase?.lng != null) points.push({ lat: resolvedBase.lat, lng: resolvedBase.lng });
+    resolvedActivities.forEach((a) => {
       if (a.lat != null && a.lng != null) points.push({ lat: a.lat, lng: a.lng });
     });
 
@@ -318,6 +388,11 @@ function MapView(props: {
       polylinesRef.current = [];
       setHitPoints([]);
 
+      // Wait for text addresses to resolve before showing the empty state.
+      if (geocoding) {
+        setError('');
+        return;
+      }
       setError('No stops with a location yet. Add an address to a task or meeting to see it on the map.');
       return;
     }
@@ -332,9 +407,9 @@ function MapView(props: {
 
     const bounds = new g.maps.LatLngBounds();
 
-    if (base?.lat != null && base?.lng != null) {
+    if (resolvedBase?.lat != null && resolvedBase?.lng != null) {
       const m = new g.maps.Marker({
-        position: { lat: base.lat, lng: base.lng },
+        position: { lat: resolvedBase.lat, lng: resolvedBase.lng },
         map: mapRef.current,
         icon: {
           path: g.maps.SymbolPath.CIRCLE,
@@ -345,13 +420,13 @@ function MapView(props: {
           strokeWeight: 2,
         },
         label: { text: 'B', color: '#ffffff', fontSize: '11px', fontWeight: '700' },
-        title: base.location_text || 'Base',
+        title: resolvedBase.location_text || 'Base',
       });
       markersRef.current.push(m);
-      bounds.extend({ lat: base.lat, lng: base.lng });
+      bounds.extend({ lat: resolvedBase.lat, lng: resolvedBase.lng });
     }
 
-    activities.forEach((a, idx) => {
+    resolvedActivities.forEach((a, idx) => {
       if (a.lat == null || a.lng == null) return;
       const markerState = a.conflict ? 'conflict' : a.status === 'done' ? 'done' : 'normal';
       const markerColor = markerState === 'conflict' ? '#b45309' : markerState === 'done' ? '#93a3ab' : '#2451d4';
@@ -376,8 +451,8 @@ function MapView(props: {
 
     // Draw polylines
     const allPolylines: string[] = [];
-    if (base?.route_polyline) allPolylines.push(base.route_polyline);
-    activities.forEach((a) => {
+    if (resolvedBase?.route_polyline) allPolylines.push(resolvedBase.route_polyline);
+    resolvedActivities.forEach((a) => {
       if (a.route_polyline) allPolylines.push(a.route_polyline);
     });
 
@@ -424,7 +499,7 @@ function MapView(props: {
     // which will re-sync hit points on its own — but run it once here
     // too so pins land correctly even if that event is slow to fire.
     syncHitsRef.current();
-  }, [fingerprint, mapReady]);
+  }, [fingerprint, mapReady, geocoding]);
 
   // Re-sync hit-target positions whenever the underlying data or map
   // readiness changes (covers the initial paint once mapReady flips true).
