@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { preparePage } from './support/session';
-import { stubBackend, gotoSurface, settleChrome } from './support/app';
+import { stubBackend, gotoSurface, settle, settleChrome } from './support/app';
 import { REST_FIXTURES } from './fixtures/data';
 
 /**
@@ -200,6 +200,129 @@ test('phone: the trip banner subtitle wraps without an ellipsis', async ({ page 
   });
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
   expect(metrics.whiteSpace).not.toBe('nowrap');
+});
+
+test('phone 360: a long trip glance keeps the name readable and both stop totals agree', async ({ page }) => {
+  const LAW_TRIP = 'p1000000-0000-4000-8000-000000000011';
+  const LAW_DAY_ONE = 'p2000000-0000-4000-8000-000000000011';
+  const LAW_DAY_TWO = 'p2000000-0000-4000-8000-000000000012';
+  const baseTrip = {
+    user_id: '00000000-0000-4000-8000-000000000001',
+    intent: 'work',
+    time_zone: 'Europe/London',
+    created_at: '2026-02-24T09:00:00.000Z',
+    updated_at: '2026-02-24T09:00:00.000Z',
+  };
+  const lawActivities = [
+    {
+      id: 'c1000000-0000-4000-8000-000000000011',
+      user_id: '00000000-0000-4000-8000-000000000001',
+      trip_day_id: LAW_DAY_ONE,
+      text: 'Arrive and settle in',
+      activity_type: 'stop',
+      time_type: 'flexible',
+      location_text: 'In laws house',
+      status: 'pending',
+      stop_kind: 'leisure',
+      presence: 'duration',
+      estimate_mins: 60,
+      order_index: 0,
+    },
+    {
+      id: 'c1000000-0000-4000-8000-000000000012',
+      user_id: '00000000-0000-4000-8000-000000000001',
+      trip_day_id: LAW_DAY_TWO,
+      text: 'Head home',
+      activity_type: 'stop',
+      time_type: 'flexible',
+      location_text: 'Home',
+      status: 'pending',
+      stop_kind: 'leisure',
+      presence: 'duration',
+      estimate_mins: 30,
+      order_index: 0,
+    },
+  ];
+  const trips = [
+    {
+      ...baseTrip,
+      id: LAW_TRIP,
+      name: 'In laws',
+      start_date: '2026-03-02',
+      end_date: '2026-03-03',
+    },
+  ];
+  const tripDays = [
+    { id: LAW_DAY_ONE, trip_id: LAW_TRIP, user_id: '00000000-0000-4000-8000-000000000001', date: '2026-03-02' },
+    { id: LAW_DAY_TWO, trip_id: LAW_TRIP, user_id: '00000000-0000-4000-8000-000000000001', date: '2026-03-03' },
+  ];
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await stubBackend(page, {
+    trips,
+    trip_days: tripDays,
+    activities: lawActivities,
+  });
+  await preparePage(page, 'light');
+  await gotoSurface(page, '/app/travel');
+  await expect(page.locator('body')).toContainText('In laws');
+  await settleChrome(page, true);
+  await settle(page);
+
+  const banner = page.locator('.travel-aware-banner').first();
+  await expect(banner.locator('.travel-aware-banner-meta')).toContainText('Day 1 of 2 · 2 stops');
+
+  const lawRow = page.locator('a.ins-object-row[data-trip-id="' + LAW_TRIP + '"]');
+  await expect(lawRow.locator('.ins-object-row__identity')).toHaveText('In laws');
+  await expect(lawRow.locator('.ins-object-row__glance')).toHaveText(
+    'Day 1 of 2 · ends tomorrow · 2 stops'
+  );
+
+  // The name stays on one line and does not collapse to one letter per line
+  // beside the longer active glance. The delete action stays in the row.
+  const lawMetrics = await lawRow.locator('.ins-object-row__identity').evaluate((node) => {
+    const style = getComputedStyle(node);
+    const rect = node.getBoundingClientRect();
+    return {
+      width: rect.width,
+      height: rect.height,
+      lineHeight: Number.parseFloat(style.lineHeight),
+      wordBreak: style.wordBreak,
+      scrollWidth: node.scrollWidth,
+      clientWidth: node.clientWidth,
+    };
+  });
+  expect(lawMetrics.width).toBeGreaterThanOrEqual(36);
+  expect(lawMetrics.height).toBeLessThanOrEqual(lawMetrics.lineHeight * 1.6);
+  expect(lawMetrics.wordBreak).toBe('normal');
+  expect(lawMetrics.scrollWidth).toBeLessThanOrEqual(lawMetrics.clientWidth + 1);
+  await expect(page.getByRole('button', { name: 'Delete In laws' })).toBeVisible();
+
+  await expectNoOverflow(page);
+});
+
+test('phone 360: other trip rows keep a readable title beside the glance', async ({ page }) => {
+  await openTravel(page, 360, 800);
+
+  const row = page.locator('a.ins-object-row[data-experience-object="trip"]').first();
+  await expect(row.locator('.ins-object-row__identity')).toHaveText('Bristol site week');
+  await expect(row.locator('.ins-object-row__glance')).toHaveText('Day 1 of 3 · 3 stops');
+  const metrics = await row.locator('.ins-object-row__identity').evaluate((node) => {
+    const style = getComputedStyle(node);
+    const rect = node.getBoundingClientRect();
+    return {
+      height: rect.height,
+      lineHeight: Number.parseFloat(style.lineHeight),
+      wordBreak: style.wordBreak,
+      scrollWidth: node.scrollWidth,
+      clientWidth: node.clientWidth,
+    };
+  });
+  // A long name may wrap at word boundaries, but it never collapses to letters.
+  expect(metrics.height).toBeLessThanOrEqual(metrics.lineHeight * 2.2);
+  expect(metrics.wordBreak).toBe('normal');
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+  await expectNoOverflow(page);
 });
 
 test('phone: travel day metrics are at least 11px', async ({ page }) => {
