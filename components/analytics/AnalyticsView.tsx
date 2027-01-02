@@ -2,6 +2,8 @@
 
 import { useMemo, useState, type CSSProperties } from 'react';
 import PatternsView from '@/components/patterns/PatternsView';
+import WorkHabitsReport from '@/components/analytics/WorkHabitsReport';
+import { computeWorkHabitReport } from '@/lib/analytics/workHabits';
 import {
   computeAnalytics,
   type AnalyticsBucket,
@@ -280,6 +282,20 @@ export default function AnalyticsView({
         kindFilter: kindFilter || null,
       }),
     [doneTasks, openTasks, meetings, jobs, predictions, now, timeZone, range, kindFilter]
+  );
+
+  const habitReport = useMemo(
+    () =>
+      computeWorkHabitReport({
+        doneTasks,
+        openTasks,
+        meetings,
+        predictions,
+        now,
+        timeZone,
+        rangeDays: range,
+      }),
+    [doneTasks, openTasks, meetings, predictions, now, timeZone, range]
   );
 
   if (error) {
@@ -1124,6 +1140,8 @@ export default function AnalyticsView({
           {activeDrill === 'meet' && drill ? <Drilldown drill={drill} onClose={clearDrill} /> : null}
         </section>
       </div>
+
+      <WorkHabitsReport report={habitReport} />
 
       <PatternsView
         result={patternsResult}
