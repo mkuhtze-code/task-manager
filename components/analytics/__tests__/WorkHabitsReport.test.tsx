@@ -3,7 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import WorkHabitsReport from '@/components/analytics/WorkHabitsReport';
 import type { WorkHabitReport } from '@/lib/analytics/workHabits';
-import { HABIT_METHODS, HABIT_REFERENCES } from '@/lib/analytics/workHabits';
+import { HABIT_METHODS } from '@/lib/analytics/workHabits';
 
 afterEach(cleanup);
 
@@ -26,49 +26,49 @@ const REPORT: WorkHabitReport = {
       id: 'plan-slip',
       category: 'planning',
       categoryLabel: 'Plan versus done',
-      headline: '78% of planned work slips past its day',
-      dataShows: '18 of 23 planned tasks finished after their planned day (78%).',
-      researchSays: 'People tend to be too optimistic about how much work will fit.',
-      citation: 'Kahneman & Tversky (1979); Gollwitzer (1999)',
-      sourceKeys: ['kahneman_tversky_1979', 'gollwitzer_1999'],
-      tryThis: 'Give tomorrow’s most important task a start time and place, not only a day.',
+      headline: '78% of your planned work slips past its day',
+      dataShows: 'You finished 18 of 23 planned tasks after their planned day (78%).',
+      researchSays: 'It is easy to plan for a fuller day than a day really holds.',
+      tryThis: 'Give tomorrow’s most important task a start time and a place, not only a day.',
       confidence: 'high',
-      confidenceReason: 'Based on 23 planned tasks over 90 days.',
+      confidenceReason: 'We have seen this on 23 planned tasks over 90 days, so it is a solid read.',
       sampleSize: 23,
     },
   ],
   omitted: [{ category: 'estimating', label: 'Estimating' }],
-  references: HABIT_REFERENCES.filter((ref) =>
-    ['kahneman_tversky_1979', 'gollwitzer_1999'].includes(ref.key)
-  ),
   methods: HABIT_METHODS,
 };
 
 describe('WorkHabitsReport', () => {
-  it('shows each finding with data, research, action, confidence and a closed methods panel', () => {
+  it('shows each point with its numbers, plain why, action, confidence and a closed methods panel', () => {
     const { container } = render(<WorkHabitsReport report={REPORT} />);
+    const text = container.textContent ?? '';
 
     expect(screen.getByRole('heading', { name: 'How you work' })).toBeTruthy();
-    expect(container.textContent).toContain('High confidence');
-    expect(container.textContent).toContain('78% of planned work slips past its day');
-    expect(container.textContent).toContain('18 of 23 planned tasks');
-    expect(container.textContent).toContain('Kahneman & Tversky (1979)');
-    expect(container.textContent).toContain('Give tomorrow’s most important task');
-    expect(container.textContent).toContain('Too little data yet: Estimating.');
-    expect(container.textContent).toContain('Based on 23 planned tasks over 90 days.');
+    expect(text).toContain('Solid read');
+    expect(text).toContain('78% of your planned work slips past its day');
+    expect(text).toContain('18 of 23 planned tasks');
+    expect(text).toContain('It is easy to plan for a fuller day');
+    expect(text).toContain('Try this');
+    expect(text).toContain('Give tomorrow’s most important task');
+    expect(text).toContain('Too little data yet: Estimating.');
+    expect(text).toContain('We have seen this on 23 planned tasks over 90 days');
+
+    // No author names, years or reference list are shown.
+    expect(text).not.toMatch(/Kahneman|Zeigarnik|Leroy|Gollwitzer|\b(19|20)\d{2}\b/);
+    expect(text).not.toMatch(/references/i);
+    expect(text).toContain('How this is worked out');
+    expect(text).toContain('How each measure is computed');
+    expect(text).toContain('Meetings, focus blocks and task switching');
 
     const details = container.querySelector('details.wh-help') as HTMLDetailsElement;
     expect(details).toBeTruthy();
     expect(details.open).toBe(false);
-    expect(container.textContent).toContain('How each measure is computed');
-    expect(container.textContent).toContain('Meetings, focus blocks and task switching');
   });
 
   it('shows a calm empty state and no findings for a thin account', () => {
     const { container } = render(
-      <WorkHabitsReport
-        report={{ ...REPORT, findings: [], references: [], omitted: REPORT.omitted }}
-      />
+      <WorkHabitsReport report={{ ...REPORT, findings: [], omitted: REPORT.omitted }} />
     );
     expect(container.textContent).toContain('Too little data yet.');
     expect(container.querySelector('.wh-card')).toBeNull();

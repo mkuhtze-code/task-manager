@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeWorkHabitReport, HABIT_REFERENCES } from '@/lib/analytics/workHabits';
+import { computeWorkHabitReport } from '@/lib/analytics/workHabits';
 import type { AnalyticsMeeting, AnalyticsTask } from '@/lib/analytics/computeAnalytics';
 
 const NOW = '2026-12-26T12:00:00.000Z';
@@ -192,7 +192,7 @@ describe('computeWorkHabitReport', () => {
 
     expect(report.findings).toEqual([]);
     expect(report.omitted.length).toBe(7);
-    expect(report.references).toEqual([]);
+    expect('references' in report).toBe(false);
     expect(report.methods.length).toBeGreaterThan(3);
     expect(report.coverage).toEqual({
       doneTasks: 0,
@@ -228,7 +228,7 @@ describe('computeWorkHabitReport', () => {
     expect(report.omitted.map((item) => item.category)).toContain('estimating');
   });
 
-  it('produces evidence-backed findings with real references, confidence, uncomfortable findings and concrete actions', () => {
+  it('produces warm, plain findings with numbers, confidence, uncomfortable points and concrete actions', () => {
     const account = richAccount();
     const report = computeWorkHabitReport({
       ...account,
@@ -249,65 +249,53 @@ describe('computeWorkHabitReport', () => {
     expect(ids).toContain('lag-capture');
     expect(ids).toContain('rhythm');
 
-    const knownKeys = new Set(HABIT_REFERENCES.map((ref) => ref.key));
-    const referencedKeys = new Set<string>();
-
     for (const finding of report.findings) {
       expect(finding.headline.length).toBeGreaterThan(5);
       expect(finding.dataShows).toMatch(/\d/);
       expect(finding.researchSays.length).toBeGreaterThan(20);
-      expect(finding.citation).toMatch(/\(\d{4}\)/);
       expect(finding.tryThis.length).toBeGreaterThan(10);
       expect(['low', 'medium', 'high']).toContain(finding.confidence);
-      expect(finding.confidenceReason).toMatch(/Based on \d+/);
+      expect(finding.confidenceReason).toMatch(/We have seen this on \d+|Only \d+/);
       expect(finding.sampleSize).toBeGreaterThan(0);
-      expect(finding.sourceKeys.length).toBeGreaterThan(0);
-      for (const key of finding.sourceKeys) {
-        expect(knownKeys.has(key)).toBe(true);
-        referencedKeys.add(key);
-      }
+      expect('citation' in finding).toBe(false);
+      expect('sourceKeys' in finding).toBe(false);
     }
 
     const combined = report.findings
       .map((finding) => `${finding.headline} ${finding.dataShows} ${finding.researchSays} ${finding.tryThis}`)
       .join(' ');
     expect(combined).not.toMatch(/disorder|adhd|autism|depression|anxiety|diagnos/i);
-
-    // Every cited source appears in the full reference list.
-    expect(report.references.length).toBe(referencedKeys.size);
-    for (const reference of report.references) {
-      expect(referencedKeys.has(reference.key)).toBe(true);
-      expect(reference.text).toMatch(/\(\d{4}\)/);
-    }
+    expect(combined).not.toMatch(/deficit|dysfunction|cognitive load|planning fallacy|the data suggests/i);
+    expect(combined).not.toMatch(/Kahneman|Zeigarnik|Leroy|Gollwitzer|Buehler|Parkinson|Maslach|Sweller|Rubinstein|Amabile|Sonnentag|Masicampo|Bakker/i);
+    expect(combined).not.toMatch(/\((?:19|20)\d{2}\)/);
+    expect(combined).not.toMatch(/\b(19|20)\d{2}\b/);
 
     const plan = report.findings.find((finding) => finding.id === 'plan-slip');
     expect(plan?.dataShows).toContain('18 of 23 planned tasks');
-    expect(plan?.citation).toContain('Kahneman & Tversky (1979)');
     expect(plan?.dataShows).toContain('78%');
     expect(plan?.confidenceReason).toContain('over 90 days');
+    expect(plan?.headline).toContain('your planned work');
 
     const spill = report.findings.find((finding) => finding.id === 'load-spill');
     expect(spill?.category).toBe('load');
     expect(spill?.dataShows).toContain('outside 7am–6pm');
 
     const spike = report.findings.find((finding) => finding.id === 'load-spike');
-    expect(spike?.dataShows).toContain('median of');
+    expect(spike?.dataShows).toContain('full weeks');
 
     const over = report.findings.find((finding) => finding.id === 'estimate-over');
-    expect(over?.citation).toContain('Buehler, Griffin & Ross (1994)');
     expect(over?.confidence).toBe('high');
+    expect(over?.dataShows).toContain('you planned around');
 
     const meetings = report.findings.find((finding) => finding.id === 'fragment-meetings');
     expect(meetings?.dataShows).toContain('days with meetings');
-    expect(meetings?.citation).toContain('Leroy (2009)');
 
     const backlog = report.findings.find((finding) => finding.id === 'backlog-stale');
-    expect(backlog?.dataShows).toContain('Oldest:');
-    expect(backlog?.citation).toContain('Zeigarnik (1927)');
+    expect(backlog?.dataShows).toContain('The oldest is');
 
     // Methods explain missing signals plainly.
     const methodsText = report.methods.map((method) => method.detail).join(' ');
-    expect(methodsText).toContain('number of times a task was rescheduled cannot be counted');
+    expect(methodsText).toContain('number of times a task was moved cannot be counted');
     expect(methodsText).toContain('total touches per day are not available');
     expect(methodsText).toContain('capture-to-start is only visible');
   });

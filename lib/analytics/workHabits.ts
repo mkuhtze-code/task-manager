@@ -38,17 +38,10 @@ export type HabitFinding = {
   headline: string;
   dataShows: string;
   researchSays: string;
-  citation: string;
-  sourceKeys: string[];
   tryThis: string;
   confidence: HabitConfidence;
   confidenceReason: string;
   sampleSize: number;
-};
-
-export type HabitReference = {
-  key: string;
-  text: string;
 };
 
 export type HabitMethod = {
@@ -73,7 +66,6 @@ export type WorkHabitReport = {
   };
   findings: HabitFinding[];
   omitted: Array<{ category: HabitCategory; label: string }>;
-  references: HabitReference[];
   methods: HabitMethod[];
 };
 
@@ -87,113 +79,56 @@ export type WorkHabitsInput = {
   rangeDays: number;
 };
 
-/* ── References ─────────────────────────────────────────────────── */
-
-export const HABIT_REFERENCES: HabitReference[] = [
-  {
-    key: 'kahneman_tversky_1979',
-    text: 'Kahneman, D., & Tversky, A. (1979). Intuitive prediction: Biases and corrective procedures. TIMS Studies in Management Science, 12, 313–327.',
-  },
-  {
-    key: 'buehler_1994',
-    text: 'Buehler, R., Griffin, D., & Ross, M. (1994). Exploring the planning fallacy: Why people underestimate their task completion times. Journal of Personality and Social Psychology, 67(3), 366–381.',
-  },
-  {
-    key: 'zeigarnik_1927',
-    text: 'Zeigarnik, B. (1927). On finished and unfinished tasks. Archiv für die gesamte Psychologie, 68, 321–396.',
-  },
-  {
-    key: 'leroy_2009',
-    text: 'Leroy, S. (2009). Why is it so hard to do my work? The challenge of attention residue when switching between work tasks. Organizational Behavior and Human Decision Processes, 109(2), 168–181.',
-  },
-  {
-    key: 'rubinstein_2001',
-    text: 'Rubinstein, J. S., Meyer, D. E., & Evans, J. E. (2001). Executive control of cognitive processes in task switching. Journal of Experimental Psychology: Human Perception and Performance, 27(4), 763–797.',
-  },
-  {
-    key: 'sweller_1988',
-    text: 'Sweller, J. (1988). Cognitive load during problem solving: Effects on learning. Cognitive Science, 12(2), 257–285.',
-  },
-  {
-    key: 'gollwitzer_1999',
-    text: 'Gollwitzer, P. M. (1999). Implementation intentions: Strong effects of simple plans. American Psychologist, 54(7), 493–503.',
-  },
-  {
-    key: 'amabile_kramer_2011',
-    text: 'Amabile, T. M., & Kramer, S. J. (2011). The Progress Principle: Using Small Wins to Ignite Joy, Engagement, and Creativity at Work. Harvard Business Review Press.',
-  },
-  {
-    key: 'maslach_jackson_1981',
-    text: 'Maslach, C., & Jackson, S. E. (1981). The measurement of experienced burnout. Journal of Occupational Behaviour, 2(2), 99–113.',
-  },
-  {
-    key: 'bakker_demerouti_2007',
-    text: 'Bakker, A. B., & Demerouti, E. (2007). The Job Demands-Resources model: State of the art. Journal of Managerial Psychology, 22(3), 309–328.',
-  },
-  {
-    key: 'sonnentag_fritz_2007',
-    text: 'Sonnentag, S., & Fritz, C. (2007). The Recovery Experience Questionnaire: Development and validation of a measure for assessing recuperation and unwinding from work. Journal of Occupational Health Psychology, 12(3), 204–221.',
-  },
-  {
-    key: 'parkinson_1955',
-    text: 'Parkinson, C. N. (1955). Parkinson’s law. The Economist, 19 November 1955.',
-  },
-  {
-    key: 'masicampo_2011',
-    text: 'Masicampo, E. J., & Baumeister, R. F. (2011). Consider it done! Plan making can eliminate the cognitive effects of unfulfilled goals. Journal of Personality and Social Psychology, 101(4), 667–683.',
-  },
-];
-
-const REFERENCE_TEXT = new Map(HABIT_REFERENCES.map((ref) => [ref.key, ref.text]));
+/* ── Methods ────────────────────────────────────────────────────── */
 
 export const HABIT_METHODS: HabitMethod[] = [
   {
     key: 'capture',
     title: 'Capture and completion rhythm',
     detail:
-      'Tasks added are counted from created_at and tasks finished from completed_at, grouped by local weekday and time of day. Time of day uses your Dokkit time zone.',
+      'Tasks you add are counted from their add time, and tasks you finish from their finish time. They are grouped by weekday and time of day in your Dokkit time zone.',
   },
   {
     key: 'planning',
     title: 'Plan versus done and carry-over',
     detail:
-      'A finished task has a planned day from surface_date, or due_date when no planned day exists. It is on time when finished on or before that day. Slip is calendar days after it. Carry-over is the share finished after the planned day, and open tasks past a planned or due day are counted as overdue now. Dokkit stores only the current planned day, so the number of times a task was rescheduled cannot be counted.',
+      'A task’s planned day is its saved planned date, or its due date when it has no planned date. It is on time when finished on or before that day. Slip is the number of calendar days after it. Carry-over is the share finished after the planned day. Open tasks past a planned or due day are counted as overdue now. Dokkit keeps only the current planned day, so the number of times a task was moved cannot be counted.',
   },
   {
     key: 'backlog',
     title: 'Open age and backlog trend',
     detail:
-      'Open task age is today minus created_at. Open tasks are bucketed at 30 days or more. Backlog per week counts loaded tasks added on or before that week’s end and not yet finished at that point.',
+      'Open task age is today minus the day you added it. Open tasks are grouped at 30 days or more. Backlog per week counts loaded tasks added on or before that week’s end and not yet finished by then.',
   },
   {
     key: 'estimating',
     title: 'Estimates versus real minutes',
     detail:
-      'Real minutes come from measured actual_mins, or timer minutes in logged_mins. Lifecycle-inferred minutes are excluded. If fewer than three finished tasks have real minutes, prediction history is used to compare suggested minutes with actual minutes. Scheduled window compares finish time with intended_time plus the estimate, only for tasks finished on their planned day with an intended time.',
+      'Real minutes come from a timer or clock time recorded on the task. Minutes guessed from task changes are left out. If fewer than three finished tasks have real minutes, past estimate records are used to compare suggested minutes with actual minutes. Scheduled window compares finish time with the planned start time plus your estimate, only for tasks finished on their planned day with a start time.',
   },
   {
     key: 'fragmentation',
     title: 'Meetings, focus blocks and task switching',
     detail:
-      'Meeting blocks use start_time and duration_mins on days with meetings, not cancelled. The workday window is 7am–6pm. A free focus block is a gap of 90 minutes or more inside that window; a short gap is a gap under 60 minutes between meetings. Tasks handled per day counts separate tasks added or finished that day. Dokkit does not record every time a task is opened, so total touches per day are not available.',
+      'Meeting blocks use the start time and length on days with meetings, not cancelled. The workday window is 7am–6pm. A free focus block is a gap of 90 minutes or more inside that window; a short gap is a gap under 60 minutes between meetings. Tasks handled per day counts separate tasks added or finished that day. Dokkit does not record every time a task is opened, so total touches per day are not available.',
   },
   {
     key: 'load',
     title: 'Load outside daytime and heavy weeks',
     detail:
-      'Task activity is each task added and each task finished. Outside hours means before 7am or after 6pm local time; weekend means Saturday or Sunday. Weekly load is tasks finished plus meetings, counted in full Monday–Sunday weeks inside the range. A spike week is at least 1.5 times the median week and at least 4 above it.',
+      'Task activity is each task added and each task finished. Outside hours means before 7am or after 6pm local time; weekend means Saturday or Sunday. Weekly load is tasks finished plus meetings, counted in full Monday–Sunday weeks inside the range. A spike week is at least 1.5 times the usual week and at least 4 above it.',
   },
   {
     key: 'consistency',
     title: 'Runs, gaps and capture-to-finish lag',
     detail:
-      'An active day has at least one task added, task finished or meeting. Longest run and longest gap are consecutive days. Capture-to-finish lag is calendar days from created_at to completed_at. Start time is cleared when a task stops or finishes, so capture-to-start is only visible for tasks running right now.',
+      'An active day has at least one task added, task finished or meeting. Longest run and longest gap are consecutive days. Capture-to-finish lag is calendar days from the add time to the finish time. Start time is cleared when a task stops or finishes, so capture-to-start is only visible for tasks running right now.',
   },
   {
     key: 'confidence',
-    title: 'Confidence and omission',
+    title: 'How sure each point is',
     detail:
-      'Confidence is low, medium or high based on how many tasks, days or weeks support the finding. A finding below its minimum sample is left out and listed as too little data yet. The whole report is pure calculation from your own rows and recalculates when your data changes.',
+      'Each point says how sure it is based on how many tasks, days or weeks support it. A point with too few examples is left out and listed as too little data yet. The whole report is worked out from your own rows and updates when your data changes.',
   },
 ];
 
@@ -365,14 +300,22 @@ function confidenceFor(
   sampleSize: number,
   high: number,
   medium: number,
-  unit: string,
+  pluralNoun: string,
   rangeDays: number
 ): { confidence: HabitConfidence; reason: string } {
   const confidence: HabitConfidence =
     sampleSize >= high ? 'high' : sampleSize >= medium ? 'medium' : 'low';
+  if (confidence === 'low') {
+    return {
+      confidence,
+      reason: `Only ${sampleSize} ${pluralNoun} over ${rangeDays} days so far, so take this one lightly.`,
+    };
+  }
   return {
     confidence,
-    reason: `Based on ${sampleSize} ${unit}${sampleSize === 1 ? '' : 's'} over ${rangeDays} days.`,
+    reason: `We have seen this on ${sampleSize} ${pluralNoun} over ${rangeDays} days, so it is a ${
+      confidence === 'high' ? 'solid' : 'fair'
+    } read.`,
   };
 }
 
@@ -583,20 +526,18 @@ export function computeWorkHabitReport(input: WorkHabitsInput): WorkHabitReport 
       captureEvents.length + completionEvents.length,
       30,
       12,
-      'task event',
+      'task adds and finishes',
       rangeDays
     );
     addFinding({
       id: 'rhythm',
       category: 'capture',
       categoryLabel: CATEGORY_LABELS.capture,
-      headline: `You add work mostly ${WEEKDAY_PLURAL[capDay]} and finish most ${WEEKDAY_PLURAL[doneDay]}`,
-      dataShows: `${captureEvents.length} tasks added and ${doneRows.length} finished in range. Adds peak on ${WEEKDAY_NAMES[capDay]} (${captureDayCounts[capDay]}) and finishes peak on ${WEEKDAY_NAMES[doneDay]} (${completionDayCounts[doneDay]}). Adds by time: ${capturePeriods.morning} morning, ${capturePeriods.afternoon} afternoon, ${capturePeriods.evening} evening, ${capturePeriods.night} night (${pct(eveningNight, captureEvents.length)}% after 5pm).`,
+      headline: `Most of your new tasks arrive on ${WEEKDAY_PLURAL[capDay]}, and most get finished on ${WEEKDAY_PLURAL[doneDay]}`,
+      dataShows: `You added ${captureEvents.length} tasks and finished ${doneRows.length} in this time. Most were added on ${WEEKDAY_NAMES[capDay]} (${captureDayCounts[capDay]}) and most were finished on ${WEEKDAY_NAMES[doneDay]} (${completionDayCounts[doneDay]}). By time of day, you added ${capturePeriods.morning} in the morning, ${capturePeriods.afternoon} in the afternoon, ${capturePeriods.evening} in the evening and ${capturePeriods.night} at night — ${pct(eveningNight, captureEvents.length)}% came after 5pm.`,
       researchSays:
-        'Plans that name a specific time and place make follow-through more likely. Working with your real add and finish rhythm gives a plan a cue it can attach to.',
-      citation: 'Gollwitzer (1999)',
-      sourceKeys: ['gollwitzer_1999'],
-      tryThis: `When you add a task, also pick the ${WEEKDAY_NAMES[doneDay]} or ${WEEKDAY_NAMES[capDay]} slot you usually finish that kind of work in.`,
+        'You are more likely to do something when it is tied to a time and a place you already know. Your own add and finish rhythm gives a task a natural cue.',
+      tryThis: `When you add a task, also pick the ${WEEKDAY_NAMES[doneDay]} or ${WEEKDAY_NAMES[capDay]} time you usually get that kind of work done.`,
       confidence: conf.confidence,
       confidenceReason: conf.reason,
       sampleSize: captureEvents.length + completionEvents.length,
@@ -622,7 +563,7 @@ export function computeWorkHabitReport(input: WorkHabitsInput): WorkHabitReport 
       plannedRows.length,
       rangeDays >= 21 ? 15 : 20,
       7,
-      'planned task',
+      'planned tasks',
       rangeDays
     );
     if (slippedRows.length > 0) {
@@ -634,16 +575,14 @@ export function computeWorkHabitReport(input: WorkHabitsInput): WorkHabitReport 
         categoryLabel: CATEGORY_LABELS.planning,
         headline:
           slippedPct >= 50
-            ? `${slippedPct}% of planned work slips past its day`
-            : `Some planned work slips past its day (${slippedRows.length} of ${plannedRows.length})`,
-        dataShows: `${slippedRows.length} of ${plannedRows.length} planned tasks finished after their planned day (${slippedPct}%). Typical slip ${fmtDays(medSlip)}; worst ${fmtDays(worstSlip)}. ${onTimeRows.length} finished on the planned day or earlier.${
-          openPastPlanned > 0 ? ` ${openPastPlanned} open ${openPastPlanned === 1 ? 'task is' : 'tasks are'} past a planned or due day now.` : ''
+            ? `${slippedPct}% of your planned work slips past its day`
+            : `About ${slippedRows.length} of ${plannedRows.length} planned tasks slip past their day`,
+        dataShows: `You finished ${slippedRows.length} of ${plannedRows.length} planned tasks after their planned day (${slippedPct}%). The typical slip was ${fmtDays(medSlip)}, and the worst was ${fmtDays(worstSlip)}. ${onTimeRows.length} finished on the planned day or earlier.${
+          openPastPlanned > 0 ? ` Right now ${openPastPlanned} open ${openPastPlanned === 1 ? 'task is' : 'tasks are'} past a planned or due day.` : ''
         }`,
         researchSays:
-          'People tend to be too optimistic about how much work will fit, and a plan tied to a specific time and place is followed through more often than a vague intention.',
-        citation: 'Kahneman & Tversky (1979); Gollwitzer (1999)',
-        sourceKeys: ['kahneman_tversky_1979', 'gollwitzer_1999'],
-        tryThis: 'Give tomorrow’s most important task a start time and place, not only a day.',
+          'It is easy to plan for a fuller day than a day really holds. A plan with a set time and place is much easier to keep than a plan that only names a day.',
+        tryThis: 'Give tomorrow’s most important task a start time and a place, not only a day.',
         confidence: conf.confidence,
         confidenceReason: conf.reason,
         sampleSize: plannedRows.length,
@@ -653,17 +592,15 @@ export function computeWorkHabitReport(input: WorkHabitsInput): WorkHabitReport 
         id: 'plan-hold',
         category: 'planning',
         categoryLabel: CATEGORY_LABELS.planning,
-        headline: 'Planned work finished on its day',
+        headline: 'Every planned task you finished landed on its day',
         dataShows: `All ${plannedRows.length} planned tasks finished on or before their planned day (100%). ${
           doneRows.length - plannedRows.length
         } finished ${doneRows.length - plannedRows.length === 1 ? 'task had' : 'tasks had'} no planned day.${
-          openPastPlanned > 0 ? ` ${openPastPlanned} open ${openPastPlanned === 1 ? 'task is' : 'tasks are'} past a planned or due day now.` : ''
+          openPastPlanned > 0 ? ` Right now ${openPastPlanned} open ${openPastPlanned === 1 ? 'task is' : 'tasks are'} past a planned or due day.` : ''
         }`,
         researchSays:
-          'Concrete plans tied to timing make follow-through more likely, and visible progress on finished work supports motivation.',
-        citation: 'Gollwitzer (1999); Amabile & Kramer (2011)',
-        sourceKeys: ['gollwitzer_1999', 'amabile_kramer_2011'],
-        tryThis: 'Keep giving each day’s work a planned day, and watch the open tasks that are already past theirs.',
+          'Naming a time and a place makes a plan easier to keep, and ticking off real progress helps you want to keep going.',
+        tryThis: 'Keep giving each day’s work a planned day, and take a look at the open tasks already past theirs.',
         confidence: conf.confidence,
         confidenceReason: conf.reason,
         sampleSize: plannedRows.length,
@@ -703,20 +640,18 @@ export function computeWorkHabitReport(input: WorkHabitsInput): WorkHabitReport 
     const overrun = estimateSamples.filter(
       (sample) => sample.actual >= sample.estimate * 1.25 && sample.actual - sample.estimate >= 10
     ).length;
-    const sourceLabel = estimateSource === 'predictions' ? 'prediction history' : 'finished tasks with real minutes';
-    const conf = confidenceFor(estimateSamples.length, 10, 5, 'timed task', rangeDays);
+    const sourceLabel = estimateSource === 'predictions' ? 'predictions from your history' : 'finished tasks with real minutes';
+    const conf = confidenceFor(estimateSamples.length, 10, 5, 'timed tasks', rangeDays);
     if (medianRatio >= 1.25 && overrun / estimateSamples.length >= 0.5) {
       addFinding({
         id: 'estimate-over',
         category: 'estimating',
         categoryLabel: CATEGORY_LABELS.estimating,
-        headline: `Tasks take about ${round1(medianRatio)}x the time planned`,
-        dataShows: `${estimateSamples.length} ${sourceLabel}: median ${fmtDur(medActual)} actual against ${fmtDur(medEstimate)} planned (${round1(medianRatio)}x). ${overrun} took at least 25% longer and 10 minutes more than planned.`,
+        headline: `Tasks take you about ${round1(medianRatio)} times as long as you plan`,
+        dataShows: `From ${estimateSamples.length} ${sourceLabel}, you planned around ${fmtDur(medEstimate)} and they took around ${fmtDur(medActual)} (${round1(medianRatio)}x). ${overrun} took at least 25% longer and 10 minutes more than you planned.`,
         researchSays:
-          'The planning fallacy: people underestimate how long tasks will take, even when they know similar tasks ran long before.',
-        citation: 'Kahneman & Tversky (1979); Buehler, Griffin & Ross (1994)',
-        sourceKeys: ['kahneman_tversky_1979', 'buehler_1994'],
-        tryThis: 'Before the next similar task, check the real minutes of the last three and start from the slowest.',
+          'People tend to be too hopeful about how long work will take, even when they know last time took longer.',
+        tryThis: 'Next time you plan a similar task, look at the real minutes of your last three and start from the slowest one.',
         confidence: conf.confidence,
         confidenceReason: conf.reason,
         sampleSize: estimateSamples.length,
@@ -736,18 +671,16 @@ export function computeWorkHabitReport(input: WorkHabitsInput): WorkHabitReport 
     const medOffset = median(scheduledOffsets);
     const lateCount = scheduledOffsets.filter((offset) => offset > 15).length;
     if (medOffset >= 30) {
-      const conf = confidenceFor(scheduledOffsets.length, 10, 6, 'timed task', rangeDays);
+      const conf = confidenceFor(scheduledOffsets.length, 10, 6, 'timed tasks', rangeDays);
       addFinding({
         id: 'estimate-window',
         category: 'estimating',
         categoryLabel: CATEGORY_LABELS.estimating,
-        headline: `Tasks planned for a set time finish ${fmtDur(medOffset)} after the window`,
-        dataShows: `${scheduledOffsets.length} tasks finished on their planned day with an intended start time: median finish was ${fmtDur(medOffset)} after the planned start plus estimate. ${lateCount} of ${scheduledOffsets.length} finished more than 15 minutes after the window.`,
+        headline: `When you give a task a start time, it often finishes about ${fmtDur(medOffset)} after the window`,
+        dataShows: `You finished ${scheduledOffsets.length} tasks on their planned day with a start time. The usual finish was ${fmtDur(medOffset)} after the planned start plus your estimate. ${lateCount} of ${scheduledOffsets.length} finished more than 15 minutes after the window.`,
         researchSays:
-          'Parkinson’s law claims work expands to fill the time available (an observation, not a tested law). A plan with a set time and a set place is more likely to be started on time.',
-        citation: 'Parkinson (1955); Gollwitzer (1999)',
-        sourceKeys: ['parkinson_1955', 'gollwitzer_1999'],
-        tryThis: 'Set the next timed task’s window to its real length and start it at the planned minute.',
+          'Work tends to stretch to fill the time it is given. A clear time and a place helps you start when you meant to.',
+        tryThis: 'Set the next timed task’s window to the length it really takes, and start it at the minute you chose.',
         confidence: conf.confidence,
         confidenceReason: conf.reason,
         sampleSize: scheduledOffsets.length,
@@ -773,17 +706,15 @@ export function computeWorkHabitReport(input: WorkHabitsInput): WorkHabitReport 
   if (openRows.length >= 3) {
     const oldest = openAges[0] ?? null;
     if (oldest && (open30 > 0 || (medianOpenAge != null && medianOpenAge >= 14))) {
-      const conf = confidenceFor(openRows.length, 10, 5, 'open task', rangeDays);
+      const conf = confidenceFor(openRows.length, 10, 5, 'open tasks', rangeDays);
       addFinding({
         id: 'backlog-stale',
         category: 'backlog',
         categoryLabel: CATEGORY_LABELS.backlog,
-        headline: `${taskWord(openRows.length)} open, oldest ${oldest.ageDays} ${oldest.ageDays === 1 ? 'day' : 'days'}`,
-        dataShows: `${openRows.length} open tasks; median age ${medianOpenAge != null ? fmtDays(medianOpenAge) : 'unknown'}. ${open30} open for 30+ days; ${openPastPlanned} past a planned or due day. Oldest: “${shorten(oldest.task.text)}” (${oldest.ageDays} days).`,
+        headline: `You have ${taskWord(openRows.length)} open, and the oldest has waited ${oldest.ageDays} ${oldest.ageDays === 1 ? 'day' : 'days'}`,
+        dataShows: `A typical open task is ${medianOpenAge != null ? fmtDays(medianOpenAge) : 'unknown'} old. ${open30} have been open 30 days or more, and ${openPastPlanned} are past a planned or due day. The oldest is “${shorten(oldest.task.text)}” at ${oldest.ageDays} days.`,
         researchSays:
-          'Unfinished goals tend to stay on the mind (Zeigarnik effect; replications are mixed). Writing a specific plan for an unfinished goal can reduce that pull.',
-        citation: 'Zeigarnik (1927); Masicampo & Baumeister (2011)',
-        sourceKeys: ['zeigarnik_1927', 'masicampo_2011'],
+          'An open task tends to sit in the back of your mind. Many people find it helps to give it a real plan, or to let it go.',
         tryThis: `Pick “${shorten(oldest.task.text)}” and either do it today, give it a real date, or delete it.`,
         confidence: conf.confidence,
         confidenceReason: conf.reason,
@@ -812,17 +743,15 @@ export function computeWorkHabitReport(input: WorkHabitsInput): WorkHabitReport 
     const last = backlogSeries[backlogSeries.length - 1];
     const delta = last.open - first.open;
     if (openRows.length >= 5 && delta >= Math.max(3, Math.floor(first.open * 0.25))) {
-      const conf = confidenceFor(backlogSeries.length, 8, 5, 'week', rangeDays);
+      const conf = confidenceFor(backlogSeries.length, 8, 5, 'weeks', rangeDays);
       addFinding({
         id: 'backlog-growth',
         category: 'backlog',
         categoryLabel: CATEGORY_LABELS.backlog,
-        headline: 'Open work is building up over the weeks',
-        dataShows: `Open tasks rose from ${first.open} at the end of ${shortYmd(first.weekEnd, nowYear)} to ${last.open} at the end of ${shortYmd(last.weekEnd, nowYear)} across ${backlogSeries.length} weeks.`,
+        headline: 'Your open list is building up week by week',
+        dataShows: `At the end of ${shortYmd(first.weekEnd, nowYear)} you had ${first.open} open tasks. By ${shortYmd(last.weekEnd, nowYear)} that was ${last.open}, across ${backlogSeries.length} weeks.`,
         researchSays:
-          'More open items add mental load, and demands that stay high without enough resources make strain and exhaustion more likely.',
-        citation: 'Sweller (1988); Bakker & Demerouti (2007)',
-        sourceKeys: ['sweller_1988', 'bakker_demerouti_2007'],
+          'A long open list takes up room in your head. When work keeps piling up with too little time to clear it, it starts to wear you down.',
         tryThis: 'Close or delete one open task for every new task you add this week.',
         confidence: conf.confidence,
         confidenceReason: conf.reason,
@@ -890,21 +819,19 @@ export function computeWorkHabitReport(input: WorkHabitsInput): WorkHabitReport 
   if (meetingDayCount >= 3) {
     const fragmentedShare = pct(fragmentedDays, meetingDaysWithBlocks.length || meetingDayCount);
     if (fragmentedShare >= 40 || avgMeetingMins >= 180) {
-      const conf = confidenceFor(meetingDayCount, 10, 5, 'meeting day', rangeDays);
+      const conf = confidenceFor(meetingDayCount, 10, 5, 'meeting days', rangeDays);
       addFinding({
         id: 'fragment-meetings',
         category: 'fragmentation',
         categoryLabel: CATEGORY_LABELS.fragmentation,
         headline:
           fragmentedShare >= 50
-            ? `Meetings split ${fragmentedDays} of ${meetingDaysWithBlocks.length} meeting days into short gaps`
-            : `Meeting days carry ${fmtDur(avgMeetingMins)} of meetings on average`,
-        dataShows: `${meetingDayCount} days with meetings: average ${fmtDur(avgMeetingMins)} in meetings per meeting day (${meetingSharePct}% of a 7am–6pm day). ${fragmentedDays} of ${meetingDaysWithBlocks.length} meeting days had no free block of 90 minutes or more; ${shortGapCount} gaps between meetings were under an hour.`,
+            ? `Meetings split ${fragmentedDays} of your ${meetingDaysWithBlocks.length} meeting days into short gaps`
+            : `Meeting days hold ${fmtDur(avgMeetingMins)} of meetings on average`,
+        dataShows: `Across ${meetingDayCount} days with meetings, you spent ${fmtDur(avgMeetingMins)} in meetings on an average meeting day — ${meetingSharePct}% of a 7am–6pm day. ${fragmentedDays} of ${meetingDaysWithBlocks.length} meeting days had no clear 90-minute block, and ${shortGapCount} gaps between meetings were under an hour.`,
         researchSays:
-          'Switching tasks leaves attention residue on the last task, and each switch carries a time cost. A day broken into short gaps keeps that cost high.',
-        citation: 'Leroy (2009); Rubinstein, Meyer & Evans (2001)',
-        sourceKeys: ['leroy_2009', 'rubinstein_2001'],
-        tryThis: 'On the next meeting day, protect one 90-minute block with no meetings and no new tasks.',
+          'When you jump between things, part of your attention stays on the last one. A day cut into short gaps makes that happen again and again.',
+        tryThis: 'On your next meeting day, keep one 90-minute block free of meetings and new tasks.',
         confidence: conf.confidence,
         confidenceReason: conf.reason,
         sampleSize: meetingDayCount,
@@ -923,18 +850,16 @@ export function computeWorkHabitReport(input: WorkHabitsInput): WorkHabitReport 
       : 0;
 
   if (activeDays >= 4 && avgDistinctPerActiveDay >= 4) {
-    const conf = confidenceFor(activeDays, 14, 7, 'active day', rangeDays);
+    const conf = confidenceFor(activeDays, 14, 7, 'active days', rangeDays);
     addFinding({
       id: 'switch-tasks',
       category: 'fragmentation',
       categoryLabel: CATEGORY_LABELS.fragmentation,
-      headline: `You handle about ${round1(avgDistinctPerActiveDay)} different tasks on an active day`,
-      dataShows: `${activeDays} active days: ${totalDistinctTaskDays} separate tasks were added or finished across them (average ${round1(avgDistinctPerActiveDay)} per active day). Most days finished ${round1(avgCompletionsPerActiveDay)} tasks.`,
+      headline: `On a day you use Dokkit, you handle about ${round1(avgDistinctPerActiveDay)} different tasks`,
+      dataShows: `You had ${activeDays} active days. Across them you added or finished ${totalDistinctTaskDays} separate tasks — about ${round1(avgDistinctPerActiveDay)} a day. On an average day you finished ${round1(avgCompletionsPerActiveDay)}.`,
       researchSays:
-        'Adding and switching between many separate tasks raises mental load, and switching leaves attention residue on the task just left.',
-      citation: 'Sweller (1988); Leroy (2009)',
-      sourceKeys: ['sweller_1988', 'leroy_2009'],
-      tryThis: 'Choose the one task to finish before you open or add another.',
+        'Holding several tasks at once makes it harder to think clearly, and each switch leaves a little attention behind on the task you left.',
+      tryThis: 'Pick the one task to finish before you open or add another.',
       confidence: conf.confidence,
       confidenceReason: conf.reason,
       sampleSize: activeDays,
@@ -950,21 +875,19 @@ export function computeWorkHabitReport(input: WorkHabitsInput): WorkHabitReport 
   const spillShare = pct(spillEvents, taskEvents.length);
 
   if (taskEvents.length >= 8 && spillEvents >= 3 && spillShare >= 20) {
-    const conf = confidenceFor(taskEvents.length, 30, 12, 'task event', rangeDays);
+    const conf = confidenceFor(taskEvents.length, 30, 12, 'task adds and finishes', rangeDays);
     addFinding({
       id: 'load-spill',
       category: 'load',
       categoryLabel: CATEGORY_LABELS.load,
       headline:
         spillShare >= 40
-          ? `${spillShare}% of task activity is outside 7am–6pm weekdays`
-          : 'Work spills into evenings and weekends',
-      dataShows: `Of ${taskEvents.length} task adds and finishes in range, ${spillEvents} (${spillShare}%) fell before 7am, after 6pm, or on Saturday/Sunday: ${offHoursEvents} outside 7am–6pm, ${weekendEvents} on weekends.`,
+          ? `${spillShare}% of your task work falls outside 7am–6pm on weekdays`
+          : 'Work spills into your evenings and weekends',
+      dataShows: `You added or finished ${taskEvents.length} tasks in this time. ${spillEvents} of them (${spillShare}%) were before 7am, after 6pm, or on Saturday or Sunday: ${offHoursEvents} outside 7am–6pm, ${weekendEvents} on the weekend.`,
       researchSays:
-        'Recovery needs time away from work demands. When demands stay high with too few resources, strain and exhaustion become more likely.',
-      citation: 'Sonnentag & Fritz (2007); Bakker & Demerouti (2007)',
-      sourceKeys: ['sonnentag_fritz_2007', 'bakker_demerouti_2007'],
-      tryThis: 'Keep one evening or weekend day free of task adds and completions this week.',
+        'Your mind needs time away from work to recover. When work keeps asking for attention with little let-up, you start to feel worn down.',
+      tryThis: 'Keep one evening or weekend day free of task adds and finishes this week.',
       confidence: conf.confidence,
       confidenceReason: conf.reason,
       sampleSize: taskEvents.length,
@@ -990,7 +913,7 @@ export function computeWorkHabitReport(input: WorkHabitsInput): WorkHabitReport 
       .sort((a, b) => b.load - a.load);
     if (spikeWeeks.length > 0 && medianLoad > 0) {
       const top = spikeWeeks[0];
-      const conf = confidenceFor(fullWeeks.length, 8, 5, 'full week', rangeDays);
+      const conf = confidenceFor(fullWeeks.length, 8, 5, 'full weeks', rangeDays);
       const list = spikeWeeks
         .slice(0, 3)
         .map((week) => `week of ${shortYmd(week.weekStart, nowYear)} (${week.load})`)
@@ -999,12 +922,10 @@ export function computeWorkHabitReport(input: WorkHabitsInput): WorkHabitReport 
         id: 'load-spike',
         category: 'load',
         categoryLabel: CATEGORY_LABELS.load,
-        headline: `Busiest week carried ${top.load} finishes and meetings, ${round1(top.load / medianLoad)}x your normal`,
-        dataShows: `Weekly load (tasks finished + meetings) had a median of ${medianLoad} across ${fullWeeks.length} full weeks. ${weekWord(spikeWeeks.length)} at least 1.5x that and 4 above: ${list}.`,
+        headline: `Your busiest week had ${top.load} finishes and meetings, ${round1(top.load / medianLoad)}x your usual week`,
+        dataShows: `Across ${fullWeeks.length} full weeks, a usual week held ${medianLoad} finishes and meetings. ${weekWord(spikeWeeks.length)} ${spikeWeeks.length === 1 ? 'was' : 'were'} at least 1.5 times that and 4 more: ${list}.`,
         researchSays:
-          'When job demands rise well above a person’s normal resources, strain and exhaustion become more likely. Recovery time matters more after heavy stretches.',
-        citation: 'Bakker & Demerouti (2007); Maslach & Jackson (1981)',
-        sourceKeys: ['bakker_demerouti_2007', 'maslach_jackson_1981'],
+          'When work rises well above what you normally handle, it gets harder to keep up without feeling tired and stretched. Rest matters more after a heavy stretch.',
         tryThis: 'Before the next heavy week, move one low-value task out of it.',
         confidence: conf.confidence,
         confidenceReason: conf.reason,
@@ -1014,18 +935,16 @@ export function computeWorkHabitReport(input: WorkHabitsInput): WorkHabitReport 
   }
 
   if (maxActiveStreak >= 6 && activeDays >= 6) {
-    const conf = confidenceFor(activeDays, 20, 10, 'active day', rangeDays);
+    const conf = confidenceFor(activeDays, 20, 10, 'active days', rangeDays);
     addFinding({
       id: 'run-streak',
       category: 'load',
       categoryLabel: CATEGORY_LABELS.load,
-      headline: `Your log has a ${maxActiveStreak}-day run without a quiet day`,
-      dataShows: `${activeDays} of ${daysInRange.length} days had at least one task or meeting entry. Longest run with entries: ${maxActiveStreak} days. Longest gap: ${longestGap} days.`,
+      headline: `${maxActiveStreak} days in a row had something in your log`,
+      dataShows: `You had entries on ${activeDays} of the ${daysInRange.length} days. Your longest run was ${maxActiveStreak} days, and the longest quiet gap was ${longestGap} days.`,
       researchSays:
-        'Recovery from work needs time away from demands. A run with no quiet day leaves fewer chances to recover.',
-      citation: 'Sonnentag & Fritz (2007)',
-      sourceKeys: ['sonnentag_fritz_2007'],
-      tryThis: 'Plan one day in the next two weeks with no task entries and notice how the next day goes.',
+        'Time away from work helps you recover. A long run with no quiet day leaves fewer chances to switch off.',
+      tryThis: 'Pick one day in the next two weeks with no task entries, and see how the next day feels.',
       confidence: conf.confidence,
       confidenceReason: conf.reason,
       sampleSize: activeDays,
@@ -1042,21 +961,19 @@ export function computeWorkHabitReport(input: WorkHabitsInput): WorkHabitReport 
     const sameDayShare = pct(sameDay, lagRows.length);
     const over3 = lags.filter((lag) => lag >= 3).length;
     if (medLag >= 1 || sameDayShare < 50) {
-      const conf = confidenceFor(lagRows.length, 15, 7, 'finished task', rangeDays);
+      const conf = confidenceFor(lagRows.length, 15, 7, 'finished tasks', rangeDays);
       addFinding({
         id: 'lag-capture',
         category: 'consistency',
         categoryLabel: CATEGORY_LABELS.consistency,
         headline:
           medLag >= 1
-            ? `Captured tasks wait about ${fmtDays(medLag)} before they are finished`
-            : 'Many captured tasks wait before they are finished',
-        dataShows: `${lagRows.length} finished tasks with an add date: median ${fmtDays(medLag)} from add to finish; ${sameDay} (${sameDayShare}%) finished the same day; ${over3} took 3 or more days.`,
+            ? `A task you add often waits about ${fmtDays(medLag)} before you finish it`
+            : 'Many tasks you add wait a while before you finish them',
+        dataShows: `Of ${lagRows.length} finished tasks with an add date, the middle wait was ${fmtDays(medLag)}. ${sameDay} (${sameDayShare}%) were finished the same day, and ${over3} waited 3 days or more.`,
         researchSays:
-          'Unfinished tasks can stay active in mind (Zeigarnik effect; replications are mixed), and making a concrete plan for a waiting task can free attention.',
-        citation: 'Zeigarnik (1927); Masicampo & Baumeister (2011)',
-        sourceKeys: ['zeigarnik_1927', 'masicampo_2011'],
-        tryThis: 'Each morning this week, give one waiting task a specific time today or delete it.',
+          'A task you have not done yet can keep tugging at your mind. Giving it a clear plan, or letting it go, helps it stop taking up space.',
+        tryThis: 'Each morning this week, give one waiting task a time today, or delete it.',
         confidence: conf.confidence,
         confidenceReason: conf.reason,
         sampleSize: lagRows.length,
@@ -1066,17 +983,15 @@ export function computeWorkHabitReport(input: WorkHabitsInput): WorkHabitReport 
 
   const hasBurstFinding = findings.some((finding) => finding.id === 'run-streak');
   if (rangeDays >= 14 && activeDays >= 4 && longestGap >= 4 && !hasBurstFinding) {
-    const conf = confidenceFor(activeDays, 15, 8, 'active day', rangeDays);
+    const conf = confidenceFor(activeDays, 15, 8, 'active days', rangeDays);
     addFinding({
       id: 'burst-gaps',
       category: 'consistency',
       categoryLabel: CATEGORY_LABELS.consistency,
-      headline: `Your logged days come in bursts, with gaps up to ${longestGap} days`,
-      dataShows: `${activeDays} of ${daysInRange.length} days had at least one entry. Longest run with entries: ${maxActiveStreak} days. Longest gap: ${longestGap} days.`,
+      headline: `You use Dokkit in bursts, with gaps of up to ${longestGap} days`,
+      dataShows: `You had entries on ${activeDays} of the ${daysInRange.length} days. Your longest run was ${maxActiveStreak} days, and the longest gap was ${longestGap} days.`,
       researchSays:
-        'A plan that names a specific day and time makes follow-through more likely than a general intention to keep going.',
-      citation: 'Gollwitzer (1999)',
-      sourceKeys: ['gollwitzer_1999'],
+        'You are more likely to keep something going when you tie it to a set day and time rather than just a wish to keep at it.',
       tryThis: 'Choose one fixed day each week for a short planning check.',
       confidence: conf.confidence,
       confidenceReason: conf.reason,
@@ -1133,13 +1048,6 @@ export function computeWorkHabitReport(input: WorkHabitsInput): WorkHabitReport 
   });
   const shown = ranked.slice(0, 10);
 
-  const referencedKeys = new Set<string>();
-  for (const finding of shown) {
-    for (const key of finding.sourceKeys) {
-      if (REFERENCE_TEXT.has(key)) referencedKeys.add(key);
-    }
-  }
-
   return {
     rangeDays,
     rangeStart,
@@ -1156,7 +1064,6 @@ export function computeWorkHabitReport(input: WorkHabitsInput): WorkHabitReport 
     },
     findings: shown,
     omitted,
-    references: HABIT_REFERENCES.filter((ref) => referencedKeys.has(ref.key)),
     methods: HABIT_METHODS,
   };
 }

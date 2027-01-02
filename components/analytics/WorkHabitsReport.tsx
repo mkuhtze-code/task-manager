@@ -7,9 +7,9 @@ export type WorkHabitsReportProps = {
 };
 
 const CONFIDENCE_LABEL: Record<HabitConfidence, string> = {
-  low: 'Low confidence',
-  medium: 'Medium confidence',
-  high: 'High confidence',
+  low: 'Take it lightly',
+  medium: 'A fair read',
+  high: 'Solid read',
 };
 
 function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
@@ -17,13 +17,13 @@ function plural(count: number, singular: string, pluralForm = `${singular}s`): s
 }
 
 /**
- * Work habits — a compact, evidence-first reading of the owner's own log.
- * Each card: headline, the data behind it, the matching research, one thing
- * to try, and a confidence level. Methods and references sit behind a closed
- * details panel so the report itself stays clean.
+ * Work habits — a plain, friendly reading of the owner's own log.
+ * Each card: a short point, the numbers behind it, a plain why, one thing to
+ * try, and how sure the point is. Method notes sit behind a closed panel so
+ * the report itself stays clean.
  */
 export default function WorkHabitsReport({ report }: WorkHabitsReportProps) {
-  const { coverage, findings, omitted, references, methods } = report;
+  const { coverage, findings, omitted, methods } = report;
 
   return (
     <section className="wh-section" aria-labelledby="wh-title">
@@ -56,23 +56,13 @@ export default function WorkHabitsReport({ report }: WorkHabitsReportProps) {
                 </span>
               </div>
 
-              <p className="wh-line">
-                <span className="wh-label">Data</span>
-                <span className="wh-text">{finding.dataShows}</span>
+              <p className="wh-data">{finding.dataShows}</p>
+              <p className="wh-why">{finding.researchSays}</p>
+              <p className="wh-try">
+                <span className="wh-try-label">Try this</span>{' '}
+                {finding.tryThis}
               </p>
-              <p className="wh-line">
-                <span className="wh-label">Research</span>
-                <span className="wh-text">
-                  {finding.researchSays} <span className="wh-cite">{finding.citation}.</span>
-                </span>
-              </p>
-              <p className="wh-line wh-line--try">
-                <span className="wh-label">Try</span>
-                <span className="wh-text">{finding.tryThis}</span>
-              </p>
-              <p className="wh-meta">
-                {finding.confidenceReason} {finding.categoryLabel}.
-              </p>
+              <p className="wh-meta">{finding.confidenceReason}</p>
             </article>
           ))}
         </div>
@@ -85,7 +75,7 @@ export default function WorkHabitsReport({ report }: WorkHabitsReportProps) {
       ) : null}
 
       <details className="wh-help">
-        <summary>How this is worked out and references</summary>
+        <summary>How this is worked out</summary>
         <div className="wh-help-body">
           <h3 className="wh-help-title">How each measure is computed</h3>
           <dl className="wh-methods">
@@ -96,17 +86,6 @@ export default function WorkHabitsReport({ report }: WorkHabitsReportProps) {
               </div>
             ))}
           </dl>
-
-          <h3 className="wh-help-title">References</h3>
-          {references.length > 0 ? (
-            <ul className="wh-refs">
-              {references.map((reference) => (
-                <li key={reference.key}>{reference.text}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="wh-refs-empty">References appear here once a finding cites them.</p>
-          )}
         </div>
       </details>
     </section>
